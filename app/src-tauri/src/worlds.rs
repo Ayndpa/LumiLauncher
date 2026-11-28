@@ -634,7 +634,7 @@ pub async fn worlds_datapacks_list(
     Ok(items)
 }
 
-/// 启用或停用单个世界的数据包（`.zip` ↔ `.zip.disabled`）。
+/// 启用或停用单个世界的数据包（`.zip` ↔ `.zip.disabled`，文件夹改名内部 `pack.mcmeta`）。
 #[tauri::command]
 #[specta::specta]
 pub fn worlds_datapacks_set_enabled(
@@ -649,7 +649,7 @@ pub fn worlds_datapacks_set_enabled(
         .map_err(|e| AppError::new("datapacks.toggle_failed", "切换数据包状态失败").with_detail(e))
 }
 
-/// 移除单个世界里的数据包。
+/// 将单个世界里的数据包移入系统回收站（外部关联启动器目录拒绝删除）。
 #[tauri::command]
 #[specta::specta]
 pub fn worlds_datapacks_remove(
@@ -658,6 +658,15 @@ pub fn worlds_datapacks_remove(
     folder: String,
     file_name: String,
 ) -> Result<(), AppError> {
+    let game = state.game();
+    let instance = launcher_core::instance::load(&game, &instance_id)?
+        .ok_or_else(|| AppError::new("instance.not_found", "找不到这个实例，可能已经被删除"))?;
+    if instance.config.link.is_some() {
+        return Err(AppError::new(
+            "datapacks.linked_readonly",
+            "外部关联启动器目录禁止删除数据包，请使用停用开关或在原启动器中处理",
+        ));
+    }
     let dir = world_owner(&state, &instance_id, &folder)?;
     datapacks::remove(&dir, &folder, &file_name)
         .map_err(|e| AppError::new("datapacks.remove_failed", "删除数据包失败").with_detail(e))

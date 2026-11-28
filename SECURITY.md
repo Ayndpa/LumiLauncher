@@ -36,11 +36,10 @@ Counterfeit "Lumi" builds that spread malware can be reported the same way. Othe
 
 - **Official account and ownership verification**: Microsoft sign-in runs in the user's system browser using OAuth 2.1 Authorization Code + PKCE (`S256`) + `form_post` over a one-time dual-stack local loopback callback (with device-code public client flows disabled). Before creating a Minecraft process, the Rust backend verifies the active Java Edition entitlement and the matching official Java profile directly with official Microsoft, Xbox Live and Minecraft endpoints (never through download mirrors).
 - **Credential isolation, nothing on the command line**:
-  - Refresh tokens are stored per account in **Windows Credential Manager** (DPAPI user isolation; or only in memory for the current session if it is unavailable). The UI receives only non-sensitive account summaries and never accesses tokens or OAuth `state` URLs.
+  - Refresh tokens (and an optional user-supplied CurseForge API key) are stored per item in **Windows Credential Manager** (DPAPI user isolation; or only in memory for the current session if it is unavailable, which the UI discloses). The UI receives only non-sensitive account summaries and key source status (`none` / `builtIn` / `custom`) and never accesses tokens or OAuth `state` URLs.
   - Verified Minecraft session credentials are delivered to the Java game process over its **standard input (`stdin`) pipe** via `SessionPipe.java`. Session tokens do not appear in process command lines, environment variables, temporary argument files, UI events or diagnostic exports.
-- **Minimal frontend capabilities**: the WebView frontend has no direct file system or shell access; every privileged operation goes through typed Rust commands with strict Tauri capabilities and a Content Security Policy.
-- **Path safety and archive validation**: entries in external archives (`.mrpack`, CurseForge packs, worlds, resource packs) are checked for path traversal (`..`), absolute paths, symlinks and shortcuts, case-insensitive name collisions, and size and entry limits before extraction.
-- **Verified downloads and atomic writes**: downloaded files are verified by cryptographic hash and size; configuration and metadata files are written atomically, with a backup if a file is found corrupted.
+- **Minimal frontend capabilities & allowlisted `lumi://` deep-links**: the WebView frontend has no direct file system or shell access; every privileged operation goes through typed Rust commands with strict Tauri capabilities and a Content Security Policy. The `lumi://` protocol is registered per-user (`HKCU\Software\Classes\lumi`) and accepts strictly allowlisted read-only preview URIs (`lumi://project/<modrinth|curseforge>/<id>`), rate-limited and requiring explicit user confirmation without triggering automatic downloads or launches.
+- **Verified downloads, custom HTTPS endpoint isolation, and atomic writes**: downloaded files are verified by cryptographic hash and size. An optional blank-by-default custom HTTPS download endpoint enforces public `https://` (`:443`), blocks private/loopback/link-local/RFC 6598/RFC 2544 ranges, always verifies official SHA-1/SHA-256 + byte sizes with automatic fallback to official endpoints, and never receives Microsoft auth requests or CurseForge API keys. Configuration and metadata files are written atomically, with automatic `.corrupt` backup on recovery.
 - **Automatic log redaction**: access tokens, refresh tokens, legacy `--session` flags, OAuth `code`/`state`/`code_verifier` parameters, Xbox `XBL3.0` / `identityToken` / `RpsTicket` values, Bearer headers, JWTs and API keys are replaced with `<redacted>` before logs are written, diagnostics are exported, or a log is manually shared to `mclo.gs`.
 
 ---
@@ -77,9 +76,9 @@ Counterfeit "Lumi" builds that spread malware can be reported the same way. Othe
 
 - **正版账号与游玩权核验**：Microsoft 登录通过系统浏览器执行 OAuth 2.1 授权码 + PKCE（`S256`）+ `form_post` 双栈回环流程（禁用设备码公共流）；创建游戏进程前，由 Rust 后端直连官方 Microsoft、Xbox Live 与 Minecraft 服务核验当前账号的 Java 版游玩权与官方档案（认证请求绝不经过任何下载镜像）。
 - **凭据隔离，命令行零暴露**：
-  - 刷新令牌按账号隔离保存在 **Windows 凭据管理器**（DPAPI 用户隔离；不可用时仅存于当前会话内存）；前端界面只能读到非敏感的账号摘要，无法接触任何令牌或含 `state` 的登录链接。
+  - 刷新令牌与用户可选自填的 CurseForge API Key 均按项隔离保存在 **Windows 凭据管理器**（DPAPI 用户隔离；不可用时仅存于当前会话内存并由界面提示）；前端界面只能读到非敏感摘要与密钥来源状态（`none` / `builtIn` / `custom`），无法接触任何令牌或含 `state` 的登录链接。
   - 核验通过的 Minecraft 会话凭据通过 Java 子进程的**标准输入（`stdin`）管道**交付（`SessionPipe.java`），不会出现在进程命令行、环境变量、临时参数文件、前端事件或诊断包中。
-- **最小前端权限与 CSP**：前端不挂载直接读写文件或执行命令的插件，所有系统操作都通过强类型 Rust 命令与最小权限白名单受控执行。
-- **外部路径与压缩包校验**：整合包、地图与外部资源在解压前统一校验路径越界（`..`）、绝对路径、符号链接与快捷方式、Windows 大小写同名冲突以及体积和条目上限。
-- **下载校验与原子写**：所有下载均校验哈希与大小；配置文件采用原子写，发现损坏时自动备份。
+- **最小前端权限、CSP 与白名单 `lumi://` 深链**：前端不挂载直接读写文件或执行命令的插件，所有系统操作都通过强类型 Rust 命令与最小权限白名单受控执行。用户态 `lumi://` 协议仅接收白名单只读预览地址（`lumi://project/<modrinth|curseforge>/<id>`），具备 1 秒限流并由前端弹窗确认，绝不自动下载或启动。
+- **外部路径与压缩包校验**：整合包、地图与外部资源在解压前统一校验路径越界（`..`）、绝对路径、符号链接与快捷方式、Windows 大小写同名冲突以及体积和条目上限；删除自带实例或数据包默认移入系统回收站，外部关联目录禁止删除。
+- **下载校验、自定义端点隔离与原子写**：所有下载均校验哈希与大小；可选默认留空的自定义 HTTPS 下载端点强制限定公网 `https://`（禁私网/回环 IP），仍校验官方清单哈希与大小并在失配时自动退回官方源，Microsoft 认证请求与 CurseForge API Key 始终锁定官方域名；配置文件与本地游玩统计均采用原子写并在损坏时自动备份。
 - **全链路自动脱敏**：access token、refresh token、老版本 `--session`、OAuth `code`/`state`/`code_verifier`、Xbox `XBL3.0`/`identityToken`/`RpsTicket`、Bearer、JWT、API Key 在写入日志、导出诊断包以及手动确认上传 `mclo.gs` 前，统一替换为 `<redacted>`。

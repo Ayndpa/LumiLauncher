@@ -574,11 +574,11 @@ pub async fn servers_status(address: String, fresh: bool) -> ServerStatus {
     status
 }
 
-/// 查询当前是否已配置 CurseForge API Key（来自环境变量/编译期/系统凭据库，绝不返回明文 Key）。
+/// 查询当前 CurseForge API Key 配置来源与凭据库状态（绝不返回明文 Key）。
 #[tauri::command]
 #[specta::specta]
-pub fn curseforge_key_status(state: State<'_, AppState>) -> bool {
-    state.curseforge.has_key()
+pub fn curseforge_key_status(state: State<'_, AppState>) -> cf::CurseForgeKeyStatus {
+    state.curseforge.key_status()
 }
 
 /// 在系统原生凭据管理器中保存或清空用户自填 CurseForge API Key 并实时热更新状态。
@@ -587,30 +587,38 @@ pub fn curseforge_key_status(state: State<'_, AppState>) -> bool {
 pub fn curseforge_key_set(
     state: State<'_, AppState>,
     key: Option<String>,
-) -> Result<bool, AppError> {
+) -> Result<cf::CurseForgeKeyStatus, AppError> {
     let trimmed = key.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
     if let Some(raw) = trimmed {
         let secret = launcher_core::redact::Secret::new(raw);
-        let _ = launcher_core::auth::tokens::save_curseforge_key(&secret)
-            .map_err(|e| AppError::new("curseforge.key_save_failed", e.to_string()))?;
-        state.curseforge.set_key(Some(secret));
+        let persisted = launcher_core::auth::tokens::save_curseforge_key(&secret).map_err(|e| {
+            tracing::warn!(%e, "保存 CurseForge API Key 失败");
+            AppError::new(
+                "curseforge.key_save_failed",
+                "保存 CurseForge API Key 失败，请检查系统凭据管理器权限",
+            )
+            .with_detail(e)
+        })?;
+        Ok(state.curseforge.set_custom_key(Some(secret), !persisted))
     } else {
-        launcher_core::auth::tokens::remove_curseforge_key()
-            .map_err(|e| AppError::new("curseforge.key_clear_failed", e.to_string()))?;
-        state
-            .curseforge
-            .set_key(launcher_core::content::curseforge::api_key());
+        launcher_core::auth::tokens::remove_curseforge_key().map_err(|e| {
+            tracing::warn!(%e, "清除 CurseForge API Key 失败");
+            AppError::new(
+                "curseforge.key_clear_failed",
+                "清除 CurseForge API Key 失败，请稍后重试",
+            )
+            .with_detail(e)
+        })?;
+        Ok(state.curseforge.set_custom_key(None, false))
     }
-    Ok(state.curseforge.has_key())
 }
 
 /// 测试当前 CurseForge API Key 连通性与有效性（仅返回布尔状态）。
 #[tauri::command]
 #[specta::specta]
 pub async fn curseforge_key_test(state: State<'_, AppState>) -> Result<bool, AppError> {
-    state
-        .curseforge
-        .test_connection()
-        .await
-        .map_err(AppError::from)
+    state.curseforge.test_connection().await.map_err(|e| {
+        tracing::warn!(%e, "测试 CurseForge API Key 失败");
+        AppError::from(e)
+    })
 }

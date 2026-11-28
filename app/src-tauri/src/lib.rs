@@ -69,6 +69,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_info,
             commands::app_ready,
             commands::app_set_ui_language,
+            commands::app_set_ui_scale,
             drops::drops_shell_ready,
             commands::app_log,
             updates::updates_mode,

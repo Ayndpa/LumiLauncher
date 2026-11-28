@@ -112,10 +112,10 @@ export function App() {
   useEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
 
   useEffect(() => {
-    document.documentElement.style.fontSize = `${uiScalePercent}%`;
-    return () => {
-      document.documentElement.style.fontSize = "";
-    };
+    void commands
+      .appSetUiScale(uiScalePercent)
+      .then(unwrap)
+      .catch((error: unknown) => logError(error, "设置界面缩放比例"));
   }, [uiScalePercent]);
 
   // 关了「跟着世界变」：在哪一页都是自己选的主色（开着时由首页、实例页按世界换）

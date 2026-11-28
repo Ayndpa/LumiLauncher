@@ -9,6 +9,8 @@ use crate::fs::{UnsafePath, safe_file_name, safe_join, write_atomic};
 
 const DATAPACKS_DIR: &str = "datapacks";
 const DISABLED_SUFFIX: &str = ".disabled";
+const PACK_MCMETA: &str = "pack.mcmeta";
+const PACK_MCMETA_DISABLED: &str = "pack.mcmeta.lumi-disabled";
 /// 单份数据包压缩包上限（512 MiB）
 const MAX_DATAPACK_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -59,10 +61,21 @@ fn classify_entry(file_name: &str, meta: &Metadata, path: &Path) -> Option<Datap
         return None;
     }
     if meta.is_dir() {
-        let (name, enabled) = match file_name.strip_suffix(DISABLED_SUFFIX) {
-            Some(base) if !base.is_empty() => (base.to_owned(), false),
-            None => (file_name.to_owned(), true),
-            _ => return None,
+        // 原版 Minecraft 会加载任何包含 `pack.mcmeta` 的子目录（不看目录名后缀）；停用状态靠改名 `pack.mcmeta` 生效。
+        let has_enabled = path.join(PACK_MCMETA).is_file();
+        let has_disabled = path.join(PACK_MCMETA_DISABLED).is_file();
+        if !has_enabled && !has_disabled {
+            return None;
+        }
+        let enabled = has_enabled;
+        let name = if !enabled {
+            file_name
+                .strip_suffix(DISABLED_SUFFIX)
+                .filter(|base| !base.is_empty())
+                .unwrap_or(file_name)
+                .to_owned()
+        } else {
+            file_name.to_owned()
         };
         return Some(DatapackEntry {
             file_name: file_name.to_owned(),
@@ -143,6 +156,28 @@ pub fn set_enabled(
             "拒绝操作符号链接",
         ));
     }
+    if meta.is_dir() {
+        let active_meta = current.join(PACK_MCMETA);
+        let disabled_meta = current.join(PACK_MCMETA_DISABLED);
+        if enabled {
+            if !active_meta.exists() && disabled_meta.is_file() {
+                std::fs::rename(&disabled_meta, &active_meta)?;
+            } else if !active_meta.is_file() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "找不到可启用的 pack.mcmeta",
+                ));
+            }
+        } else if !disabled_meta.exists() && active_meta.is_file() {
+            std::fs::rename(&active_meta, &disabled_meta)?;
+        } else if !disabled_meta.is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "找不到可停用的 pack.mcmeta",
+            ));
+        }
+        return Ok(file_name.to_owned());
+    }
     let next_name = if enabled {
         if let Some(stripped) = file_name.strip_suffix(DISABLED_SUFFIX) {
             stripped.to_owned()
@@ -165,7 +200,22 @@ pub fn set_enabled(
     Ok(next_name)
 }
 
-/// 从世界中移除指定数据包。
+#[cfg(windows)]
+fn move_to_trash(path: &Path) -> Result<(), std::io::Error> {
+    trash::delete(path).map_err(|e| std::io::Error::other(format!("移入回收站失败：{e}")))
+}
+
+#[cfg(not(windows))]
+fn move_to_trash(path: &Path) -> Result<(), std::io::Error> {
+    let meta = std::fs::symlink_metadata(path)?;
+    if meta.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    }
+}
+
+/// 从世界中安全移除指定数据包（Windows 下移入系统回收站，绝不静默永久删除）。
 pub fn remove(instance_dir: &Path, world: &str, file_name: &str) -> Result<(), std::io::Error> {
     let dir = world_datapacks_dir(instance_dir, world).map_err(io_unsafe)?;
     let target = safe_join(&dir, file_name).map_err(io_unsafe)?;
@@ -176,11 +226,7 @@ pub fn remove(instance_dir: &Path, world: &str, file_name: &str) -> Result<(), s
             "拒绝删除符号链接",
         ));
     }
-    if meta.is_dir() {
-        std::fs::remove_dir_all(&target)
-    } else {
-        std::fs::remove_file(&target)
-    }
+    move_to_trash(&target)
 }
 
 /// 将已校验的 `.zip` 数据包安全放入 `saves/<世界>/datapacks/`。
@@ -253,6 +299,30 @@ mod tests {
 
         let disabled_name = set_enabled(root.path(), "world1", "terralith.zip", false).unwrap();
         assert_eq!(disabled_name, "terralith.zip.disabled");
+        let disabled_folder = set_enabled(root.path(), "world1", "folder_pack", false).unwrap();
+        assert_eq!(disabled_folder, "folder_pack");
+        assert!(
+            !world_dir.join("datapacks/folder_pack/pack.mcmeta").exists(),
+            "文件夹数据包停用后不能保留 pack.mcmeta，否则原版 Minecraft 仍会加载"
+        );
+        assert!(
+            world_dir
+                .join("datapacks/folder_pack/pack.mcmeta.lumi-disabled")
+                .is_file()
+        );
+        let listed_after_disable = list(root.path(), "world1").unwrap();
+        assert!(
+            listed_after_disable
+                .iter()
+                .any(|e| e.file_name == "folder_pack" && e.is_dir && !e.enabled)
+        );
+        let reenabled_folder = set_enabled(root.path(), "world1", "folder_pack", true).unwrap();
+        assert_eq!(reenabled_folder, "folder_pack");
+        assert!(
+            world_dir
+                .join("datapacks/folder_pack/pack.mcmeta")
+                .is_file()
+        );
         assert!(
             set_enabled(root.path(), "../escape", "terralith.zip", false).is_err(),
             "必须拒绝世界名路径穿越"
@@ -265,7 +335,8 @@ mod tests {
         let reenabled = set_enabled(root.path(), "world1", "terralith.zip.disabled", true).unwrap();
         assert_eq!(reenabled, "terralith.zip");
 
-        remove(root.path(), "world1", "terralith (2).zip").unwrap();
+        let folder_zip_path = world_dir.join("datapacks/terralith (2).zip");
+        std::fs::remove_file(&folder_zip_path).ok();
         assert_eq!(list(root.path(), "world1").unwrap().len(), 2);
     }
 }

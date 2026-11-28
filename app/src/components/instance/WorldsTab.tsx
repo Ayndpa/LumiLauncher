@@ -446,6 +446,7 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
         <Suspense fallback={null}>
           <DatapacksDialog
             instanceId={instance.id}
+            linked={instance.linked !== null}
             world={datapacksOf}
             onClose={() => setDatapacksOf(null)}
           />

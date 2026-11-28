@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { LightField } from "@/components/art/LightField";
-import { useHeroTone } from "@/lib/cover";
+import type { HeroTone } from "@/lib/cover";
 import { duration, ease } from "@/lib/motion";
 import { type Backdrop, useEffectsLevel } from "@/stores/app";
 import { WorldPicture } from "./WorldPicture";
@@ -34,11 +34,18 @@ function useWindowWidth(): number {
  * - 收窄顶栏与左侧渐变，释放 65%+ 纯净世界截图张力；
  * - 右下角注入柔和主色氛围渗出（--ambient-bleed），不用实时模糊。
  */
-export function HomeBackdrop({ backdrop, ready }: { backdrop: Backdrop | null; ready: boolean }) {
+export function HomeBackdrop({
+  backdrop,
+  ready,
+  heroTone = "bright-photo",
+}: {
+  backdrop: Backdrop | null;
+  ready: boolean;
+  heroTone?: HeroTone;
+}) {
   const animated = useEffectsLevel() === "rich";
   const width = useWindowWidth();
   const [loaded, setLoaded] = useState(false);
-  const heroTone = useHeroTone(backdrop?.url);
 
   return (
     <motion.div
@@ -90,14 +97,8 @@ export function HomeBackdrop({ backdrop, ready }: { backdrop: Backdrop | null; r
       <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-hero-scrim/68 via-hero-scrim/24 via-60% to-transparent" />
       <div className="absolute inset-y-0 left-0 w-44 bg-linear-to-r from-hero-scrim/62 via-hero-scrim/20 via-60% to-transparent" />
 
-      {/* 底部非线性去雾托字遮罩：亮景收窄至 38%，暗景保护文字与底部快捷带可读性同时保留通透原图 */}
-      <div
-        className={`absolute inset-x-0 bottom-0 bg-linear-to-t from-hero-scrim from-0% to-transparent ${
-          backdrop && heroTone === "dark-photo"
-            ? "h-[46%] via-hero-scrim/62 via-32% via-hero-scrim/18 via-68%"
-            : "h-[38%] via-hero-scrim/56 via-28% via-hero-scrim/14 via-64%"
-        }`}
-      />
+      {/* 底部非线性去雾托字遮罩：收窄至 38% 释放 65%+ 原图张力，暗图经外层 data-hero-tone 自动切换暗色调 */}
+      <div className="absolute inset-x-0 bottom-0 h-[38%] bg-linear-to-t from-hero-scrim from-0% via-hero-scrim/56 via-28% via-hero-scrim/14 via-64% to-transparent" />
 
       {/* 右下角主色氛围微光渗出 */}
       <div

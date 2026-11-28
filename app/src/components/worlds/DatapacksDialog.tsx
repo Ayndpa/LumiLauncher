@@ -22,14 +22,16 @@ export interface DatapacksTarget {
 
 /**
  * 单人世界数据包管理弹窗（懒加载）：列出 `saves/<世界>/datapacks/` 内的压缩包与目录，
- * 支持一键启停（`.zip` ↔ `.zip.disabled`）、删除与跳转发现页频道 8。
+ * 支持一键启停、移入系统回收站（外部关联目录只读保护）与跳转发现页频道 8。
  */
 export function DatapacksDialog({
   instanceId,
+  linked = false,
   world,
   onClose,
 }: {
   instanceId: string;
+  linked?: boolean;
   world: DatapacksTarget | null;
   onClose: () => void;
 }) {
@@ -37,6 +39,7 @@ export function DatapacksDialog({
   const navigate = useNavigate();
   const [items, setItems] = useState<DatapackEntry[] | null>(null);
   const [busyFile, setBusyFile] = useState<string | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<DatapackEntry | null>(null);
 
   const load = useCallback(async () => {
     if (!world) return;
@@ -51,6 +54,7 @@ export function DatapacksDialog({
   useEffect(() => {
     if (!world) {
       setItems(null);
+      setConfirmTarget(null);
       return;
     }
     void load();
@@ -71,12 +75,14 @@ export function DatapacksDialog({
     }
   };
 
-  const remove = async (entry: DatapackEntry) => {
-    if (!world || busyFile) return;
+  const confirmRemove = async () => {
+    if (!world || !confirmTarget || busyFile || linked) return;
+    const entry = confirmTarget;
     setBusyFile(entry.fileName);
     try {
       unwrap(await commands.worldsDatapacksRemove(instanceId, world.folder, entry.fileName));
       toast.success(t("datapacks.removed", { name: entry.name }));
+      setConfirmTarget(null);
       await load();
     } catch (error) {
       reportError(error, "移除数据包");
@@ -151,18 +157,50 @@ export function DatapacksDialog({
                 disabled={busyFile === entry.fileName}
                 onChange={(checked) => void toggle(entry, checked)}
               />
-              <IconButton
-                label={t("datapacks.remove")}
-                size="sm"
-                disabled={busyFile === entry.fileName}
-                onClick={() => void remove(entry)}
-              >
-                <Trash2 className="size-4 text-fg-muted hover:text-danger" aria-hidden />
-              </IconButton>
+              {!linked && (
+                <IconButton
+                  label={t("datapacks.remove")}
+                  size="sm"
+                  disabled={busyFile === entry.fileName}
+                  onClick={() => setConfirmTarget(entry)}
+                >
+                  <Trash2 className="size-4 text-fg-muted hover:text-danger" aria-hidden />
+                </IconButton>
+              )}
             </li>
           ))}
         </ul>
       )}
+      {linked && items && items.length > 0 && (
+        <p className="mt-2.5 text-fg-muted text-xs">{t("datapacks.linkedReadonly")}</p>
+      )}
+      <Dialog
+        open={confirmTarget !== null}
+        onClose={() => !busyFile && setConfirmTarget(null)}
+        title={t("datapacks.confirmRemoveTitle", { name: confirmTarget?.name ?? "" })}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={busyFile !== null}
+              onClick={() => setConfirmTarget(null)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busyFile !== null}
+              onClick={() => void confirmRemove()}
+            >
+              {t("datapacks.confirmTrashBtn")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-fg-muted text-sm leading-relaxed">
+          {t("datapacks.confirmRemoveHint", { file: confirmTarget?.fileName ?? "" })}
+        </p>
+      </Dialog>
     </Dialog>
   );
 }

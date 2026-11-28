@@ -7,6 +7,7 @@ import { unwrap } from "@/lib/api";
 import {
   type ClaimFolderInfo,
   type ConcurrencyMode,
+  type CurseForgeKeyStatus,
   commands,
   type DiskWriteMode,
   type DnsProbe,
@@ -168,7 +169,10 @@ export function DownloadSettings({
 
   const [customDohDraft, setCustomDohDraft] = useState(download.customDohUrl ?? "");
   const [customMirrorDraft, setCustomMirrorDraft] = useState(download.customMirrorRoot ?? "");
-  const [cfKeyConfigured, setCfKeyConfigured] = useState(false);
+  const [cfKeyStatus, setCfKeyStatus] = useState<CurseForgeKeyStatus>({
+    source: "none",
+    inMemoryOnly: false,
+  });
   const [cfKeyDraft, setCfKeyDraft] = useState("");
   const [cfKeyBusy, setCfKeyBusy] = useState(false);
   const [customConcurrencyText, setCustomConcurrencyText] = useState(
@@ -196,7 +200,7 @@ export function DownloadSettings({
   useEffect(() => {
     commands
       .curseforgeKeyStatus()
-      .then(setCfKeyConfigured)
+      .then(setCfKeyStatus)
       .catch((error: unknown) => logError(error, "读取 CurseForge 密钥状态"));
   }, []);
 
@@ -317,10 +321,14 @@ export function DownloadSettings({
     }
     setCfKeyBusy(true);
     try {
-      const configured = unwrap(await commands.curseforgeKeySet(trimmed));
-      setCfKeyConfigured(configured);
+      const next = unwrap(await commands.curseforgeKeySet(trimmed));
+      setCfKeyStatus(next);
       setCfKeyDraft("");
-      toast.success(t("settings.curseforgeKeySaved"));
+      toast.success(
+        next.inMemoryOnly
+          ? t("settings.curseforgeKeyMemoryOnly")
+          : t("settings.curseforgeKeySaved"),
+      );
     } catch (error) {
       reportError(error, "保存 CurseForge API Key");
     } finally {
@@ -329,10 +337,11 @@ export function DownloadSettings({
   };
 
   const clearCurseforgeKey = async () => {
+    if (cfKeyStatus.source !== "custom") return;
     setCfKeyBusy(true);
     try {
-      const configured = unwrap(await commands.curseforgeKeySet(null));
-      setCfKeyConfigured(configured);
+      const next = unwrap(await commands.curseforgeKeySet(null));
+      setCfKeyStatus(next);
       setCfKeyDraft("");
       toast.success(t("settings.curseforgeKeyCleared"));
     } catch (error) {
@@ -939,12 +948,21 @@ export function DownloadSettings({
                 hint={t("settings.curseforgeKeyHint")}
                 control={
                   <span className="text-fg-muted text-xs">
-                    {cfKeyConfigured
-                      ? t("settings.curseforgeKeyConfigured")
-                      : t("settings.curseforgeKeyUnset")}
+                    {cfKeyStatus.source === "custom"
+                      ? cfKeyStatus.inMemoryOnly
+                        ? t("settings.curseforgeKeyCustomMemory")
+                        : t("settings.curseforgeKeyCustom")
+                      : cfKeyStatus.source === "builtIn"
+                        ? t("settings.curseforgeKeyBuiltIn")
+                        : t("settings.curseforgeKeyUnset")}
                   </span>
                 }
               />
+              {cfKeyStatus.source === "custom" && cfKeyStatus.inMemoryOnly && (
+                <p className="px-4 pb-2 text-warning text-xs">
+                  {t("settings.curseforgeKeyMemoryOnly")}
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
                 <div className="min-w-52 flex-1">
                   <TextInput
@@ -970,7 +988,7 @@ export function DownloadSettings({
                 <Button
                   variant="ghost"
                   size="sm"
-                  disabled={cfKeyBusy || !cfKeyConfigured}
+                  disabled={cfKeyBusy || cfKeyStatus.source === "none"}
                   onClick={() => void testCurseforgeKey()}
                 >
                   {t("settings.dohTest")}
@@ -978,7 +996,7 @@ export function DownloadSettings({
                 <Button
                   variant="ghost"
                   size="sm"
-                  disabled={cfKeyBusy}
+                  disabled={cfKeyBusy || cfKeyStatus.source !== "custom"}
                   onClick={() => void clearCurseforgeKey()}
                 >
                   {t("settings.curseforgeKeyClear")}

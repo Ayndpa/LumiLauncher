@@ -46,6 +46,8 @@ impl PendingPlay {
         };
         if let Some(request) = &request {
             tracing::info!(instance = %request.instance_id, world = ?request.world, "从桌面快捷方式启动");
+        } else if let Some(target) = &deep_link {
+            tracing::info!(source = ?target.source, project_id = %target.project_id, "从 lumi:// 深链冷启动预览");
         }
         Self {
             start_minimized: AtomicBool::new(request.is_some()),

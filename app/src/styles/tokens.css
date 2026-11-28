@@ -290,6 +290,17 @@
   --scene-beacon: oklch(80% 0.15 78);
 }
 
+/* 浅色主题配夜景截图（B1 局部自适应去雾）：底部微暗护眼遮罩 + 浅色文字与暗透芯片，不压白雾也不动其余页面 */
+[data-theme="light"] [data-hero-tone="dark-photo"] {
+  --hero-scrim: oklch(14% 0.022 var(--night-h));
+  --hero-tint: oklch(16% 0.03 var(--night-h) / 0.14);
+  --on-hero: oklch(96.5% 0.006 var(--night-h));
+  --on-hero-muted: oklch(82% 0.012 var(--night-h));
+  --hero-chip: oklch(18% 0.024 var(--night-h) / 0.72);
+  --hero-chip-hover: oklch(24% 0.028 var(--night-h) / 0.86);
+  --hero-chip-line: oklch(100% 0 0 / 0.16);
+}
+
 /* ── 深色模式：Obsidian Starlight 暗夜曜石精密光学 ── */
 [data-theme="dark"] {
   color-scheme: dark;

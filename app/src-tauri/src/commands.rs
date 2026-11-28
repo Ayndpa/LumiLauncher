@@ -85,6 +85,20 @@ pub fn app_set_ui_language(state: State<'_, AppState>, language: String) {
     }
 }
 
+/// 使用原生 WebView 整页等比缩放（85%–125%），避免高缩放倍率下固定 px 与 vw 控件重叠。
+#[tauri::command]
+#[specta::specta]
+pub fn app_set_ui_scale(app: AppHandle, percent: u16) -> Result<(), AppError> {
+    let clamped = percent.clamp(85, 125);
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        window.set_zoom(f64::from(clamped) / 100.0).map_err(|e| {
+            tracing::warn!(%e, percent = clamped, "设置窗口缩放比例失败");
+            AppError::new("window.zoom_failed", "调整界面缩放比例失败").with_detail(e)
+        })?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn settings_get(state: State<'_, AppState>) -> Settings {

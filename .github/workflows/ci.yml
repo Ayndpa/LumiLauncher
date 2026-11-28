@@ -49,6 +49,11 @@ jobs:
       - name: Run full check suite
         run: pnpm check
 
+      - name: Check dependencies and licenses (cargo-deny)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          arguments: --all-features check advisories licenses bans sources
+
       - name: Build production UI bundle
         run: pnpm --dir app build
 

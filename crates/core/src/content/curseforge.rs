@@ -9,8 +9,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use reqwest::Client;
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use super::detail::{
     BodyFormat, ContentVersion, GalleryImage, LinkKind, ProjectDetail, ProjectMember, ReleaseType,
@@ -104,11 +104,29 @@ pub fn api_key() -> Option<Secret<String>> {
         .map(Secret::new)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum CurseForgeKeySource {
+    None,
+    BuiltIn,
+    Custom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeKeyStatus {
+    pub source: CurseForgeKeySource,
+    pub in_memory_only: bool,
+}
+
 /// CurseForge 客户端（克隆是廉价的）。
 #[derive(Clone)]
 pub struct CurseForge {
     client: std::sync::Arc<std::sync::RwLock<Client>>,
     key: std::sync::Arc<std::sync::RwLock<Option<Secret<String>>>>,
+    status: std::sync::Arc<std::sync::RwLock<CurseForgeKeyStatus>>,
 }
 
 #[derive(Deserialize)]
@@ -116,30 +134,114 @@ struct Data<T> {
     data: T,
 }
 
+fn clean_secret(key: Option<Secret<String>>) -> Option<Secret<String>> {
+    key.map(|k| Secret::new(k.expose().trim().to_owned()))
+        .filter(|k| !k.expose().is_empty())
+}
+
+fn resolve_startup_key(
+    custom: Option<Secret<String>>,
+    builtin: Option<Secret<String>>,
+) -> (Option<Secret<String>>, CurseForgeKeyStatus) {
+    if let Some(key) = clean_secret(custom) {
+        return (
+            Some(key),
+            CurseForgeKeyStatus {
+                source: CurseForgeKeySource::Custom,
+                in_memory_only: false,
+            },
+        );
+    }
+    if let Some(key) = clean_secret(builtin) {
+        return (
+            Some(key),
+            CurseForgeKeyStatus {
+                source: CurseForgeKeySource::BuiltIn,
+                in_memory_only: false,
+            },
+        );
+    }
+    (
+        None,
+        CurseForgeKeyStatus {
+            source: CurseForgeKeySource::None,
+            in_memory_only: false,
+        },
+    )
+}
+
 impl CurseForge {
     pub fn new(client: Client, key: Option<Secret<String>>) -> Self {
+        let clean = clean_secret(key);
+        let source = if clean.is_some() {
+            CurseForgeKeySource::BuiltIn
+        } else {
+            CurseForgeKeySource::None
+        };
         Self {
             client: std::sync::Arc::new(std::sync::RwLock::new(client)),
-            key: std::sync::Arc::new(std::sync::RwLock::new(key)),
+            key: std::sync::Arc::new(std::sync::RwLock::new(clean)),
+            status: std::sync::Arc::new(std::sync::RwLock::new(CurseForgeKeyStatus {
+                source,
+                in_memory_only: false,
+            })),
         }
     }
 
-    /// 用 [`api_key`] 或系统凭据库里的用户 Key
+    /// 优先使用系统凭据库里的用户自填 Key，其次才回退内置/环境变量 Key，确保内置 Key 被限流时用户自定义 Key 重启后依然生效。
     pub fn from_env(client: Client) -> Self {
-        let initial =
-            api_key().or_else(|| crate::auth::tokens::load_curseforge_key().ok().flatten());
-        Self::new(client, initial)
+        let custom = crate::auth::tokens::load_curseforge_key().ok().flatten();
+        let builtin = api_key();
+        let (initial, status) = resolve_startup_key(custom, builtin);
+        Self {
+            client: std::sync::Arc::new(std::sync::RwLock::new(client)),
+            key: std::sync::Arc::new(std::sync::RwLock::new(initial)),
+            status: std::sync::Arc::new(std::sync::RwLock::new(status)),
+        }
     }
 
     pub fn has_key(&self) -> bool {
         self.key.read().unwrap_or_else(|e| e.into_inner()).is_some()
     }
 
+    pub fn key_status(&self) -> CurseForgeKeyStatus {
+        *self.status.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn set_custom_key(
+        &self,
+        key: Option<Secret<String>>,
+        in_memory_only: bool,
+    ) -> CurseForgeKeyStatus {
+        let clean = clean_secret(key);
+        let (next_key, next_status) = if let Some(k) = clean {
+            (
+                Some(k),
+                CurseForgeKeyStatus {
+                    source: CurseForgeKeySource::Custom,
+                    in_memory_only,
+                },
+            )
+        } else {
+            resolve_startup_key(None, api_key())
+        };
+        *self.key.write().unwrap_or_else(|e| e.into_inner()) = next_key;
+        *self.status.write().unwrap_or_else(|e| e.into_inner()) = next_status;
+        next_status
+    }
+
     pub fn set_key(&self, key: Option<Secret<String>>) {
-        let clean = key
-            .map(|k| Secret::new(k.expose().trim().to_owned()))
-            .filter(|k| !k.expose().is_empty());
+        let clean = clean_secret(key);
+        let next_status = CurseForgeKeyStatus {
+            source: if clean.is_some() {
+                CurseForgeKeySource::BuiltIn
+            } else {
+                CurseForgeKeySource::None
+            },
+            in_memory_only: false,
+        };
         *self.key.write().unwrap_or_else(|e| e.into_inner()) = clean;
+        *self.status.write().unwrap_or_else(|e| e.into_inner()) = next_status;
     }
 
     /// 能不能问 CurseForge：已配置官方 API Key 时可用
@@ -1443,5 +1545,23 @@ mod tests {
             pick_latest_index(&indexes, "1.20.1", Some(LOADER_NEOFORGE)),
             None
         );
+    }
+
+    #[test]
+    fn custom_curseforge_key_beats_builtin_and_restores_status() {
+        let (key, status) = resolve_startup_key(
+            Some(Secret::new("user-key-123".to_owned())),
+            Some(Secret::new("builtin-key-456".to_owned())),
+        );
+        assert_eq!(key.unwrap().expose(), "user-key-123");
+        assert_eq!(status.source, CurseForgeKeySource::Custom);
+
+        let cf = CurseForge::new(Client::new(), Some(Secret::new("builtin-key".to_owned())));
+        assert_eq!(cf.key_status().source, CurseForgeKeySource::BuiltIn);
+        let custom_status = cf.set_custom_key(Some(Secret::new("override-key".to_owned())), true);
+        assert_eq!(custom_status.source, CurseForgeKeySource::Custom);
+        assert!(custom_status.in_memory_only);
+        let cleared = cf.set_custom_key(None, false);
+        assert!(!cleared.in_memory_only);
     }
 }

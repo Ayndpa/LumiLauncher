@@ -12,6 +12,8 @@ export const commands = {
 	appReady: () => __TAURI_INVOKE<void>("app_ready"),
 	/**  前端界面语言变更时同步给后端（供「默认游戏语言：跟随启动器」使用）。 */
 	appSetUiLanguage: (language: string) => __TAURI_INVOKE<void>("app_set_ui_language", { language }),
+	/**  使用原生 WebView 整页等比缩放（85%–125%），避免高缩放倍率下固定 px 与 vw 控件重叠。 */
+	appSetUiScale: (percent: number) => typedError<null, AppError>(__TAURI_INVOKE("app_set_ui_scale", { percent })),
 	dropsShellReady: () => __TAURI_INVOKE<void>("drops_shell_ready"),
 	/**  前端把需要留档的信息（尤其是未捕获的错误）写进启动器日志。 */
 	appLog: (level: FrontendLogLevel, message: string) => __TAURI_INVOKE<void>("app_log", { level, message }),
@@ -226,9 +228,9 @@ export const commands = {
 	worldsAlbumList: (instanceId: string, folder: string) => typedError<AlbumEntryView[], AppError>(__TAURI_INVOKE("worlds_album_list", { instanceId, folder })),
 	/**  列出单个世界已安装的数据包。 */
 	worldsDatapacksList: (instanceId: string, folder: string) => typedError<DatapackEntry[], AppError>(__TAURI_INVOKE("worlds_datapacks_list", { instanceId, folder })),
-	/**  启用或停用单个世界的数据包（`.zip` ↔ `.zip.disabled`）。 */
+	/**  启用或停用单个世界的数据包（`.zip` ↔ `.zip.disabled`，文件夹改名内部 `pack.mcmeta`）。 */
 	worldsDatapacksSetEnabled: (instanceId: string, folder: string, fileName: string, enabled: boolean) => typedError<string, AppError>(__TAURI_INVOKE("worlds_datapacks_set_enabled", { instanceId, folder, fileName, enabled })),
-	/**  移除单个世界里的数据包。 */
+	/**  将单个世界里的数据包移入系统回收站（外部关联启动器目录拒绝删除）。 */
 	worldsDatapacksRemove: (instanceId: string, folder: string, fileName: string) => typedError<null, AppError>(__TAURI_INVOKE("worlds_datapacks_remove", { instanceId, folder, fileName })),
 	/**  纯本地生成近 7 个自然日的游玩统计周报（不联网）。 */
 	statsWeeklyReport: (utcOffsetMinutes: number) => __TAURI_INVOKE<WeeklyReport>("stats_weekly_report", { utcOffsetMinutes }),
@@ -304,10 +306,10 @@ export const commands = {
 	datapacksSearch: (query: string, instanceId: string | null, gameVersion: string | null, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("datapacks_search", { query, instanceId, gameVersion, sort, category, offset })),
 	/**  下载并校验一个 Modrinth 数据包到指定世界的 `saves/<world>/datapacks/`（后台任务），返回任务编号。 */
 	datapacksInstall: (instanceId: string, worldFolder: string, projectId: string, title: string) => typedError<string, AppError>(__TAURI_INVOKE("datapacks_install", { instanceId, worldFolder, projectId, title })),
-	/**  查询当前是否已配置 CurseForge API Key（来自环境变量/编译期/系统凭据库，绝不返回明文 Key）。 */
-	curseforgeKeyStatus: () => __TAURI_INVOKE<boolean>("curseforge_key_status"),
+	/**  查询当前 CurseForge API Key 配置来源与凭据库状态（绝不返回明文 Key）。 */
+	curseforgeKeyStatus: () => __TAURI_INVOKE<CurseForgeKeyStatus>("curseforge_key_status"),
 	/**  在系统原生凭据管理器中保存或清空用户自填 CurseForge API Key 并实时热更新状态。 */
-	curseforgeKeySet: (key: string | null) => typedError<boolean, AppError>(__TAURI_INVOKE("curseforge_key_set", { key })),
+	curseforgeKeySet: (key: string | null) => typedError<CurseForgeKeyStatus, AppError>(__TAURI_INVOKE("curseforge_key_set", { key })),
 	/**  测试当前 CurseForge API Key 连通性与有效性（仅返回布尔状态）。 */
 	curseforgeKeyTest: () => typedError<boolean, AppError>(__TAURI_INVOKE("curseforge_key_test")),
 	/**  界面就绪后取走冷启动携带的白名单 `lumi://` 深链预览请求。 */
@@ -808,6 +810,13 @@ export type CopyStarted = {
 };
 
 export type CrashKind = "java" | "memory" | "dependency" | "conflict" | "files" | "unknown";
+
+export type CurseForgeKeySource = "none" | "builtIn" | "custom";
+
+export type CurseForgeKeyStatus = {
+	source: CurseForgeKeySource,
+	inMemoryOnly: boolean,
+};
 
 export type DailyPlayBucket = {
 	dateLabel: string,

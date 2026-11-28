@@ -14,9 +14,10 @@ use crate::fs::safe_join;
 const MAX_OVERRIDES_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// Windows 快捷方式：可能指向任何地方，一律拒绝
 const SHORTCUT_EXTENSIONS: &[&str] = &[".lnk", ".url"];
-/// 高风险脚本与原生可执行后缀：允许存在于作者声明的覆盖包中，但会在预览里触发危险后缀预警雷达
+/// 高风险脚本与原生可执行后缀：允许存在于作者声明的覆盖包中，但会在预览里触发危险后缀预警雷达（`.js` 多为 KubeJS 玩法脚本，不误报）
 const RISKY_OVERRIDE_EXTENSIONS: &[&str] = &[
-    ".exe", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".msi", ".dll", ".so", ".dylib", ".sh",
+    ".exe", ".bat", ".cmd", ".ps1", ".vbs", ".jse", ".wsf", ".hta", ".msi", ".dll", ".so",
+    ".dylib", ".sh",
 ];
 
 /// 扫描整合包覆盖文件中含有的高危可执行/脚本扩展名，返回最多 10 条警告，绝不静默放行。
@@ -178,6 +179,10 @@ mod tests {
                 "config/sodium.json".to_owned(),
             ),
             ("overrides/options.txt".to_owned(), "options.txt".to_owned()),
+            (
+                "overrides/kubejs/server_scripts/recipes.js".to_owned(),
+                "kubejs/server_scripts/recipes.js".to_owned(),
+            ),
         ];
         assert!(scan_override_warnings(&safe).is_empty());
 

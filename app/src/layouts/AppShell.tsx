@@ -7,6 +7,7 @@ import { HomeBackdrop } from "@/components/HomeBackdrop";
 import { LaunchCapsule } from "@/components/LaunchCapsule";
 import { Rail } from "@/components/Rail";
 import { TitleBar } from "@/components/TitleBar";
+import { useHeroTone } from "@/lib/cover";
 import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
 import { useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
@@ -163,6 +164,7 @@ export function AppShell() {
   }, [folderOpen]);
   const onboarding = useAccountStore((s) => s.onboarding);
   const immersive = location.pathname === "/" && !onboarding;
+  const heroTone = useHeroTone(immersive ? backdrop?.url : null);
   const previousPath = useRef(location.pathname);
   const direction = routeDirection(previousPath.current, location.pathname);
   useEffect(() => {
@@ -230,13 +232,17 @@ export function AppShell() {
   }, [navigate, onboarding, openSettings, setPaletteOpen]);
 
   return (
-    <div className="relative flex h-full flex-col">
+    <div
+      className="relative flex h-full flex-col"
+      data-hero-tone={immersive && backdrop ? heroTone : undefined}
+    >
       <AnimatePresence>
         {immersive && (
           <HomeBackdrop
             key={backdrop?.url ?? "home-default"}
             backdrop={backdrop}
             ready={homeReady}
+            heroTone={heroTone}
           />
         )}
         {onboarding && (

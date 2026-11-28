@@ -520,9 +520,20 @@ mod tests {
     fn user_agent_is_name_slash_version() {
         let (name, version) = USER_AGENT.split_once('/').unwrap();
         assert!(!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()));
+        let core = version.split(['-', '+']).next().unwrap_or("");
         assert!(
-            version.split('.').count() == 3 && version.split('.').all(|p| p.parse::<u32>().is_ok())
+            core.split('.').count() == 3 && core.split('.').all(|p| p.parse::<u32>().is_ok()),
+            "unexpected USER_AGENT version: {version}"
         );
+        if let Some((_, pre)) = version.split_once('-') {
+            assert!(
+                !pre.is_empty()
+                    && pre
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-'),
+                "invalid USER_AGENT prerelease tag: {version}"
+            );
+        }
     }
 
     #[test]

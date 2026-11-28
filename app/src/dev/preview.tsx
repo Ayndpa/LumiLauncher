@@ -1991,6 +1991,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   app_ready: () => null,
   app_set_ui_language: () => null,
+  app_set_ui_scale: (args) => {
+    const pct = Math.min(125, Math.max(85, Number(args.percent ?? 100)));
+    document.documentElement.style.zoom = `${pct}%`;
+    return null;
+  },
   app_log: () => null,
   settings_get: () => settings,
   settings_set: (args) => {
@@ -2793,8 +2798,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   content_history: () => [],
   modrinth_search: (args) => fakePage("modrinth", args),
   curseforge_search: (args) => fakePage("curseForge", args),
-  curseforge_key_status: () => true,
-  curseforge_key_set: (args) => Boolean(args.key),
+  curseforge_key_status: () => ({ source: "builtIn", inMemoryOnly: false }),
+  curseforge_key_set: (args) =>
+    args.key
+      ? { source: "custom", inMemoryOnly: false }
+      : { source: "builtIn", inMemoryOnly: false },
   curseforge_key_test: () => true,
   deep_link_take: () => null,
   modpack_search: (args) =>
