@@ -60,21 +60,22 @@ fs / config / redact / jobs  ←  net  ←  meta  ←  java / auth  ←  install
 - **Hint text** (the grey line under a setting, the intro of a dialog, input placeholders) **follows the existing copy**: written, concise, one or two sentences saying what the option controls and when to change it or what to do if something goes wrong (e.g. "Number of files downloaded at the same time. Lower this if your connection drops."). Avoid casual phrasing. New hints follow the tone of the existing ones
 - Hidden content must be visible on hover: "+N" uses `MoreTag` from `ui/HoverCard` to list the hidden items, names or descriptions that may be truncated use `Truncated`, and details that are hidden by design use `HoverHint`. Never use the browser's native `title` tooltip
 
-### Tokens
+### Tokens & Five-Tier Optical Surface Hierarchy (UI 2.0)
 
-- **Colors, radii, shadows, fonts and motion** come only from the tokens in `app/src/styles/tokens.css` (through Tailwind semantic classes: `bg-surface`, `text-fg-muted`, `border-line`, `bg-accent`…)
-- No color literals in components (`#fff`, `rgb()`, `oklch()`); Tailwind's built-in palette is disabled
-- Switching light / dark or the Mica backdrop only changes variables, never components
-- Layers floating above other content (dropdowns, dialogs, panels, capsules, drawers) always use `bg-overlay` (always opaque), never `bg-surface` (semi-transparent under Mica, so text shows through)
-- The accent color is given only as "hue + chroma"; lightness is computed by `lib/color.ts` from contrast (text on the accent and accent-colored text must both reach ≥ 4.5). Changing the accent goes through `lib/themeEngine.ts`
-- No live blur (`backdrop-blur`, `filter: blur`): it is the heaviest effect on old computers. Behind overlays, only dim; text on screenshots relies on gradient scrims
+- **Colors, radii, shadows, fonts and motion** come only from the tokens in `app/src/styles/tokens.css` (through Tailwind semantic classes: `bg-surface`, `bg-surface-recessed`, `bg-overlay`, `text-fg-muted`, `border-line`, `border-line-subtle`, `border-line-strong`, `border-line-accent`, `bg-accent`…).
+- **Four-tier borders & 1px specular ridge**: `--line-subtle`, `--line`, `--line-strong`, `--line-accent`, plus `inset 0 1px 0 var(--specular-top)` and subtle `--ambient-bleed`. Never hardcode `border-accent/55` or color literals (`#fff`, `rgb()`, `oklch()`); Tailwind's built-in palette is disabled.
+- Switching light / dark or the Mica backdrop only changes variables, never components.
+- **Five-tier Z-axis optical depth** (`L0` window canvas `--bg` → `L1` workspace `--surface-2` & recessed groove `--surface-recessed` → `L2` card/control `--surface` & `--surface-elevated` → `L2+` cards inside dialogs `--overlay-card` via `[role="dialog"] { --surface: var(--overlay-card); }` → `L3` always-opaque overlays `--overlay` → `L4` floating optical islands). Layers floating above other content always use `bg-overlay` (never `bg-surface`).
+- **Global Z-index contract**: use only `--z-backdrop` (0), `--z-sticky` (15), `--z-chrome` (20), `--z-dock` (30), `--z-popover` (40), `--z-dialog` (50), `--z-lightbox` (60), `--z-toast` (70). Never introduce ad-hoc `z-[999]`.
+- The accent color is given only as "hue + chroma"; lightness is computed by `lib/color.ts` against the strictest light (`--surface-2`) and dark (`--overlay-card` + `--accent-soft`) surfaces so text on the accent and accent-colored text both reach ≥ 4.5:1. Changing the accent goes through `lib/themeEngine.ts`.
+- **Zero live blur in the desktop launcher**: `backdrop-blur` and `filter: blur(...)` are forbidden in `app/src` so WebView2 never hits double-compositor frame drops with Win11 Mica. Depth comes from five-tier OKLCH luminance separation, 1px specular ridges, 1px `mask-composite: exclude` cursor specular borders (`.lumi-specular-card`, high GPU tier only, never on virtualized long lists), and multi-layer zero-blur shadows. Text on screenshots relies on adaptive gradient scrims (`data-hero-tone`).
 
-### Corner Radii
+### Mathematical Concentric Corner Radii & Six-Tier Form Hierarchy
 
-Use only the named levels: `rounded-row` (list rows, icons), `rounded-control` (buttons, inputs, selects, segmented controls), `rounded-panel` (panels, cards, menus), `rounded-dialog` (dialogs), `rounded-cta` (the one primary button on a page), `rounded-icon` (icon buttons, avatars), `rounded-tag` (tags). Two rules:
+Use only the named radius levels: `rounded-badge` (`6px`, static badges/tags), `rounded-row` (`10px`, list rows, icon tiles, action chips), `rounded-control` (`999px`, buttons, inputs, selects, segmented controls), `rounded-panel` (`16px`, panels, cards, menus), `rounded-dialog` (`22px`, dialogs), `rounded-cta` (`999px`, primary ignition button), `rounded-icon` (`999px`, icon buttons, avatars), plus derived `rounded-item`, `rounded-inner`, and `rounded-dialog-inner`. Two rules:
 
-1. **Every clickable control is a pill**, and controls in the same row share the same height
-2. **Containers are rounded rectangles, and outer containers are rounder than inner ones**. Small icon tiles and callouts are not controls and must not use `rounded-control`
+1. **Every clickable control is a pill** (or a distinct `ActionChip` with `rounded-row` + 3px accent bar), and controls in the same row share the same height (`h-9` for primary toolbars, `h-8` for compact toolbars).
+2. **Six-tier form hierarchy**: Tier 0 solid `CtaButton` → Tier 1 pill `Button` / `Field` / `Select` → Tier 2 `ui/Tabs` (borderless bottom `2.5px` accent `layoutId` light rail, never pills) → Tier 3 `ui/Segmented` (`--surface-recessed` groove + elevated `bg-surface` slider) → Tier 4 clickable `ActionChip` (`rounded-row` + 3px accent bar) → Tier 5 static `ui/Tag` (`rounded-badge 6px`, no hover, no pointer cursor).
 
 ### The Six Color Roles
 
@@ -87,37 +88,37 @@ The same everywhere — never one style here and another there:
 | The single most important button on a page | Solid accent `bg-accent` (`CtaButton` or `Button` primary) | Continue, Play, New instance |
 | Repeated actions | Accent outline + accent text, soft fill only on hover | The install button on every card; the play button on instance cards uses the `card` variant of `IconButton` |
 | Done (good news) | Soft accent background + accent text + check mark (favorited is a solid accent ♥) | Installed, favorited, compatible with this instance; never grey, never red |
-| Information only | Grey with a thin border | All tags |
+| Information only | Grey with a thin border (`rounded-badge`) | All static tags |
 | Danger | Red | Delete, stop the game |
 
 ### Depth
 
-- Depth comes from background layers, not heavy shadows: window background `bg-bg` → content panel `bg-surface-2` → cards and controls `bg-surface` (with the very light `shadow-raised`). The dark theme uses a fixed night-sky blue (`--night-h`) that does not follow the world's colors
-- Text and small capsules on top of world screenshots use the `on-hero` and `hero-chip` tokens, and the gradient scrim uses `hero-scrim`; never write your own white-on-black
-- Under Mica, the window background carries a very faint sky tint so the sidebar and title bar never show the system's neutral grey
+- Depth comes from the five-tier OKLCH background hierarchy, 1px specular ridges, and tinted zero-blur shadows: window canvas `bg-bg` → content panel `bg-surface-2` (or recessed `bg-surface-recessed`) → cards and controls `bg-surface` (with `shadow-raised`) → overlay shell `bg-overlay` with elevated `--overlay-card` inside dialogs. The dark theme uses a fixed night-sky blue (`--night-h: 268`) that does not follow the world's colors.
+- Text and small capsules on top of world screenshots use the `on-hero` and `hero-chip` tokens, and the adaptive gradient scrim uses `hero-scrim` (`data-hero-tone`); never write your own white-on-black.
+- Under Mica, the window background carries a very faint sky tint so the sidebar and title bar never show the system's neutral grey.
 
 ### Same Kind of Thing, Same Place, Same Look
 
 - **Page container**: every page's outermost element uses `PAGE` / `PAGE_X` from `lib/layout.ts` (max width 1152, 32 px side padding); pages never set their own `max-w-*`
 - **Going back**: only the group at the top left of the title bar — "Lumi" (home), back / forward (mouse side buttons and Alt + ← / → also work), and the breadcrumb (click an earlier level to jump back). Pages never contain "← Destination" back links
 - **Clickable things** show a hand cursor on hover (handled once in `global.css`); disabled ones keep the arrow. A clickable `div` must add `cursor-pointer` itself
-- **List pages**: the title row holds the page's most important button; the row below holds search and filters; the view switch is called "Cards / List" and sits at the far right of the row directly above the list
+- **List pages**: the title row holds the page's most important button; the row below holds search and filters; the view switch is called "Cards / List" (or gallery / featured / list) and sits at the far right of the row directly above the list
 - **Tabs** (`ui/Tabs`) switch "which part of this page you are looking at"; **segmented controls** (`ui/Segmented`) switch "filters". Never mix them. Actions on the right of a tab toolbar are always outlined secondary buttons
-- **Font sizes** are limited to: 11 (`text-2xs`, badges), 12 (captions), 14 (body), 16, 18 (dialog titles), 20 (home screen primary button), 24 (page titles), 30 (banner titles), 56 (`text-hero`, world name on the home screen). Never write `text-[13px]`
+- **Font sizes** are limited to: 11 (`text-2xs`, badges), 12 (captions), 14 (body), 16, 18 (dialog titles), 20 (home screen primary button), 24 (page titles), 30 (banner titles), 56 (`text-hero`, world name on the home screen). Never write `text-[13px]`. Numeric indicators use `lumi-num` (`tabular-nums`).
 - **Section titles** use `ui/SectionTitle`: 14 px medium weight + a grey count; group labels inside panels are 12 px grey
-- **Dialogs** all have a "×" at the top right (built into `ui/Dialog`); Esc and clicking the backdrop still close them; with stacked dialogs, Esc closes only the top one
-- **Window buttons** (minimize, maximize, close): the hit area is a full title-bar-height square; the visible hover is a circle, and close hovers as a red circle
+- **Dialogs** all have a "×" at the top right (built into `ui/Dialog` and sticky header of `SettingsShell`); Esc and clicking the backdrop still close them; with stacked dialogs, Esc closes only the top one; confirmation actions live in fixed `Dialog.footer`
+- **Window buttons** (minimize, maximize/restore, close): the hit area is a full title-bar-height square; the visible hover is a circle, and close hovers as a red circle
 - **All settings are dialogs sharing one shell** (`components/settings/SettingsShell`): global settings (title bar gear / Ctrl + ,) and instance settings (the gear left of "Play" in the instance banner). Groups an instance can override have no toggle: the controls are always shown, displaying the current global value until changed, with a grey "Following global" label with a globe next to the title. Changing anything makes the group the instance's own, and the label turns into an accent "✏ This instance ×"; clicking × returns it to following global
 
 ## 6. Motion
 
-- Only three easing curves: `ease-out` (enter), `ease-in` (exit), `ease-in-out` (move). Only two Motion springs: `spring.gentle` and `spring.snappy` (`app/src/lib/motion.ts`)
-- Only five durations: 100 (hover / press), 180 (toggle / switch), 220 (popovers), 260 (elements entering and leaving), 340 (pages) ms, **capped at 400 ms**
-- Animate only `transform` and `opacity`; `transition: all` is forbidden; never animate width, height or position
-- Exception one: the accent color ("accent follows the instance"). The five `--accent-*` variables transition together over 340 ms in `tokens.css`, only in "Rich" mode without reduced motion. Components never write their own color transitions; changing the color only calls `applyAccent` in `lib/themeEngine.ts`
-- Exception two: ambient light effects (background motes, breathing glow, the very slow push-in of the home screen cover, the progress bar shimmer). Their period may exceed 400 ms, but they animate only `transform` and `opacity`; at most one breathing glow per screen and no more than 24 motes (at most 8 at the bottom of the home screen when it has a world cover); colors only from tokens such as `--mote` and `--accent`; **they must stop in Lightweight mode and under reduced motion**. Use them only on "scene" screens such as onboarding, the installer and the home screen, never on working screens such as lists and settings
-- Interface sounds: synthesized with Web Audio only, no third-party dependencies, no network, off by default, and activated only after user interaction
-- Always respect reduced motion (both the system setting and the app setting) and "Visual effects: Lightweight" (`data-fx="lite"`, enabled automatically on old computers): transitions get shorter, movement and scaling animations turn into plain fades. Every new large animation or layer must define how it degrades in Lightweight mode
+- **Six named Motion springs** (`app/src/lib/motion.ts`, keeping `snappy` / `gentle` aliases for compatibility): `snap` (560/36/0.85, ~180ms), `silky` (300/32/1.0, ~280ms), `magnetic` (220/20/0.6, ~240ms), `float` (140/22/1.1, ~380ms), `ritual` (380/26/1.0, ~360ms), `sheet` (420/38/0.95, ~240ms near-critical zero-jitter). Matching analytical CSS `linear()` curves live in `tokens.css` (`--motion-spring-snap/silky/ritual/sheet`, avoiding Tailwind's `--ease-*` namespace).
+- Three standard easing curves (`ease-out`, `ease-in`, `ease-in-out`) and durations: 100 (hover / press), 180 (toggle / switch), 220 (overlays), 260 (enter / leave), 340 (pages), 360 (`ritual`), **capped at 400 ms** for UI transitions.
+- Animate only `transform` and `opacity`; `transition: all` is forbidden; never animate width, height or position. Exiting layers set `pointer-events: none` on frame 1; `Stagger` uses a logarithmic delay cap `Math.min(i * 0.028, 0.18)` and is forbidden inside virtualized lists.
+- Exception one: the accent color ("accent follows the instance"). The five `--accent-*` variables transition together over 340 ms in `tokens.css`, only in "Rich" mode without reduced motion. Components never write their own color transitions; changing the color only calls `applyAccent` in `lib/themeEngine.ts`. Day/night toggles use native `document.startViewTransition()` circular iris or diagonal beam when supported (`useThemeIris`), falling back cleanly in `lite` / reduced motion.
+- Exception two: ambient light effects (background motes, breathing glow, the very slow push-in of the home screen cover, the progress bar shimmer). Their period may exceed 400 ms, but they animate only `transform` and `opacity`; at most one breathing glow per screen and no more than 24 motes (at most 8 at the bottom of the home screen when it has a world cover); colors only from tokens such as `--mote` and `--accent`; **they must stop in Lightweight mode (`data-fx="lite"`), under reduced motion, and while a game is actively playing or the window is unfocused (`data-lumi-paused="true"` for ~0% GPU interference)**.
+- Interface sounds: synthesized with Web Audio only (9 crystal pentatonic cues with 45ms debounce and 2.4kHz low-pass), no third-party dependencies, no network, off by default, and activated only after user interaction.
+- Always respect reduced motion (both the system setting and the app setting) and derived hardware tier `data-gpu-tier="high" | "balanced" | "lite"` (compatible with Rust `EffectsMode` and `data-fx="rich" | "lite"`): `balanced` disables continuous pointer tracking/magnetic pull while keeping springs; `lite` collapses to plain 120ms opacity fades and 2D figure fallbacks.
 
 ## 7. Long Lists
 
