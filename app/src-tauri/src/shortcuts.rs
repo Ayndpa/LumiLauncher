@@ -6,14 +6,16 @@
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
+use launcher_core::deep_link::{self, DeepLinkTarget, DeepLinkThrottle};
 use launcher_core::saves;
 use launcher_core::shortcut::{self, PlayRequest, Shortcut, ShortcutError};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
 use crate::error::AppError;
-use crate::events::emit;
+use crate::events::{DeepLinkReceived, emit};
 use crate::game::load_instance;
 use crate::state::AppState;
 use crate::window::{MAIN_WINDOW, is_released, open_main, show_main};
@@ -30,11 +32,18 @@ pub struct PendingPlay {
 struct PlayInbox {
     listening: bool,
     requests: Vec<PlayRequest>,
+    deep_link: Option<DeepLinkTarget>,
+    throttle: DeepLinkThrottle,
 }
 
 impl PendingPlay {
     pub fn from_args() -> Self {
         let request = shortcut::parse_play_args(std::env::args());
+        let deep_link = if request.is_none() {
+            deep_link::parse_deep_link_args(std::env::args())
+        } else {
+            None
+        };
         if let Some(request) = &request {
             tracing::info!(instance = %request.instance_id, world = ?request.world, "从桌面快捷方式启动");
         }
@@ -42,6 +51,7 @@ impl PendingPlay {
             start_minimized: AtomicBool::new(request.is_some()),
             inbox: Mutex::new(PlayInbox {
                 requests: request.into_iter().collect(),
+                deep_link,
                 ..PlayInbox::default()
             }),
         }
@@ -73,9 +83,27 @@ const DEV_GAME_DIR_ARG: &str = "--game-dir";
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
 pub struct ShortcutPlay(pub PlayRequest);
 
-/// 单实例插件收到第二次启动的参数：带 `--play` 的交给界面去启动，别的照旧把窗口拉到前面。
+/// 单实例插件收到第二次启动的参数：带 `--play` 或白名单 `lumi://project/...` 深链的交由界面确认/处理，其余把窗口拉到前面。
 pub fn on_second_launch(app: &AppHandle, argv: &[String]) {
     if crate::drops::shell_open(app, argv) {
+        open_main(app);
+        return;
+    }
+    if let Some(target) = deep_link::parse_deep_link_args(argv) {
+        if let Some(pending) = app.try_state::<PendingPlay>() {
+            let mut inbox = pending
+                .inbox
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if inbox.throttle.allow(Instant::now()) {
+                if inbox.listening {
+                    drop(inbox);
+                    emit(app, DeepLinkReceived(target));
+                } else {
+                    inbox.deep_link = Some(target);
+                }
+            }
+        }
         open_main(app);
         return;
     }
@@ -129,6 +157,18 @@ pub fn shortcut_take(app: AppHandle, pending: State<'_, PendingPlay>) -> Option<
     }
     crate::backups::resume_prompts(&app);
     first
+}
+
+/// 界面就绪后取走冷启动携带的白名单 `lumi://` 深链预览请求。
+#[tauri::command]
+#[specta::specta]
+pub fn deep_link_take(pending: State<'_, PendingPlay>) -> Option<DeepLinkTarget> {
+    pending
+        .inbox
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .deep_link
+        .take()
 }
 
 /// 在桌面上建快捷方式，返回快捷方式的名字（「生存 · 新的世界」）。同名的换成新的。

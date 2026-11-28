@@ -104,6 +104,63 @@ impl TokenVault for MemoryVault {
     }
 }
 
+const CF_NAMESPACE: &str = "curseforge";
+const CF_ACCOUNT_KEY: &str = "user-api-key";
+
+static CF_MEM_KEY: Mutex<Option<Secret<String>>> = Mutex::new(None);
+
+/// 从系统原生凭据管理器（或当前进程内存兜底）读取用户自填 CurseForge API Key；绝不落明文 JSON。
+pub fn load_curseforge_key() -> Result<Option<Secret<String>>, VaultError> {
+    if let Ok(vault) = SystemVault::open() {
+        match vault.entry(CF_NAMESPACE, CF_ACCOUNT_KEY)?.get_password() {
+            Ok(val) => {
+                let clean = val.trim().to_owned();
+                if !clean.is_empty() {
+                    return Ok(Some(Secret::new(clean)));
+                }
+            }
+            Err(keyring_core::Error::NoEntry) => {}
+            Err(error) => return Err(VaultError::Store(error)),
+        }
+    }
+    let guard = CF_MEM_KEY.lock().unwrap_or_else(|e| e.into_inner());
+    Ok(guard.clone())
+}
+
+/// 将用户自填 CurseForge API Key 加密写入系统原生凭据管理器（不可用时仅存内存）。
+pub fn save_curseforge_key(key: &Secret<String>) -> Result<bool, VaultError> {
+    let trimmed = key.expose().trim().to_owned();
+    if trimmed.is_empty() {
+        remove_curseforge_key()?;
+        return Ok(false);
+    }
+    let clean = Secret::new(trimmed);
+    {
+        let mut guard = CF_MEM_KEY.lock().unwrap_or_else(|e| e.into_inner());
+        *guard = Some(clean.clone());
+    }
+    if let Ok(vault) = SystemVault::open() {
+        vault
+            .entry(CF_NAMESPACE, CF_ACCOUNT_KEY)?
+            .set_password(clean.expose())
+            .map_err(VaultError::Store)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// 清除系统原生凭据管理器及内存中的 CurseForge API Key。
+pub fn remove_curseforge_key() -> Result<(), VaultError> {
+    {
+        let mut guard = CF_MEM_KEY.lock().unwrap_or_else(|e| e.into_inner());
+        *guard = None;
+    }
+    if let Ok(vault) = SystemVault::open() {
+        vault.remove_entry(CF_NAMESPACE, CF_ACCOUNT_KEY)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

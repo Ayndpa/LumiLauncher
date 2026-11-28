@@ -428,3 +428,44 @@ pub async fn servers_status(address: String, fresh: bool) -> ServerStatus {
     entries.insert(key, (std::time::Instant::now(), status.clone()));
     status
 }
+
+/// 查询当前是否已配置 CurseForge API Key（来自环境变量/编译期/系统凭据库，绝不返回明文 Key）。
+#[tauri::command]
+#[specta::specta]
+pub fn curseforge_key_status(state: State<'_, AppState>) -> bool {
+    state.curseforge.has_key()
+}
+
+/// 在系统原生凭据管理器中保存或清空用户自填 CurseForge API Key 并实时热更新状态。
+#[tauri::command]
+#[specta::specta]
+pub fn curseforge_key_set(
+    state: State<'_, AppState>,
+    key: Option<String>,
+) -> Result<bool, AppError> {
+    let trimmed = key.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+    if let Some(raw) = trimmed {
+        let secret = launcher_core::redact::Secret::new(raw);
+        let _ = launcher_core::auth::tokens::save_curseforge_key(&secret)
+            .map_err(|e| AppError::new("curseforge.key_save_failed", e.to_string()))?;
+        state.curseforge.set_key(Some(secret));
+    } else {
+        launcher_core::auth::tokens::remove_curseforge_key()
+            .map_err(|e| AppError::new("curseforge.key_clear_failed", e.to_string()))?;
+        state
+            .curseforge
+            .set_key(launcher_core::content::curseforge::api_key());
+    }
+    Ok(state.curseforge.has_key())
+}
+
+/// 测试当前 CurseForge API Key 连通性与有效性（仅返回布尔状态）。
+#[tauri::command]
+#[specta::specta]
+pub async fn curseforge_key_test(state: State<'_, AppState>) -> Result<bool, AppError> {
+    state
+        .curseforge
+        .test_connection()
+        .await
+        .map_err(AppError::from)
+}

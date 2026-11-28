@@ -39,6 +39,7 @@ export function App() {
   const info = useAppStore((s) => s.info);
   const themeMode = useAppStore((s) => s.settings?.appearance.theme ?? "system");
   const reduceMotion = useAppStore((s) => s.settings?.appearance.reduceMotion ?? false);
+  const uiScalePercent = useAppStore((s) => s.settings?.appearance.uiScalePercent ?? 100);
   const setLowEnd = useAppStore((s) => s.setLowEnd);
   const lowEnd = useAppStore((s) => s.lowEnd);
   const effects = useEffectsLevel();
@@ -109,6 +110,13 @@ export function App() {
   }, [themeMode]);
 
   useEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${uiScalePercent}%`;
+    return () => {
+      document.documentElement.style.fontSize = "";
+    };
+  }, [uiScalePercent]);
 
   // 关了「跟着世界变」：在哪一页都是自己选的主色（开着时由首页、实例页按世界换）
   const followWorld = useAppStore((s) => s.settings?.appearance.accentFollowWorld ?? true);

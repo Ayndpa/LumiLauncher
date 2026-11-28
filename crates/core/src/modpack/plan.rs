@@ -78,6 +78,8 @@ pub struct PackPreview {
     pub patch_names: Vec<String>,
     /// 补丁显式声明的兼容 Java 主版本列表（如 GTNH 声明 `[17, 21]`）
     pub java_majors: Vec<u32>,
+    /// 危险后缀或高风险覆盖文件预警雷达（供导入确认弹窗展示，默认空）
+    pub security_warnings: Vec<String>,
 }
 
 /// 整合包在平台上的出处（从平台下载的才有）。

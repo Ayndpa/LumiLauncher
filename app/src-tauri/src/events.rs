@@ -99,6 +99,10 @@ pub struct TransferMetricsUpdated(pub TransferMetrics);
 #[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
 pub struct InstancesChanged;
 
+/// 收到已过白名单校验的安全 `lumi://project/...` 深链预览请求（仅弹窗确认，绝不静默下载）。
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+pub struct DeepLinkReceived(pub launcher_core::deep_link::DeepLinkTarget);
+
 /// 发事件；失败只记日志（窗口关了等情况）。
 pub fn emit<E: Event + Serialize + Clone>(handle: &AppHandle, event: E) {
     if let Err(error) = event.emit(handle) {

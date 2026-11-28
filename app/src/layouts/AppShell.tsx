@@ -74,6 +74,9 @@ const NewInstanceDialog = lazy(async () => ({
 const StopGameDialog = lazy(async () => ({
   default: (await import("@/components/StopGameDialog")).StopGameDialog,
 }));
+const DeepLinkDialog = lazy(async () => ({
+  default: (await import("@/components/DeepLinkDialog")).DeepLinkDialog,
+}));
 
 /**
  * 整体布局：标题栏 + 窄图标栏 + 内容区（页面切换带过渡）。
@@ -184,6 +187,11 @@ export function AppShell() {
   useEffect(() => {
     if (backupAsk) setBackupAskLoaded(true);
   }, [backupAsk]);
+  const deepLinkOpen = useAppStore((s) => s.deepLink !== null);
+  const [deepLinkLoaded, setDeepLinkLoaded] = useState(false);
+  useEffect(() => {
+    if (deepLinkOpen) setDeepLinkLoaded(true);
+  }, [deepLinkOpen]);
 
   // Ctrl + , 打开设置；Ctrl + K 命令面板；Ctrl + 1/2/3 侧栏快速切换
   useEffect(() => {
@@ -344,6 +352,11 @@ export function AppShell() {
       {paletteLoaded && (
         <Suspense fallback={null}>
           <CommandPalette />
+        </Suspense>
+      )}
+      {deepLinkLoaded && (
+        <Suspense fallback={null}>
+          <DeepLinkDialog />
         </Suspense>
       )}
     </div>

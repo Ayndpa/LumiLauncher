@@ -57,6 +57,7 @@ const GAME_LANGUAGES: GameLanguage[] = [
   "enUs",
   "jaJp",
 ];
+const UI_SCALES = [85, 95, 100, 110, 125] as const;
 
 /**
  * 设置弹窗：右上角齿轮或 Ctrl + , 打开。首页留在后面，关掉就回来，不跳页。
@@ -127,6 +128,18 @@ export function SettingsDialog() {
         section: "appearance",
         label: t("settings.autoCover"),
         keywords: "cover screenshot 截图 封面",
+      },
+      {
+        id: "uiScale",
+        section: "appearance",
+        label: t("settings.uiScale"),
+        keywords: "scale zoom dpi 缩放 比例 字体大小",
+      },
+      {
+        id: "modChinesePrefix",
+        section: "appearance",
+        label: t("settings.modChinesePrefix"),
+        keywords: "mod chinese prefix name 模组 中文名 前缀",
       },
       {
         id: "gamelang",
@@ -298,6 +311,18 @@ export function SettingsDialog() {
         keywords: "dns doh custom url 域名解析",
       },
       {
+        id: "customMirror",
+        section: "download",
+        label: t("settings.customMirror"),
+        keywords: "custom https endpoint mirror 自定义端点 镜像",
+      },
+      {
+        id: "curseforgeKey",
+        section: "download",
+        label: t("settings.curseforgeKey"),
+        keywords: "curseforge api key keyring 密钥",
+      },
+      {
         id: "netdiag",
         section: "download",
         label: t("settings.netDiagLabel"),
@@ -367,6 +392,26 @@ export function SettingsDialog() {
                   />
                 }
               />
+              <Row
+                label={t("settings.uiScale")}
+                hint={t("settings.uiScaleHint")}
+                control={
+                  <Segmented<string>
+                    label={t("settings.uiScale")}
+                    value={String(settings.appearance.uiScalePercent ?? 100)}
+                    options={UI_SCALES.map((scale) => ({
+                      value: String(scale),
+                      label: `${scale}%`,
+                    }))}
+                    onChange={(value) =>
+                      update((s) => ({
+                        ...s,
+                        appearance: { ...s.appearance, uiScalePercent: Number(value) },
+                      }))
+                    }
+                  />
+                }
+              />
             </Group>
             <Group title={t("accent.label")}>
               <div className="px-4 py-3">
@@ -431,6 +476,22 @@ export function SettingsDialog() {
                     checked={settings.appearance.autoCover}
                     onChange={(autoCover) =>
                       update((s) => ({ ...s, appearance: { ...s.appearance, autoCover } }))
+                    }
+                  />
+                }
+              />
+              <Row
+                label={t("settings.modChinesePrefix")}
+                hint={t("settings.modChinesePrefixHint")}
+                control={
+                  <Switch
+                    label={t("settings.modChinesePrefix")}
+                    checked={settings.appearance.modChinesePrefix ?? false}
+                    onChange={(modChinesePrefix) =>
+                      update((s) => ({
+                        ...s,
+                        appearance: { ...s.appearance, modChinesePrefix },
+                      }))
                     }
                   />
                 }

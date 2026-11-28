@@ -176,12 +176,23 @@ pub struct Appearance {
     /// 跟着世界变时，没有截图的世界、还没进过世界时也用它
     pub accent_hue: f64,
     pub accent_chroma: f64,
+    /// 界面全局缩放百分比（85 / 95 / 100 / 110 / 125，默认 100）
+    #[serde(default = "default_ui_scale_percent")]
+    pub ui_scale_percent: u8,
+    /// 模组下载/更新时可选为文件名加上 `[中文名]` 前缀（默认关）
+    #[serde(default)]
+    pub mod_chinese_prefix: bool,
 }
 
 /// 默认主色：天空蓝（和 `lib/themeEngine.ts` 的 `DEFAULT_ACCENT` 一样）
 const DEFAULT_ACCENT_HUE: f64 = 245.0;
 const DEFAULT_ACCENT_CHROMA: f64 = 0.15;
 const MAX_ACCENT_CHROMA: f64 = 0.3;
+const UI_SCALE_STEPS: [u8; 5] = [85, 95, 100, 110, 125];
+
+const fn default_ui_scale_percent() -> u8 {
+    100
+}
 
 impl Default for Appearance {
     fn default() -> Self {
@@ -193,6 +204,8 @@ impl Default for Appearance {
             accent_follow_world: true,
             accent_hue: DEFAULT_ACCENT_HUE,
             accent_chroma: DEFAULT_ACCENT_CHROMA,
+            ui_scale_percent: 100,
+            mod_chinese_prefix: false,
         }
     }
 }
@@ -879,9 +892,17 @@ impl Settings {
             .custom_doh_url
             .take()
             .and_then(|u| validate_public_https_url(&u));
+        self.download.custom_mirror_root = self
+            .download
+            .custom_mirror_root
+            .take()
+            .and_then(|u| validate_public_https_url(&u));
         self.download.source_policy = DownloadSourcePolicy::OfficialOnly;
-        self.download.custom_mirror_root = None;
         self.download.modrinth_fallback_mirror = false;
+        self.appearance.ui_scale_percent = UI_SCALE_STEPS
+            .into_iter()
+            .min_by_key(|&step| step.abs_diff(self.appearance.ui_scale_percent))
+            .unwrap_or(100);
         self.game.max_memory_mb = clamp_memory_mb(self.game.max_memory_mb);
         self.game.directory = self
             .game
@@ -1509,6 +1530,20 @@ mod tests {
         assert_eq!(
             imported.download.custom_doh_url.as_deref(),
             Some("https://local.example.org/dns-query")
+        );
+
+        let mut custom = Settings::default();
+        custom.download.custom_mirror_root = Some("https://127.0.0.1/mirror".to_owned());
+        custom.appearance.ui_scale_percent = 112;
+        let normalized = custom.normalized();
+        assert_eq!(normalized.download.custom_mirror_root, None);
+        assert_eq!(normalized.appearance.ui_scale_percent, 110);
+
+        let mut public = Settings::default();
+        public.download.custom_mirror_root = Some("https://mirror.example.org/mc/".to_owned());
+        assert_eq!(
+            public.normalized().download.custom_mirror_root.as_deref(),
+            Some("https://mirror.example.org/mc")
         );
     }
 }

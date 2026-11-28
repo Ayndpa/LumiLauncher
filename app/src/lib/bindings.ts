@@ -290,6 +290,14 @@ export const commands = {
 	mapsSearch: (query: string, instanceId: string | null, gameVersion: string | null, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("maps_search", { query, instanceId, gameVersion, sort, category, offset })),
 	/**  装一张地图到实例里（后台任务），返回任务编号。装好后单人游戏列表里就有它。 */
 	mapsInstall: (instanceId: string, projectId: string, title: string) => typedError<string, AppError>(__TAURI_INVOKE("maps_install", { instanceId, projectId, title })),
+	/**  查询当前是否已配置 CurseForge API Key（来自环境变量/编译期/系统凭据库，绝不返回明文 Key）。 */
+	curseforgeKeyStatus: () => __TAURI_INVOKE<boolean>("curseforge_key_status"),
+	/**  在系统原生凭据管理器中保存或清空用户自填 CurseForge API Key 并实时热更新状态。 */
+	curseforgeKeySet: (key: string | null) => typedError<boolean, AppError>(__TAURI_INVOKE("curseforge_key_set", { key })),
+	/**  测试当前 CurseForge API Key 连通性与有效性（仅返回布尔状态）。 */
+	curseforgeKeyTest: () => typedError<boolean, AppError>(__TAURI_INVOKE("curseforge_key_test")),
+	/**  界面就绪后取走冷启动携带的白名单 `lumi://` 深链预览请求。 */
+	deepLinkTake: () => __TAURI_INVOKE<DeepLinkTarget | null>("deep_link_take"),
 	/**  搜多人服务器。`category` 是 Modrinth 的服务器分类名（生存、空岛、角色扮演……）。 */
 	serversSearch: (query: string, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("servers_search", { query, sort, category, offset })),
 	/**  把服务器加进实例的多人游戏列表（最前面）。已经有同一个地址时不重复加，返回 false。 */
@@ -457,6 +465,7 @@ export const events = {
 	authProgressUpdated: makeEvent<AuthProgressUpdated, AuthProgressUpdated>("auth-progress-updated"),
 	backupAsk: makeEvent<BackupAsk, BackupAsk>("backup-ask"),
 	claimUpdated: makeEvent<ClaimUpdated, ClaimUpdated>("claim-updated"),
+	deepLinkReceived: makeEvent<DeepLinkReceived, DeepLinkReceived>("deep-link-received"),
 	fileDragHover: makeEvent<FileDragHover, FileDragHover>("file-drag-hover"),
 	filesDropped: makeEvent<FilesDropped, FilesDropped>("files-dropped"),
 	filesReading: makeEvent<FilesReading, FilesReading>("files-reading"),
@@ -557,6 +566,10 @@ export type Appearance = {
 	 */
 	accentHue: number | null,
 	accentChroma: number | null,
+	/**  界面全局缩放百分比（85 / 95 / 100 / 110 / 125，默认 100） */
+	uiScalePercent?: number,
+	/**  模组下载/更新时可选为文件名加上 `[中文名]` 前缀（默认关） */
+	modChinesePrefix?: boolean,
 };
 
 /**  Microsoft 桌面登录当前所处阶段，供界面四阶段进度条实时更新。 */
@@ -773,6 +786,15 @@ export type CopyStarted = {
 };
 
 export type CrashKind = "java" | "memory" | "dependency" | "conflict" | "files" | "unknown";
+
+/**  收到已过白名单校验的安全 `lumi://project/...` 深链预览请求（仅弹窗确认，绝不静默下载）。 */
+export type DeepLinkReceived = DeepLinkTarget;
+
+export type DeepLinkTarget = {
+	source: ContentSource,
+	projectId: string,
+	kind: string | null,
+};
 
 /**  安装时怎么拿到这个文件。 */
 export type Delivery = 
@@ -1834,6 +1856,8 @@ export type PackPreview = {
 	patchNames: string[],
 	/**  补丁显式声明的兼容 Java 主版本列表（如 GTNH 声明 `[17, 21]`） */
 	javaMajors: number[],
+	/**  危险后缀或高风险覆盖文件预警雷达（供导入确认弹窗展示，默认空） */
+	securityWarnings: string[],
 };
 
 /**  导入前的准备情况。 */

@@ -446,6 +446,7 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
         .map(InstancePatches::compatible_java_majors)
         .unwrap_or_default();
 
+    let security_warnings = super::check::scan_override_warnings(&overrides);
     let preview = PackPreview {
         format: PackFormat::MultiMc,
         name,
@@ -467,6 +468,7 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
         patch_count,
         patch_names,
         java_majors,
+        security_warnings,
     };
 
     Ok(PackPlan {

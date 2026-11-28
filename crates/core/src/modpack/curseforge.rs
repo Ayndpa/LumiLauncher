@@ -312,6 +312,7 @@ pub async fn resolve(
         "CurseForge 整合包已查清"
     );
 
+    let security_warnings = super::check::scan_override_warnings(&overrides);
     let preview = PackPreview {
         format: PackFormat::CurseForge,
         name: manifest.name.clone(),
@@ -335,6 +336,7 @@ pub async fn resolve(
         patch_count: 0,
         patch_names: Vec::new(),
         java_majors: Vec::new(),
+        security_warnings,
     };
     Ok(PackPlan {
         preview,

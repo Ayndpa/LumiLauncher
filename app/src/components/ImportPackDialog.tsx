@@ -594,8 +594,23 @@ export function ImportPackDialog({
                 </>
               )}
               <dt className="text-fg-muted">{t("import.safety")}</dt>
-              <dd className="text-accent">{t("import.safetyOk")}</dd>
+              <dd className={p.securityWarnings.length > 0 ? "text-warning" : "text-accent"}>
+                {p.securityWarnings.length > 0
+                  ? t("import.safetyWarn", { n: p.securityWarnings.length })
+                  : t("import.safetyOk")}
+              </dd>
             </dl>
+            {p.securityWarnings.length > 0 && (
+              <div className="flex items-start gap-3 rounded-panel border border-line bg-surface-2 p-3">
+                <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-medium text-warning">{t("import.safetyWarnTitle")}</p>
+                  <p className="mt-1 break-all font-mono text-fg-muted text-xs">
+                    {p.securityWarnings.join(" · ")}
+                  </p>
+                </div>
+              </div>
+            )}
             {p.fromModrinth > 0 && (
               <div className="flex items-start gap-3 rounded-panel border border-line p-3">
                 <CircleCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />

@@ -106,6 +106,8 @@ const ADVANCED_IDS = new Set([
   "speedLimit",
   "localReuse",
   "doh",
+  "customMirror",
+  "curseforgeKey",
 ]);
 
 function parsePort(text: string, fallback: number): number {
@@ -165,6 +167,10 @@ export function DownloadSettings({
   const localReuse = download.localReuseEnabled ?? true;
 
   const [customDohDraft, setCustomDohDraft] = useState(download.customDohUrl ?? "");
+  const [customMirrorDraft, setCustomMirrorDraft] = useState(download.customMirrorRoot ?? "");
+  const [cfKeyConfigured, setCfKeyConfigured] = useState(false);
+  const [cfKeyDraft, setCfKeyDraft] = useState("");
+  const [cfKeyBusy, setCfKeyBusy] = useState(false);
   const [customConcurrencyText, setCustomConcurrencyText] = useState(
     String(download.maxConcurrency),
   );
@@ -182,6 +188,17 @@ export function DownloadSettings({
   useEffect(() => {
     setCustomDohDraft(download.customDohUrl ?? "");
   }, [download.customDohUrl]);
+
+  useEffect(() => {
+    setCustomMirrorDraft(download.customMirrorRoot ?? "");
+  }, [download.customMirrorRoot]);
+
+  useEffect(() => {
+    commands
+      .curseforgeKeyStatus()
+      .then(setCfKeyConfigured)
+      .catch((error: unknown) => logError(error, "读取 CurseForge 密钥状态"));
+  }, []);
 
   useEffect(() => {
     setCustomConcurrencyText(String(download.maxConcurrency));
@@ -275,6 +292,67 @@ export function DownloadSettings({
     }
     set({ customDohUrl: trimmed });
     toast.success(t("settings.customDohSaved"));
+  };
+
+  const applyCustomMirror = () => {
+    const trimmed = customMirrorDraft.trim();
+    if (!trimmed) {
+      set({ customMirrorRoot: null });
+      toast.success(t("settings.customMirrorCleared"));
+      return;
+    }
+    if (!isPublicHttps443Url(trimmed)) {
+      toast.error(t("settings.customMirrorInvalid"));
+      return;
+    }
+    set({ customMirrorRoot: trimmed.replace(/\/+$/, "") });
+    toast.success(t("settings.customMirrorSaved"));
+  };
+
+  const saveCurseforgeKey = async () => {
+    const trimmed = cfKeyDraft.trim();
+    if (!trimmed) {
+      toast.error(t("settings.curseforgeKeyEmpty"));
+      return;
+    }
+    setCfKeyBusy(true);
+    try {
+      const configured = unwrap(await commands.curseforgeKeySet(trimmed));
+      setCfKeyConfigured(configured);
+      setCfKeyDraft("");
+      toast.success(t("settings.curseforgeKeySaved"));
+    } catch (error) {
+      reportError(error, "保存 CurseForge API Key");
+    } finally {
+      setCfKeyBusy(false);
+    }
+  };
+
+  const clearCurseforgeKey = async () => {
+    setCfKeyBusy(true);
+    try {
+      const configured = unwrap(await commands.curseforgeKeySet(null));
+      setCfKeyConfigured(configured);
+      setCfKeyDraft("");
+      toast.success(t("settings.curseforgeKeyCleared"));
+    } catch (error) {
+      reportError(error, "清空 CurseForge API Key");
+    } finally {
+      setCfKeyBusy(false);
+    }
+  };
+
+  const testCurseforgeKey = async () => {
+    setCfKeyBusy(true);
+    try {
+      const ok = unwrap(await commands.curseforgeKeyTest());
+      if (ok) toast.success(t("settings.curseforgeKeyTestOk"));
+      else toast.error(t("settings.curseforgeKeyTestFail"));
+    } catch (error) {
+      reportError(error, "测试 CurseForge API Key");
+    } finally {
+      setCfKeyBusy(false);
+    }
   };
 
   const applySpeedCustom = () => {
@@ -810,6 +888,102 @@ export function DownloadSettings({
                   ))}
                 </ul>
               )}
+            </div>
+
+            <div id="setting-row-customMirror">
+              <Row
+                label={t("settings.customMirror")}
+                hint={t("settings.customMirrorHint")}
+                control={
+                  <span className="text-fg-muted text-xs">
+                    {download.customMirrorRoot
+                      ? t("settings.customMirrorActive")
+                      : t("settings.customMirrorOfficial")}
+                  </span>
+                }
+              />
+              <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+                <div className="min-w-52 flex-1">
+                  <TextInput
+                    value={customMirrorDraft}
+                    onChange={(e) => setCustomMirrorDraft(e.target.value)}
+                    placeholder={t("settings.customMirrorPlaceholder")}
+                    aria-label={t("settings.customMirror")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") applyCustomMirror();
+                    }}
+                  />
+                </div>
+                <Button variant="secondary" size="sm" onClick={applyCustomMirror}>
+                  {t("settings.proxyApply")}
+                </Button>
+                {download.customMirrorRoot && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setCustomMirrorDraft("");
+                      set({ customMirrorRoot: null });
+                      toast.success(t("settings.customMirrorCleared"));
+                    }}
+                  >
+                    {t("settings.customMirrorClear")}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div id="setting-row-curseforgeKey">
+              <Row
+                label={t("settings.curseforgeKey")}
+                hint={t("settings.curseforgeKeyHint")}
+                control={
+                  <span className="text-fg-muted text-xs">
+                    {cfKeyConfigured
+                      ? t("settings.curseforgeKeyConfigured")
+                      : t("settings.curseforgeKeyUnset")}
+                  </span>
+                }
+              />
+              <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+                <div className="min-w-52 flex-1">
+                  <TextInput
+                    type="password"
+                    autoComplete="off"
+                    value={cfKeyDraft}
+                    onChange={(e) => setCfKeyDraft(e.target.value)}
+                    placeholder={t("settings.curseforgeKeyPlaceholder")}
+                    aria-label={t("settings.curseforgeKey")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void saveCurseforgeKey();
+                    }}
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={cfKeyBusy}
+                  onClick={() => void saveCurseforgeKey()}
+                >
+                  {t("settings.curseforgeKeySave")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={cfKeyBusy || !cfKeyConfigured}
+                  onClick={() => void testCurseforgeKey()}
+                >
+                  {t("settings.dohTest")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={cfKeyBusy}
+                  onClick={() => void clearCurseforgeKey()}
+                >
+                  {t("settings.curseforgeKeyClear")}
+                </Button>
+              </div>
             </div>
           </>
         )}

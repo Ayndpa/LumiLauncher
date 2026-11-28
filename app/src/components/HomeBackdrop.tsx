@@ -1,11 +1,14 @@
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { LightField } from "@/components/art/LightField";
-import { SceneBackground } from "@/components/art/SceneBackground";
 import { useHeroTone } from "@/lib/cover";
 import { duration, ease } from "@/lib/motion";
 import { type Backdrop, useEffectsLevel } from "@/stores/app";
 import { WorldPicture } from "./WorldPicture";
+
+const SceneBackground = lazy(async () => ({
+  default: (await import("@/components/art/SceneBackground")).SceneBackground,
+}));
 
 /** 窗口变宽时才换一张更大的图（缩小不换，免得拖动窗口时一直重新取图） */
 function useWindowWidth(): number {
@@ -72,7 +75,11 @@ export function HomeBackdrop({ backdrop, ready }: { backdrop: Backdrop | null; r
         </>
       ) : (
         <div className="absolute inset-0 bg-linear-to-b from-sky-top to-sky-bottom">
-          {ready && <SceneBackground kind="home" showInLite />}
+          {ready && (
+            <Suspense fallback={null}>
+              <SceneBackground kind="home" showInLite />
+            </Suspense>
+          )}
           {ready && animated && (
             <LightField count={18} seed={41} area="low" className="absolute inset-0" />
           )}

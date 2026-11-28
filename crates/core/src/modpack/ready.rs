@@ -123,6 +123,7 @@ mod tests {
             patch_count: 0,
             patch_names: Vec::new(),
             java_majors: Vec::new(),
+            security_warnings: Vec::new(),
         }
     }
 

@@ -693,6 +693,8 @@ let settings = {
     accentHue: queryNumber("hue", 245),
     accentChroma: queryNumber("chroma", 0.15),
     effects: query.get("fx") ?? "auto",
+    uiScalePercent: 100,
+    modChinesePrefix: false,
   },
   download: {
     dohEnabled: true,
@@ -1890,6 +1892,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       patchCount: 0,
       patchNames: [],
       javaMajors: [],
+      securityWarnings: [],
     },
     readiness: {
       gameInstalled: true,
@@ -2740,6 +2743,10 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   content_history: () => [],
   modrinth_search: (args) => fakePage("modrinth", args),
   curseforge_search: (args) => fakePage("curseForge", args),
+  curseforge_key_status: () => true,
+  curseforge_key_set: (args) => Boolean(args.key),
+  curseforge_key_test: () => true,
+  deep_link_take: () => null,
   modpack_search: (args) =>
     fakePage(args.source === "curseForge" ? "curseForge" : "modrinth", args),
   discover_project: (args) => {

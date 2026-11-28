@@ -24,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::config::{
     ConcurrencyMode, DiskWriteMode, DownloadSettings, MeteredPolicy, ProxyMode, ProxySettings,
+    validate_public_https_url,
 };
 use crate::fs::{remove_with_win_retry, rename_with_win_retry};
 use crate::jobs::PauseControl;
@@ -1078,12 +1079,62 @@ async fn send_attempt_request(
         .await
 }
 
+const MIRROR_ELIGIBLE_HOSTS: &[&str] = &[
+    "piston-meta.mojang.com",
+    "piston-data.mojang.com",
+    "launcher.mojang.com",
+    "resources.download.minecraft.net",
+    "libraries.minecraft.net",
+    "maven.fabricmc.net",
+    "maven.neoforged.net",
+    "neoforged.forgecdn.net",
+    "maven.minecraftforge.net",
+    "files.minecraftforge.net",
+    "cdn.modrinth.com",
+];
+
+/// 按用户自填并过 SSRF 白名单校验的公网 HTTPS 下载端点构造候选地址；
+/// 绝不放行非 HTTPS、私网 IP、未列白名单主机，以及任何认证或 CurseForge 接口。
+pub fn mirror_candidate_url(root: &str, official_url: &str) -> Option<String> {
+    let clean_root = validate_public_https_url(root)?;
+    let parsed = reqwest::Url::parse(official_url).ok()?;
+    if parsed.scheme() != "https" {
+        return None;
+    }
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    if !MIRROR_ELIGIBLE_HOSTS.contains(&host.as_str()) {
+        return None;
+    }
+    let path = parsed.path().trim_start_matches('/');
+    let mut out = format!("{}/{}/{}", clean_root.trim_end_matches('/'), host, path);
+    if let Some(q) = parsed.query() {
+        out.push('?');
+        out.push_str(q);
+    }
+    Some(out)
+}
+
 impl Downloader {
     fn plan_download_candidates(&self, item: &DownloadItem) -> Vec<PlannedCandidate> {
         let doh = self.engine.as_ref().map(|e| e.doh().as_ref());
         let mut urls = expand_official_fallbacks(&item.urls, doh);
         if let Some(d) = doh {
             urls.sort_by_key(|u| u8::from(url_host(u).is_some_and(|h| d.is_host_degraded(&h))));
+        }
+        // 仅当存在官方 SHA-1 强哈希且请求绝不携带凭据头时，将校验后的自定义 HTTPS 端点排在官方源之前；
+        // 失配时 download_one 会自动删除损坏文件并顺序回退官方源。
+        if item.sha1.is_some()
+            && self.host_header.is_none()
+            && let Some(root) = self
+                .engine
+                .as_ref()
+                .and_then(|e| e.settings_snapshot().custom_mirror_root)
+            && let Some(mirror_url) = urls
+                .first()
+                .and_then(|official| mirror_candidate_url(&root, official))
+            && !urls.contains(&mirror_url)
+        {
+            urls.insert(0, mirror_url);
         }
         urls.into_iter()
             .map(|url| PlannedCandidate { url })
@@ -3716,5 +3767,95 @@ mod tests {
         assert_eq!(rep.downloaded, 1);
         assert_eq!(std::fs::read(&target).unwrap(), payload);
         assert!(!part_etag_path(&target).exists());
+    }
+
+    #[test]
+    fn custom_mirror_root_enforces_https_ssrf_allowlist_and_excludes_credentials() {
+        assert_eq!(
+            mirror_candidate_url(
+                "https://mirror.example.org/cache/",
+                "https://cdn.modrinth.com/data/abc/versions/1.0/mod.jar?x=1"
+            )
+            .as_deref(),
+            Some(
+                "https://mirror.example.org/cache/cdn.modrinth.com/data/abc/versions/1.0/mod.jar?x=1"
+            )
+        );
+        // 拒绝私网/非 HTTPS 自定义端点
+        assert_eq!(
+            mirror_candidate_url(
+                "http://mirror.example.org/cache",
+                "https://cdn.modrinth.com/data/mod.jar"
+            ),
+            None
+        );
+        assert_eq!(
+            mirror_candidate_url(
+                "https://127.0.0.1/cache",
+                "https://cdn.modrinth.com/data/mod.jar"
+            ),
+            None
+        );
+        // 绝不映射到认证或 CurseForge/非白名单官方域名
+        assert_eq!(
+            mirror_candidate_url(
+                "https://mirror.example.org/cache",
+                "https://api.curseforge.com/v1/mods/432"
+            ),
+            None
+        );
+        assert_eq!(
+            mirror_candidate_url(
+                "https://mirror.example.org/cache",
+                "https://login.live.com/oauth20_token.srf"
+            ),
+            None
+        );
+
+        let doh = Arc::new(Doh::new(false).unwrap());
+        let watcher = Arc::new(ProxyWatcher::new());
+        let engine =
+            Arc::new(DownloadEngine::new(doh, watcher, &ProxySettings::default()).unwrap());
+        let cfg = DownloadSettings {
+            custom_mirror_root: Some("https://mirror.example.org/mc".to_owned()),
+            ..DownloadSettings::default()
+        };
+        engine.apply_settings(&cfg);
+
+        // 带认证头（CurseForge Key）时绝不插入镜像
+        let cf_dl = Downloader::from_engine(engine.clone(), DownloadPriority::Interactive, 1)
+            .with_host_header(Some(HostHeader {
+                hosts: &["edge.forgecdn.net"],
+                name: "x-api-key",
+                value: Secret::new("secret".to_owned()),
+            }));
+        let cf_item = DownloadItem {
+            urls: vec!["https://cdn.modrinth.com/data/x.jar".to_owned()],
+            path: PathBuf::from("x.jar"),
+            sha1: Some("0123456789abcdef0123456789abcdef01234567".to_owned()),
+            size: Some(12),
+        };
+        let planned_cf = cf_dl.plan_download_candidates(&cf_item);
+        assert_eq!(planned_cf.len(), 1);
+        assert!(!planned_cf[0].url.contains("mirror.example.org"));
+
+        // 无强哈希文件绝不插入镜像
+        let pub_dl = Downloader::from_engine(engine, DownloadPriority::Interactive, 1);
+        let unhashed = DownloadItem {
+            sha1: None,
+            ..cf_item.clone()
+        };
+        let planned_unhashed = pub_dl.plan_download_candidates(&unhashed);
+        assert_eq!(planned_unhashed.len(), 1);
+
+        // 有强哈希且无认证头的公开资源：镜像排在官方源前（官方源兜底保留）
+        let planned_ok = pub_dl.plan_download_candidates(&cf_item);
+        assert_eq!(planned_ok.len(), 2);
+        assert!(
+            planned_ok[0]
+                .url
+                .starts_with("https://mirror.example.org/mc/")
+        );
+        assert!(planned_ok[1].url.starts_with("https://cdn.modrinth.com/"));
     }
 }

@@ -198,6 +198,10 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             discover::favorites_toggle,
             discover::maps_search,
             discover::maps_install,
+            discover::curseforge_key_status,
+            discover::curseforge_key_set,
+            discover::curseforge_key_test,
+            shortcuts::deep_link_take,
             discover::servers_search,
             discover::servers_add,
             discover::servers_list,
@@ -294,6 +298,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::AuthProgressUpdated,
             events::AccountHealthUpdated,
             events::InstancesChanged,
+            events::DeepLinkReceived,
             updates::UpdateProgress,
             backups::BackupAsk,
             shortcuts::ShortcutPlay

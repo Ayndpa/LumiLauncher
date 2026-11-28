@@ -9,6 +9,7 @@ pub mod auth;
 pub mod capture;
 pub mod config;
 pub mod content;
+pub mod deep_link;
 pub mod external;
 pub mod fs;
 pub mod install;

@@ -1590,10 +1590,14 @@ pub fn content_install(
         let downloader = downloader_for_job(&state, DownloadPriority::Interactive, &job);
         let cancel = job.cancel_token();
         let result: Result<(), AppError> = async {
-            let prepared = content
+            let mut prepared = content
                 .prepare_install(&state.http_client(), &state.curseforge, &plan)
                 .await
                 .map_err(|e| state.capture_app_error(&job, "下载", e))?;
+            if state.settings.get().appearance.mod_chinese_prefix {
+                let learned = state.learned_names();
+                prepared.apply_chinese_prefixes(|source, id| learned.zh(source, id));
+            }
             // 作者禁止第三方下载、Modrinth 上也没有同样文件的：开始补件，一边下载其他文件一边等
             let claim =
                 crate::claims::start(&app, &state, &job, title.clone(), prepared.manual.clone());
@@ -1831,10 +1835,14 @@ fn start_update_job(
         let downloader = downloader_for_job(&state, DownloadPriority::Interactive, &job);
         let cancel = job.cancel_token();
         let result: Result<(), AppError> = async {
-            let prepared = content
+            let mut prepared = content
                 .prepare_update(&state.http_client(), &state.curseforge, &updates)
                 .await
                 .map_err(|e| state.capture_app_error(&job, "下载新版本", e))?;
+            if state.settings.get().appearance.mod_chinese_prefix {
+                let learned = state.learned_names();
+                prepared.apply_chinese_prefixes(|source, id| learned.zh(source, id));
+            }
             let claim =
                 crate::claims::start(&app, &state, &job, title.clone(), prepared.manual.clone());
             let staged = content

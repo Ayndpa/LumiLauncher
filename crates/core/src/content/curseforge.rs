@@ -108,7 +108,7 @@ pub fn api_key() -> Option<Secret<String>> {
 #[derive(Clone)]
 pub struct CurseForge {
     client: std::sync::Arc<std::sync::RwLock<Client>>,
-    key: Option<Secret<String>>,
+    key: std::sync::Arc<std::sync::RwLock<Option<Secret<String>>>>,
 }
 
 #[derive(Deserialize)]
@@ -120,17 +120,26 @@ impl CurseForge {
     pub fn new(client: Client, key: Option<Secret<String>>) -> Self {
         Self {
             client: std::sync::Arc::new(std::sync::RwLock::new(client)),
-            key,
+            key: std::sync::Arc::new(std::sync::RwLock::new(key)),
         }
     }
 
-    /// 用 [`api_key`] 找到的 Key
+    /// 用 [`api_key`] 或系统凭据库里的用户 Key
     pub fn from_env(client: Client) -> Self {
-        Self::new(client, api_key())
+        let initial =
+            api_key().or_else(|| crate::auth::tokens::load_curseforge_key().ok().flatten());
+        Self::new(client, initial)
     }
 
     pub fn has_key(&self) -> bool {
-        self.key.is_some()
+        self.key.read().unwrap_or_else(|e| e.into_inner()).is_some()
+    }
+
+    pub fn set_key(&self, key: Option<Secret<String>>) {
+        let clean = key
+            .map(|k| Secret::new(k.expose().trim().to_owned()))
+            .filter(|k| !k.expose().is_empty());
+        *self.key.write().unwrap_or_else(|e| e.into_inner()) = clean;
     }
 
     /// 能不能问 CurseForge：已配置官方 API Key 时可用
@@ -153,11 +162,21 @@ impl CurseForge {
 
     /// 给下载器用：只对 CurseForge 的域名带 Key
     pub fn download_header(&self) -> Option<HostHeader> {
-        self.key.as_ref().map(|key| HostHeader {
-            hosts: KEY_HOSTS,
-            name: KEY_HEADER,
-            value: key.clone(),
-        })
+        self.key
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|key| HostHeader {
+                hosts: KEY_HOSTS,
+                name: KEY_HEADER,
+                value: key.clone(),
+            })
+    }
+
+    /// 用轻量游戏信息端点验证当前 Key 是否有效，绝不回传 Key 原文。
+    pub async fn test_connection(&self) -> Result<bool, ContentError> {
+        let _: serde_json::Value = self.get("/games/432", "验证 CurseForge API Key").await?;
+        Ok(true)
     }
 
     /// 请求一次 CurseForge 官方接口（始终校验并仅向官方域名携带 Key）
@@ -168,9 +187,12 @@ impl CurseForge {
         body: Option<&[u8]>,
         what: &str,
     ) -> Result<T, ContentError> {
-        let Some(key) = &self.key else {
-            return Err(ContentError::NoCurseForgeKey);
-        };
+        let key = self
+            .key
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .ok_or(ContentError::NoCurseForgeKey)?;
         let client = self.http();
         let mut request = client
             .request(method, url)

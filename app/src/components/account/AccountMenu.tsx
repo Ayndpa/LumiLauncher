@@ -1,6 +1,6 @@
 import { Check, LogOut, Plus, ShieldCheck, Shirt } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountHealthStatus, AccountView } from "@/lib/bindings";
 import { duration, ease, spring } from "@/lib/motion";
@@ -9,7 +9,10 @@ import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Tag } from "../ui/Tag";
-import { SkinFigure } from "./SkinFigure";
+
+const SkinFigure = lazy(async () => ({
+  default: (await import("./SkinFigure")).SkinFigure,
+}));
 
 function healthDotClass(status: AccountHealthStatus | undefined): string {
   switch (status) {
@@ -125,7 +128,9 @@ function CurrentCard({ account, skin }: { account: AccountView; skin: string | n
     <div className="flex items-center gap-4 p-4">
       <div className="grid h-36 w-20 shrink-0 place-items-center rounded-panel bg-surface-2">
         {skin ? (
-          <SkinFigure skin={skin} model={account.skinModel} className="h-32" />
+          <Suspense fallback={<PlayerHead name={account.name} className="size-12" />}>
+            <SkinFigure skin={skin} model={account.skinModel} className="h-32" />
+          </Suspense>
         ) : (
           <PlayerHead name={account.name} className="size-12" />
         )}

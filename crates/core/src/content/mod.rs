@@ -339,6 +339,63 @@ pub struct PreparedInstall {
     pub manual: Vec<ManualFile>,
 }
 
+fn apply_mod_prefix_to_entry<F>(
+    kind: ContentKind,
+    source: ContentSource,
+    project_id: &str,
+    file_name: &mut String,
+    is_manual: bool,
+    manual: &mut [ManualFile],
+    zh_lookup: &mut F,
+) where
+    F: FnMut(ContentSource, &str) -> Option<String>,
+{
+    if kind != ContentKind::Mod {
+        return;
+    }
+    let Some(zh) = zh_lookup(source, project_id) else {
+        return;
+    };
+    let prefixed = crate::content::names::format_prefixed_mod_filename(file_name, Some(&zh), true);
+    let Ok(valid) = safe_file_name(&prefixed) else {
+        return;
+    };
+    if valid == *file_name {
+        return;
+    }
+    if is_manual
+        && let Some(item) = manual.iter_mut().find(|m| {
+            m.kind == ContentKind::Mod
+                && m.file_name == *file_name
+                && m.project_id.to_string() == project_id
+        })
+    {
+        item.file_name = valid.to_owned();
+        item.path = format!("{}/{}", item.kind.folder(), valid);
+    }
+    *file_name = valid.to_owned();
+}
+
+impl PreparedInstall {
+    /// 按用户偏好给即将安装的模组文件名加上 `[中文名] ` 前缀（同时同步更新 CurseForge 补件清单里的期望文件名）。
+    pub fn apply_chinese_prefixes<F>(&mut self, mut zh_lookup: F)
+    where
+        F: FnMut(ContentSource, &str) -> Option<String>,
+    {
+        for entry in &mut self.entries {
+            apply_mod_prefix_to_entry(
+                entry.kind,
+                entry.record.source,
+                &entry.record.project_id,
+                &mut entry.file_name,
+                entry.urls.is_none(),
+                &mut self.manual,
+                &mut zh_lookup,
+            );
+        }
+    }
+}
+
 struct Prepared {
     kind: ContentKind,
     file_name: String,
@@ -486,6 +543,26 @@ pub struct PreparedUpdate {
     entries: Vec<PreparedUpdateEntry>,
     /// 要用户在浏览器里下载的 CurseForge 受限更新文件
     pub manual: Vec<ManualFile>,
+}
+
+impl PreparedUpdate {
+    /// 按用户偏好给即将更新的模组文件名加上 `[中文名] ` 前缀（剥掉旧前缀，不重复叠加）。
+    pub fn apply_chinese_prefixes<F>(&mut self, mut zh_lookup: F)
+    where
+        F: FnMut(ContentSource, &str) -> Option<String>,
+    {
+        for entry in &mut self.entries {
+            apply_mod_prefix_to_entry(
+                entry.update.kind,
+                entry.source,
+                &entry.project_id,
+                &mut entry.new_name,
+                entry.urls.is_none(),
+                &mut self.manual,
+                &mut zh_lookup,
+            );
+        }
+    }
 }
 
 struct PreparedUpdateEntry {
