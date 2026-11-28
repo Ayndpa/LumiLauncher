@@ -31,7 +31,7 @@ export function MemoryBar({ totalMb, availableMb, gameMb, gameIsMax = false }: M
           free: gb(parts.freeMb),
           total: gb(totalMb),
         })}
-        className="relative h-2.5 overflow-hidden rounded-control bg-surface-hover"
+        className="relative h-3 overflow-hidden rounded-control border border-line-subtle bg-surface-recessed"
       >
         <motion.div
           className={`absolute inset-0 origin-left ${parts.over ? "bg-warning" : "bg-accent"}`}
@@ -45,6 +45,14 @@ export function MemoryBar({ totalMb, availableMb, gameMb, gameIsMax = false }: M
           animate={{ scaleX: parts.used }}
           transition={spring.gentle}
         />
+        {[0.25, 0.5, 0.75].map((mark) => (
+          <span
+            key={mark}
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 w-px bg-line-subtle/70"
+            style={{ left: `${mark * 100}%` }}
+          />
+        ))}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-fg-muted text-xs">
         <Legend dot="bg-fg-muted/45" text={t("memory.bar.used", { gb: gb(parts.usedMb) })} />

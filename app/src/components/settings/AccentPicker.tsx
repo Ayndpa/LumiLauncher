@@ -82,6 +82,23 @@ export function AccentPicker({
           }
         />
       </div>
+      <div
+        aria-hidden
+        className="flex items-center justify-between gap-3 rounded-row border border-line-subtle bg-surface-2 px-3 py-2"
+      >
+        <div className="flex items-center gap-2">
+          <span className="size-2.5 rounded-full bg-accent" />
+          <span className="font-medium text-xs text-accent-text">{t("accent.previewSample")}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-badge bg-accent-soft px-2 py-0.5 text-2xs font-medium text-accent-text">
+            {t("accent.previewTag")}
+          </span>
+          <span className="rounded-control bg-accent px-2.5 py-0.5 text-2xs font-medium text-on-accent shadow-raised">
+            {t("accent.previewCta")}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

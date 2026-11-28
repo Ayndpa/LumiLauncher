@@ -51,7 +51,7 @@ export function LanguageStep({ onNext }: { onNext: () => void }) {
         {options.map(({ value, label, icon: Icon }) => (
           <label
             key={value}
-            className="group flex cursor-pointer items-center gap-4 rounded-panel border border-line bg-surface p-4 shadow-raised transition-colors duration-(--motion-press) hover:bg-surface-hover has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+            className="group flex cursor-pointer items-center gap-4 rounded-panel border border-line bg-surface p-4 shadow-raised transition-[background-color,border-color,transform] duration-(--motion-press) hover:border-line-accent hover:bg-surface-hover has-checked:border-line-accent has-checked:bg-accent-soft has-checked:shadow-card-hover has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
           >
             <input
               type="radio"

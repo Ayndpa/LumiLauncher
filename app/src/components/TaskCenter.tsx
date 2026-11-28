@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { formatSize } from "@/lib/format";
 import { jobTitle } from "@/lib/jobLabels";
 import { overallFraction, recentDownloadJobs } from "@/lib/jobs";
-import { duration, ease } from "@/lib/motion";
+import { duration, ease, spring } from "@/lib/motion";
 import { useDownloadMetricsStore } from "@/stores/downloadMetrics";
 import { useGameStore } from "@/stores/game";
 import { Tooltip } from "./ui/Tooltip";
@@ -164,18 +164,19 @@ export function TaskCenter() {
         {open && (
           <motion.div
             id={panelId}
-            className="absolute top-full right-0 z-40 mt-2 w-[26.25rem] origin-top-right overflow-hidden rounded-panel border border-line bg-overlay shadow-overlay"
+            className="absolute top-full right-0 z-(--z-popover) mt-2 w-[27rem] origin-top-right overflow-hidden rounded-panel border border-line bg-overlay shadow-overlay"
             initial={{ opacity: 0, scale: 0.98, y: -5 }}
             animate={{
               opacity: 1,
               scale: 1,
               y: 0,
-              transition: { duration: duration.toggle, ease: ease.out },
+              transition: spring.sheet,
             }}
             exit={{
               opacity: 0,
               scale: 0.98,
               transition: { duration: duration.press, ease: ease.in },
+              pointerEvents: "none",
             }}
           >
             <Suspense

@@ -127,7 +127,7 @@ export function TargetPicker({
           <motion.div
             role="listbox"
             aria-label={t("discover.target")}
-            className="absolute top-full right-0 z-30 mt-2 max-h-96 w-96 origin-top-right overflow-y-auto rounded-panel border border-line bg-overlay p-1.5 shadow-overlay"
+            className="absolute top-full right-0 z-(--z-popover) mt-2 max-h-96 w-96 origin-top-right overflow-y-auto rounded-panel border border-line bg-overlay p-1.5 shadow-overlay"
             initial={{ opacity: 0, scale: 0.97, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
             exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}

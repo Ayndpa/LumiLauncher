@@ -223,7 +223,7 @@ export function Select({
                 ref={listRef}
                 role="listbox"
                 aria-label={label}
-                className="fixed z-50 overflow-hidden rounded-panel border border-line bg-overlay p-1.5 shadow-overlay"
+                className="fixed z-(--z-lightbox) overflow-hidden rounded-panel border border-line bg-overlay p-1.5 shadow-overlay"
                 style={{
                   left: placement.left,
                   width: placement.width,

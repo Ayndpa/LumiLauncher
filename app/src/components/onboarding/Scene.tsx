@@ -100,7 +100,37 @@ function FoundStack({ found }: { found: Found }) {
   if (found.loading || cards.length === 0) {
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        <GlowOrb />
+        <div className="relative grid size-48 place-items-center">
+          <GlowOrb className="size-40" />
+          {found.loading && (
+            <svg
+              viewBox="0 0 120 120"
+              aria-hidden
+              className="pointer-events-none absolute inset-0 size-full"
+            >
+              <circle
+                cx="60"
+                cy="60"
+                r="34"
+                fill="none"
+                stroke="var(--color-accent)"
+                strokeOpacity="0.45"
+                strokeWidth="1.25"
+                className="animate-ping motion-reduce:animate-none"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke="var(--color-accent)"
+                strokeOpacity="0.25"
+                strokeWidth="1"
+                strokeDasharray="4 4"
+              />
+            </svg>
+          )}
+        </div>
         <p className="text-fg-muted text-sm">
           {found.loading ? t("onboarding.find.searching") : t("onboarding.find.nothing")}
         </p>

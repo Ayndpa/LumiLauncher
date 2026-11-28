@@ -56,7 +56,7 @@ export function DropOverlay() {
       {show && (
         <motion.div
           aria-hidden
-          className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-scrim p-10"
+          className="pointer-events-none fixed inset-0 z-(--z-lightbox) grid place-items-center bg-scrim p-10"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
           exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}

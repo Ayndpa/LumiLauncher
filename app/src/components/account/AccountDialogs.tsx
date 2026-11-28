@@ -48,7 +48,7 @@ function SkinDialog() {
     >
       {account && (
         <div className="flex flex-col gap-5 sm:flex-row">
-          <SkinPreview account={account} />
+          <SkinPreview account={account} width={220} height={290} showWorkshopControls />
           <div className="min-w-0 flex-1">
             <SkinControls account={account} />
           </div>

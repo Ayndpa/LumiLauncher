@@ -185,7 +185,10 @@
       "coral": "珊瑚",
       "sakura": "樱粉",
       "violet": "紫藤"
-    }
+    },
+    "previewSample": "光学对比预览",
+    "previewTag": "微光徽章",
+    "previewCta": "主按钮"
   },
   "skin": {
     "title": "皮肤与披风工坊 · {{name}}",
@@ -209,7 +212,20 @@
     "reset": "恢复默认皮肤",
     "capesTitle": "官方披风",
     "noCapes": "此账号暂无可佩戴的官方披风",
-    "capeNone": "不佩戴披风"
+    "capeNone": "不佩戴披风",
+    "poseLabel": "角色姿态",
+    "pose": {
+      "walk": "行走",
+      "idle": "静止",
+      "wave": "挥手",
+      "run": "奔跑"
+    },
+    "lightingLabel": "灯光氛围",
+    "lighting": {
+      "studio": "影棚",
+      "daylight": "日光",
+      "twilight": "暮色"
+    }
   },
   "security": {
     "open": "账户安全与隔离状态",
@@ -2031,7 +2047,19 @@
       "move": "↑↓ 选择",
       "run": "Enter 执行",
       "close": "Esc 关闭"
-    }
+    },
+    "scope": {
+      "all": "全部",
+      "worlds": "世界",
+      "instances": "实例",
+      "pages": "页面与设置",
+      "actions": "快捷操作"
+    },
+    "themeLight": "切换到浅色微光主题",
+    "themeDark": "切换到深色夜空主题",
+    "themeSystem": "主题跟随系统深浅色",
+    "accentTo": "主色切换为「{{name}}」",
+    "previewHint": "实时预览 · 回车立即执行"
   },
   "dialog": {
     "close": "关闭"

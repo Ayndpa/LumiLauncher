@@ -87,10 +87,14 @@ export function AccountMenu() {
           <motion.div
             role="dialog"
             aria-label={t("account.menu")}
-            className="absolute top-full right-0 z-30 mt-1.5 w-80 origin-top-right overflow-hidden rounded-panel border border-line bg-overlay text-fg shadow-overlay"
+            className="absolute top-full right-0 z-(--z-popover) mt-1.5 w-80 origin-top-right overflow-hidden rounded-panel border border-line bg-overlay text-fg shadow-overlay"
             initial={{ opacity: 0, scale: 0.97, y: -6 }}
-            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
-            exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
+            exit={{
+              opacity: 0,
+              transition: { duration: duration.press, ease: ease.in },
+              pointerEvents: "none",
+            }}
           >
             <CurrentCard key={current.id} account={current} skin={skin} />
             <AccountList currentId={current.id} />

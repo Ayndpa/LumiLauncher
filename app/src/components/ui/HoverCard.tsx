@@ -99,7 +99,7 @@ function Floating({
       {anchor && (
         <motion.div
           role="tooltip"
-          className="pointer-events-none fixed z-50 w-max rounded-panel border border-line bg-overlay p-2 text-fg shadow-overlay"
+          className="pointer-events-none fixed z-(--z-toast) w-max rounded-panel border border-line bg-overlay p-2 text-fg shadow-overlay"
           style={style}
           initial={{ opacity: 0, y: upward ? 4 : -4 }}
           animate={{ opacity: 1, y: 0, transition: { duration: duration.overlay, ease: ease.out } }}

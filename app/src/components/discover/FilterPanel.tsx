@@ -202,7 +202,7 @@ export function FilterPanel({
               ref={panelRef}
               role="dialog"
               aria-label={t("discover.filter.title")}
-              className="fixed z-50 flex w-[min(436px,calc(100vw-32px))] origin-top-right flex-col overflow-hidden rounded-panel border border-line bg-overlay text-fg shadow-overlay"
+              className="fixed z-(--z-lightbox) flex w-[min(436px,calc(100vw-32px))] origin-top-right flex-col overflow-hidden rounded-panel border border-line bg-overlay text-fg shadow-overlay"
               style={{
                 right: window.innerWidth - anchor.right,
                 top: panelTop,

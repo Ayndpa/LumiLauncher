@@ -54,13 +54,15 @@ const W = 384;
 const H = 56;
 const PAD_Y = 6;
 
-/** 纯 SVG 60 点实时速率折线图（固定仅 4 个 SVG 节点，React.memo 隔离 60fps 主线程零抖动）。 */
+/** 纯 SVG 60 点实时速率发光折线图 2.0（末端呼吸光珠，React.memo 隔离主线程零抖动）。 */
 const SpeedSparkline = memo(function SpeedSparkline({
   samples,
   limitBps,
+  active,
 }: {
   samples: number[];
   limitBps: number;
+  active: boolean;
 }) {
   const maxSample = Math.max(0, ...samples);
   const ceiling = Math.max(maxSample * 1.15, limitBps > 0 ? limitBps * 1.1 : 0, 512 * 1024);
@@ -72,22 +74,24 @@ const SpeedSparkline = memo(function SpeedSparkline({
     const x = +(idx * dx).toFixed(1);
     const ratio = Math.min(1, Math.max(0, val / ceiling));
     const y = +(H - PAD_Y - ratio * innerH).toFixed(1);
-    return `${x},${y}`;
+    return { x, y };
   });
-  const linePath = `M${coords.join(" L")}`;
+  const pts = coords.map((p) => `${p.x},${p.y}`);
+  const linePath = `M${pts.join(" L")}`;
   const areaPath = `${linePath} L${W},${H - PAD_Y} L0,${H - PAD_Y} Z`;
+  const last = coords[coords.length - 1] ?? { x: W, y: H - PAD_Y };
   const limitY =
     limitBps > 0 ? +(H - PAD_Y - Math.min(1, limitBps / ceiling) * innerH).toFixed(1) : null;
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="h-14 w-full overflow-hidden rounded-control bg-surface-2/80"
+      className="h-16 w-full overflow-hidden rounded-row border border-line-subtle bg-surface-recessed"
       aria-hidden
     >
       <defs>
         <linearGradient id="lumi-speed-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.28" />
+          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.34" />
           <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.02" />
         </linearGradient>
       </defs>
@@ -110,6 +114,12 @@ const SpeedSparkline = memo(function SpeedSparkline({
           strokeWidth="1"
           strokeDasharray="4 3"
         />
+      )}
+      {active && (
+        <>
+          <circle cx={last.x} cy={last.y} r="6.5" fill="var(--color-accent)" fillOpacity="0.24" />
+          <circle cx={last.x} cy={last.y} r="3" fill="var(--color-accent)" />
+        </>
       )}
     </svg>
   );
@@ -443,8 +453,8 @@ export default function TaskCenterCockpit({
       {showMetricsBlock && metrics && (
         <div className="flex flex-col gap-2 border-line border-b px-4 py-2.5">
           <div className="flex items-baseline justify-between gap-2 text-xs">
-            <div className="flex items-baseline gap-2 tabular-nums">
-              <span className="font-semibold text-sm text-fg">
+            <div className="lumi-num flex items-baseline gap-2">
+              <span className="font-semibold text-base text-fg">
                 {speedBps > 0 ? `${formatSize(speedBps)}/s` : t("tasks.idleRate")}
               </span>
               {peakSpeed > 0 && (
@@ -453,26 +463,30 @@ export default function TaskCenterCockpit({
                 </span>
               )}
             </div>
-            <span className="text-fg-muted tabular-nums">
+            <span className="lumi-num text-fg-muted">
               {limitKib > 0
                 ? t("tasks.speedLimitActive", { limit: `${formatSize(limitBps)}/s` })
                 : t("tasks.speedLimitNone")}
             </span>
           </div>
 
-          <SpeedSparkline samples={samples} limitBps={limitBps} />
+          <SpeedSparkline samples={samples} limitBps={limitBps} active={speedBps > 0} />
 
-          <div className="flex flex-wrap gap-1.5 text-2xs text-fg-muted tabular-nums">
-            <span className="inline-flex items-center gap-1 rounded-tag bg-surface-2 px-2 py-0.5">
+          <div className="lumi-num flex flex-wrap gap-1.5 text-2xs text-fg-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-badge border border-line-subtle bg-surface px-2 py-0.5">
+              <span
+                className={`size-1.5 rounded-full ${speedBps > 0 ? "bg-success" : "bg-accent"}`}
+                aria-hidden
+              />
               <Gauge className="size-3 text-accent" aria-hidden />
               {metrics.routeLabel}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-tag bg-surface-2 px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-badge border border-line-subtle bg-surface px-2 py-0.5">
               <Activity className="size-3 text-accent" aria-hidden />
               {t(`tasks.proto.${metrics.protocol}`)} · {metrics.activeConnections}/
               {metrics.maxConnections}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-tag bg-surface-2 px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-badge border border-line-subtle bg-surface px-2 py-0.5">
               <HardDrive className="size-3 text-accent" aria-hidden />
               {metrics.diskKind.toUpperCase()} · {metrics.diskWritersActive}/
               {metrics.diskWritersLimit} · {Math.round(metrics.diskWriteEwmaMs ?? 0)}ms

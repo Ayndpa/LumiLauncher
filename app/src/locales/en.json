@@ -185,7 +185,10 @@
       "coral": "Coral",
       "sakura": "Cherry blossom",
       "violet": "Wisteria"
-    }
+    },
+    "previewSample": "Optical contrast preview",
+    "previewTag": "Shimmer tag",
+    "previewCta": "Action"
   },
   "skin": {
     "title": "Skin & Cape Studio · {{name}}",
@@ -209,7 +212,20 @@
     "reset": "Reset to default",
     "capesTitle": "Official capes",
     "noCapes": "No official capes available on this account",
-    "capeNone": "No cape"
+    "capeNone": "No cape",
+    "poseLabel": "Character pose",
+    "pose": {
+      "walk": "Walk",
+      "idle": "Idle",
+      "wave": "Wave",
+      "run": "Run"
+    },
+    "lightingLabel": "Studio lighting",
+    "lighting": {
+      "studio": "Studio",
+      "daylight": "Daylight",
+      "twilight": "Twilight"
+    }
   },
   "security": {
     "open": "Account security & isolation",
@@ -2273,7 +2289,19 @@
       "move": "↑↓ Select",
       "run": "Enter Run",
       "close": "Esc Close"
-    }
+    },
+    "scope": {
+      "all": "All",
+      "worlds": "Worlds",
+      "instances": "Instances",
+      "pages": "Pages & Settings",
+      "actions": "Actions"
+    },
+    "themeLight": "Switch to Light shimmer theme",
+    "themeDark": "Switch to Dark night theme",
+    "themeSystem": "Match system theme",
+    "accentTo": "Switch accent to {{name}}",
+    "previewHint": "Live preview · Enter to run"
   },
   "dialog": {
     "close": "Close"

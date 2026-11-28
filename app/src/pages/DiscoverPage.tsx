@@ -904,7 +904,7 @@ export function DiscoverPage() {
       <AnimatePresence>
         {showTop && (
           <motion.div
-            className="absolute right-8 bottom-6 z-30"
+            className="absolute right-8 bottom-6 z-(--z-dock)"
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1, transition: spring.snappy }}
             exit={{

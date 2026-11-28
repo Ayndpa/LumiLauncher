@@ -8,29 +8,40 @@ import { useAccountStore, useCape, useSkin } from "@/stores/accounts";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
 import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
+import { Segmented } from "../ui/Segmented";
 import { Tag } from "../ui/Tag";
 import { SkinFigure } from "./SkinFigure";
+import type { SkinLighting, SkinPose } from "./SkinViewer3D";
 
 // 3D 预览（three.js 很大）只在这里用到，第一次打开时才加载
 const SkinViewer3D = lazy(() => import("./SkinViewer3D"));
 
 type UploadModelChoice = "auto" | SkinModel;
 
+const LIGHTING_SURFACE: Record<SkinLighting, string> = {
+  studio: "bg-surface-2",
+  daylight: "bg-sky-top/45",
+  twilight: "bg-sky-bottom/65",
+};
+
 /**
- * 皮肤与披风预览：精美模式是能转动的 3D 人物（拖动转身，含官方披风）；流畅模式是 2D 正面 + 背面。
- * 还没有皮肤时是一个大头像 + 一句话。
+ * 皮肤与披风工坊 2.0：
+ * 精美模式可交互旋转 3D 人物并切换姿态（行走/静止/挥手/奔跑）与氛围灯光；
+ * 流畅模式自动优雅回退 2D 正反面像素立绘。
  */
 export function SkinPreview({
   account,
   width = 200,
   height = 300,
   className = "bg-surface-2",
+  showWorkshopControls = false,
 }: {
   account: AccountView;
   width?: number;
   height?: number;
   /** 底色：弹窗里是浅一层的面板，引导页里是卡片 */
   className?: string;
+  showWorkshopControls?: boolean;
 }) {
   const { t } = useTranslation();
   const skin = useSkin(account);
@@ -38,7 +49,12 @@ export function SkinPreview({
   const cape = useCape(activeCape?.hash);
   const effects = useEffectsLevel();
   const reduceMotion = useAppStore((s) => s.settings?.appearance.reduceMotion ?? false);
-  const box = `grid shrink-0 place-items-center rounded-panel ${className}`;
+  const [pose, setPose] = useState<SkinPose>("walk");
+  const [lighting, setLighting] = useState<SkinLighting>("studio");
+
+  const stageBg = showWorkshopControls ? LIGHTING_SURFACE[lighting] : className;
+  const box = `grid shrink-0 place-items-center overflow-hidden rounded-panel border border-line-subtle ${stageBg}`;
+
   if (!account.hasSkin || !skin) {
     return (
       <div className={`${box} gap-3 p-4 text-center`} style={{ width, height }}>
@@ -54,20 +70,53 @@ export function SkinPreview({
     </div>
   );
   return (
-    <div className={box} style={{ width, height }}>
-      {effects === "lite" ? (
-        flat
-      ) : (
-        <Suspense fallback={<SkinFigure skin={skin} model={account.skinModel} className="h-48" />}>
-          <SkinViewer3D
-            skin={skin}
-            cape={cape}
-            model={account.skinModel}
-            width={width}
-            height={height}
-            still={reduceMotion}
+    <div className="flex shrink-0 flex-col items-center gap-2.5">
+      <div className={box} style={{ width, height }}>
+        {effects === "lite" ? (
+          flat
+        ) : (
+          <Suspense
+            fallback={<SkinFigure skin={skin} model={account.skinModel} className="h-48" />}
+          >
+            <SkinViewer3D
+              skin={skin}
+              cape={cape}
+              model={account.skinModel}
+              width={width}
+              height={height}
+              still={reduceMotion}
+              pose={pose}
+              lighting={lighting}
+            />
+          </Suspense>
+        )}
+      </div>
+      {showWorkshopControls && effects !== "lite" && (
+        <div className="flex flex-col items-center gap-1.5">
+          <Segmented<SkinPose>
+            label={t("skin.poseLabel")}
+            size="sm"
+            value={pose}
+            onChange={setPose}
+            options={[
+              { value: "walk", label: t("skin.pose.walk") },
+              { value: "idle", label: t("skin.pose.idle") },
+              { value: "wave", label: t("skin.pose.wave") },
+              { value: "run", label: t("skin.pose.run") },
+            ]}
           />
-        </Suspense>
+          <Segmented<SkinLighting>
+            label={t("skin.lightingLabel")}
+            size="sm"
+            value={lighting}
+            onChange={setLighting}
+            options={[
+              { value: "studio", label: t("skin.lighting.studio") },
+              { value: "daylight", label: t("skin.lighting.daylight") },
+              { value: "twilight", label: t("skin.lighting.twilight") },
+            ]}
+          />
+        </div>
       )}
     </div>
   );
