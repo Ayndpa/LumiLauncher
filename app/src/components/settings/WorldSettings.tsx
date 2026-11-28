@@ -411,6 +411,19 @@ export function WorldSettings({
           }
         />
         <Row
+          label={t("settings.worldAlbum")}
+          hint={t("settings.worldAlbumHint")}
+          control={
+            <Switch
+              label={t("settings.worldAlbum")}
+              checked={settings.worlds.albumEnabled ?? true}
+              onChange={(albumEnabled) =>
+                update((s) => ({ ...s, worlds: { ...s.worlds, albumEnabled } }))
+              }
+            />
+          }
+        />
+        <Row
           label={t("settings.keepBackups")}
           hint={t("settings.keepBackupsHint")}
           control={

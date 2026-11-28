@@ -15,6 +15,7 @@ pub mod prepare;
 pub mod record;
 pub mod session;
 mod session_pipe;
+pub mod stats;
 
 pub use args::QuickPlay;
 pub use log::{LogLevel, LogLine, LogParser, decode_line};

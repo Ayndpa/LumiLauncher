@@ -11,8 +11,10 @@
 //! 只读，不改任何存档文件。读不了的存档跳过并记日志，不影响其他存档。
 //! 世界备份在 [`backup`]，世界笔记在 [`notes`]。
 
+pub mod album;
 pub mod backup;
 pub mod cover;
+pub mod datapacks;
 pub mod nbt;
 pub mod notes;
 pub mod servers;

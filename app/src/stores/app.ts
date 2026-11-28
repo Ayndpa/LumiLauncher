@@ -49,6 +49,9 @@ interface AppStore {
   /** 收到经后端校验的安全深链预览请求 */
   deepLink: DeepLinkTarget | null;
   setDeepLink: (target: DeepLinkTarget | null) => void;
+  /** 本地 7 日游玩周报弹窗开关 */
+  weeklyReportOpen: boolean;
+  setWeeklyReportOpen: (open: boolean) => void;
   /** 首页的世界封面；不在首页或者这个世界没有图时为 null */
   backdrop: Backdrop | null;
   setBackdrop: (backdrop: Backdrop | null) => void;
@@ -77,6 +80,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   paletteOpen: false,
   pageTitle: null,
   deepLink: null,
+  weeklyReportOpen: false,
   backdrop: null,
 
   setBackdrop(backdrop) {
@@ -149,6 +153,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setDeepLink(deepLink) {
     set({ deepLink });
+  },
+
+  setWeeklyReportOpen(weeklyReportOpen) {
+    set({ weeklyReportOpen });
   },
 }));
 

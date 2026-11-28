@@ -208,12 +208,30 @@ const SERVER: CategoryGroup[] = [
   },
 ];
 
+const DATAPACK: CategoryGroup[] = [
+  {
+    group: "type",
+    items: [
+      mr("adventure"),
+      mr("worldgen"),
+      mr("game-mechanics"),
+      mr("magic"),
+      mr("technology"),
+      mr("decoration"),
+      mr("food"),
+      mr("utility"),
+      mr("optimization"),
+    ],
+  },
+];
+
 const TABLE: Partial<Record<DiscoverKind, CategoryGroup[]>> = {
   mod: MOD,
   resourcePack: RESOURCE_PACK,
   shader: SHADER,
   modpack: MODPACK,
   map: MAP,
+  datapack: DATAPACK,
   server: SERVER,
 };
 

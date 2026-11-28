@@ -736,7 +736,12 @@ let settings = {
     customWindowTitle: "",
     discordRpc: false,
   },
-  worlds: { autoBackup: false, keepBackups: 3, backupDir: null as string | null },
+  worlds: {
+    autoBackup: false,
+    keepBackups: 3,
+    backupDir: null as string | null,
+    albumEnabled: true,
+  },
   sync: {
     enabled: false,
     options: true,
@@ -2613,6 +2618,51 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     a.click();
     return true;
   },
+  worlds_album_list: () => [
+    { file: "00003-1000.jpg", day: 3, takenAt: now - 48 * HOUR, url: worldShot },
+    { file: "00018-2000.jpg", day: 18, takenAt: now - 20 * HOUR, url: worldShot },
+    { file: "00042-3000.jpg", day: 42, takenAt: now - 2 * HOUR, url: worldShot },
+  ],
+  worlds_datapacks_list: () => [
+    {
+      fileName: "terralith-2.5.zip",
+      name: "terralith-2.5",
+      enabled: true,
+      isDir: false,
+      size: 1_240_000,
+    },
+    {
+      fileName: "incendium-5.3.zip.disabled",
+      name: "incendium-5.3",
+      enabled: false,
+      isDir: false,
+      size: 840_000,
+    },
+  ],
+  worlds_datapacks_set_enabled: (args) =>
+    args.enabled
+      ? String(args.fileName).replace(/\.disabled$/, "")
+      : `${String(args.fileName)}.disabled`,
+  worlds_datapacks_remove: () => null,
+  stats_weekly_report: () => ({
+    totalSeconds: 18_420,
+    sessionCount: 9,
+    longestSessionSecs: 5_400,
+    daily: [
+      { dateLabel: "06/04", dayStartMs: now - 6 * 24 * HOUR, seconds: 1800, sessions: 1 },
+      { dateLabel: "06/05", dayStartMs: now - 5 * 24 * HOUR, seconds: 3200, sessions: 2 },
+      { dateLabel: "06/06", dayStartMs: now - 4 * 24 * HOUR, seconds: 0, sessions: 0 },
+      { dateLabel: "06/07", dayStartMs: now - 3 * 24 * HOUR, seconds: 5400, sessions: 1 },
+      { dateLabel: "06/08", dayStartMs: now - 2 * 24 * HOUR, seconds: 2600, sessions: 2 },
+      { dateLabel: "06/09", dayStartMs: now - 1 * 24 * HOUR, seconds: 3420, sessions: 2 },
+      { dateLabel: "06/10", dayStartMs: now, seconds: 2000, sessions: 1 },
+    ],
+    topInstances: [
+      { name: isEnPreview ? "Lumi Survival" : "微光生存", seconds: 12_600, sessions: 6 },
+      { name: "Sunny Pastures [NeoForge]", seconds: 5_820, sessions: 3 },
+    ],
+    topWorlds: [{ name: DEMO_WORLD_FOLDER, seconds: 12_600, sessions: 6 }],
+  }),
   content_list: (args) =>
     args.kind === "mod"
       ? mods.map((title, i) => {
@@ -2907,6 +2957,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     return { ...page, hits: page.hits.map((hit, i) => ({ ...hit, manualOnly: i % 3 === 0 })) };
   },
   maps_install: () => "preview-job",
+  datapacks_search: (args) => fakePage("modrinth", { ...args, kind: "datapack" }),
+  datapacks_install: () => "preview-job",
   servers_search: serverPage,
   servers_list: () => joinedServers,
   servers_status: async (args) => {

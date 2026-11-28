@@ -222,6 +222,16 @@ export const commands = {
 	worldsNotesGet: (instanceId: string, folder: string) => typedError<WorldNotes, AppError>(__TAURI_INVOKE("worlds_notes_get", { instanceId, folder })),
 	/**  存一个世界的笔记，返回整理后的样子（空的待办去掉、太长的截短） */
 	worldsNotesSet: (instanceId: string, folder: string, notes: WorldNotes) => typedError<WorldNotes, AppError>(__TAURI_INVOKE("worlds_notes_set", { instanceId, folder, notes })),
+	/**  列出世界成长相册条目。 */
+	worldsAlbumList: (instanceId: string, folder: string) => typedError<AlbumEntryView[], AppError>(__TAURI_INVOKE("worlds_album_list", { instanceId, folder })),
+	/**  列出单个世界已安装的数据包。 */
+	worldsDatapacksList: (instanceId: string, folder: string) => typedError<DatapackEntry[], AppError>(__TAURI_INVOKE("worlds_datapacks_list", { instanceId, folder })),
+	/**  启用或停用单个世界的数据包（`.zip` ↔ `.zip.disabled`）。 */
+	worldsDatapacksSetEnabled: (instanceId: string, folder: string, fileName: string, enabled: boolean) => typedError<string, AppError>(__TAURI_INVOKE("worlds_datapacks_set_enabled", { instanceId, folder, fileName, enabled })),
+	/**  移除单个世界里的数据包。 */
+	worldsDatapacksRemove: (instanceId: string, folder: string, fileName: string) => typedError<null, AppError>(__TAURI_INVOKE("worlds_datapacks_remove", { instanceId, folder, fileName })),
+	/**  纯本地生成近 7 个自然日的游玩统计周报（不联网）。 */
+	statsWeeklyReport: (utcOffsetMinutes: number) => __TAURI_INVOKE<WeeklyReport>("stats_weekly_report", { utcOffsetMinutes }),
 	gameDirInfo: () => __TAURI_INVOKE<GameDirInfo>("game_dir_info"),
 	/**  弹出系统的「选择文件夹」窗口换游戏目录。用户取消时返回 `None`。 */
 	gameDirChoose: () => typedError<GameDirInfo | null, AppError>(__TAURI_INVOKE("game_dir_choose")),
@@ -290,6 +300,10 @@ export const commands = {
 	mapsSearch: (query: string, instanceId: string | null, gameVersion: string | null, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("maps_search", { query, instanceId, gameVersion, sort, category, offset })),
 	/**  装一张地图到实例里（后台任务），返回任务编号。装好后单人游戏列表里就有它。 */
 	mapsInstall: (instanceId: string, projectId: string, title: string) => typedError<string, AppError>(__TAURI_INVOKE("maps_install", { instanceId, projectId, title })),
+	/**  搜世界数据包（Modrinth `project_type:datapack`）。 */
+	datapacksSearch: (query: string, instanceId: string | null, gameVersion: string | null, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("datapacks_search", { query, instanceId, gameVersion, sort, category, offset })),
+	/**  下载并校验一个 Modrinth 数据包到指定世界的 `saves/<world>/datapacks/`（后台任务），返回任务编号。 */
+	datapacksInstall: (instanceId: string, worldFolder: string, projectId: string, title: string) => typedError<string, AppError>(__TAURI_INVOKE("datapacks_install", { instanceId, worldFolder, projectId, title })),
 	/**  查询当前是否已配置 CurseForge API Key（来自环境变量/编译期/系统凭据库，绝不返回明文 Key）。 */
 	curseforgeKeyStatus: () => __TAURI_INVOKE<boolean>("curseforge_key_status"),
 	/**  在系统原生凭据管理器中保存或清空用户自填 CurseForge API Key 并实时热更新状态。 */
@@ -533,6 +547,14 @@ export type AfterLaunchBehavior =
 "minimize" | 
 /**  释放启动器界面以降低内存占用（可从系统托盘恢复） */
 "release";
+
+/**  世界成长相册条目（按游戏天数排序，图片经本地签名 URL 提供）。 */
+export type AlbumEntryView = {
+	file: string,
+	day: number,
+	takenAt: number | null,
+	url: string,
+};
 
 export type AppError = {
 	/**  稳定的错误码，格式 `<域>.<原因>`，前端可以按它给出「下一步」按钮 */
@@ -786,6 +808,21 @@ export type CopyStarted = {
 };
 
 export type CrashKind = "java" | "memory" | "dependency" | "conflict" | "files" | "unknown";
+
+export type DailyPlayBucket = {
+	dateLabel: string,
+	dayStartMs: number | null,
+	seconds: number | null,
+	sessions: number,
+};
+
+export type DatapackEntry = {
+	fileName: string,
+	name: string,
+	enabled: boolean,
+	isDir: boolean,
+	size: number | null,
+};
 
 /**  收到已过白名单校验的安全 `lumi://project/...` 深链预览请求（仅弹窗确认，绝不静默下载）。 */
 export type DeepLinkReceived = DeepLinkTarget;
@@ -1068,6 +1105,8 @@ export type Favorite = {
 export type FavoriteKind = "modpack" | "mod" | "resourcePack" | "shader" | 
 /**  地图（CurseForge 的 Worlds） */
 "map" | 
+/**  数据包（Modrinth Datapacks） */
+"datapack" | 
 /**  多人服务器 */
 "server";
 
@@ -1990,6 +2029,12 @@ export type PlanReason =
 /**  内容平台（「首选平台」）。和 `content::ContentSource` 的写法一样 */
 export type Platform = "modrinth" | "curseForge";
 
+export type PlayEntityStat = {
+	name: string,
+	seconds: number | null,
+	sessions: number,
+};
+
 /**  双击快捷方式要做的事。 */
 export type PlayRequest = {
 	instanceId: string,
@@ -2645,6 +2690,15 @@ export type UpgradeStarted = {
 
 export type VaultKind = "windowsCredentialManager" | "memoryOnly";
 
+export type WeeklyReport = {
+	totalSeconds: number | null,
+	sessionCount: number,
+	longestSessionSecs: number | null,
+	daily: DailyPlayBucket[],
+	topInstances: PlayEntityStat[],
+	topWorlds: PlayEntityStat[],
+};
+
 /**  游戏窗口一开始多大。 */
 export type WindowMode = 
 /**  不管，游戏自己定（854 × 480，或者上次在游戏里设的全屏） */
@@ -2688,6 +2742,8 @@ export type WorldSettings = {
 	keepBackups: number,
 	/**  自定义世界备份存放根目录；`None` 时存放在各实例的 `Lumi/backups/` */
 	backupDir: string | null,
+	/**  世界成长相册：游玩期间每个游戏日归档一张快照，默认开启 */
+	albumEnabled?: boolean,
 };
 
 /**  给界面看的世界信息：图片换成启动器图片协议的地址，不给路径。 */

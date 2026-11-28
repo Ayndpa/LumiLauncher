@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Coffee,
   CornerDownLeft,
   Download,
@@ -243,6 +244,14 @@ export function CommandPalette() {
         keywords: "new create xinjian",
         icon: iconOf(Plus),
         run: go("/instances?new=1"),
+      },
+      {
+        id: "action:weekly-report",
+        group: "actions",
+        title: t("weekly.menu"),
+        keywords: "weekly report stats play time zhoubao tongji 周报 游玩统计",
+        icon: iconOf(BarChart3),
+        run: () => useAppStore.getState().setWeeklyReportOpen(true),
       },
       {
         id: "action:theme-light",

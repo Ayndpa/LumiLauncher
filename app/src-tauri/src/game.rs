@@ -933,7 +933,13 @@ pub fn launch_start(
                         prepared.game_dir().to_path_buf(),
                         pid,
                         watch,
-                        move || app.state::<AppState>().settings.get().appearance.auto_cover,
+                        move || {
+                            let s = app.state::<AppState>().settings.get();
+                            autocover::CaptureSettings {
+                                auto_cover: s.appearance.auto_cover,
+                                album_enabled: s.worlds.album_enabled,
+                            }
+                        },
                     ));
                 }
             }
@@ -1009,13 +1015,34 @@ pub fn launch_start(
             };
             records::with(&recorder, |writer| writer.set_failure_code(code));
         }
-        records::finish(
+        if let Some(done) = records::finish(
             &app,
             &recorder,
             &instance_id,
             record_end(&result, stop.is_cancelled(), reached),
             Some(&prepared),
-        );
+        ) && done.outcome != LaunchOutcome::Failed
+            && let Some(ended_at) = done.ended_at
+            && ended_at > done.started_at
+        {
+            let world_folder = match &done.quick_play {
+                Some(launcher_core::launch::QuickPlayRecord::World { folder }) => {
+                    Some(folder.clone())
+                }
+                _ => None,
+            };
+            launcher_core::launch::stats::append_session(
+                state.game().root(),
+                launcher_core::launch::stats::PlaySessionRecord {
+                    instance_id: instance_id.clone(),
+                    instance_name: hook_ctx.instance_name.clone(),
+                    world: world_folder,
+                    started_at_ms: done.started_at,
+                    ended_at_ms: ended_at,
+                    duration_secs: (ended_at - done.started_at) / 1000.0,
+                },
+            );
+        }
         if let Some(id) = release_id {
             crate::window::game_finished(&app, id);
         } else if minimized_by_launch || state.settings.get().game.refocus_on_exit {

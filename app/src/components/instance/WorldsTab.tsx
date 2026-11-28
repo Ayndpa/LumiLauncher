@@ -3,6 +3,8 @@ import {
   Compass,
   FolderOpen,
   Globe,
+  Images,
+  Layers,
   ListTodo,
   Map as MapIcon,
   MonitorUp,
@@ -27,8 +29,10 @@ import { VirtualGrid } from "@/components/VirtualGrid";
 import { WorldPicture } from "@/components/WorldPicture";
 import { AutoCoverDialog, type AutoCoverTarget } from "@/components/worlds/AutoCoverDialog";
 import { BackupsDialog, type BackupTarget } from "@/components/worlds/BackupsDialog";
+import type { DatapacksTarget } from "@/components/worlds/DatapacksDialog";
 import { NotesDialog, type NotesTarget } from "@/components/worlds/NotesDialog";
 import type { ShareCardTarget } from "@/components/worlds/ShareCardDialog";
+import type { WorldAlbumTarget } from "@/components/worlds/WorldAlbumDialog";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -43,6 +47,12 @@ import { isActive, useGameStore } from "@/stores/game";
 
 const ShareCardDialog = lazy(async () => ({
   default: (await import("@/components/worlds/ShareCardDialog")).ShareCardDialog,
+}));
+const DatapacksDialog = lazy(async () => ({
+  default: (await import("@/components/worlds/DatapacksDialog")).DatapacksDialog,
+}));
+const WorldAlbumDialog = lazy(async () => ({
+  default: (await import("@/components/worlds/WorldAlbumDialog")).WorldAlbumDialog,
 }));
 
 /**
@@ -104,6 +114,8 @@ function WorldCard({
   onNotes,
   onAutoCovers,
   onShareCard,
+  onDatapacks,
+  onAlbum,
   onShortcut,
 }: {
   world: WorldView;
@@ -117,6 +129,8 @@ function WorldCard({
   onNotes: () => void;
   onAutoCovers: () => void;
   onShareCard: () => void;
+  onDatapacks: () => void;
+  onAlbum: () => void;
   onShortcut: () => void;
 }) {
   const { t } = useTranslation();
@@ -181,6 +195,8 @@ function WorldCard({
           label={t("detail.worlds.more", { name: world.name })}
           items={[
             { key: "notes", label: t("notes.menu"), icon: NotebookPen, onSelect: onNotes },
+            { key: "album", label: t("album.menu"), icon: Images, onSelect: onAlbum },
+            { key: "datapacks", label: t("datapacks.menu"), icon: Layers, onSelect: onDatapacks },
             { key: "shareCard", label: t("shareCard.menu"), icon: Share2, onSelect: onShareCard },
             { key: "backups", label: t("backup.menu"), icon: Archive, onSelect: onBackups },
             { key: "shortcut", label: t("shortcut.menu"), icon: MonitorUp, onSelect: onShortcut },
@@ -262,6 +278,8 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
   const [notesOf, setNotesOf] = useState<NotesTarget | null>(null);
   const [autoCoverOf, setAutoCoverOf] = useState<AutoCoverTarget | null>(null);
   const [shareOf, setShareOf] = useState<ShareCardTarget | null>(null);
+  const [datapacksOf, setDatapacksOf] = useState<DatapacksTarget | null>(null);
+  const [albumOf, setAlbumOf] = useState<WorldAlbumTarget | null>(null);
   const [refresh, setRefresh] = useState(0);
   const createShortcut = useGameStore((s) => s.createShortcut);
 
@@ -353,6 +371,8 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
                 }
                 onAutoCovers={() => setAutoCoverOf({ folder: world.folder, name: world.name })}
                 onShareCard={() => setShareOf({ instance, world })}
+                onDatapacks={() => setDatapacksOf({ folder: world.folder, name: world.name })}
+                onAlbum={() => setAlbumOf({ folder: world.folder, name: world.name })}
                 onShortcut={() => void createShortcut(instance.id, world.folder)}
               />
             )}
@@ -420,6 +440,24 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
       {shareOf && (
         <Suspense fallback={null}>
           <ShareCardDialog target={shareOf} onClose={() => setShareOf(null)} />
+        </Suspense>
+      )}
+      {datapacksOf && (
+        <Suspense fallback={null}>
+          <DatapacksDialog
+            instanceId={instance.id}
+            world={datapacksOf}
+            onClose={() => setDatapacksOf(null)}
+          />
+        </Suspense>
+      )}
+      {albumOf && (
+        <Suspense fallback={null}>
+          <WorldAlbumDialog
+            instanceId={instance.id}
+            world={albumOf}
+            onClose={() => setAlbumOf(null)}
+          />
         </Suspense>
       )}
     </div>

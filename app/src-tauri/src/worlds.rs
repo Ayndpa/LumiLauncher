@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
+use launcher_core::saves::album;
 use launcher_core::saves::cover::{self, CoverError, ImageFit};
+use launcher_core::saves::datapacks::{self, DatapackEntry};
 use launcher_core::saves::notes::{self, NoteLine, WorldNotes};
 use launcher_core::saves::{self, GameMode, ImageKind, World};
 use serde::Serialize;
@@ -78,6 +80,16 @@ pub struct AutoCoverView {
     pub taken_at: f64,
     pub active: bool,
     pub locked: bool,
+}
+
+/// 世界成长相册条目（按游戏天数排序，图片经本地签名 URL 提供）。
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AlbumEntryView {
+    pub file: String,
+    pub day: u32,
+    pub taken_at: f64,
+    pub url: String,
 }
 
 fn view(state: &AppState, world: World) -> WorldView {
@@ -581,6 +593,74 @@ pub async fn worlds_save_share_card(
         .map_err(|e| AppError::new("share_card.save_failed", "保存分享卡片失败").with_detail(e))?;
     tracing::info!("已保存世界分享卡片 PNG");
     Ok(true)
+}
+
+/// 列出世界成长相册条目。
+#[tauri::command]
+#[specta::specta]
+pub async fn worlds_album_list(
+    state: State<'_, AppState>,
+    instance_id: String,
+    folder: String,
+) -> Result<Vec<AlbumEntryView>, AppError> {
+    let dir = world_owner(&state, &instance_id, &folder)?;
+    let items = tauri::async_runtime::spawn_blocking(move || album::list(&dir, &folder))
+        .await
+        .map_err(|e| AppError::new("album.read_failed", "读取世界成长相册失败").with_detail(e))?;
+    Ok(items
+        .into_iter()
+        .map(|item| AlbumEntryView {
+            file: item.file,
+            day: item.day,
+            taken_at: item.taken_at as f64,
+            url: state.images.url_for(&item.path),
+        })
+        .collect())
+}
+
+/// 列出单个世界已安装的数据包。
+#[tauri::command]
+#[specta::specta]
+pub async fn worlds_datapacks_list(
+    state: State<'_, AppState>,
+    instance_id: String,
+    folder: String,
+) -> Result<Vec<DatapackEntry>, AppError> {
+    let dir = world_owner(&state, &instance_id, &folder)?;
+    let items = tauri::async_runtime::spawn_blocking(move || datapacks::list(&dir, &folder))
+        .await
+        .map_err(|e| AppError::new("datapacks.list_failed", "读取数据包失败").with_detail(e))?
+        .map_err(|e| AppError::new("datapacks.unsafe_path", "世界路径不安全").with_detail(e))?;
+    Ok(items)
+}
+
+/// 启用或停用单个世界的数据包（`.zip` ↔ `.zip.disabled`）。
+#[tauri::command]
+#[specta::specta]
+pub fn worlds_datapacks_set_enabled(
+    state: State<'_, AppState>,
+    instance_id: String,
+    folder: String,
+    file_name: String,
+    enabled: bool,
+) -> Result<String, AppError> {
+    let dir = world_owner(&state, &instance_id, &folder)?;
+    datapacks::set_enabled(&dir, &folder, &file_name, enabled)
+        .map_err(|e| AppError::new("datapacks.toggle_failed", "切换数据包状态失败").with_detail(e))
+}
+
+/// 移除单个世界里的数据包。
+#[tauri::command]
+#[specta::specta]
+pub fn worlds_datapacks_remove(
+    state: State<'_, AppState>,
+    instance_id: String,
+    folder: String,
+    file_name: String,
+) -> Result<(), AppError> {
+    let dir = world_owner(&state, &instance_id, &folder)?;
+    datapacks::remove(&dir, &folder, &file_name)
+        .map_err(|e| AppError::new("datapacks.remove_failed", "删除数据包失败").with_detail(e))
 }
 
 #[cfg(test)]

@@ -50,11 +50,18 @@ function latestJob(
         return `modpack-import:modrinth:${entry.hit.server?.modpackProject ?? id}`;
       }
       if (kind === "map") return `map-install:${instanceId}:${id}`;
+      if (kind === "datapack") return `datapack-install:${instanceId}:`;
       return `content:${instanceId}:${id}`;
     }),
   );
   return Object.values(jobs)
-    .filter((j) => keys.has(j.key))
+    .filter((j) =>
+      kind === "datapack"
+        ? Object.values(entry.ids).some(
+            (id) => j.key.startsWith(`datapack-install:${instanceId}:`) && j.key.endsWith(`:${id}`),
+          )
+        : keys.has(j.key),
+    )
     .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
 }
 
@@ -108,7 +115,11 @@ const sameAddress = (address: string) => address.trim().toLowerCase();
  * - 服务器：已经在这个实例的多人游戏列表里就直接进；要整合包的先装整合包（新实例，装好自动加服务器）；
  *   其余的加进这个实例的多人游戏列表
  */
-export function useInstall(instanceId: string, instanceName: string) {
+export function useInstall(
+  instanceId: string,
+  instanceName: string,
+  worldFolder: string | null = null,
+) {
   const { t } = useTranslation();
   const jobs = useGameStore((s) => s.jobs);
   const launch = useGameStore((s) => s.launch);
@@ -248,6 +259,15 @@ export function useInstall(instanceId: string, instanceName: string) {
       if (kind === "map") {
         unwrap(await commands.mapsInstall(instanceId, hit.projectId, hit.title));
         toast.success(t("discover.mapStarted", { name: hit.title }));
+        return;
+      }
+      if (kind === "datapack") {
+        if (!worldFolder) {
+          toast.info(t("datapacks.pickWorldFirst"));
+          return;
+        }
+        unwrap(await commands.datapacksInstall(instanceId, worldFolder, hit.projectId, hit.title));
+        toast.success(t("discover.datapackStarted", { name: hit.title }));
         return;
       }
       const all = unwrap(

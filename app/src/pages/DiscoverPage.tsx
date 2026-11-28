@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Segmented } from "@/components/ui/Segmented";
+import { Select } from "@/components/ui/Select";
 import { Tabs } from "@/components/ui/Tabs";
 import { Tag } from "@/components/ui/Tag";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -181,6 +182,32 @@ export function DiscoverPage() {
     params.get("client") === "1" && kind === "mod" && sourceFilter !== "curseForge";
   const instanceId = pickTarget(instances, params.get("instance"));
   const instance = instances.find((i) => i.id === instanceId);
+  const worldParam = params.get("world") ?? "";
+  const [instanceWorlds, setInstanceWorlds] = useState<{ folder: string; name: string }[]>([]);
+  useEffect(() => {
+    if (kind !== "datapack" || !instanceId) {
+      setInstanceWorlds([]);
+      return;
+    }
+    let cancelled = false;
+    commands
+      .worldsList(instanceId)
+      .then(unwrap)
+      .then((res) => {
+        if (!cancelled) {
+          setInstanceWorlds(res.worlds.map((w) => ({ folder: w.folder, name: w.name })));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setInstanceWorlds([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, instanceId]);
+  const selectedWorld = instanceWorlds.some((w) => w.folder === worldParam)
+    ? worldParam
+    : (instanceWorlds[0]?.folder ?? "");
   const worldOf = useMemo(
     () => new Map((recent ?? []).map((r) => [r.instanceId, r.world])),
     [recent],
@@ -220,8 +247,9 @@ export function DiscoverPage() {
   const matches = wantsNames && names?.query === query ? names.matches : [];
   const searchText = matches.length > 0 ? (picked ?? matches[0]?.en ?? query) : query;
 
-  // 按实例筛：只有模组、资源包、光影包、地图看实例；解锁后改为可选手动版本/加载器
-  const searchTarget = (isContentKind(kind) || kind === "map") && !unlocked ? instanceId : "";
+  // 按实例筛：只有模组、资源包、光影包、地图、数据包看实例；解锁后改为可选手动版本/加载器
+  const searchTarget =
+    (isContentKind(kind) || kind === "map" || kind === "datapack") && !unlocked ? instanceId : "";
   const effectiveGameVersion = searchTarget ? null : customGameVersion;
   const effectiveLoader =
     searchTarget || (kind !== "modpack" && kind !== "mod") ? null : customLoader;
@@ -258,7 +286,11 @@ export function DiscoverPage() {
       ? ["mod", "resourcePack", "shader"]
       : [];
   const installed = useInstalledContent(instanceId, installedKinds);
-  const installer = useInstall(instanceId, instance?.name ?? "");
+  const installer = useInstall(
+    instanceId,
+    instance?.name ?? "",
+    kind === "datapack" ? selectedWorld || null : null,
+  );
 
   useEffect(() => {
     if (favorites === null) void loadFavorites();
@@ -322,6 +354,17 @@ export function DiscoverPage() {
     if (kind === "map")
       return unwrap(
         await commands.mapsSearch(
+          text,
+          searchTarget || null,
+          effectiveGameVersion,
+          sort,
+          cat,
+          offset,
+        ),
+      );
+    if (kind === "datapack")
+      return unwrap(
+        await commands.datapacksSearch(
           text,
           searchTarget || null,
           effectiveGameVersion,
@@ -533,9 +576,10 @@ export function DiscoverPage() {
     kind: row.kind,
     state: installer.stateOf(row.entry, row.kind, installed),
     disabled:
-      row.kind !== "modpack" &&
-      !(row.kind === "server" && row.entry.hit.server?.modpackVersion) &&
-      !instanceId,
+      (row.kind !== "modpack" &&
+        !(row.kind === "server" && row.entry.hit.server?.modpackVersion) &&
+        !instanceId) ||
+      (row.kind === "datapack" && !selectedWorld),
     onOpen: () => openDetail(row),
     onInstall: () => {
       keepVisible.current.add(entryKey(row.entry));
@@ -765,6 +809,26 @@ export function DiscoverPage() {
               <p className="min-w-0 flex-1">{cfNotice}</p>
             </div>
           )}
+          {kind === "datapack" && instance && (
+            <div className="flex flex-wrap items-center gap-3 rounded-panel border border-line bg-surface px-3 py-2 text-xs">
+              <span className="shrink-0 text-fg-muted">{t("datapacks.targetWorld")}</span>
+              {instanceWorlds.length > 0 ? (
+                <div className="w-60">
+                  <Select
+                    label={t("datapacks.targetWorld")}
+                    value={selectedWorld}
+                    onChange={(nextWorld) => setParam("world", nextWorld)}
+                    options={instanceWorlds.map((w) => ({
+                      value: w.folder,
+                      label: w.name,
+                    }))}
+                  />
+                </div>
+              ) : (
+                <span className="text-warning">{t("datapacks.noWorldsInInstance")}</span>
+              )}
+            </div>
+          )}
           {matches.length > 0 && (
             <NameChoices
               matches={matches}
@@ -945,6 +1009,7 @@ const KIND_ICON: Record<DiscoverKind, typeof Boxes> = {
   shader: Sparkles,
   modpack: Package,
   map: MapIcon,
+  datapack: Layers,
   server: Server,
   favorites: Heart,
 };

@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  BarChart3,
   Boxes,
   FolderOpen,
   ListTodo,
@@ -24,6 +25,7 @@ import { worldFacts } from "@/lib/format";
 import { HOME_STAGE, HOME_STAGE_CONTENT } from "@/lib/layout";
 import { reportError } from "@/lib/report";
 import { useAccountStore, useCurrentAccount } from "@/stores/accounts";
+import { useAppStore } from "@/stores/app";
 import { isActive, useGameStore } from "@/stores/game";
 import { useBackgroundItems } from "./backgroundItems";
 import { PlayButton } from "./PlayButton";
@@ -186,6 +188,12 @@ export function HomeHero({
       label: t("home.world.allInstances"),
       icon: Boxes,
       onSelect: () => navigate("/instances"),
+    },
+    {
+      key: "weeklyReport",
+      label: t("weekly.menu"),
+      icon: BarChart3,
+      onSelect: () => useAppStore.getState().setWeeklyReportOpen(true),
     },
   ];
 

@@ -146,6 +146,7 @@ export function ProjectPage() {
     kindParam === "shader" ||
     kindParam === "resourcePack" ||
     kindParam === "map" ||
+    kindParam === "datapack" ||
     kindParam === "server"
       ? kindParam
       : "mod";

@@ -104,7 +104,7 @@ pub fn covers_dir(instance_dir: &Path) -> PathBuf {
 }
 
 /// 存档文件夹名的哈希（取前 16 位），当文件名用
-fn world_key(folder: &str) -> String {
+pub(crate) fn world_key(folder: &str) -> String {
     let hex = crate::net::to_hex(&Sha1::digest(folder.as_bytes()));
     hex[..16].to_owned()
 }
@@ -612,17 +612,11 @@ fn without_hud(image: &RgbImage, setting: u32) -> RgbImage {
     image::imageops::crop_imm(&clean, 0, 0, w, keep).to_image()
 }
 
-/// 存一张自动封面（去掉准星和快捷栏，缩到 1920 宽以内的 JPEG），每个世界只留最近 [`AUTO_KEEP`] 张。
-/// 若用户已锁定固定自动封面，或截到黑屏 / 纯色画面，不存并返回 `Ok(None)`。
-pub fn save_auto(
+/// 公共截图裁剪 + 编码辅助（供自动封面与世界成长相册共用）。
+pub(crate) fn encode_auto_jpeg(
     instance_dir: &Path,
-    folder: &str,
     image: &RgbImage,
-    now_ms: u64,
-) -> Result<Option<PathBuf>, CoverError> {
-    if is_auto_locked(instance_dir, folder) {
-        return Ok(None);
-    }
+) -> Result<Option<(u32, Vec<u8>)>, CoverError> {
     let Some(score) = detail_score(image) else {
         return Ok(None);
     };
@@ -645,6 +639,23 @@ pub fn save_auto(
         &mut Cursor::new(&mut bytes),
         JPEG_QUALITY,
     ))?;
+    Ok(Some((score, bytes)))
+}
+
+/// 存一张自动封面（去掉准星和快捷栏，缩到 1920 宽以内的 JPEG），每个世界只留最近 [`AUTO_KEEP`] 张。
+/// 若用户已锁定固定自动封面，或截到黑屏 / 纯色画面，不存并返回 `Ok(None)`。
+pub fn save_auto(
+    instance_dir: &Path,
+    folder: &str,
+    image: &RgbImage,
+    now_ms: u64,
+) -> Result<Option<PathBuf>, CoverError> {
+    if is_auto_locked(instance_dir, folder) {
+        return Ok(None);
+    }
+    let Some((score, bytes)) = encode_auto_jpeg(instance_dir, image)? else {
+        return Ok(None);
+    };
     let dir = auto_dir(instance_dir, folder);
     let path = dir.join(format!("{now_ms}-{score}.jpg"));
     write_atomic(&path, &bytes)?;

@@ -81,6 +81,9 @@ pub struct WorldSettings {
     pub keep_backups: u32,
     /// 自定义世界备份存放根目录；`None` 时存放在各实例的 `Lumi/backups/`
     pub backup_dir: Option<String>,
+    /// 世界成长相册：游玩期间每个游戏日归档一张快照，默认开启
+    #[serde(default = "default_true")]
+    pub album_enabled: bool,
 }
 
 impl Default for WorldSettings {
@@ -89,6 +92,7 @@ impl Default for WorldSettings {
             auto_backup: false,
             keep_backups: 3,
             backup_dir: None,
+            album_enabled: true,
         }
     }
 }

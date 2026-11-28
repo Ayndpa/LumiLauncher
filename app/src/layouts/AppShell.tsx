@@ -77,6 +77,9 @@ const StopGameDialog = lazy(async () => ({
 const DeepLinkDialog = lazy(async () => ({
   default: (await import("@/components/DeepLinkDialog")).DeepLinkDialog,
 }));
+const WeeklyReportDialog = lazy(async () => ({
+  default: (await import("@/components/worlds/WeeklyReportDialog")).WeeklyReportDialog,
+}));
 
 /**
  * 整体布局：标题栏 + 窄图标栏 + 内容区（页面切换带过渡）。
@@ -192,6 +195,11 @@ export function AppShell() {
   useEffect(() => {
     if (deepLinkOpen) setDeepLinkLoaded(true);
   }, [deepLinkOpen]);
+  const weeklyReportOpen = useAppStore((s) => s.weeklyReportOpen);
+  const [weeklyReportLoaded, setWeeklyReportLoaded] = useState(false);
+  useEffect(() => {
+    if (weeklyReportOpen) setWeeklyReportLoaded(true);
+  }, [weeklyReportOpen]);
 
   // Ctrl + , 打开设置；Ctrl + K 命令面板；Ctrl + 1/2/3 侧栏快速切换
   useEffect(() => {
@@ -357,6 +365,11 @@ export function AppShell() {
       {deepLinkLoaded && (
         <Suspense fallback={null}>
           <DeepLinkDialog />
+        </Suspense>
+      )}
+      {weeklyReportLoaded && (
+        <Suspense fallback={null}>
+          <WeeklyReportDialog />
         </Suspense>
       )}
     </div>
