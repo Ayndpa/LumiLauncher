@@ -32,7 +32,7 @@ function healthDotClass(status: AccountHealthStatus | undefined): string {
  * 右上角的账号胶囊（像素头像 + 名字 + 账号类型）和点开的账号弹层：
  * 上面是 2D 人物、名字、会话健康、皮肤与安全中心入口；下面是切换账号、二次确认退出和添加账号。
  */
-export function AccountMenu() {
+export function AccountMenu({ immersive = false }: { immersive?: boolean }) {
   const { t } = useTranslation();
   const current = useCurrentAccount();
   const skin = useSkin(current);
@@ -66,20 +66,37 @@ export function AccountMenu() {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
-        className={`flex h-8 items-center gap-2 rounded-icon border border-line pr-2 pl-1 text-fg text-sm shadow-raised transition-colors duration-(--motion-press) hover:bg-surface-hover ${
-          open ? "bg-surface-hover" : "bg-surface"
+        className={`flex h-8 items-center gap-2 rounded-icon border pr-2 pl-1 text-sm transition-colors duration-(--motion-press) ${
+          immersive
+            ? open
+              ? "border-hero-chip-line bg-hero-chip-hover text-on-hero"
+              : "border-hero-chip-line/70 bg-hero-chip/55 text-on-hero hover:bg-hero-chip-hover"
+            : `border-line text-fg shadow-raised hover:bg-surface-hover ${
+                open ? "bg-surface-hover" : "bg-surface"
+              }`
         }`}
       >
         {current ? (
           <PlayerHead name={current.name} skin={skin} className="size-6" />
         ) : (
-          <span className="grid size-6 place-items-center rounded-[3px] bg-surface-2">
-            <Plus className="size-3.5 text-fg-muted" aria-hidden />
+          <span
+            className={`grid size-6 place-items-center rounded-[3px] ${
+              immersive ? "bg-hero-scrim/35" : "bg-surface-2"
+            }`}
+          >
+            <Plus
+              className={`size-3.5 ${immersive ? "text-on-hero-muted" : "text-fg-muted"}`}
+              aria-hidden
+            />
           </span>
         )}
         <span className="max-w-32 truncate">{name}</span>
         {current && (
-          <span className="inline-flex items-center gap-1 rounded-badge bg-surface-2 px-1.5 py-0.5 text-2xs text-fg-muted">
+          <span
+            className={`inline-flex items-center gap-1 rounded-badge px-1.5 py-0.5 text-2xs ${
+              immersive ? "bg-hero-scrim/30 text-on-hero-muted" : "bg-surface-2 text-fg-muted"
+            }`}
+          >
             <span className={`size-1.5 rounded-full ${healthDotClass(healthStatus)}`} aria-hidden />
             {t("account.microsoft.label")}
           </span>

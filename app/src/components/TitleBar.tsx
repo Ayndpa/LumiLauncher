@@ -19,6 +19,7 @@ import { reportError } from "@/lib/report";
 import { ONBOARDING_FLOW, ONBOARDING_STEPS, useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
+import { useUpdateStore } from "@/stores/updates";
 import { AccountMenu } from "./account/AccountMenu";
 import { LumiIcon, type LumiIconName } from "./art/LumiIcon";
 import { TaskCenter } from "./TaskCenter";
@@ -27,10 +28,12 @@ import { Tooltip } from "./ui/Tooltip";
 /** 标题栏右边的圆形图标按钮（设置、主题切换……） */
 export function TitleIconButton({
   label,
+  immersive = false,
   onClick,
   children,
 }: {
   label: string;
+  immersive?: boolean;
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   children: ReactNode;
 }) {
@@ -40,7 +43,11 @@ export function TitleIconButton({
         type="button"
         aria-label={label}
         onClick={onClick}
-        className="relative grid size-8 place-items-center rounded-icon text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-hover hover:text-fg"
+        className={`relative grid size-8 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
+          immersive
+            ? "text-on-hero-muted hover:bg-hero-chip/75 hover:text-on-hero"
+            : "text-fg-muted hover:bg-surface-hover hover:text-fg"
+        }`}
       >
         {children}
       </button>
@@ -52,23 +59,27 @@ export function TitleIconButton({
 function WindowButton({
   label,
   danger = false,
+  immersive = false,
   onClick,
   children,
 }: {
   label: string;
   danger?: boolean;
+  immersive?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
   const hover = danger
     ? "group-hover:bg-danger group-hover:text-on-danger"
-    : "group-hover:bg-surface-hover group-hover:text-fg";
+    : immersive
+      ? "group-hover:bg-hero-chip/75 group-hover:text-on-hero"
+      : "group-hover:bg-surface-hover group-hover:text-fg";
   return (
     <button
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="group grid h-full w-11 place-items-center text-fg-muted"
+      className={`group grid h-full w-11 place-items-center ${immersive ? "text-on-hero-muted" : "text-fg-muted"}`}
     >
       <span
         className={`grid size-8 place-items-center rounded-icon transition-colors duration-(--motion-press) ${hover}`}
@@ -199,11 +210,13 @@ function useHistoryKeys(canBack: boolean, canForward: boolean) {
 function HistoryButton({
   label,
   disabled,
+  immersive = false,
   onClick,
   children,
 }: {
   label: string;
   disabled: boolean;
+  immersive?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -213,7 +226,11 @@ function HistoryButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-8 shrink-0 place-items-center rounded-icon text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-hover hover:text-fg disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-fg-muted"
+      className={`grid size-8 shrink-0 place-items-center rounded-icon transition-colors duration-(--motion-press) disabled:opacity-35 disabled:hover:bg-transparent ${
+        immersive
+          ? "text-on-hero-muted hover:bg-hero-chip/75 hover:text-on-hero disabled:hover:text-on-hero-muted"
+          : "text-fg-muted hover:bg-surface-hover hover:text-fg disabled:hover:text-fg-muted"
+      }`}
     >
       {children}
     </button>
@@ -288,6 +305,9 @@ export function TitleBar() {
   const crumbs = useCrumbs();
   const location = useLocation();
   const immersive = location.pathname === "/" && !onboarding;
+  const hasUpdate = useUpdateStore(
+    (s) => s.status.kind === "available" || s.status.kind === "handoff",
+  );
   const { canBack, canForward } = useHistoryButtons();
   useHistoryKeys(canBack, canForward);
   const [maximized, setMaximized] = useState(false);
@@ -349,7 +369,9 @@ export function TitleBar() {
         {location.pathname === "/" || onboarding ? (
           <span
             data-tauri-drag-region
-            className="inline-flex shrink-0 items-center gap-2 px-2.5 font-semibold text-fg text-sm"
+            className={`inline-flex shrink-0 items-center gap-2 px-2.5 font-semibold text-sm ${
+              immersive ? "text-on-hero" : "text-fg"
+            }`}
           >
             <span
               aria-hidden
@@ -377,6 +399,7 @@ export function TitleBar() {
             <HistoryButton
               label={t("titlebar.back")}
               disabled={!canBack}
+              immersive={immersive}
               onClick={() => navigate(-1)}
             >
               <ChevronLeft className="size-[18px]" aria-hidden />
@@ -384,6 +407,7 @@ export function TitleBar() {
             <HistoryButton
               label={t("titlebar.forward")}
               disabled={!canForward}
+              immersive={immersive}
               onClick={() => navigate(1)}
             >
               <ChevronRight className="size-[18px]" aria-hidden />
@@ -434,7 +458,7 @@ export function TitleBar() {
           onClick={() => setPaletteOpen(true)}
           className={`-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-[calc(50%+36px)] hidden h-8 w-[min(280px,24vw)] items-center justify-between gap-2 rounded-control px-3 text-xs transition-colors duration-(--motion-press) lg:flex ${
             immersive
-              ? "bg-hero-chip text-on-hero ring-1 ring-hero-chip-line ring-inset hover:bg-hero-chip-hover"
+              ? "bg-hero-chip/50 text-on-hero-muted ring-1 ring-hero-chip-line/65 ring-inset hover:bg-hero-chip/80 hover:text-on-hero"
               : "border border-line-subtle bg-surface-recessed text-fg-muted hover:border-line hover:bg-surface hover:text-fg"
           }`}
         >
@@ -442,7 +466,13 @@ export function TitleBar() {
             <Search className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">{t("titlebar.searchChip")}</span>
           </span>
-          <kbd className="shrink-0 rounded-badge border border-line-subtle bg-surface/65 px-1.5 py-0.5 font-mono text-2xs leading-none opacity-80">
+          <kbd
+            className={`shrink-0 rounded-badge border px-1.5 py-0.5 font-mono text-2xs leading-none opacity-80 ${
+              immersive
+                ? "border-hero-chip-line/70 bg-hero-scrim/35 text-on-hero-muted"
+                : "border-line-subtle bg-surface/65"
+            }`}
+          >
             Ctrl K
           </kbd>
         </button>
@@ -454,40 +484,61 @@ export function TitleBar() {
         {!onboarding && (
           <div className="flex items-center gap-1 pr-2">
             <div className="lg:hidden">
-              <TitleIconButton label={t("titlebar.search")} onClick={() => setPaletteOpen(true)}>
+              <TitleIconButton
+                label={t("titlebar.search")}
+                immersive={immersive}
+                onClick={() => setPaletteOpen(true)}
+              >
                 <Search className="size-4" aria-hidden />
               </TitleIconButton>
             </div>
             <TaskCenter />
-            <TitleIconButton label={t("titlebar.themeToggle")} onClick={toggleDayNight}>
+            <TitleIconButton
+              label={t("titlebar.themeToggle")}
+              immersive={immersive}
+              onClick={toggleDayNight}
+            >
               {isDark ? (
                 <Sun className="size-4" aria-hidden />
               ) : (
                 <Moon className="size-4" aria-hidden />
               )}
             </TitleIconButton>
-            <AccountMenu />
+            <AccountMenu immersive={immersive} />
             {import.meta.env.DEV && (
               <TitleIconButton
                 label="组件展示页（开发版）"
+                immersive={immersive}
                 onClick={() => navigate("/dev/components")}
               >
                 <Palette className="size-4" aria-hidden />
               </TitleIconButton>
             )}
-            <TitleIconButton label={t("titlebar.settings")} onClick={() => openSettings()}>
+            <TitleIconButton
+              label={t("titlebar.settings")}
+              immersive={immersive}
+              onClick={() => openSettings(hasUpdate ? "about" : undefined)}
+            >
               <LumiIcon name="settings" className="size-4" />
+              {hasUpdate && (
+                <span
+                  aria-hidden
+                  className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]"
+                />
+              )}
             </TitleIconButton>
           </div>
         )}
         <WindowButton
           label={t("titlebar.minimize")}
+          immersive={immersive}
           onClick={run(() => appWindow.minimize(), "最小化窗口")}
         >
           <Minus className="size-4" aria-hidden />
         </WindowButton>
         <WindowButton
           label={t("titlebar.maximize")}
+          immersive={immersive}
           onClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
         >
           {maximized ? <RestoreWindowIcon /> : <Square className="size-3.5" aria-hidden />}
@@ -495,6 +546,7 @@ export function TitleBar() {
         <WindowButton
           danger
           label={t("titlebar.close")}
+          immersive={immersive}
           onClick={run(() => appWindow.close(), "关闭窗口")}
         >
           <X className="size-4" aria-hidden />

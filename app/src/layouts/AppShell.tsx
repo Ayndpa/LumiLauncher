@@ -164,7 +164,16 @@ export function AppShell() {
   }, [folderOpen]);
   const onboarding = useAccountStore((s) => s.onboarding);
   const immersive = location.pathname === "/" && !onboarding;
-  const heroTone = useHeroTone(immersive ? backdrop?.url : null);
+  const launching = useGameStore(
+    (s) =>
+      Object.keys(s.pendingLaunches).length > 0 ||
+      Object.values(s.sessions).some(
+        (session) => session.state.kind === "starting" || session.state.kind === "loading",
+      ),
+  );
+  const heroTone = useHeroTone(
+    immersive && backdrop && backdrop.kind !== "icon" ? backdrop.url : null,
+  );
   const previousPath = useRef(location.pathname);
   const direction = routeDirection(previousPath.current, location.pathname);
   useEffect(() => {
@@ -234,7 +243,7 @@ export function AppShell() {
   return (
     <div
       className="relative flex h-full flex-col"
-      data-hero-tone={immersive && backdrop ? heroTone : undefined}
+      data-hero-tone={immersive && backdrop && backdrop.kind !== "icon" ? heroTone : undefined}
     >
       <AnimatePresence>
         {immersive && (
@@ -243,6 +252,7 @@ export function AppShell() {
             backdrop={backdrop}
             ready={homeReady}
             heroTone={heroTone}
+            launching={launching}
           />
         )}
         {onboarding && (
@@ -268,7 +278,7 @@ export function AppShell() {
         </div>
       ) : (
         <div className="relative flex min-h-0 flex-1">
-          <Rail />
+          <Rail immersive={immersive} launching={launching} />
           <main className="relative min-w-0 flex-1 overflow-hidden">
             {/* 内容面板：到首页时往下沉一点并淡出，露出后面的截图；离开首页时浮上来 */}
             <div

@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  ArrowLeftRight,
   BarChart3,
   Boxes,
   FolderOpen,
@@ -34,7 +35,6 @@ import { Stagger, StaggerItem } from "./Stagger";
 import { ActionChip } from "./ui/ActionChip";
 import { HoverHint, Truncated } from "./ui/HoverCard";
 import { Menu, type MenuItem } from "./ui/Menu";
-import { Tag } from "./ui/Tag";
 import { type HomeTarget, WorldPicker } from "./WorldPicker";
 
 const HomeCharacterStage = lazy(async () => ({
@@ -89,6 +89,12 @@ export function HomeHero({
   const navigate = useNavigate();
   const launch = useGameStore((s) => s.launch);
   const running = useGameStore((s) => isActive(s.sessions[instance.id]));
+  const launching = useGameStore(
+    (s) =>
+      s.pendingLaunches[instance.id] === true ||
+      s.sessions[instance.id]?.state.kind === "starting" ||
+      s.sessions[instance.id]?.state.kind === "loading",
+  );
   const currentAccount = useCurrentAccount();
   const accountHealth = useAccountStore((s) =>
     currentAccount ? s.health[currentAccount.id]?.status : undefined,
@@ -235,32 +241,28 @@ export function HomeHero({
   return (
     <section className={`relative ${HOME_STAGE}`}>
       <Suspense fallback={null}>
-        <HomeCharacterStage />
+        <HomeCharacterStage dimmed={launching} />
       </Suspense>
-      <div className={`${HOME_STAGE_CONTENT} pb-5`}>
+      <div className={`${HOME_STAGE_CONTENT} pb-6`}>
         <Stagger key={staggerKey} className="min-w-0 flex-1 text-on-hero">
-          {world && world.imageKind === "icon" && world.imageUrl && (
-            <StaggerItem>
-              {/* 没有截图的世界：小图标按像素清清楚楚地放在名字上面，背后是它放大后的颜色 */}
+          <StaggerItem className="flex items-center gap-3">
+            {world && world.imageKind === "icon" && world.imageUrl && (
+              /* 没有截图的世界：小图标以精致像素徽标嵌入副标题旁，背景则由天穹画布承接 */
               <img
                 src={world.imageUrl}
                 alt=""
-                className="mb-5 size-20 rounded-panel shadow-overlay ring-1 ring-hero-chip-line [image-rendering:pixelated]"
+                className="size-10 shrink-0 rounded-row shadow-raised ring-1 ring-hero-chip-line/70 [image-rendering:pixelated]"
               />
-            </StaggerItem>
-          )}
-          {server && (
-            <StaggerItem>
+            )}
+            {server && (
               <ServerIcon
                 status={serverStatus}
-                className="mb-4 size-14 rounded-panel shadow-overlay ring-1 ring-hero-chip-line"
+                className="size-10 shrink-0 rounded-row shadow-raised ring-1 ring-hero-chip-line/70"
               />
-            </StaggerItem>
-          )}
-          <StaggerItem>
+            )}
             <Truncated
               as="p"
-              className="truncate text-on-hero-muted text-sm"
+              className="truncate font-medium text-on-hero-muted text-sm"
               text={
                 world
                   ? t("home.world.continue", { instance: instance.name })
@@ -268,10 +270,10 @@ export function HomeHero({
               }
             />
           </StaggerItem>
-          <StaggerItem className="mt-1 flex min-w-0 items-center gap-3">
+          <StaggerItem className="mt-1.5 flex min-w-0 items-center gap-3">
             <Truncated
               as="h1"
-              className="truncate font-semibold text-hero tracking-[-0.02em]"
+              className="truncate font-semibold text-hero tracking-[-0.025em]"
               text={world ? world.name : server?.name || server?.address || ""}
             />
             {canPick && (
@@ -288,7 +290,7 @@ export function HomeHero({
           </StaggerItem>
           {world?.note && (
             <StaggerItem className="mt-2.5 flex min-w-0">
-              {/* 世界笔记：第一条没做完的待办，使用 2.0 ActionChip 清晰传达可交互语义 */}
+              {/* 世界笔记：第一条没做完的待办，使用 ActionChip 清晰传达可交互语义 */}
               <ActionChip
                 icon={
                   world.note.kind === "todo" ? (
@@ -305,27 +307,31 @@ export function HomeHero({
             </StaggerItem>
           )}
           {world && (
-            <StaggerItem className="mt-3 flex flex-wrap gap-2">
-              {worldFacts(world, t).map((fact) => (
-                <Tag key={fact} tone="hero" className="px-2.5 py-1 text-sm tabular-nums">
-                  {fact}
-                </Tag>
+            <StaggerItem className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-on-hero-muted text-sm lumi-num">
+              {worldFacts(world, t).map((fact, idx) => (
+                <span key={fact} className="inline-flex items-center gap-2.5">
+                  {idx > 0 && (
+                    <span aria-hidden className="opacity-45">
+                      ·
+                    </span>
+                  )}
+                  <span>{fact}</span>
+                </span>
               ))}
             </StaggerItem>
           )}
           {server && (
-            <StaggerItem className="mt-3 flex flex-wrap items-center gap-2">
-              <Tag tone="hero" className="px-2.5 py-1 text-sm">
-                <ServerStatusLine status={serverStatus} address={server.address} tone="hero" />
-              </Tag>
-              <Tag tone="hero" className="px-2.5 py-1 text-sm">
-                {server.address}
-              </Tag>
+            <StaggerItem className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-on-hero-muted text-sm">
+              <ServerStatusLine status={serverStatus} address={server.address} tone="hero" />
+              <span aria-hidden className="opacity-45">
+                ·
+              </span>
+              <span className="lumi-num">{server.address}</span>
             </StaggerItem>
           )}
           {!quickPlay && (
             <StaggerItem>
-              <p className="mt-3 text-on-hero-muted text-sm">
+              <p className="mt-2.5 text-on-hero-muted text-sm">
                 {t(world ? "home.world.noQuickPlay" : "home.server.noQuickPlay", {
                   version: instance.gameVersion,
                 })}
@@ -334,30 +340,6 @@ export function HomeHero({
           )}
         </Stagger>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          {(accountNeedsAttention || (quickPlay && !running)) && (
-            <div className="flex items-center gap-2 rounded-control border border-hero-chip-line bg-hero-chip/80 px-2.5 py-1 text-2xs text-on-hero">
-              {accountNeedsAttention && (
-                <HoverHint hint={preflightHint} className="inline-flex items-center gap-1.5">
-                  <span className={`size-2 rounded-full ${preflightTone}`} aria-hidden />
-                  <span className="max-w-36 truncate">
-                    {currentAccount?.name ?? t("account.none")}
-                  </span>
-                </HoverHint>
-              )}
-              {accountNeedsAttention && quickPlay && !running && (
-                <span className="h-3 w-px bg-hero-chip-line" aria-hidden />
-              )}
-              {quickPlay && !running && (
-                <button
-                  type="button"
-                  onClick={toggleDirectQuickPlay}
-                  className="cursor-pointer rounded-control px-1.5 py-0.5 text-2xs text-on-hero-muted transition-colors duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero"
-                >
-                  {directQuickPlay ? t("home.dock.directMode") : t("home.dock.titleMode")}
-                </button>
-              )}
-            </div>
-          )}
           <div className="flex items-center gap-3">
             {world ? (
               <PlayButton
@@ -389,6 +371,26 @@ export function HomeHero({
               icon={MoreHorizontal}
             />
           </div>
+          {(accountNeedsAttention || (quickPlay && !running)) && (
+            <div className="flex items-center gap-3 pr-1 text-2xs text-on-hero-muted/85">
+              {accountNeedsAttention && (
+                <HoverHint hint={preflightHint} className="inline-flex items-center gap-1.5">
+                  <span className={`size-1.5 rounded-full ${preflightTone}`} aria-hidden />
+                  <span>{preflightHint}</span>
+                </HoverHint>
+              )}
+              {quickPlay && !running && (
+                <button
+                  type="button"
+                  onClick={toggleDirectQuickPlay}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-2xs text-on-hero-muted/80 transition-colors duration-(--motion-press) hover:text-on-hero"
+                >
+                  <ArrowLeftRight className="size-3 opacity-75" aria-hidden />
+                  {directQuickPlay ? t("home.dock.directMode") : t("home.dock.titleMode")}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
       <Suspense fallback={null}>
@@ -397,6 +399,7 @@ export function HomeHero({
           worlds={worlds}
           servers={servers}
           instances={instances}
+          dimmed={launching}
           onPick={onPick}
         />
       </Suspense>
