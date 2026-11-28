@@ -31,8 +31,10 @@
   --z-sticky: 15;
   --z-chrome: 20;
   --z-dock: 30;
+  --z-hud: 35;
   --z-popover: 40;
   --z-dialog: 50;
+  --z-portal-menu: 55;
   --z-lightbox: 60;
   --z-toast: 70;
 
@@ -211,13 +213,20 @@
   --overlay-card: oklch(100% 0 0);
   --surface-hover: oklch(92.6% 0.01 var(--accent-h));
 
-  /* 四级光学边框 + 1px 顶部高光脊 + 角落极淡环境氛围渗光 */
+  /* 五级光学边框 + 1px 顶部高光脊 + 角落极淡环境氛围渗光 + 3.0 控件与液态玻璃表面 */
+  --line-hairline: oklch(24% 0.014 var(--accent-h) / 0.04);
   --line-subtle: oklch(24% 0.014 var(--accent-h) / 0.06);
   --line: oklch(24% 0.014 var(--accent-h) / 0.11);
   --line-strong: oklch(24% 0.014 var(--accent-h) / 0.18);
   --line-accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.44);
   --specular-top: oklch(100% 0 0 / 0.9);
+  --specular-top-strong: oklch(100% 0 0 / 0.98);
   --ambient-bleed: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.07);
+  --control-track: oklch(91.8% 0.01 var(--accent-h));
+  --control-thumb-active: oklch(100% 0 0);
+  --shadow-recessed: inset 0 1px 2px oklch(20% 0.02 var(--accent-h) / 0.09);
+  --surface-hud: oklch(98.5% 0.004 var(--accent-h) / 0.93);
+  --glass-hud: oklch(98.8% 0.005 var(--accent-h) / 0.72);
 
   --fg: oklch(22% 0.014 var(--accent-h));
   --fg-muted: oklch(48% 0.014 var(--accent-h));
@@ -299,6 +308,8 @@
   --hero-chip: oklch(18% 0.024 var(--night-h) / 0.72);
   --hero-chip-hover: oklch(24% 0.028 var(--night-h) / 0.86);
   --hero-chip-line: oklch(100% 0 0 / 0.16);
+  --surface-hud: oklch(16.5% 0.024 var(--night-h) / 0.92);
+  --glass-hud: oklch(17.5% 0.026 var(--night-h) / 0.58);
 }
 
 /* ── 深色模式：Obsidian Starlight 暗夜曜石精密光学 ── */
@@ -313,12 +324,19 @@
   --overlay-card: oklch(23.8% 0.03 var(--night-h));
   --surface-hover: oklch(26.5% 0.032 var(--night-h));
 
+  --line-hairline: oklch(100% 0 0 / 0.045);
   --line-subtle: oklch(100% 0 0 / 0.055);
   --line: oklch(100% 0 0 / 0.095);
   --line-strong: oklch(100% 0 0 / 0.17);
   --line-accent: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.48);
   --specular-top: oklch(100% 0 0 / 0.1);
+  --specular-top-strong: oklch(100% 0 0 / 0.22);
   --ambient-bleed: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.08);
+  --control-track: oklch(11.5% 0.02 var(--night-h));
+  --control-thumb-active: color-mix(in oklch, var(--surface-elevated) 80%, var(--accent) 20%);
+  --shadow-recessed: inset 0 1px 3px oklch(0% 0 0 / 0.44);
+  --surface-hud: oklch(16.5% 0.026 var(--night-h) / 0.92);
+  --glass-hud: oklch(17.5% 0.028 var(--night-h) / 0.56);
 
   --fg: oklch(95% 0.008 var(--night-h));
   --fg-muted: oklch(72% 0.02 var(--night-h));
@@ -419,6 +437,8 @@
   --surface-2: oklch(97% 0.006 var(--accent-h) / 0.46);
   --surface-recessed: oklch(93% 0.01 var(--accent-h) / 0.55);
   --surface-hover: oklch(100% 0 0 / 0.8);
+  --control-track: oklch(92% 0.01 var(--accent-h) / 0.72);
+  --control-thumb-active: oklch(100% 0 0 / 0.96);
 }
 
 [data-backdrop="mica"][data-theme="dark"] {
@@ -427,4 +447,10 @@
   --surface-recessed: oklch(13% 0.022 var(--night-h) / 0.56);
   --surface: oklch(23% 0.03 var(--night-h) / 0.58);
   --surface-hover: oklch(28% 0.032 var(--night-h) / 0.64);
+  --control-track: oklch(10% 0.02 var(--night-h) / 0.76);
+  --control-thumb-active: color-mix(
+    in oklch,
+    oklch(26.5% 0.032 var(--night-h) / 0.95) 80%,
+    var(--accent) 20%
+  );
 }

@@ -245,10 +245,7 @@ function OnboardingSteps() {
   const setStep = useAccountStore((s) => s.setOnboardingStep);
   const index = ONBOARDING_FLOW.indexOf(step);
   return (
-    <ol
-      aria-label={t("onboarding.steps")}
-      className="-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-1/2 flex items-center gap-1"
-    >
+    <ol aria-label={t("onboarding.steps")} className="flex items-center gap-1">
       {ONBOARDING_STEPS.map((item, i) => {
         const current = i === index;
         const done = i < index;
@@ -286,12 +283,18 @@ function OnboardingSteps() {
 }
 
 /**
- * 2.0 集成式光学标题栏（h-12 / 48px，z-(--z-chrome)）：
- * - 左区：品牌微光球与 72px 侧栏中轴协同 + 回退前进 + 导航面包屑；
- * - 中区：工作台精确居中（left-[calc(50%+36px)]）Command Palette 触发胶囊；
- * - 右区：昼夜虹膜快速切换钮 + 账号状态 + 下载速率胶囊 + 设置 + 实时双图标窗控。
+ * 3.0 物理防撞三栏弹性顶栏（grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]，h-12 / 48px）：
+ * - 左栏：品牌微光球圆心精确校准 x=36px 与悬浮光学脊柱共轴，沉浸首页隐藏无用前进/后退箭；
+ * - 中栏：流内弹性液态玻璃搜索胶囊，视口 <1160px 或下载展开时自动让位为图标按钮，彻底根绝像素碰撞；
+ * - 右栏：沉浸静默任务中心 + 昼夜虹膜切换 + 无框像素头像健康光点 + 设置微光更新点 + 窗控。
  */
-export function TitleBar() {
+export function TitleBar({
+  idle = false,
+  launching = false,
+}: {
+  idle?: boolean;
+  launching?: boolean;
+}) {
   const { t } = useTranslation();
   const onboarding = useAccountStore((s) => s.onboarding);
   const onboardingStep = useAccountStore((s) => s.onboardingStep);
@@ -307,6 +310,9 @@ export function TitleBar() {
   const immersive = location.pathname === "/" && !onboarding;
   const hasUpdate = useUpdateStore(
     (s) => s.status.kind === "available" || s.status.kind === "handoff",
+  );
+  const hasActiveDownload = useGameStore((s) =>
+    Object.values(s.jobs).some((j) => j.state === "running" || j.state === "paused"),
   );
   const { canBack, canForward } = useHistoryButtons();
   useHistoryKeys(canBack, canForward);
@@ -355,21 +361,28 @@ export function TitleBar() {
       typeof document !== "undefined" &&
       document.documentElement.dataset.theme === "dark");
 
+  const chromeRetreat =
+    immersive && launching
+      ? "pointer-events-none opacity-20"
+      : immersive && idle
+        ? "opacity-45 hover:opacity-100 focus-within:opacity-100"
+        : "opacity-100";
+
   return (
     <header
       data-tauri-drag-region
-      className="relative z-(--z-chrome) flex h-12 shrink-0 items-center justify-between gap-3"
+      className="relative z-(--z-chrome) grid h-12 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
     >
       <nav
         data-tauri-drag-region
         aria-label={t("titlebar.where")}
-        className="flex min-w-0 items-center gap-1 pl-3 text-sm"
+        className={`flex min-w-0 items-center gap-1 pl-[28px] text-sm transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
       >
-        {/* 品牌微光球 + Lumi 标题 */}
+        {/* 品牌微光球圆心精准对齐 x=36px（pl-[28px] + size-4/2），与左侧悬浮光学脊柱共轴 */}
         {location.pathname === "/" || onboarding ? (
           <span
             data-tauri-drag-region
-            className={`inline-flex shrink-0 items-center gap-2 px-2.5 font-semibold text-sm ${
+            className={`inline-flex shrink-0 items-center gap-2.5 pr-2 font-semibold text-sm ${
               immersive ? "text-on-hero" : "text-fg"
             }`}
           >
@@ -384,7 +397,7 @@ export function TitleBar() {
             type="button"
             aria-label={t("titlebar.home")}
             onClick={() => navigate("/")}
-            className="inline-flex h-8 shrink-0 items-center gap-2 rounded-control px-2.5 font-semibold text-fg text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
+            className="-ml-2 inline-flex h-8 shrink-0 items-center gap-2.5 rounded-control px-2 font-semibold text-fg text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
           >
             <span
               aria-hidden
@@ -394,7 +407,7 @@ export function TitleBar() {
           </button>
         )}
 
-        {!onboarding && (
+        {!onboarding && (!immersive || canBack || canForward) && (
           <>
             <HistoryButton
               label={t("titlebar.back")}
@@ -413,7 +426,7 @@ export function TitleBar() {
               <ChevronRight className="size-[18px]" aria-hidden />
             </HistoryButton>
             {crumbs.length > 0 && (
-              <ol className="ml-0.5 flex min-w-0 max-w-[260px] items-center gap-1">
+              <ol className="ml-0.5 flex min-w-0 max-w-[240px] items-center gap-1">
                 {crumbs.map((crumb, i) => {
                   const last = i === crumbs.length - 1;
                   const content = (
@@ -450,40 +463,46 @@ export function TitleBar() {
         )}
       </nav>
 
-      {/* 工作台精确居中命令面板触发胶囊（补齐 Rail 72px/2=36px 偏移） */}
-      {!onboarding && (
-        <button
-          type="button"
-          aria-label={t("titlebar.search")}
-          onClick={() => setPaletteOpen(true)}
-          className={`-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-[calc(50%+36px)] hidden h-8 w-[min(280px,24vw)] items-center justify-between gap-2 rounded-control px-3 text-xs transition-colors duration-(--motion-press) lg:flex ${
-            immersive
-              ? "bg-hero-chip/50 text-on-hero-muted ring-1 ring-hero-chip-line/65 ring-inset hover:bg-hero-chip/80 hover:text-on-hero"
-              : "border border-line-subtle bg-surface-recessed text-fg-muted hover:border-line hover:bg-surface hover:text-fg"
-          }`}
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <Search className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{t("titlebar.searchChip")}</span>
-          </span>
-          <kbd
-            className={`shrink-0 rounded-badge border px-1.5 py-0.5 font-mono text-2xs leading-none opacity-80 ${
+      {/* 中栏：文档流内物理防撞居中槽，宽屏显液态玻璃胶囊，窄窗/下载展开自动让位 */}
+      <div
+        data-tauri-drag-region
+        className={`flex items-center justify-center transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
+      >
+        {!onboarding && !hasActiveDownload && (
+          <button
+            type="button"
+            aria-label={t("titlebar.search")}
+            onClick={() => setPaletteOpen(true)}
+            className={`hidden h-8 w-[clamp(180px,22vw,280px)] items-center justify-between gap-2 rounded-control px-3 text-xs transition-colors duration-(--motion-press) min-[1160px]:flex ${
               immersive
-                ? "border-hero-chip-line/70 bg-hero-scrim/35 text-on-hero-muted"
-                : "border-line-subtle bg-surface/65"
+                ? "lumi-glass-subtle border border-hero-chip-line/65 text-on-hero-muted hover:text-on-hero"
+                : "border border-line-hairline bg-control-track text-fg-muted shadow-recessed hover:border-line hover:bg-surface hover:text-fg"
             }`}
           >
-            Ctrl K
-          </kbd>
-        </button>
-      )}
+            <span className="flex min-w-0 items-center gap-2">
+              <Search className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{t("titlebar.searchChip")}</span>
+            </span>
+            <kbd
+              className={`shrink-0 rounded-badge border px-1.5 py-0.5 font-mono text-2xs leading-none opacity-80 ${
+                immersive
+                  ? "border-hero-chip-line/60 bg-hero-scrim/30 text-on-hero-muted"
+                  : "border-line-subtle bg-surface/65"
+              }`}
+            >
+              Ctrl K
+            </kbd>
+          </button>
+        )}
+        {onboarding && onboardingStep !== "welcome" && <OnboardingSteps />}
+      </div>
 
-      {onboarding && onboardingStep !== "welcome" && <OnboardingSteps />}
-
-      <div className="flex h-full shrink-0 items-center">
+      <div className="flex h-full min-w-0 items-center justify-end">
         {!onboarding && (
-          <div className="flex items-center gap-1 pr-2">
-            <div className="lg:hidden">
+          <div
+            className={`flex items-center gap-1 pr-2 transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
+          >
+            <div className={hasActiveDownload ? "block" : "min-[1160px]:hidden"}>
               <TitleIconButton
                 label={t("titlebar.search")}
                 immersive={immersive}
@@ -492,7 +511,7 @@ export function TitleBar() {
                 <Search className="size-4" aria-hidden />
               </TitleIconButton>
             </div>
-            <TaskCenter />
+            <TaskCenter immersive={immersive} />
             <TitleIconButton
               label={t("titlebar.themeToggle")}
               immersive={immersive}

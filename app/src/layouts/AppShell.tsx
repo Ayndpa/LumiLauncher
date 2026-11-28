@@ -171,6 +171,40 @@ export function AppShell() {
         (session) => session.state.kind === "starting" || session.state.kind === "loading",
       ),
   );
+  // GTA 6 闲置退隐：首页指针静置中景 2.5s 后顶栏与悬浮脊柱柔和退让；靠近顶/左边缘或按键即刻唤醒
+  const [homeIdle, setHomeIdle] = useState(false);
+  useEffect(() => {
+    if (!immersive) {
+      setHomeIdle(false);
+      return;
+    }
+    let timer = 0;
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setHomeIdle(true), 2500);
+    };
+    const wake = (event?: PointerEvent | KeyboardEvent) => {
+      if (event && "clientX" in event) {
+        if (event.clientY <= 64 || event.clientX <= 88) {
+          setHomeIdle(false);
+          window.clearTimeout(timer);
+          return;
+        }
+      }
+      setHomeIdle(false);
+      arm();
+    };
+    arm();
+    window.addEventListener("pointermove", wake, { passive: true });
+    window.addEventListener("pointerdown", wake, { passive: true });
+    window.addEventListener("keydown", wake);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
+    };
+  }, [immersive]);
   const heroTone = useHeroTone(
     immersive && backdrop && backdrop.kind !== "icon" ? backdrop.url : null,
   );
@@ -269,7 +303,7 @@ export function AppShell() {
           </motion.div>
         )}
       </AnimatePresence>
-      <TitleBar />
+      <TitleBar idle={homeIdle} launching={launching} />
       {onboarding ? (
         <div className="relative flex min-h-0 flex-1">
           <Suspense fallback={null}>
@@ -278,12 +312,12 @@ export function AppShell() {
         </div>
       ) : (
         <div className="relative flex min-h-0 flex-1">
-          <Rail immersive={immersive} launching={launching} />
+          <Rail immersive={immersive} launching={launching} idle={homeIdle} />
           <main className="relative min-w-0 flex-1 overflow-hidden">
-            {/* 内容面板：到首页时往下沉一点并淡出，露出后面的截图；离开首页时浮上来 */}
+            {/* 内容面板：到首页时往下沉一点并淡出，露出后面 100vw 全幅世界；离开首页浮上来，去多余双边框 */}
             <div
               aria-hidden
-              className={`absolute inset-0 rounded-tl-panel border-line border-t border-l bg-surface-2 transition-[opacity,translate] duration-(--motion-page) ease-in-out ${
+              className={`absolute inset-0 rounded-tl-panel bg-surface-2 transition-[opacity,translate] duration-(--motion-page) ease-in-out ${
                 immersive ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100"
               }`}
             />

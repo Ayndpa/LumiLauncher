@@ -21,7 +21,7 @@ const AUTO_CLOSE_MS = 5000;
  * 标题栏极轻下载触发器（常驻首屏，零图表与重图标开销）；
  * 展开时通过 `React.lazy` 按需加载 420px 下载驾驶舱。
  */
-export function TaskCenter() {
+export function TaskCenter({ immersive = false }: { immersive?: boolean }) {
   const { t } = useTranslation();
   const jobs = useGameStore((s) => s.jobs);
   const open = useGameStore((s) => s.tasksOpen);
@@ -76,6 +76,11 @@ export function TaskCenter() {
 
   const activeTotal = runningCount + pausedCount;
 
+  // 3.0 电影首页静默原则：无活跃/失败任务且面板未展开时静默退隐，绝不抢占顶栏视觉
+  if (immersive && !open && !lead && !hasFailed) {
+    return null;
+  }
+
   return (
     <div
       ref={panelRef}
@@ -100,8 +105,12 @@ export function TaskCenter() {
           onClick={() => setOpen(!open)}
           className={`relative h-8 overflow-hidden rounded-icon transition-colors duration-(--motion-press) ${
             lead
-              ? "flex max-w-72 min-w-0 items-center gap-1.5 border border-line-accent bg-surface px-2.5 font-medium text-fg text-xs"
-              : `grid size-8 place-items-center hover:bg-surface-hover hover:text-fg ${open ? "bg-surface-hover text-fg" : "text-fg-muted"}`
+              ? immersive
+                ? "lumi-glass-hud flex max-w-60 min-w-0 items-center gap-1.5 border border-line-accent px-2.5 font-medium text-on-hero text-xs"
+                : "flex max-w-64 min-w-0 items-center gap-1.5 border border-line-accent bg-surface px-2.5 font-medium text-fg text-xs"
+              : immersive
+                ? `grid size-8 place-items-center hover:bg-hero-chip/75 hover:text-on-hero ${open ? "bg-hero-chip/75 text-on-hero" : "text-on-hero-muted"}`
+                : `grid size-8 place-items-center hover:bg-surface-hover hover:text-fg ${open ? "bg-surface-hover text-fg" : "text-fg-muted"}`
           }`}
         >
           {lead && overall !== null && (

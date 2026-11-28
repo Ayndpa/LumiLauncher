@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger" | "hero";
 
 const tones: Record<Tone, string> = {
-  neutral: "bg-surface-2 text-fg-muted ring-1 ring-line-subtle ring-inset",
+  neutral: "bg-surface-2/85 text-fg-muted",
   accent: "bg-accent-soft text-accent-text",
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",

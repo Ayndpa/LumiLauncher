@@ -337,6 +337,20 @@
       "syncedIdle": "全部实例已就绪",
       "manageInstances": "管理全部实例",
       "openUpdate": "查看版本详情"
+    },
+    "radial": {
+      "trigger": "快捷轮盘（右键 / 长按 Tab）",
+      "hint": "移向扇区或按 1–8",
+      "cover": "封面与相册"
+    },
+    "portal": {
+      "preparing": "正在校验凭据与资源 · 准备进入「{{name}}」",
+      "entering": "正在唤醒「{{name}}」…"
+    },
+    "hud": {
+      "cinema": "电影模式 (H)",
+      "balanced": "平衡模式 (H)",
+      "zen": "纯净模式 (H)"
     }
   },
   "play": {

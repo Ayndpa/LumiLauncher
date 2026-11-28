@@ -63,21 +63,34 @@ export function AccountMenu({ immersive = false }: { immersive?: boolean }) {
     <div ref={rootRef} className="relative">
       <button
         type="button"
+        aria-label={current ? `${name} · ${t("account.microsoft.label")}` : t("account.none")}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
-        className={`flex h-8 items-center gap-2 rounded-icon border pr-2 pl-1 text-sm transition-colors duration-(--motion-press) ${
+        className={`relative flex h-8 items-center rounded-icon transition-colors duration-(--motion-press) ${
           immersive
-            ? open
-              ? "border-hero-chip-line bg-hero-chip-hover text-on-hero"
-              : "border-hero-chip-line/70 bg-hero-chip/55 text-on-hero hover:bg-hero-chip-hover"
-            : `border-line text-fg shadow-raised hover:bg-surface-hover ${
+            ? current
+              ? `size-8 justify-center p-0.5 ${open ? "bg-hero-chip-hover" : "hover:bg-hero-chip/70"}`
+              : "lumi-glass-subtle gap-1.5 border border-hero-chip-line/70 px-2.5 text-on-hero text-xs hover:bg-hero-chip-hover"
+            : `gap-2 border border-line pr-2.5 pl-1 text-fg text-sm shadow-raised hover:bg-surface-hover ${
                 open ? "bg-surface-hover" : "bg-surface"
               }`
         }`}
       >
         {current ? (
-          <PlayerHead name={current.name} skin={skin} className="size-6" />
+          <span className="relative inline-flex shrink-0">
+            <PlayerHead
+              name={current.name}
+              skin={skin}
+              className={immersive ? "size-7 rounded-icon" : "size-6"}
+            />
+            <span
+              aria-hidden
+              className={`absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ${
+                immersive ? "ring-hero-scrim/90" : "ring-surface"
+              } ${healthDotClass(healthStatus)}`}
+            />
+          </span>
         ) : (
           <span
             className={`grid size-6 place-items-center rounded-[3px] ${
@@ -90,17 +103,7 @@ export function AccountMenu({ immersive = false }: { immersive?: boolean }) {
             />
           </span>
         )}
-        <span className="max-w-32 truncate">{name}</span>
-        {current && (
-          <span
-            className={`inline-flex items-center gap-1 rounded-badge px-1.5 py-0.5 text-2xs ${
-              immersive ? "bg-hero-scrim/30 text-on-hero-muted" : "bg-surface-2 text-fg-muted"
-            }`}
-          >
-            <span className={`size-1.5 rounded-full ${healthDotClass(healthStatus)}`} aria-hidden />
-            {t("account.microsoft.label")}
-          </span>
-        )}
+        {(!immersive || !current) && <span className="max-w-28 truncate">{name}</span>}
       </button>
       <AnimatePresence>
         {open && current && (

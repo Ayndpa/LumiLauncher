@@ -38,75 +38,75 @@ export interface CoverPalette {
 export const COVER_PALETTES: readonly [CoverPalette, ...CoverPalette[]] = [
   {
     id: "dusk",
-    hue: 235,
+    hue: 238,
     chroma: 0.12,
-    deep: "#131c33",
-    mid: "#1e325c",
-    glow: "#60a5fa",
-    accent: "#93c5fd",
+    deep: "oklch(0.19 0.036 252)",
+    mid: "oklch(0.29 0.068 238)",
+    glow: "oklch(0.72 0.14 238)",
+    accent: "oklch(0.86 0.08 238)",
   },
   {
     id: "meadow",
-    hue: 152,
+    hue: 155,
     chroma: 0.11,
-    deep: "#11241d",
-    mid: "#1f4736",
-    glow: "#4ade80",
-    accent: "#86efac",
+    deep: "oklch(0.19 0.032 162)",
+    mid: "oklch(0.29 0.064 155)",
+    glow: "oklch(0.75 0.14 155)",
+    accent: "oklch(0.88 0.08 155)",
   },
   {
     id: "amber",
-    hue: 55,
-    chroma: 0.13,
-    deep: "#261b12",
-    mid: "#4a3319",
-    glow: "#f59e0b",
-    accent: "#fcd34d",
+    hue: 74,
+    chroma: 0.12,
+    deep: "oklch(0.2 0.028 62)",
+    mid: "oklch(0.31 0.062 72)",
+    glow: "oklch(0.79 0.14 78)",
+    accent: "oklch(0.9 0.08 82)",
   },
   {
     id: "amethyst",
-    hue: 292,
+    hue: 294,
     chroma: 0.13,
-    deep: "#1e1530",
-    mid: "#3a245e",
-    glow: "#c084fc",
-    accent: "#e9d5ff",
+    deep: "oklch(0.19 0.038 286)",
+    mid: "oklch(0.29 0.072 294)",
+    glow: "oklch(0.73 0.15 294)",
+    accent: "oklch(0.88 0.08 294)",
   },
   {
     id: "sakura",
     hue: 350,
     chroma: 0.11,
-    deep: "#291722",
-    mid: "#52283f",
-    glow: "#f472b6",
-    accent: "#fbcfe8",
+    deep: "oklch(0.2 0.034 344)",
+    mid: "oklch(0.31 0.066 350)",
+    glow: "oklch(0.76 0.14 350)",
+    accent: "oklch(0.9 0.07 350)",
   },
   {
     id: "ocean",
-    hue: 196,
+    hue: 200,
     chroma: 0.12,
-    deep: "#0e222e",
-    mid: "#174559",
-    glow: "#38bdf8",
-    accent: "#7dd3fc",
+    deep: "oklch(0.19 0.035 212)",
+    mid: "oklch(0.3 0.068 200)",
+    glow: "oklch(0.75 0.13 200)",
+    accent: "oklch(0.88 0.07 200)",
   },
   {
     id: "ember",
-    hue: 28,
+    hue: 32,
     chroma: 0.13,
-    deep: "#291612",
-    mid: "#57281d",
-    glow: "#fb923c",
-    accent: "#fdba74",
+    deep: "oklch(0.2 0.034 24)",
+    mid: "oklch(0.31 0.07 32)",
+    glow: "oklch(0.75 0.15 38)",
+    accent: "oklch(0.88 0.08 42)",
   },
   {
     id: "frost",
-    hue: 215,
+    hue: 218,
     chroma: 0.08,
-    deep: "#16202b",
-    mid: "#2b3e52",
-    glow: "#94c5eb",
-    accent: "#cbd5e1",
+    deep: "oklch(0.2 0.024 232)",
+    mid: "oklch(0.31 0.044 218)",
+    glow: "oklch(0.78 0.08 218)",
+    accent: "oklch(0.9 0.04 218)",
   },
 ] as const;
 
@@ -367,21 +367,22 @@ export function InstanceDefaultCover({
 }) {
   const uid = useId();
   const { emblem, palette, isCustomPreset } = resolveDefaultCover(instance);
+  const terrainVariant = hashString(instance.id) % 4;
 
   const useWorldTint = !isCustomPreset && worldHue != null;
-  const deep = useWorldTint ? `oklch(0.22 0.045 ${worldHue})` : palette.deep;
-  const mid = useWorldTint ? `oklch(0.34 0.075 ${worldHue})` : palette.mid;
-  const glow = useWorldTint ? `oklch(0.72 0.14 ${worldHue})` : palette.glow;
-  const accent = useWorldTint ? `oklch(0.84 0.09 ${worldHue})` : palette.accent;
+  const deep = useWorldTint ? `oklch(0.2 0.038 ${worldHue})` : palette.deep;
+  const mid = useWorldTint ? `oklch(0.31 0.068 ${worldHue})` : palette.mid;
+  const glow = useWorldTint ? `oklch(0.75 0.14 ${worldHue})` : palette.glow;
+  const accent = useWorldTint ? `oklch(0.88 0.08 ${worldHue})` : palette.accent;
 
   return (
     <div
       className={`relative size-full overflow-hidden ${className}`}
       style={{
-        background: `linear-gradient(135deg, ${deep} 0%, ${mid} 100%)`,
+        background: `linear-gradient(138deg, ${deep} 0%, ${mid} 100%)`,
       }}
     >
-      {/* 全幅矢量景深：微光地平线 + 几何体素轮廓 + 星点 */}
+      {/* 3.0 程序化 OKLCH 4 种差异化体素地貌：告别单调泥褐与全员同山脊 */}
       <svg
         viewBox="0 0 360 202"
         preserveAspectRatio="xMidYMid slice"
@@ -389,62 +390,92 @@ export function InstanceDefaultCover({
         aria-hidden
       >
         <defs>
-          <radialGradient id={`glow-${uid}`} cx="50%" cy="46%" r="58%">
-            <stop offset="0%" stopColor={glow} stopOpacity="0.42" />
-            <stop offset="55%" stopColor={glow} stopOpacity="0.12" />
+          <radialGradient id={`glow-${uid}`} cx="50%" cy="44%" r="58%">
+            <stop offset="0%" stopColor={glow} stopOpacity="0.38" />
+            <stop offset="56%" stopColor={glow} stopOpacity="0.1" />
             <stop offset="100%" stopColor={glow} stopOpacity="0" />
           </radialGradient>
           <linearGradient id={`horizon-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor={accent} stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0.32" />
+            <stop offset="0%" stopColor={accent} stopOpacity="0.2" />
+            <stop offset="100%" stopColor={deep} stopOpacity="0.65" />
           </linearGradient>
-          <pattern
-            id={`grid-${uid}`}
-            width="28"
-            height="28"
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(30)"
-          >
-            <path
-              d="M 28 0 L 0 0 0 28"
-              fill="none"
-              stroke={accent}
-              strokeOpacity="0.09"
-              strokeWidth="1"
-            />
+          <pattern id={`dots-${uid}`} width="20" height="20" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.9" fill={accent} fillOpacity="0.12" />
           </pattern>
         </defs>
 
-        <rect width="360" height="202" fill={`url(#grid-${uid})`} />
+        <rect width="360" height="202" fill={`url(#dots-${uid})`} />
         <rect width="360" height="202" fill={`url(#glow-${uid})`} />
 
-        {/* 远景像素/体素山脊剪影，让整张 16:9 画布完整饱满 */}
-        <path
-          d="M0 156 L42 156 L42 142 L78 142 L78 149 L116 149 L116 132 L152 132 L152 144 L214 144 L214 128 L256 128 L256 140 L304 140 L304 148 L360 148 L360 202 L0 202 Z"
-          fill={`url(#horizon-${uid})`}
-        />
-        <path
-          d="M0 174 L68 174 L68 164 L132 164 L132 170 L204 170 L204 158 L286 158 L286 168 L360 168 L360 202 L0 202 Z"
-          fill="#000000"
-          fillOpacity="0.2"
-        />
+        {terrainVariant === 0 && (
+          /* 0 · 阶梯山脊 */
+          <>
+            <path
+              d="M0 156 L42 156 L42 142 L84 142 L84 150 L124 150 L124 130 L168 130 L168 144 L222 144 L222 126 L266 126 L266 142 L316 142 L316 150 L360 150 L360 202 L0 202 Z"
+              fill={`url(#horizon-${uid})`}
+            />
+            <path
+              d="M0 176 L72 176 L72 164 L144 164 L144 172 L228 172 L228 160 L300 160 L300 170 L360 170 L360 202 L0 202 Z"
+              fill={deep}
+              fillOpacity="0.45"
+            />
+          </>
+        )}
+        {terrainVariant === 1 && (
+          /* 1 · 浮空岛群 */
+          <>
+            <path d="M28 132 H96 V142 H82 V150 H44 V142 H28 Z" fill={`url(#horizon-${uid})`} />
+            <path d="M248 118 H332 V128 H316 V138 H266 V128 H248 Z" fill={`url(#horizon-${uid})`} />
+            <path
+              d="M114 162 H246 V174 H224 V184 H136 V174 H114 Z"
+              fill={accent}
+              fillOpacity="0.16"
+            />
+            <path d="M0 184 Q180 164 360 182 V202 H0 Z" fill={deep} fillOpacity="0.48" />
+          </>
+        )}
+        {terrainVariant === 2 && (
+          /* 2 · 等距方塔 */
+          <>
+            <path
+              d="M0 170 H36 V122 H62 V170 H92 V146 H114 V170 H248 V136 H274 V112 H302 V152 H328 V170 H360 V202 H0 Z"
+              fill={`url(#horizon-${uid})`}
+            />
+            <path d="M0 180 H120 V172 H240 V180 H360 V202 H0 Z" fill={deep} fillOpacity="0.46" />
+          </>
+        )}
+        {terrainVariant === 3 && (
+          /* 3 · 极光地平线 */
+          <>
+            <path
+              d="M0 132 C85 104, 175 148, 265 118 C312 102, 342 110, 360 116 V202 H0 Z"
+              fill={`url(#horizon-${uid})`}
+            />
+            <path d="M0 164 C95 148, 210 176, 360 152 V202 H0 Z" fill={deep} fillOpacity="0.46" />
+          </>
+        )}
 
         {/* 微光星点 */}
-        <circle cx="56" cy="44" r="1.6" fill={accent} fillOpacity="0.55" />
-        <circle cx="94" cy="72" r="1.1" fill={accent} fillOpacity="0.38" />
-        <circle cx="272" cy="38" r="1.8" fill={accent} fillOpacity="0.6" />
-        <circle cx="308" cy="68" r="1.2" fill={accent} fillOpacity="0.4" />
-        <circle cx="240" cy="86" r="1" fill={accent} fillOpacity="0.35" />
+        <circle cx="54" cy="42" r="1.6" fill={accent} fillOpacity="0.58" />
+        <circle cx="96" cy="70" r="1.1" fill={accent} fillOpacity="0.38" />
+        <circle cx="274" cy="36" r="1.8" fill={accent} fillOpacity="0.62" />
+        <circle cx="312" cy="66" r="1.2" fill={accent} fillOpacity="0.4" />
+        <circle cx="242" cy="84" r="1" fill={accent} fillOpacity="0.35" />
       </svg>
 
       {!bare && (
         <div className="relative grid size-full place-items-center">
-          <div className="drop-shadow-[0_6px_18px_rgba(0,0,0,0.38)] transition-transform duration-(--motion-enter) ease-out group-hover:scale-105">
+          <div
+            className="grid place-items-center rounded-full p-2.5 transition-transform duration-(--motion-enter) ease-out group-hover:scale-105"
+            style={{
+              background: `radial-gradient(circle, color-mix(in oklch, ${glow} 22%, transparent) 0%, transparent 72%)`,
+            }}
+          >
             <CoverEmblem
               emblem={emblem}
               accent={accent}
               glow={glow}
-              className={compact ? "size-8" : "size-14"}
+              className={compact ? "size-8" : "size-13"}
             />
           </div>
         </div>

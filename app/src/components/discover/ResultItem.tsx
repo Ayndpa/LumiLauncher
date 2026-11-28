@@ -18,9 +18,9 @@ import { ServerStatusLine, useServerStatus } from "@/components/ServerStatus";
 import { HoverHint, MoreTag, Truncated } from "@/components/ui/HoverCard";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Tag } from "@/components/ui/Tag";
-import { useSoftCover } from "@/lib/cover";
 import { type Entry, formatCount, formatSince, mcmodSearchUrl, tagsOf } from "@/lib/discover";
 import { reportError } from "@/lib/report";
+import { CardCoverStage } from "./CardCoverStage";
 import { FavoriteButton } from "./FavoriteButton";
 import { InstallButton } from "./InstallButton";
 import { ProjectName } from "./ProjectName";
@@ -260,53 +260,25 @@ export function Tags({
   );
 }
 
-/** 名字后面的平台小标（两个平台都有时两个都标） */
+/** 列表与紧凑卡使用的轻量无框平台来源微标 */
 function Sources({ entry }: { entry: Entry }) {
   const { t } = useTranslation();
   return (
-    <span className="flex shrink-0 gap-1">
-      {entry.sources.map((s) => (
-        <span
-          key={s}
-          className="rounded-tag border border-line px-1.5 text-2xs text-fg-muted leading-[18px]"
-        >
-          {t(`discover.sourceName.${s}`)}
+    <span className="flex shrink-0 items-center gap-1.5 text-2xs text-fg-muted/80">
+      {entry.sources.map((s, index) => (
+        <span key={s} className="inline-flex items-center gap-1.5">
+          {index > 0 && <span aria-hidden>·</span>}
+          <span>{t(`discover.sourceName.${s}`)}</span>
         </span>
       ))}
     </span>
   );
 }
 
-/** 卡片上面的图：先铺图标虚化成的一片颜色，作者的展示图下好了再淡入（不会先白一块） */
-function CardImage({ entry }: { entry: Entry }) {
-  const { hit } = entry;
-  const soft = useSoftCover(hit.iconUrl, true, true);
-  const [loaded, setLoaded] = useState(false);
-  return (
-    <div className="relative aspect-[2/1] overflow-hidden rounded-item bg-accent-soft">
-      {soft && (
-        <img src={soft} alt="" className="absolute inset-0 size-full object-cover opacity-80" />
-      )}
-      {hit.galleryUrl && (
-        <img
-          src={hit.galleryUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onLoad={() => setLoaded(true)}
-          className={`hover-zoom absolute inset-0 size-full object-cover transition-[opacity,scale] duration-(--motion-page) ease-out group-hover:scale-[1.03] ${
-            loaded ? "opacity-100" : "opacity-0"
-          }`}
-        />
-      )}
-    </div>
-  );
-}
-
 /**
- * 精美模式的大图卡片：上面是作者放的展示图（没有时是图标虚化成的一片颜色），
- * 下面左边对齐：图标 + 名字 + 平台、作者，两行简介，一行标签，底栏左边下载量和更新时间、右边按钮。
- * 简介固定两行、标签固定一行，所以同一排的卡片一样高。整张卡片点了进详情页。
+ * 发现内容 3.0 杂志级资源卡（单卡从 8–9 个边框降维至 1 外框 + 1 主焦）：
+ * - 强视觉频道（整合包/光影/资源包/地图/服务器）：满出血双模 CardCoverStage，平台徽记落位封面右上，100% 释放标题宽度；
+ * - 图标密集频道（模组/数据包）：默认紧凑编辑卡，免去多余空白 16:9 顶图，同行等高、扫描效率翻倍。
  */
 export function ResultCard({
   entry,
@@ -316,12 +288,66 @@ export function ResultCard({
   onOpen,
   onInstall,
   showKind,
-}: ResultItemProps) {
+  compact = false,
+}: ResultItemProps & { compact?: boolean }) {
   const { t } = useTranslation();
   const menu = useEntryMenu(entry);
   const { hit } = entry;
+  const [iconStage, setIconStage] = useState(!hit.galleryUrl);
+
+  if (compact) {
+    return (
+      <article
+        role="button"
+        tabIndex={0}
+        onClick={onOpen}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") onOpen();
+        }}
+        className="group flex h-full cursor-pointer flex-col gap-3 rounded-panel border border-line-hairline bg-surface p-4 shadow-raised transition-[border-color,background-color] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated"
+      >
+        <div className="flex min-w-0 items-start gap-3">
+          <ProjectIcon entry={entry} className="size-12 shrink-0 rounded-row" />
+          <div className="min-w-0 flex-1">
+            <ProjectName
+              className="block truncate font-semibold text-base text-fg leading-snug"
+              title={hit.title}
+              titleZh={hit.titleZh}
+            />
+            <div className="mt-0.5 flex min-w-0 items-center gap-2 text-fg-muted text-xs">
+              <AuthorLink entry={entry} className="min-w-0 truncate" />
+              <span aria-hidden className="opacity-45">
+                ·
+              </span>
+              <Sources entry={entry} />
+            </div>
+          </div>
+          <div
+            className="flex shrink-0 items-center gap-0.5 opacity-45 transition-opacity duration-(--motion-press) group-hover:opacity-100 focus-within:opacity-100"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <FavoriteButton entry={entry} kind={kind} />
+            <Menu label={t("discover.menu")} items={menu} />
+          </div>
+        </div>
+        <Truncated
+          as="p"
+          className="line-clamp-2 h-10 text-fg-muted text-sm leading-5"
+          text={hit.description}
+        />
+        <Tags entry={entry} kind={kind} showKind={showKind} max={3} />
+        <div className="mt-auto flex items-center gap-2 pt-1">
+          <Meta entry={entry} />
+          <div className="ml-auto shrink-0">
+            <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   return (
-    // 卡片里还有按钮，不能整张做成 <button>
     <article
       role="button"
       tabIndex={0}
@@ -329,21 +355,32 @@ export function ResultCard({
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpen();
       }}
-      className="group flex h-full cursor-pointer flex-col rounded-panel border border-line bg-surface p-1.5 shadow-raised transition-[border-color] duration-(--motion-press) hover:border-line-accent"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-panel border border-line-hairline bg-surface shadow-raised transition-[border-color,background-color] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated"
     >
-      <CardImage entry={entry} />
-      <div className="flex flex-1 flex-col gap-2.5 px-2.5 pt-3 pb-1.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <ProjectIcon entry={entry} className="size-11 shrink-0 rounded-row" />
+      <CardCoverStage
+        entry={entry}
+        onStageMode={setIconStage}
+        actions={
+          <>
+            <span className="lumi-glass-subtle rounded-icon border border-hero-chip-line/60">
+              <FavoriteButton entry={entry} kind={kind} />
+            </span>
+            <span className="lumi-glass-subtle rounded-icon border border-hero-chip-line/60">
+              <Menu label={t("discover.menu")} items={menu} trigger="hero" />
+            </span>
+          </>
+        }
+      />
+      <div className="flex flex-1 flex-col gap-2.5 p-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {/* 当封面舞台处于模式 A（真实摄影）时显示小图标；模式 B 已居中陈列图标则不重复 */}
+          {!iconStage && <ProjectIcon entry={entry} className="size-9 shrink-0 rounded-row" />}
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <ProjectName
-                className="min-w-0 truncate font-medium"
-                title={hit.title}
-                titleZh={hit.titleZh}
-              />
-              <Sources entry={entry} />
-            </div>
+            <ProjectName
+              className="block truncate font-semibold text-base text-fg leading-snug"
+              title={hit.title}
+              titleZh={hit.titleZh}
+            />
             <AuthorLink entry={entry} className="block max-w-full text-fg-muted text-xs" />
           </div>
         </div>
@@ -352,12 +389,10 @@ export function ResultCard({
           className="line-clamp-2 h-10 text-fg-muted text-sm leading-5"
           text={hit.description}
         />
-        <Tags entry={entry} kind={kind} showKind={showKind} />
-        <div className="mt-auto flex items-end gap-2 pt-1">
+        <Tags entry={entry} kind={kind} showKind={showKind} max={2} />
+        <div className="mt-auto flex items-center gap-2 pt-1.5">
           <Meta entry={entry} stacked />
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            <FavoriteButton entry={entry} kind={kind} />
-            <Menu label={t("discover.menu")} items={menu} />
+          <div className="ml-auto shrink-0">
             <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
           </div>
         </div>
@@ -366,7 +401,7 @@ export function ResultCard({
   );
 }
 
-/** 流畅模式（或者手动选「列表」）：一行一个，没有大图，老电脑上也轻 */
+/** 列表模式（单行扫描）：去多余边框、清朗排版 */
 export function ResultRow({
   entry,
   kind,
@@ -380,7 +415,6 @@ export function ResultRow({
   const menu = useEntryMenu(entry);
   const { hit } = entry;
   return (
-    // 行里还有按钮，不能整行做成 <button>
     <article
       role="button"
       tabIndex={0}
@@ -388,18 +422,21 @@ export function ResultRow({
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpen();
       }}
-      className="flex cursor-pointer items-center gap-4 rounded-panel border border-line bg-surface p-3 shadow-raised transition-[border-color] duration-(--motion-press) hover:border-line-accent"
+      className="group flex cursor-pointer items-center gap-4 rounded-panel border border-line-hairline bg-surface p-3 shadow-raised transition-[border-color,background-color] duration-(--motion-press) hover:border-line-accent hover:bg-surface-elevated"
     >
       <ProjectIcon entry={entry} className="size-12 shrink-0 rounded-row" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-center gap-2">
           <ProjectName
-            className="min-w-0 truncate font-medium"
+            className="min-w-0 truncate font-semibold text-base text-fg"
             title={hit.title}
             titleZh={hit.titleZh}
           />
-          <Sources entry={entry} />
           <AuthorLink entry={entry} className="min-w-0 shrink text-fg-muted text-xs" />
+          <span aria-hidden className="text-fg-muted/45 text-xs">
+            ·
+          </span>
+          <Sources entry={entry} />
         </div>
         <Truncated as="p" className="line-clamp-1 text-fg-muted text-sm" text={hit.description} />
         <div className="flex min-w-0 items-center gap-4">
@@ -409,8 +446,14 @@ export function ResultRow({
           </span>
         </div>
       </div>
-      <FavoriteButton entry={entry} kind={kind} />
-      <Menu label={t("discover.menu")} items={menu} />
+      <div
+        className="flex shrink-0 items-center gap-1 opacity-55 transition-opacity duration-(--motion-press) group-hover:opacity-100 focus-within:opacity-100"
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <FavoriteButton entry={entry} kind={kind} />
+        <Menu label={t("discover.menu")} items={menu} />
+      </div>
       <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
     </article>
   );

@@ -10,10 +10,10 @@ import { useEffectsLevel } from "@/stores/app";
 const SkinViewer3D = lazy(() => import("@/components/account/SkinViewer3D"));
 
 /**
- * 首页 2.5 无框全息角色微光台（严守首屏 ≤ 250 KiB 防火墙）：
- * - 彻底去除黑底卡片、外边框与重复用户名，角色仅靠脚底 OKLCH 柔光投影轻立于右上留白处；
- * - 遵循瞬态交互原则：静止时零按钮干扰，悬停或键盘聚焦时才柔和浮现「3D 预览 / 皮肤工坊」；
- * - 仅当玩家显式点击「3D」且非流畅降级档时才按需加载 `skinview3d`。
+ * 首页 3.0 地平线融合舞台化角色（《星布谷地》温暖陪伴 × PS6 电影空间）：
+ * - 告别右上虚空悬空贴纸，放大立绘比例并沉降锚定于右侧地平线上方，叠加同源 --accent 氛围背光晕与地影；
+ * - 静止时零按钮无框入景，悬停或聚焦才轻浮液态玻璃「3D / 皮肤工坊」瞬态微条；
+ * - 严守首屏防火墙：`skinview3d` 仅在玩家主动切 3D 且非流畅档时按需加载。
  */
 export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
   const { t } = useTranslation();
@@ -32,29 +32,42 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
   return (
     <aside
       aria-label={t("home.character.stageLabel")}
-      className={`group pointer-events-auto absolute top-14 right-12 z-(--z-sticky) hidden min-[1040px]:flex [@media(max-height:679px)]:hidden flex-col items-center text-on-hero transition-[opacity,transform] duration-(--motion-enter) ${
-        dimmed ? "pointer-events-none scale-[0.97] opacity-20" : "opacity-92 hover:opacity-100"
+      className={`group pointer-events-auto absolute right-[clamp(32px,6vw,96px)] bottom-[clamp(156px,22vh,220px)] z-(--z-sticky) hidden min-[1060px]:flex [@media(max-height:679px)]:hidden flex-col items-center text-on-hero transition-[opacity,transform] duration-(--motion-enter) ${
+        dimmed ? "pointer-events-none scale-[0.96] opacity-15" : "opacity-95 hover:opacity-100"
       }`}
+      style={{
+        transform: "translate3d(calc(var(--cam-x, 0) * 8px), calc(var(--cam-y, 0) * 5px), 0)",
+      }}
     >
-      <div className="relative flex h-38 w-30 items-center justify-center">
+      <div className="relative flex h-48 w-36 items-end justify-center pb-2">
+        {/* 同源 --accent 氛围背光晕，让角色自然融入世界天光 */}
         <div
           aria-hidden
-          className="pointer-events-none absolute right-2 bottom-1 left-2 h-5 rounded-full opacity-90 transition-transform duration-(--motion-toggle) group-hover:scale-110"
+          className="pointer-events-none absolute -inset-x-6 top-2 bottom-0 rounded-full opacity-75 transition-opacity duration-(--motion-enter) group-hover:opacity-100"
           style={{
             background:
-              "radial-gradient(ellipse at center, color-mix(in oklch, var(--accent) 48%, transparent), transparent 72%)",
+              "radial-gradient(ellipse 68% 64% at 50% 56%, color-mix(in oklch, var(--accent) 26%, transparent) 0%, transparent 72%)",
+          }}
+        />
+        {/* 脚底柔和椭圆地影与微光环 */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute right-3 bottom-0 left-3 h-6 rounded-full opacity-90 transition-transform duration-(--motion-toggle) group-hover:scale-110"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, color-mix(in oklch, var(--accent) 44%, transparent) 0%, color-mix(in oklch, var(--hero-scrim) 45%, transparent) 54%, transparent 76%)",
           }}
         />
         {preview3d && canUse3D && skin ? (
           <Suspense
-            fallback={<SkinFigure skin={skin} model={account.skinModel} className="h-34 w-17" />}
+            fallback={<SkinFigure skin={skin} model={account.skinModel} className="h-44 w-22" />}
           >
             <SkinViewer3D
               skin={skin}
               cape={cape}
               model={account.skinModel}
-              width={118}
-              height={144}
+              width={136}
+              height={176}
             />
           </Suspense>
         ) : (
@@ -62,18 +75,18 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
             type="button"
             aria-label={t("home.character.workshop")}
             onClick={() => openSkin(account.id)}
-            className="grid cursor-pointer place-items-center rounded-panel p-1 transition-transform duration-(--motion-toggle) ease-out hover:-translate-y-1"
+            className="relative grid cursor-pointer place-items-center rounded-panel p-1 transition-transform duration-(--motion-toggle) ease-out hover:-translate-y-1.5"
           >
             {skin ? (
-              <SkinFigure skin={skin} model={account.skinModel} className="h-34 w-17" />
+              <SkinFigure skin={skin} model={account.skinModel} className="h-44 w-22" />
             ) : (
-              <PlayerHead name={account.name} skin={null} className="size-16 rounded-row" />
+              <PlayerHead name={account.name} skin={null} className="size-20 rounded-panel" />
             )}
           </button>
         )}
       </div>
 
-      {/* 瞬态控制微条：静态隐身保纯净，悬停/聚焦平滑浮现 */}
+      {/* 瞬态液态玻璃控制微条：静态隐身保纯净，悬停/聚焦平滑浮现 */}
       <div
         className={`mt-1.5 flex items-center gap-1.5 transition-[opacity,transform] duration-(--motion-toggle) ease-out ${
           preview3d
@@ -87,7 +100,7 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
               type="button"
               onClick={() => setPreview3d((prev) => !prev)}
               aria-pressed={preview3d}
-              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-control bg-hero-chip/75 px-2.5 text-2xs font-medium text-on-hero ring-1 ring-hero-chip-line/70 ring-inset transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+              className="lumi-glass-subtle inline-flex h-6 cursor-pointer items-center gap-1 rounded-control border border-hero-chip-line/70 px-2.5 text-2xs font-medium text-on-hero transition-colors duration-(--motion-press) hover:border-line-accent"
             >
               <Box className="size-3" aria-hidden />
               {preview3d ? "2D" : "3D"}
@@ -97,7 +110,7 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
         <button
           type="button"
           onClick={() => openSkin(account.id)}
-          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-control bg-hero-chip/75 px-2.5 text-2xs font-medium text-on-hero ring-1 ring-hero-chip-line/70 ring-inset transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+          className="lumi-glass-subtle inline-flex h-6 cursor-pointer items-center gap-1 rounded-control border border-hero-chip-line/70 px-2.5 text-2xs font-medium text-on-hero transition-colors duration-(--motion-press) hover:border-line-accent"
         >
           <Shirt className="size-3" aria-hidden />
           {t("home.character.workshop")}

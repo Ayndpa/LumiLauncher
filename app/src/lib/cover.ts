@@ -149,8 +149,8 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
       else readPixels();
     };
     img.onerror = () => resolve(EMPTY);
-    // 取色只要一张很小的图
-    img.src = imageAt(url, 64);
+    // 取色只要一张很小的图（远端 HTTPS 图不附加 ?w=64，避免污染外部 CDN URL）
+    img.src = resolveCoverUrl(url, 64);
   }).then((result) => {
     cache.set(url, result);
     pending.delete(url);

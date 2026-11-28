@@ -132,7 +132,7 @@ export function Menu({
               <motion.div
                 ref={menuRef}
                 role="menu"
-                className={`fixed z-(--z-lightbox) min-w-48 overflow-hidden rounded-panel border border-line bg-overlay p-1.5 text-fg shadow-overlay ${
+                className={`fixed z-(--z-portal-menu) min-w-48 overflow-hidden rounded-panel border border-line bg-overlay p-1.5 text-fg shadow-overlay ${
                   upward
                     ? rightward
                       ? "origin-bottom-left"

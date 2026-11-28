@@ -1,6 +1,12 @@
 // Lumi 2.0 精密光学微交互原语：轻磁吸、容器级 1px 追光边框、原生 ViewTransition 昼夜虹膜转场。
 import { type MotionValue, useMotionValue, useSpring } from "motion/react";
-import { type PointerEvent as ReactPointerEvent, type RefObject, useCallback, useRef } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+} from "react";
 import { flushSync } from "react-dom";
 import { spring } from "./motion";
 import { playLumiSound } from "./sound";
@@ -146,4 +152,63 @@ export function useThemeIris() {
       applyChange();
     }
   }, []);
+}
+
+/**
+ * 3.0 首页 3 层相机响应微视差（useCinemaParallax）：
+ * 单窗口 rAF 节流写入 --cam-x / --cam-y（范围 -1..1）到根文档，零 React 重渲染；
+ * 仅在 data-gpu-tier="high" 且非减动效/非游戏暂停态启用，离窗或进游戏立刻平滑归零。
+ */
+export function useCinemaParallax(enabled: boolean): void {
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!enabled) {
+      root.style.setProperty("--cam-x", "0");
+      root.style.setProperty("--cam-y", "0");
+      return;
+    }
+
+    let raf = 0;
+    let targetX = 0;
+    let targetY = 0;
+
+    const flush = () => {
+      raf = 0;
+      if (!isHighTierMotion() || root.dataset.lumiPaused === "true") {
+        root.style.setProperty("--cam-x", "0");
+        root.style.setProperty("--cam-y", "0");
+        return;
+      }
+      root.style.setProperty("--cam-x", targetX.toFixed(3));
+      root.style.setProperty("--cam-y", targetY.toFixed(3));
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (!isHighTierMotion() || root.dataset.lumiPaused === "true") return;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      // 中心 10% 微死区（借鉴 GTA 6 视角稳定感），边缘平滑收敛至 ±1
+      const rawX = (event.clientX / w - 0.5) * 2;
+      const rawY = (event.clientY / h - 0.5) * 2;
+      targetX = Math.abs(rawX) < 0.08 ? 0 : Math.max(-1, Math.min(1, rawX));
+      targetY = Math.abs(rawY) < 0.08 ? 0 : Math.max(-1, Math.min(1, rawY));
+      if (!raf) raf = requestAnimationFrame(flush);
+    };
+
+    const onLeave = () => {
+      targetX = 0;
+      targetY = 0;
+      if (!raf) raf = requestAnimationFrame(flush);
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerleave", onLeave);
+      root.style.setProperty("--cam-x", "0");
+      root.style.setProperty("--cam-y", "0");
+    };
+  }, [enabled]);
 }

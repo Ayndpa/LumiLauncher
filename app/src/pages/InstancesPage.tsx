@@ -1,4 +1,4 @@
-import { Boxes, FolderMinus, Pencil, Pin, Plus, Search } from "lucide-react";
+import { Boxes, FolderMinus, LayoutGrid, List, Pencil, Pin, Plus, Search } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,11 +7,11 @@ import { groupNames } from "@/components/GroupDialog";
 import { InstanceTile, type InstanceViewMode } from "@/components/InstanceTile";
 import { DeleteDialog } from "@/components/instance/CopyDeleteDialogs";
 import { NewInstanceDialog } from "@/components/NewInstanceDialog";
-import { ActionChip } from "@/components/ui/ActionChip";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TextInput } from "@/components/ui/Field";
+import { FilterPillBar, type FilterPillOption } from "@/components/ui/FilterPillBar";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Menu } from "@/components/ui/Menu";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -31,7 +31,11 @@ const VIRTUAL_THRESHOLD = 30;
 function savedView(): View {
   try {
     const raw = localStorage.getItem(VIEW_KEY);
-    if (raw === "list" || raw === "featured" || raw === "grid") return raw;
+    // 3.0 彻底废弃「精选（featured）」，静默迁移旧配置至画廊视图
+    if (raw === "list") return "list";
+    if (raw === "featured") {
+      localStorage.setItem(VIEW_KEY, "grid");
+    }
     return "grid";
   } catch {
     return "grid";
@@ -126,39 +130,34 @@ const TileList = memo(function TileList({
 }) {
   const listClass =
     view === "list"
-      ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      : "grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4";
+      ? "grid grid-cols-1 gap-2.5 lg:grid-cols-2"
+      : "grid grid-cols-[repeat(auto-fill,minmax(264px,1fr))] gap-4";
 
   return (
     <motion.ul layout layoutDependency={layoutKey} className={listClass}>
       <AnimatePresence mode="popLayout" initial={false}>
-        {items.map((instance, index) => {
-          const isFeatured = view === "featured" && !pinnedSection && index === 0;
-          return (
-            <motion.li
-              key={instance.id}
-              layout
-              layoutDependency={layoutKey}
-              className={isFeatured ? "sm:col-span-2" : ""}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1, transition: spring.gentle }}
-              exit={{
-                opacity: 0,
-                scale: 0.96,
-                transition: { duration: duration.press, ease: ease.in },
-              }}
-            >
-              <InstanceTile
-                instance={instance}
-                world={worldOf.get(instance.id)}
-                view={view}
-                featured={isFeatured}
-                shared={pinnedSection || instance.pinnedAt === null}
-                onDelete={onDelete}
-              />
-            </motion.li>
-          );
-        })}
+        {items.map((instance) => (
+          <motion.li
+            key={instance.id}
+            layout
+            layoutDependency={layoutKey}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1, transition: spring.gentle }}
+            exit={{
+              opacity: 0,
+              scale: 0.96,
+              transition: { duration: duration.press, ease: ease.in },
+            }}
+          >
+            <InstanceTile
+              instance={instance}
+              world={worldOf.get(instance.id)}
+              view={view}
+              shared={pinnedSection || instance.pinnedAt === null}
+              onDelete={onDelete}
+            />
+          </motion.li>
+        ))}
       </AnimatePresence>
     </motion.ul>
   );
@@ -272,6 +271,26 @@ export function InstancesPage() {
   );
   const groups = useMemo(() => groupNames(instances), [instances]);
   const hasLoose = useMemo(() => instances.some((i) => i.group === null), [instances]);
+  const groupFilterOptions = useMemo<FilterPillOption[]>(() => {
+    if (groups.length === 0) return [];
+    const counts = new Map<string, number>();
+    let looseCount = 0;
+    for (const item of instances) {
+      if (item.group === null) {
+        looseCount += 1;
+      } else {
+        counts.set(item.group, (counts.get(item.group) ?? 0) + 1);
+      }
+    }
+    const opts: FilterPillOption[] = [
+      { value: "__all__", label: t("instances.filterAll"), count: instances.length },
+      ...groups.map((g) => ({ value: g, label: g, count: counts.get(g) ?? 0 })),
+    ];
+    if (hasLoose) {
+      opts.push({ value: "__none__", label: t("instances.ungrouped"), count: looseCount });
+    }
+    return opts;
+  }, [groups, hasLoose, instances, t]);
   const q = query.trim().toLowerCase();
   const shown = useMemo(
     () =>
@@ -352,40 +371,15 @@ export function InstancesPage() {
               className="pl-10"
             />
           </div>
-          {groups.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <ActionChip
-                tone={groupFilter === "__all__" ? "accent" : "neutral"}
-                selected={groupFilter === "__all__"}
-                trailing="none"
-                label={t("instances.filterAll")}
-                aria-pressed={groupFilter === "__all__"}
-                onClick={() => setGroupFilter("__all__")}
-              />
-              {groups.map((g) => (
-                <ActionChip
-                  key={g}
-                  tone={groupFilter === g ? "accent" : "neutral"}
-                  selected={groupFilter === g}
-                  trailing={groupFilter === g ? "clear" : "none"}
-                  label={g}
-                  aria-pressed={groupFilter === g}
-                  onClick={() => setGroupFilter((cur) => (cur === g ? "__all__" : g))}
-                />
-              ))}
-              {hasLoose && (
-                <ActionChip
-                  tone={groupFilter === "__none__" ? "accent" : "neutral"}
-                  selected={groupFilter === "__none__"}
-                  trailing={groupFilter === "__none__" ? "clear" : "none"}
-                  label={t("instances.ungrouped")}
-                  aria-pressed={groupFilter === "__none__"}
-                  onClick={() =>
-                    setGroupFilter((cur) => (cur === "__none__" ? "__all__" : "__none__"))
-                  }
-                />
-              )}
-            </div>
+          {groupFilterOptions.length > 0 && (
+            <FilterPillBar
+              label={t("instances.filterAll")}
+              value={groupFilter}
+              options={groupFilterOptions}
+              onChange={(next) =>
+                setGroupFilter((cur) => (cur === next && next !== "__all__" ? "__all__" : next))
+              }
+            />
           )}
           <div className="ml-auto">
             <Segmented<View>
@@ -393,9 +387,16 @@ export function InstancesPage() {
               value={view}
               onChange={changeView}
               options={[
-                { value: "grid", label: t("instances.grid") },
-                { value: "featured", label: t("instances.featured") },
-                { value: "list", label: t("instances.list") },
+                {
+                  value: "grid",
+                  label: t("instances.grid"),
+                  icon: <LayoutGrid className="size-3.5" aria-hidden />,
+                },
+                {
+                  value: "list",
+                  label: t("instances.list"),
+                  icon: <List className="size-3.5" aria-hidden />,
+                },
               ]}
             />
           </div>
@@ -418,17 +419,20 @@ export function InstancesPage() {
       ) : shown.length === 0 && (q || groupFilter !== "__all__") ? (
         <EmptyState
           icon={Search}
-          title={t("instances.noMatch", { query: query.trim() || groupFilter })}
+          title={t("instances.noMatch", {
+            query:
+              query.trim() || (groupFilter === "__none__" ? t("instances.ungrouped") : groupFilter),
+          })}
           hint={t("instances.noMatchHint")}
         />
       ) : virtualized ? (
         <div className="min-h-0 flex-1">
           <VirtualGrid
-            className="h-[calc(100vh-14rem)]"
+            className="h-[calc(100vh-14.5rem)]"
             items={shown}
-            minWidth={view === "list" ? 260 : 250}
-            gap={view === "list" ? 8 : 16}
-            estimate={(width) => (view === "list" ? 64 : (width * 9) / 16 + 76)}
+            minWidth={view === "list" ? 380 : 264}
+            gap={view === "list" ? 10 : 16}
+            estimate={(width) => (view === "list" ? 72 : (width * 9) / 16 + 84)}
             getKey={(instance) => instance.id}
             render={(instance) => (
               <InstanceTile
@@ -445,51 +449,60 @@ export function InstancesPage() {
       ) : (
         <LayoutGroup>
           <div className="flex flex-col gap-6">
-            {sections.map((section) => (
-              <motion.section
-                key={section.key}
-                layout="position"
-                layoutDependency={layoutKey}
-                className="flex flex-col gap-3"
-              >
-                {(section.title || section.pinned) && (
-                  <div className="flex h-8 items-center gap-2">
-                    {section.pinned && <Pin className="size-4 text-fg-muted" aria-hidden />}
-                    <SectionTitle
-                      title={section.pinned ? t("instances.pinnedSection") : (section.title ?? "")}
-                      count={section.items.length}
-                    />
-                    {section.group && (
-                      <Menu
-                        label={t("instances.group.more", { name: section.group })}
-                        items={[
-                          {
-                            key: "rename",
-                            label: t("instances.group.rename"),
-                            icon: Pencil,
-                            onSelect: () => setRenaming(section.group),
-                          },
-                          {
-                            key: "dissolve",
-                            label: t("instances.group.dissolve"),
-                            icon: FolderMinus,
-                            onSelect: () => setDissolving(section.group),
-                          },
-                        ]}
+            {sections.map((section) => {
+              // 单选具体分组且只剩该组自身时，隐藏重复的 SectionTitle（分组菜单仍可从「全部」下操作）
+              const hideRedundantHeader =
+                groupFilter !== "__all__" &&
+                !section.pinned &&
+                sections.filter((s) => !s.pinned).length === 1;
+              return (
+                <motion.section
+                  key={section.key}
+                  layout="position"
+                  layoutDependency={layoutKey}
+                  className="flex flex-col gap-3"
+                >
+                  {(section.title || section.pinned) && !hideRedundantHeader && (
+                    <div className="flex h-8 items-center gap-2">
+                      {section.pinned && <Pin className="size-4 text-fg-muted" aria-hidden />}
+                      <SectionTitle
+                        title={
+                          section.pinned ? t("instances.pinnedSection") : (section.title ?? "")
+                        }
+                        count={section.items.length}
                       />
-                    )}
-                  </div>
-                )}
-                <TileList
-                  items={section.items}
-                  view={view}
-                  worldOf={worldOf}
-                  pinnedSection={section.pinned}
-                  layoutKey={layoutKey}
-                  onDelete={setDeleting}
-                />
-              </motion.section>
-            ))}
+                      {section.group && (
+                        <Menu
+                          label={t("instances.group.more", { name: section.group })}
+                          items={[
+                            {
+                              key: "rename",
+                              label: t("instances.group.rename"),
+                              icon: Pencil,
+                              onSelect: () => setRenaming(section.group),
+                            },
+                            {
+                              key: "dissolve",
+                              label: t("instances.group.dissolve"),
+                              icon: FolderMinus,
+                              onSelect: () => setDissolving(section.group),
+                            },
+                          ]}
+                        />
+                      )}
+                    </div>
+                  )}
+                  <TileList
+                    items={section.items}
+                    view={view}
+                    worldOf={worldOf}
+                    pinnedSection={section.pinned}
+                    layoutKey={layoutKey}
+                    onDelete={setDeleting}
+                  />
+                </motion.section>
+              );
+            })}
           </div>
         </LayoutGroup>
       )}

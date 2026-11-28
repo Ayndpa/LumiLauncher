@@ -27,6 +27,11 @@
   --color-overlay: var(--overlay);
   --color-overlay-card: var(--overlay-card);
   --color-surface-hover: var(--surface-hover);
+  --color-control-track: var(--control-track);
+  --color-control-thumb-active: var(--control-thumb-active);
+  --color-surface-hud: var(--surface-hud);
+  --color-glass-hud: var(--glass-hud);
+  --color-line-hairline: var(--line-hairline);
   --color-line: var(--line);
   --color-line-subtle: var(--line-subtle);
   --color-line-strong: var(--line-strong);
@@ -80,6 +85,7 @@
   --ease-in-out: var(--motion-ease-in-out);
 
   --shadow-raised: var(--shadow-raised);
+  --shadow-recessed: var(--shadow-recessed);
   --shadow-card-hover: var(--shadow-card-hover);
   --shadow-overlay: var(--shadow-overlay);
   --shadow-dialog: var(--shadow-dialog);
@@ -159,6 +165,35 @@
   }
   :root[data-gpu-tier="high"] .lumi-specular-card:hover::before {
     opacity: 0.9;
+  }
+
+  /* 3.0 分级液态光学玻璃（Tiered Liquid Optical Glass）：
+   * high 档启用真实 backdrop-filter 折射与强化镜面顶脊；balanced 档轻玻璃；lite 档与游戏运行态自动降级不透明光学层。
+   */
+  .lumi-glass-hud {
+    background: var(--surface-hud);
+    box-shadow:
+      inset 0 1px 0 var(--specular-top-strong),
+      var(--shadow-overlay);
+  }
+  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-paused="true"]) .lumi-glass-hud {
+    background: color-mix(in oklch, var(--surface-hud) 78%, transparent);
+    backdrop-filter: blur(10px) saturate(1.22);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"]) .lumi-glass-hud {
+    background: var(--glass-hud);
+    backdrop-filter: blur(22px) saturate(1.45);
+    box-shadow:
+      inset 0 1px 0 var(--specular-top-strong),
+      var(--shadow-floating-glow);
+  }
+  .lumi-glass-subtle {
+    background: var(--hero-chip);
+    box-shadow: inset 0 1px 0 var(--specular-top);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"]) .lumi-glass-subtle {
+    background: color-mix(in oklch, var(--glass-hud) 86%, transparent);
+    backdrop-filter: blur(14px) saturate(1.32);
   }
 
   /* 游戏运行或窗口失焦时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */

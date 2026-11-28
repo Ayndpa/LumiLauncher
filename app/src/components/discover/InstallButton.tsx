@@ -80,10 +80,10 @@ export function InstallButton({
         idle
           ? prominent
             ? "bg-accent text-on-accent shadow-cta hover:bg-accent-hover disabled:bg-surface disabled:text-fg-muted disabled:opacity-60"
-            : "border border-line-accent bg-surface text-accent-text hover:bg-accent-soft disabled:border-line disabled:text-fg-muted disabled:opacity-60"
+            : "bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent disabled:bg-surface-2 disabled:text-fg-muted disabled:opacity-55"
           : state.kind === "joined"
-            ? "border border-transparent bg-accent-soft text-accent-text hover:border-line-accent"
-            : "border border-transparent bg-accent-soft text-accent-text"
+            ? "bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent"
+            : "bg-accent-soft text-accent-text"
       }`}
     >
       {state.kind === "running" && state.progress !== null && (

@@ -68,42 +68,88 @@ export function HomeBackdrop({
     >
       <div
         className={`absolute inset-0 transition-transform duration-(--motion-ritual) ease-out ${
-          animated && launching ? "scale-[1.035]" : "scale-100"
+          animated && launching ? "scale-[1.045]" : "scale-100"
         }`}
       >
         {hasPhoto && backdrop ? (
           <>
-            <WorldPicture
-              url={backdrop.url}
-              kind={backdrop.kind}
-              fit={backdrop.fit}
-              width={width}
-              onLoad={() => setLoaded(true)}
-              className={`transition-opacity duration-(--motion-page) ease-out ${
-                backdrop.fit !== "contain" ? "lumi-hero-breathe" : ""
-              } ${loaded ? "opacity-100" : "opacity-0"}`}
-            />
+            {/* 中景实景画幅：预缩放 1.045 防视差露边，驱动 0.55x 相机微位移 */}
+            <div
+              className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+              style={{
+                transform:
+                  "scale(1.045) translate3d(calc(var(--cam-x, 0) * -12px), calc(var(--cam-y, 0) * -8px), 0)",
+              }}
+            >
+              <WorldPicture
+                url={backdrop.url}
+                kind={backdrop.kind}
+                fit={backdrop.fit}
+                width={width}
+                onLoad={() => setLoaded(true)}
+                className={`transition-opacity duration-(--motion-page) ease-out ${
+                  backdrop.fit !== "contain" ? "lumi-hero-breathe" : ""
+                } ${loaded ? "opacity-100" : "opacity-0"}`}
+              />
+            </div>
             <div className="absolute inset-0 bg-hero-tint" />
             {ready && animated && (
-              <LightField count={6} seed={47} area="low" className="absolute inset-0 opacity-60" />
+              <div
+                className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+                style={{
+                  transform:
+                    "translate3d(calc(var(--cam-x, 0) * 20px), calc(var(--cam-y, 0) * 14px), 0)",
+                }}
+              >
+                <LightField
+                  count={6}
+                  seed={47}
+                  area="low"
+                  className="absolute inset-0 opacity-60"
+                />
+              </div>
             )}
           </>
         ) : (
           <div className="absolute inset-0 bg-linear-to-b from-sky-top to-sky-bottom">
+            {/* 远景氛围微光层：0.25x 缓动视差 */}
             <div
-              className="absolute inset-0"
+              className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
               style={{
                 background:
                   "radial-gradient(ellipse 75% 58% at 72% 38%, var(--glow) 0%, transparent 72%)",
+                transform:
+                  "translate3d(calc(var(--cam-x, 0) * -6px), calc(var(--cam-y, 0) * -4px), 0)",
               }}
             />
             {ready && (
-              <Suspense fallback={null}>
-                <SceneBackground kind="home" showInLite />
-              </Suspense>
+              <div
+                className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+                style={{
+                  transform:
+                    "scale(1.04) translate3d(calc(var(--cam-x, 0) * -12px), calc(var(--cam-y, 0) * -7px), 0)",
+                }}
+              >
+                <Suspense fallback={null}>
+                  <SceneBackground kind="home" showInLite />
+                </Suspense>
+              </div>
             )}
             {ready && animated && (
-              <LightField count={14} seed={41} area="low" className="absolute inset-0 opacity-80" />
+              <div
+                className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+                style={{
+                  transform:
+                    "translate3d(calc(var(--cam-x, 0) * 22px), calc(var(--cam-y, 0) * 14px), 0)",
+                }}
+              >
+                <LightField
+                  count={14}
+                  seed={41}
+                  area="low"
+                  className="absolute inset-0 opacity-80"
+                />
+              </div>
             )}
           </div>
         )}

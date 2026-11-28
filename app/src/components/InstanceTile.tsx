@@ -98,15 +98,14 @@ export function InstanceCover({
   );
 }
 
-export type InstanceViewMode = "grid" | "featured" | "list";
+export type InstanceViewMode = "grid" | "list";
 
-/** 实例库里的一张卡片（画廊/精选）或紧凑列表项。每张卡片随封面/默认色板柔和变色。 */
+/** 3.0 杂志级满出血实例卡（画廊）与对齐横向列表项。 */
 export function InstanceTile({
   instance,
   world,
   view,
   shared = true,
-  featured = false,
   virtualized = false,
   onDelete,
 }: {
@@ -115,8 +114,6 @@ export function InstanceTile({
   view: InstanceViewMode;
   /** 见 `InstanceCover` 的 `shared` */
   shared?: boolean;
-  /** 精选视图首卡画报增强展示 */
-  featured?: boolean;
   /** 超 30 项虚拟化时关闭高开销逐帧追光边框 */
   virtualized?: boolean;
   /** 从实例库卡片直接删除实例或移除外部关联实例 */
@@ -147,17 +144,13 @@ export function InstanceTile({
         if (event.key === "Enter") open();
       }}
       style={accentStyle(accent.hue, accent.chroma)}
-      className={`accent-scope ${!virtualized && isCard ? "lumi-specular-card" : ""} group cursor-pointer overflow-hidden rounded-panel border border-line bg-surface shadow-raised transition-[background-color,border-color] duration-(--motion-press) hover:border-line-accent hover:bg-surface-hover ${
-        isCard ? "flex h-full flex-col p-1.5" : "flex items-center gap-3 p-2"
+      className={`accent-scope ${!virtualized && isCard ? "lumi-specular-card" : ""} group cursor-pointer overflow-hidden rounded-panel border border-line-hairline bg-surface shadow-raised transition-[background-color,border-color,transform] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated ${
+        isCard ? "flex h-full flex-col" : "flex items-center gap-3.5 p-2.5"
       }`}
     >
       <div
-        className={`relative overflow-hidden rounded-item ${
-          isCard
-            ? featured
-              ? "aspect-[21/9] w-full"
-              : "aspect-video w-full"
-            : "h-12 w-18 shrink-0"
+        className={`relative overflow-hidden ${
+          isCard ? "aspect-video w-full" : "h-12 w-20 shrink-0 rounded-row"
         }`}
       >
         <InstanceCover
@@ -165,15 +158,15 @@ export function InstanceTile({
           world={world}
           shared={shared}
           compact={!isCard}
-          width={featured ? 680 : isCard ? 360 : 96}
-          className="relative size-full"
+          width={isCard ? 400 : 120}
+          className="relative size-full transition-transform duration-(--motion-enter) ease-out group-hover:scale-[1.025]"
         />
         {isCard && (
           <HoverHint
             hint={instance.loader ?? t("create.vanilla")}
-            className="absolute bottom-2 left-2 z-10"
+            className="absolute bottom-2.5 left-2.5 z-10"
           >
-            <div className="grid size-7 place-items-center rounded-row border border-hero-chip-line bg-hero-chip/85 shadow-raised">
+            <div className="lumi-glass-subtle grid size-7 place-items-center rounded-row border border-hero-chip-line/70">
               <LoaderBadgeIcon
                 loader={instance.loader}
                 title={instance.loader ?? t("create.vanilla")}
@@ -183,42 +176,49 @@ export function InstanceTile({
           </HoverHint>
         )}
       </div>
-      <div
-        className={`flex min-w-0 flex-1 items-center ${isCard ? "gap-2 px-1.5 pt-2.5 pb-1.5" : "gap-2"}`}
-      >
+      <div className={`flex min-w-0 flex-1 items-center ${isCard ? "gap-2 px-3.5 py-3" : "gap-3"}`}>
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             {instance.pinnedAt !== null && (
               <Pin
-                className="size-3.5 shrink-0 text-fg-muted"
+                className="size-3.5 shrink-0 text-accent"
                 aria-label={t("instances.pinnedBadge")}
               />
             )}
-            <Truncated as="p" className="truncate font-medium leading-tight" text={instance.name} />
-            {/* 挂上的别家版本：是哪家的 */}
+            <Truncated
+              as="p"
+              className="truncate font-semibold text-base text-fg leading-snug"
+              text={instance.name}
+            />
             {instance.linked && <Tag>{t(`launchers.${instance.linked}`)}</Tag>}
           </div>
           {!isCard ? (
-            <p className="flex min-w-0 items-center gap-1 text-fg-muted text-xs leading-tight tabular-nums">
+            <p className="flex min-w-0 items-center gap-1.5 text-fg-muted text-xs leading-tight tabular-nums">
               <LoaderBadgeIcon
                 loader={instance.loader}
                 title={instance.loader ?? t("create.vanilla")}
                 className="size-3.5 shrink-0"
               />
               <span className="truncate">{instanceSubtitle(instance)}</span>
+              <span aria-hidden className="opacity-45">
+                ·
+              </span>
+              <span className="truncate">{world ? `${world.name} · ${played}` : played}</span>
             </p>
           ) : (
-            <p className="truncate text-fg-muted text-xs leading-tight tabular-nums">
-              {instanceSubtitle(instance)}
-            </p>
+            <>
+              <p className="truncate text-fg-muted text-xs leading-tight tabular-nums">
+                {instanceSubtitle(instance)}
+              </p>
+              <p className="truncate text-fg-muted/80 text-xs leading-tight">
+                {world ? `${world.name} · ${played}` : played}
+              </p>
+            </>
           )}
-          <p className="truncate text-fg-muted text-xs leading-tight">
-            {world ? `${world.name} · ${played}` : played}
-          </p>
         </div>
-        {/* 菜单弹层挂在页面最外层，但点击、回车还是会冒泡到卡片（打开实例页）：在这里拦住 */}
+        {/* 菜单静息弱化至 opacity-45，聚焦/悬停点亮，突出右侧主启动按钮 */}
         <div
-          className="shrink-0"
+          className="shrink-0 opacity-45 transition-opacity duration-(--motion-press) group-hover:opacity-100 focus-within:opacity-100"
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}
         >
@@ -254,9 +254,7 @@ export function InstanceTile({
             ]}
           />
         </div>
-        <div className={isCard ? "opacity-90 transition-opacity group-hover:opacity-100" : ""}>
-          <PlayButton instanceId={instance.id} compact />
-        </div>
+        <PlayButton instanceId={instance.id} compact />
       </div>
     </div>
   );

@@ -337,6 +337,20 @@
       "syncedIdle": "Everything ready",
       "manageInstances": "Manage instances",
       "openUpdate": "View update details"
+    },
+    "radial": {
+      "trigger": "Quick wheel (Right-click / Hold Tab)",
+      "hint": "Flick or press 1–8",
+      "cover": "Cover & album"
+    },
+    "portal": {
+      "preparing": "Verifying session & assets · Preparing “{{name}}”",
+      "entering": "Entering “{{name}}”…"
+    },
+    "hud": {
+      "cinema": "Cinema (H)",
+      "balanced": "Balanced (H)",
+      "zen": "Zen (H)"
     }
   },
   "play": {

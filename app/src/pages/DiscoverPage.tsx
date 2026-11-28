@@ -5,6 +5,8 @@ import {
   Compass,
   Heart,
   Layers,
+  LayoutGrid,
+  List,
   Lock,
   LockOpen,
   Map as MapIcon,
@@ -624,6 +626,27 @@ export function DiscoverPage() {
           ) : (
             <header className="flex h-9 items-center gap-3">
               <h1 className="mr-auto font-semibold text-2xl">{t("discover.title")}</h1>
+              <button
+                type="button"
+                aria-pressed={kind === "favorites"}
+                onClick={() =>
+                  setParamsOf({
+                    kind: kind === "favorites" ? "modpack" : "favorites",
+                    cat: null,
+                  })
+                }
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-3.5 text-sm transition-colors duration-(--motion-press) ${
+                  kind === "favorites"
+                    ? "bg-accent-soft font-medium text-accent-text"
+                    : "text-fg-muted hover:bg-surface-hover hover:text-fg"
+                }`}
+              >
+                <Heart
+                  className={`size-4 ${kind === "favorites" ? "fill-current" : ""}`}
+                  aria-hidden
+                />
+                <span>{t("kind.favorites")}</span>
+              </button>
               {showTarget && (
                 <TargetPicker
                   instances={instances}
@@ -637,20 +660,22 @@ export function DiscoverPage() {
 
           <Tabs
             label={t("discover.kind")}
-            value={kind}
+            value={kind === "favorites" ? ("__fav__" as DiscoverKind) : kind}
             onChange={(value) => setParamsOf({ kind: value, cat: null })}
-            options={KINDS.filter((k) => !fromInstance || k !== "modpack").map((k) => ({
+            options={KINDS.filter(
+              (k) => k !== "favorites" && (!fromInstance || k !== "modpack"),
+            ).map((k) => ({
               value: k,
               label: t(`kind.${k}`),
               icon: KIND_ICON[k],
             }))}
           />
 
-          <div className="flex min-h-9 flex-wrap items-center gap-2">
+          <div className="flex min-h-9 flex-wrap items-center gap-2.5">
             {fixedSource(kind) === null && (
               <Segmented
                 label={t("discover.source")}
-                size="sm"
+                size="md"
                 value={sourceFilter}
                 onChange={(value) => setParam("source", value)}
                 options={SOURCES.map((s) => ({ value: s, label: t(`discover.sourceName.${s}`) }))}
@@ -686,12 +711,21 @@ export function DiscoverPage() {
             )}
             <Segmented<View>
               label={t("discover.view")}
-              size="sm"
+              size="md"
+              iconOnly
               value={view}
               onChange={changeView}
               options={[
-                { value: "cards", label: t("discover.cards") },
-                { value: "list", label: t("discover.list") },
+                {
+                  value: "cards",
+                  label: t("discover.cards"),
+                  icon: <LayoutGrid className="size-4" aria-hidden />,
+                },
+                {
+                  value: "list",
+                  label: t("discover.list"),
+                  icon: <List className="size-4" aria-hidden />,
+                },
               ]}
             />
           </div>
@@ -861,7 +895,7 @@ export function DiscoverPage() {
             key={`${key}|cards`}
             className="min-h-0 flex-1"
             items={grid}
-            estimate={340}
+            estimate={kind === "mod" || kind === "datapack" ? 214 : 368}
             overscan={1}
             getKey={(row) => row.map((r) => entryKey(r.entry)).join("|")}
             initialOffset={scrollTop.current}
@@ -881,7 +915,11 @@ export function DiscoverPage() {
                 style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
               >
                 {row.map((r) => (
-                  <ResultCard key={entryKey(r.entry)} {...itemProps(r)} />
+                  <ResultCard
+                    key={entryKey(r.entry)}
+                    {...itemProps(r)}
+                    compact={kind === "mod" || kind === "datapack"}
+                  />
                 ))}
               </div>
             )}
