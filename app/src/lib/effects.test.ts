@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLowEnd, isSoftwareRenderer, resolveEffects } from "./effects";
+import { isLowEnd, isSoftwareRenderer, resolveEffects, resolveGpuTier } from "./effects";
 
 const GPU = "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)";
 const INTEL = "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)";
@@ -33,5 +33,12 @@ describe("画面效果的自动判断", () => {
     expect(resolveEffects("lite", false)).toBe("lite");
     expect(resolveEffects("auto", true)).toBe("lite");
     expect(resolveEffects("auto", false)).toBe("rich");
+  });
+
+  it("能准确派生三档硬件等级 data-gpu-tier", () => {
+    expect(resolveGpuTier("lite", { cores: 16, memoryMb: 32768, renderer: GPU })).toBe("lite");
+    expect(resolveGpuTier("rich", { cores: 16, memoryMb: 32768, renderer: GPU })).toBe("high");
+    expect(resolveGpuTier("rich", { cores: 6, memoryMb: 16384, renderer: INTEL })).toBe("balanced");
+    expect(resolveGpuTier("rich", { cores: 8, memoryMb: 8192, renderer: INTEL })).toBe("balanced");
   });
 });

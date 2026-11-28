@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InstanceDefaultCover } from "@/components/art/InstanceDefaultCover";
 import { LoaderBadgeIcon } from "@/components/art/LoaderBadgeIcon";
-import { instanceSubtitle } from "@/components/InstanceCard";
 import type { InstanceSummary, WorldView } from "@/lib/bindings";
 import { imageAt, useCoverAccent } from "@/lib/cover";
+import { instanceSubtitle } from "@/lib/format";
 import { duration, ease, spring } from "@/lib/motion";
 
 /**

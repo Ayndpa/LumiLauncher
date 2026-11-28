@@ -18,7 +18,6 @@ import {
   useInstall,
   useInstalledContent,
 } from "@/components/discover/useInstall";
-import { instanceSubtitle } from "@/components/InstanceCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Segmented } from "@/components/ui/Segmented";
@@ -56,6 +55,7 @@ import {
   toEntry,
   wantedSources,
 } from "@/lib/discover";
+import { instanceSubtitle } from "@/lib/format";
 import { PAGE_CONTENT_MAX, PAGE_X } from "@/lib/layout";
 import { duration, ease, spring } from "@/lib/motion";
 import { logError, reportError, userMessage } from "@/lib/report";

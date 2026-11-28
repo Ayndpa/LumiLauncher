@@ -3,16 +3,15 @@ import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { InstanceSummary, WorldView } from "@/lib/bindings";
-import { imageAt, useCoverAccent } from "@/lib/cover";
-import { formatAgo } from "@/lib/format";
+import { imageAt, resolveInstanceAccent, useCoverAccent } from "@/lib/cover";
+import { formatAgo, instanceSubtitle } from "@/lib/format";
 import { accentStyle } from "@/lib/themeEngine";
-import { InstanceDefaultCover, resolveDefaultCover } from "./art/InstanceDefaultCover";
+import { InstanceDefaultCover } from "./art/InstanceDefaultCover";
 import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
 import { openInstanceFolder } from "./HomeHero";
-import { instanceSubtitle } from "./InstanceCard";
 import { instanceMenuItems } from "./instanceMenu";
 import { PlayButton } from "./PlayButton";
-import { Truncated } from "./ui/HoverCard";
+import { HoverHint, Truncated } from "./ui/HoverCard";
 import { Menu } from "./ui/Menu";
 import { Tag } from "./ui/Tag";
 import { WorldPicture } from "./WorldPicture";
@@ -112,11 +111,8 @@ export function InstanceTile({
   const navigate = useNavigate();
   const isLocalCover = Boolean(instance.coverUrl && !instance.coverUrl.startsWith("http"));
   const sampled = useCoverAccent(isLocalCover ? instance.coverUrl : world?.imageUrl, true);
-  const { palette, isCustomPreset } = resolveDefaultCover(instance);
-  // 自定义预设优先用预设色板，其次是封面/世界取色，最后落回实例默认微光色板
-  const accent = isCustomPreset
-    ? { hue: palette.hue, chroma: palette.chroma }
-    : (sampled ?? { hue: palette.hue, chroma: palette.chroma });
+  // 统一走 resolveInstanceAccent 与实例详情页同源取色
+  const accent = resolveInstanceAccent(instance, sampled);
   const open = () => navigate(`/instances/${encodeURIComponent(instance.id)}`);
   const played = instance.lastPlayed
     ? t("instances.lastPlayed", { ago: formatAgo(instance.lastPlayed, t) })
@@ -131,7 +127,7 @@ export function InstanceTile({
         if (event.key === "Enter") open();
       }}
       style={accentStyle(accent.hue, accent.chroma)}
-      className={`accent-scope group cursor-default overflow-hidden rounded-panel border border-line bg-surface shadow-raised transition-[background-color,border-color] duration-(--motion-press) hover:border-accent/40 hover:bg-surface-hover ${
+      className={`accent-scope group cursor-pointer overflow-hidden rounded-panel border border-line bg-surface shadow-raised transition-[background-color,border-color] duration-(--motion-press) hover:border-line-accent hover:bg-surface-hover ${
         view === "grid" ? "flex flex-col p-1.5" : "flex items-center gap-4 p-2"
       }`}
     >
@@ -151,16 +147,15 @@ export function InstanceTile({
         className={`flex min-w-0 flex-1 items-center ${view === "grid" ? "gap-2.5 px-1.5 pt-2.5 pb-1.5" : "gap-3"}`}
       >
         {view === "grid" && (
-          <div
-            title={instance.loader ?? t("create.vanilla")}
-            className="grid size-9 shrink-0 place-items-center rounded-row border border-line/70 bg-bg/75"
-          >
-            <LoaderBadgeIcon
-              loader={instance.loader}
-              title={instance.loader ?? t("create.vanilla")}
-              className="size-6"
-            />
-          </div>
+          <HoverHint hint={instance.loader ?? t("create.vanilla")} className="shrink-0">
+            <div className="grid size-9 place-items-center rounded-row border border-line/70 bg-bg/75">
+              <LoaderBadgeIcon
+                loader={instance.loader}
+                title={instance.loader ?? t("create.vanilla")}
+                className="size-6"
+              />
+            </div>
+          </HoverHint>
         )}
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 items-center gap-1.5">

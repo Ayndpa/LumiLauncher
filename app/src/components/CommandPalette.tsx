@@ -21,7 +21,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { LumiIcon } from "@/components/art/LumiIcon";
 import { InstanceThumb } from "@/components/discover/TargetPicker";
-import { instanceSubtitle } from "@/components/InstanceCard";
+import { instanceSubtitle } from "@/lib/format";
 import { duration, ease, spring } from "@/lib/motion";
 import { type SettingsSection, useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";

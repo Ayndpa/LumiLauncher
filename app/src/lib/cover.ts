@@ -1,8 +1,9 @@
 // 世界封面：按需要的宽度取缩小版的截图，从截图里挑主色（招牌 2「随实例变色」），
 // 只有小图标的世界再做一张顺滑的颜色背景。
 import { useEffect, useState } from "react";
+import { resolveDefaultCover } from "@/components/art/InstanceDefaultCover";
 import { useAppStore } from "@/stores/app";
-import type { Settings } from "./bindings";
+import type { InstanceSummary, Settings, WorldView } from "./bindings";
 import { type AccentColor, pickAccent } from "./color";
 import { logError } from "./report";
 import { applyAccent, DEFAULT_ACCENT } from "./themeEngine";
@@ -180,4 +181,31 @@ export function useOwnAccent(): void {
   useEffect(() => {
     applyAccent(hue, chroma);
   }, [hue, chroma]);
+}
+
+/** 统一解析单个实例的主色（实例库卡片与实例详情页共享同一算法，彻底消除切页跳变） */
+export function resolveInstanceAccent(
+  instance: InstanceSummary,
+  sampled: AccentColor | null | undefined,
+): AccentColor {
+  const { palette, isCustomPreset } = resolveDefaultCover(instance);
+  if (isCustomPreset) {
+    return { hue: palette.hue, chroma: palette.chroma };
+  }
+  return sampled ?? { hue: palette.hue, chroma: palette.chroma };
+}
+
+/** 实例详情页专用：统一取 `instance.coverUrl` / `world.imageUrl` / 预设色板并同步应用至整套界面 */
+export function useInstanceAccent(
+  instance: InstanceSummary | undefined,
+  world: WorldView | undefined,
+  ready: boolean,
+): void {
+  const isLocalCover = Boolean(instance?.coverUrl && !instance.coverUrl.startsWith("http"));
+  const sampled = useCoverAccent(isLocalCover ? instance?.coverUrl : world?.imageUrl);
+  const accent =
+    instance && ready && sampled !== undefined
+      ? resolveInstanceAccent(instance, sampled)
+      : undefined;
+  useWorldAccent(accent);
 }

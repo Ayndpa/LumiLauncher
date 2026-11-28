@@ -45,14 +45,14 @@ export function AccountSecurityDialog() {
         <div
           className={`flex items-start gap-3 rounded-panel border p-3.5 ${
             persistentVault
-              ? "border-emerald-500/30 bg-emerald-500/8"
-              : "border-amber-500/40 bg-amber-500/10"
+              ? "border-success/30 bg-success-soft"
+              : "border-warning/40 bg-warning-soft"
           }`}
         >
           {persistentVault ? (
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-emerald-500" aria-hidden />
+            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
           ) : (
-            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-500" aria-hidden />
+            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -101,7 +101,7 @@ export function AccountSecurityDialog() {
                 {t("security.healthRowTitle", { name: current.name })}
               </p>
               <p className="mt-0.5 flex items-center gap-1.5 text-fg-muted text-xs">
-                <CheckCircle2 className="size-3.5 text-emerald-500" aria-hidden />
+                <CheckCircle2 className="size-3.5 text-success" aria-hidden />
                 <span>
                   {t(`security.healthStatus.${health?.status ?? "unknown"}`)} ·{" "}
                   {formatVerifiedAgo(health?.verifiedAtMs ?? null, t)}

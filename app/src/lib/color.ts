@@ -63,19 +63,29 @@ export function contrast(a: Oklch, b: Oklch): number {
 export const MIN_CONTRAST = 4.5;
 
 export const WHITE: Oklch = { l: 1, c: 0, h: 0 };
-/** 浅色主题的底色（和 tokens.css 的 --bg 一致，色相不影响结果） */
-const LIGHT_BG: Oklch = { l: 0.976, c: 0.004, h: 0 };
-/** 深色主题的底色和主色上的深色字 */
-const DARK_BG: Oklch = { l: 0.185, c: 0.008, h: 0 };
+/** 最严苛浅色背景：--surface-2（L = 0.946） */
+export const LIGHT_SURFACE_STRICT: Oklch = { l: 0.946, c: 0.008, h: 0 };
+/** 最严苛深色背景：弹窗内卡片 --overlay-card（L = 0.238） */
+export const DARK_SURFACE_STRICT: Oklch = { l: 0.238, c: 0.03, h: 268 };
 const darkOnAccent = (h: number): Oklch => ({ l: 0.2, c: 0.03, h });
+
+/** 在线性 sRGB 中将前景色按透明度叠到底色上，用于校核 --accent-soft 等半透明软底 */
+export function blendOnSurface(bg: Oklch, fg: Oklch, alpha: number): number {
+  const [r1, g1, b1] = oklchToLinearSrgb(bg).map((v) => Math.min(1, Math.max(0, v)));
+  const [r2, g2, b2] = oklchToLinearSrgb(fg).map((v) => Math.min(1, Math.max(0, v)));
+  const r = (r1 ?? 0) * (1 - alpha) + (r2 ?? 0) * alpha;
+  const g = (g1 ?? 0) * (1 - alpha) + (g2 ?? 0) * alpha;
+  const b = (b1 ?? 0) * (1 - alpha) + (b2 ?? 0) * alpha;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
 
 export interface SolvedAccent {
   hue: number;
-  /** 浅色主题的主色亮度（0–1）：白字在上面看得清，主色字在浅色底上也看得清 */
+  /** 浅色主题的主色亮度（0–1）：白字在上面看得清，主色字在最严苛浅底（--surface-2）上也看得清 */
   lightL: number;
   /** 浅色主题实际用的彩度（这个亮度下 sRGB 显示不了时会降一点） */
   lightC: number;
-  /** 深色主题的主色亮度：深色字在上面看得清，主色字在深色底上也看得清 */
+  /** 深色主题的主色亮度：深色字在上面看得清，主色字在最严苛深底（--overlay-card）上也看得清 */
   darkL: number;
   darkC: number;
   /** 两套主题里实际做到的最低对比度 */
@@ -89,12 +99,13 @@ const STEP = 0.005;
 export function solveAccent(hue: number, chroma: number): SolvedAccent {
   const h = ((hue % 360) + 360) % 360;
   const at = (l: number): Oklch => ({ l, c: fitChroma(l, h, chroma), h });
-  const lightScore = (l: number) => Math.min(contrast(at(l), WHITE), contrast(at(l), LIGHT_BG));
+  const lightScore = (l: number) =>
+    Math.min(contrast(at(l), WHITE), contrast(at(l), LIGHT_SURFACE_STRICT));
   const darkScore = (l: number) =>
-    Math.min(contrast(at(l), darkOnAccent(h)), contrast(at(l), DARK_BG));
+    Math.min(contrast(at(l), darkOnAccent(h)), contrast(at(l), DARK_SURFACE_STRICT));
 
   let lightL = 0.58;
-  while (lightScore(lightL) < MIN_CONTRAST && lightL > 0.3) lightL -= STEP;
+  while (lightScore(lightL) < MIN_CONTRAST && lightL > 0.25) lightL -= STEP;
   let darkL = 0.76;
   while (darkScore(darkL) < MIN_CONTRAST && darkL < 0.95) darkL += STEP;
 

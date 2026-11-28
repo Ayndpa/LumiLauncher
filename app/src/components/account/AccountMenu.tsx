@@ -14,10 +14,10 @@ import { SkinFigure } from "./SkinFigure";
 function healthDotClass(status: AccountHealthStatus | undefined): string {
   switch (status) {
     case "ready":
-      return "bg-emerald-500";
+      return "bg-success";
     case "needsRelogin":
     case "networkError":
-      return "bg-amber-500";
+      return "bg-warning";
     case "verifying":
       return "bg-accent animate-pulse";
     default:
@@ -76,10 +76,10 @@ export function AccountMenu() {
         )}
         <span className="max-w-32 truncate">{name}</span>
         {current && (
-          <Tag className="flex items-center gap-1 px-1.5! py-0! text-2xs">
+          <span className="inline-flex items-center gap-1 rounded-badge bg-surface-2 px-1.5 py-0.5 text-2xs text-fg-muted">
             <span className={`size-1.5 rounded-full ${healthDotClass(healthStatus)}`} aria-hidden />
             {t("account.microsoft.label")}
-          </Tag>
+          </span>
         )}
       </button>
       <AnimatePresence>
@@ -230,7 +230,7 @@ function AccountRow({
         <button
           type="button"
           onClick={onConfirmRemove}
-          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-chip bg-danger px-2 font-medium text-2xs text-on-accent"
+          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-control bg-danger px-2 font-medium text-2xs text-on-danger"
         >
           <Check className="size-3" aria-hidden />
           {t("account.confirmSignOut")}

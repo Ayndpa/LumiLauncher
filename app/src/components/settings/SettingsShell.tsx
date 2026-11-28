@@ -161,29 +161,30 @@ export function SettingsShell<T extends string>({
           </div>
           {footer && <p className="mt-2 shrink-0 px-3 text-fg-muted text-xs">{footer}</p>}
         </nav>
-        {/* relative：里面读屏用的隐藏文字是绝对定位的，要关在这个滚动区域里 */}
-        <div className="relative min-h-0 overflow-y-auto">
-          <IconButton
-            label={t("settings.close")}
-            onClick={onClose}
-            className="absolute top-3 right-3"
-            data-dialog-close
-          >
-            <X className="size-4" aria-hidden />
-          </IconButton>
-          <motion.div
-            key={current}
-            className="flex flex-col gap-5 px-7 pt-6 pb-8"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: duration.toggle, ease: ease.out } }}
-          >
-            {/* 右边留出「×」的位置 */}
-            <div className="flex min-h-8 items-center justify-between gap-4 pr-8">
-              <h2 className="font-semibold text-lg">{label}</h2>
-              {headerAction}
-            </div>
-            {children}
-          </motion.div>
+        {/* 粘性顶栏：标题与关闭「×」始终贴顶，不再随右侧设置长内容滚走 */}
+        <div className="relative flex min-h-0 flex-col">
+          <div className="sticky top-0 z-(--z-sticky) flex min-h-14 shrink-0 items-center justify-between gap-4 border-line-subtle border-b bg-overlay px-7 pr-14">
+            <h2 className="font-semibold text-lg">{label}</h2>
+            {headerAction}
+            <IconButton
+              label={t("settings.close")}
+              onClick={onClose}
+              className="absolute top-3 right-3"
+              data-dialog-close
+            >
+              <X className="size-4" aria-hidden />
+            </IconButton>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <motion.div
+              key={current}
+              className="flex flex-col gap-5 px-7 pt-5 pb-8"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: duration.toggle, ease: ease.out } }}
+            >
+              {children}
+            </motion.div>
+          </div>
         </div>
       </div>
     </Dialog>

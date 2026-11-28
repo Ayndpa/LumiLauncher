@@ -329,7 +329,7 @@ export function ResultCard({
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpen();
       }}
-      className="group flex h-full cursor-default flex-col rounded-panel border border-line bg-surface p-1.5 shadow-raised transition-[border-color] duration-(--motion-press) hover:border-accent/40"
+      className="group flex h-full cursor-pointer flex-col rounded-panel border border-line bg-surface p-1.5 shadow-raised transition-[border-color] duration-(--motion-press) hover:border-line-accent"
     >
       <CardImage entry={entry} />
       <div className="flex flex-1 flex-col gap-2.5 px-2.5 pt-3 pb-1.5">
@@ -388,7 +388,7 @@ export function ResultRow({
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpen();
       }}
-      className="flex cursor-default items-center gap-4 rounded-panel border border-line bg-surface p-3 shadow-raised transition-[border-color] duration-(--motion-press) hover:border-accent/40"
+      className="flex cursor-pointer items-center gap-4 rounded-panel border border-line bg-surface p-3 shadow-raised transition-[border-color] duration-(--motion-press) hover:border-line-accent"
     >
       <ProjectIcon entry={entry} className="size-12 shrink-0 rounded-row" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">

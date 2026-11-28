@@ -118,7 +118,7 @@ export function AuthProgressPanel({
             <li key={step} className="flex flex-col gap-1">
               <span
                 className={`h-1.5 rounded-full transition-colors ${
-                  done ? "bg-emerald-500" : current ? "bg-accent" : "bg-line"
+                  done ? "bg-success" : current ? "bg-accent" : "bg-line"
                 }`}
               />
               <span className={`truncate text-2xs ${current ? "text-fg" : "text-fg-muted"}`}>
@@ -136,7 +136,7 @@ export function AuthProgressPanel({
           </Button>
           <Button size="sm" variant="ghost" onClick={onCopyUrl}>
             {copiedUrl ? (
-              <Check className="size-3.5 text-emerald-500" aria-hidden />
+              <Check className="size-3.5 text-success" aria-hidden />
             ) : (
               <Copy className="size-3.5" aria-hidden />
             )}
@@ -252,7 +252,7 @@ export function AccountForm({
         {t(hasAccount ? "account.microsoft.browser" : "account.microsoft.signedOut")}
       </p>
       {reasonKey && reason !== "auth.no_account" && reason !== "auth.app_unavailable" && !error && (
-        <div className="flex w-full flex-col gap-2 rounded-panel border border-amber-500/35 bg-amber-500/10 p-3 text-xs">
+        <div className="flex w-full flex-col gap-2 rounded-panel border border-warning/35 bg-warning-soft p-3 text-xs">
           <p className="text-fg leading-relaxed">{t(reasonKey)}</p>
           {recovery && (
             <div>

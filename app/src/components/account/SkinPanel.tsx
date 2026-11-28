@@ -123,7 +123,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
                 aria-pressed={active}
                 disabled={skinBusy}
                 onClick={() => setUploadModel(choice)}
-                className={`rounded-chip border px-2.5 py-1 text-xs transition-colors ${
+                className={`rounded-control border px-2.5 py-1 text-xs transition-colors ${
                   active
                     ? "border-accent bg-accent-soft font-medium text-accent"
                     : "border-line bg-surface hover:bg-surface-hover"
@@ -177,7 +177,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
               disabled={skinBusy}
               aria-pressed={!activeCape}
               onClick={() => void setCape(account.id, null)}
-              className={`inline-flex items-center gap-1 rounded-chip border px-2.5 py-1 text-xs transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-control border px-2.5 py-1 text-xs transition-colors ${
                 !activeCape
                   ? "border-accent bg-accent-soft font-medium text-accent"
                   : "border-line bg-surface hover:bg-surface-hover"
@@ -193,7 +193,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
                 disabled={skinBusy}
                 aria-pressed={cape.active}
                 onClick={() => void setCape(account.id, cape.id)}
-                className={`inline-flex items-center gap-1 rounded-chip border px-2.5 py-1 text-xs transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-control border px-2.5 py-1 text-xs transition-colors ${
                   cape.active
                     ? "border-accent bg-accent-soft font-medium text-accent"
                     : "border-line bg-surface hover:bg-surface-hover"

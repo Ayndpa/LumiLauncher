@@ -1,9 +1,10 @@
 // 画面效果：自动 / 流畅 / 精美。
 // 「自动」在老电脑上选流畅：没有显卡加速（网页内核退回软件绘制）、内存很小、或者 CPU 和内存都弱。
-// 流畅模式：过渡变短，位移、缩放类动画关掉只留淡入淡出；以后首页的封面也不铺满整窗。
+// 流畅模式：过渡变短，位移、缩放类动画关掉只留淡入淡出；同时派生只读 data-gpu-tier 供 2.0 追光与降级使用。
 import type { EffectsMode } from "./bindings";
 
 export type EffectsLevel = "rich" | "lite";
+export type GpuTier = "high" | "balanced" | "lite";
 
 export interface Hardware {
   /** 逻辑处理器个数 */
@@ -34,6 +35,17 @@ export function resolveEffects(mode: EffectsMode, lowEnd: boolean): EffectsLevel
   if (mode === "lite") return "lite";
   if (mode === "rich") return "rich";
   return lowEnd ? "lite" : "rich";
+}
+
+/** 根据最终画面效果与硬件信息派生只读 GPU 分级（不破坏 EffectsMode / data-fx） */
+export function resolveGpuTier(level: EffectsLevel, hardware?: Hardware | null): GpuTier {
+  if (level === "lite") return "lite";
+  if (!hardware) return "high";
+  if (isSoftwareRenderer(hardware.renderer)) return "balanced";
+  if (hardware.cores <= 6 || (hardware.memoryMb !== null && hardware.memoryMb <= 8 * 1024)) {
+    return "balanced";
+  }
+  return "high";
 }
 
 /** 问网页内核用的是哪块显卡（只读一次名字，马上释放）。没有 WebGL 时返回 null */
@@ -73,6 +85,8 @@ export function rememberLowEnd(lowEnd: boolean): void {
   }
 }
 
-export function applyEffects(level: EffectsLevel): void {
-  document.documentElement.dataset.fx = level;
+export function applyEffects(level: EffectsLevel, tier?: GpuTier): void {
+  const root = document.documentElement.dataset;
+  root.fx = level;
+  root.gpuTier = tier ?? (level === "lite" ? "lite" : "high");
 }

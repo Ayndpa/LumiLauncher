@@ -73,7 +73,7 @@ function NavIcon({
         onFocus={preload}
         onClick={respondToClick}
         className={({ isActive, isPending }) =>
-          `relative grid size-11 place-items-center rounded-icon transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${isPending && !isActive ? "bg-surface-hover text-fg" : tone(isActive)}`
+          `lumi-nav-link relative grid size-11 place-items-center rounded-icon transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${isPending && !isActive ? "bg-surface-hover text-fg" : tone(isActive)}`
         }
       >
         {({ isActive }) => (

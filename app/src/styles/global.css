@@ -22,13 +22,20 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-recessed: var(--surface-recessed);
+  --color-surface-elevated: var(--surface-elevated);
   --color-overlay: var(--overlay);
+  --color-overlay-card: var(--overlay-card);
   --color-surface-hover: var(--surface-hover);
   --color-line: var(--line);
+  --color-line-subtle: var(--line-subtle);
+  --color-line-strong: var(--line-strong);
+  --color-line-accent: var(--line-accent);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
   --color-danger: var(--danger);
@@ -55,7 +62,8 @@
   --font-sans: var(--font-ui);
   --font-mono: var(--font-code);
 
-  /* 圆角分级（tokens.css）：rounded-row / control / panel / dialog / cta / icon / tag / inner / item */
+  /* 圆角分级（tokens.css）：rounded-badge / row / control / panel / dialog / cta / icon / tag / inner / item / dialog-inner */
+  --radius-badge: var(--r-badge);
   --radius-row: var(--r-row);
   --radius-control: var(--r-control);
   --radius-panel: var(--r-panel);
@@ -65,15 +73,22 @@
   --radius-tag: var(--r-tag);
   --radius-inner: var(--r-inner);
   --radius-item: var(--r-item);
+  --radius-dialog-inner: var(--r-dialog-inner);
 
   --ease-out: var(--motion-ease-out);
   --ease-in: var(--motion-ease-in);
   --ease-in-out: var(--motion-ease-in-out);
 
   --shadow-raised: var(--shadow-raised);
+  --shadow-card-hover: var(--shadow-card-hover);
   --shadow-overlay: var(--shadow-overlay);
   --shadow-dialog: var(--shadow-dialog);
+  --shadow-floating-glow: var(--shadow-floating-glow);
   --shadow-cta: var(--shadow-cta);
+}
+
+@utility lumi-num {
+  font-variant-numeric: tabular-nums;
 }
 
 @layer base {
@@ -115,6 +130,54 @@
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+  }
+
+  /* 2.0 纯 CSS mask-composite: exclude 1px 液态高光追光边框（仅高配桌面卡片启用，禁止用于虚拟列表） */
+  .lumi-specular-card {
+    position: relative;
+  }
+  :root[data-gpu-tier="high"] .lumi-specular-card::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: radial-gradient(
+      240px circle at var(--mx, 50%) var(--my, 50%),
+      var(--accent),
+      transparent 72%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity var(--motion-toggle) var(--motion-ease-out);
+  }
+  :root[data-gpu-tier="high"] .lumi-specular-card:hover::before {
+    opacity: 0.9;
+  }
+
+  /* 游戏运行或窗口失焦时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */
+  :root[data-lumi-paused="true"] .mote,
+  :root[data-lumi-paused="true"] .lumi-hero-breathe,
+  :root[data-lumi-paused="true"] .lumi-cta-breath,
+  :root[data-lumi-paused="true"] .lumi-progress-shimmer,
+  :root[data-lumi-paused="true"] .lumi-skeleton {
+    animation-play-state: paused !important;
+  }
+
+  /* 昼夜虹膜与晨昏光束 ViewTransition 原生转场配方 */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-new(root) {
+    z-index: var(--z-toast);
   }
 
   ::selection {
@@ -440,9 +503,10 @@
   --normal-bg: var(--overlay);
   --normal-bg-hover: var(--surface-hover);
   --normal-border: var(--line);
-  --normal-border-hover: var(--line);
+  --normal-border-hover: var(--line-strong);
   --normal-text: var(--fg);
   --border-radius: var(--r-panel);
+  z-index: var(--z-toast);
   font-family: var(--font-ui);
 }
 :root [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {

@@ -455,11 +455,70 @@ export default function UpdatePackDialog({
 
   const vanillaLabel = t("create.vanilla");
 
+  const dialogFooter = !preview ? (
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      {isOnlineManaged ? (
+        <Button variant="ghost" onClick={previewLocalFile} disabled={checking}>
+          <FolderOpen className="size-4" aria-hidden />
+          {t("packUpdate.pickLocal")}
+        </Button>
+      ) : (
+        <span />
+      )}
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" onClick={handleClose} disabled={checking}>
+          {t("common.cancel")}
+        </Button>
+        {isOnlineManaged && (
+          <Button
+            variant="primary"
+            onClick={previewRemote}
+            disabled={!selectedVersionId || checking}
+          >
+            {checking ? t("packUpdate.checking") : t("packUpdate.compare")}
+          </Button>
+        )}
+      </div>
+    </div>
+  ) : (
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            releaseToken(tokenRef.current);
+            tokenRef.current = null;
+            setChoice(null);
+          }}
+          disabled={starting}
+        >
+          {t("packUpdate.back")}
+        </Button>
+        {(preview.downloadBytes ?? 0) > 0 && (
+          <span className="text-fg-muted text-xs tabular-nums">
+            {t("packUpdate.downloadSize", {
+              size: formatSize(preview.downloadBytes ?? 0),
+            })}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" onClick={handleClose} disabled={starting}>
+          {t("common.cancel")}
+        </Button>
+        <Button variant="primary" onClick={startUpdate} disabled={starting || !hasChanges}>
+          {starting ? t("packUpdate.starting") : t("packUpdate.confirm")}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <Dialog
       open={open}
       onClose={handleClose}
       title={t("packUpdate.title", { name: instance.name })}
+      footer={dialogFooter}
       wide
     >
       <div className="flex flex-col gap-4">
@@ -702,31 +761,6 @@ export default function UpdatePackDialog({
                 </Button>
               </div>
             )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              {isOnlineManaged ? (
-                <Button variant="ghost" onClick={previewLocalFile} disabled={checking}>
-                  <FolderOpen className="size-4" aria-hidden />
-                  {t("packUpdate.pickLocal")}
-                </Button>
-              ) : (
-                <span />
-              )}
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" onClick={handleClose} disabled={checking}>
-                  {t("common.cancel")}
-                </Button>
-                {isOnlineManaged && (
-                  <Button
-                    variant="primary"
-                    onClick={previewRemote}
-                    disabled={!selectedVersionId || checking}
-                  >
-                    {checking ? t("packUpdate.checking") : t("packUpdate.compare")}
-                  </Button>
-                )}
-              </div>
-            </div>
           </>
         ) : (
           <>
@@ -957,37 +991,6 @@ export default function UpdatePackDialog({
                 />
               </div>
             )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    releaseToken(tokenRef.current);
-                    tokenRef.current = null;
-                    setChoice(null);
-                  }}
-                  disabled={starting}
-                >
-                  {t("packUpdate.back")}
-                </Button>
-                {(preview.downloadBytes ?? 0) > 0 && (
-                  <span className="text-fg-muted text-xs tabular-nums">
-                    {t("packUpdate.downloadSize", {
-                      size: formatSize(preview.downloadBytes ?? 0),
-                    })}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" onClick={handleClose} disabled={starting}>
-                  {t("common.cancel")}
-                </Button>
-                <Button variant="primary" onClick={startUpdate} disabled={starting || !hasChanges}>
-                  {starting ? t("packUpdate.starting") : t("packUpdate.confirm")}
-                </Button>
-              </div>
-            </div>
           </>
         )}
       </div>

@@ -6,7 +6,13 @@ import { RouterProvider } from "react-router/dom";
 import { Toaster, toast } from "sonner";
 import { unwrap } from "./lib/api";
 import { commands } from "./lib/bindings";
-import { applyEffects, isLowEnd, probeRenderer, rememberLowEnd } from "./lib/effects";
+import {
+  applyEffects,
+  isLowEnd,
+  probeRenderer,
+  rememberLowEnd,
+  resolveGpuTier,
+} from "./lib/effects";
 import { logError, reportError } from "./lib/report";
 import {
   applyBackdrop,
@@ -22,7 +28,7 @@ import { router } from "./router";
 import { useAccountStore } from "./stores/accounts";
 import { useAppStore, useEffectsLevel } from "./stores/app";
 import { initDownloadMetricsEvents } from "./stores/downloadMetrics";
-import { initGameEvents } from "./stores/game";
+import { initGameEvents, useGameStore } from "./stores/game";
 import { useUpdateStore } from "./stores/updates";
 
 export function App() {
@@ -34,8 +40,14 @@ export function App() {
   const themeMode = useAppStore((s) => s.settings?.appearance.theme ?? "system");
   const reduceMotion = useAppStore((s) => s.settings?.appearance.reduceMotion ?? false);
   const setLowEnd = useAppStore((s) => s.setLowEnd);
+  const lowEnd = useAppStore((s) => s.lowEnd);
   const effects = useEffectsLevel();
+  const sessions = useGameStore((s) => s.sessions);
+  const jobs = useGameStore((s) => s.jobs);
   const [booted, setBooted] = useState(false);
+  const [windowActive, setWindowActive] = useState(() =>
+    typeof document === "undefined" ? true : document.visibilityState === "visible",
+  );
   const [theme, setTheme] = useState<ResolvedTheme>(() =>
     resolveTheme("system", systemPrefersDark()),
   );
@@ -108,7 +120,16 @@ export function App() {
   }, [followWorld, ownHue, ownChroma]);
 
   // 画面效果：先用上次的检测结果（避免先按精美画再变流畅），空闲时重新检测一次这台电脑
-  useEffect(() => applyEffects(effects), [effects]);
+  useEffect(() => {
+    const hardware = info
+      ? {
+          cores: navigator.hardwareConcurrency || 4,
+          memoryMb: info.memoryMb,
+          renderer: lowEnd ? "software" : "hardware",
+        }
+      : null;
+    applyEffects(effects, resolveGpuTier(effects, hardware));
+  }, [effects, info, lowEnd]);
   useEffect(() => {
     if (!info || effectsMode !== "auto") return;
     const id = requestIdleCallback(
@@ -121,6 +142,7 @@ export function App() {
         const low = isLowEnd(hardware);
         rememberLowEnd(low);
         setLowEnd(low);
+        applyEffects(effects, resolveGpuTier(effects, hardware));
         // 记进启动器日志：用户说「卡」时能看出是哪种电脑、自动选了什么
         void commands
           .appLog(
@@ -132,7 +154,54 @@ export function App() {
       { timeout: 3000 },
     );
     return () => cancelIdleCallback(id);
-  }, [effectsMode, info, setLowEnd]);
+  }, [effects, effectsMode, info, setLowEnd]);
+
+  // 监听窗口焦点/可见性与游戏运行态，游戏入局或失焦时自动挂 data-lumi-paused="true" 零 GPU 抢帧
+  useEffect(() => {
+    const updateActive = () =>
+      setWindowActive(document.visibilityState === "visible" && document.hasFocus());
+    const onBlur = () => setWindowActive(false);
+    const onFocus = () => setWindowActive(document.visibilityState === "visible");
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", updateActive);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", updateActive);
+    };
+  }, []);
+
+  useEffect(() => {
+    const activeSessions = Object.values(sessions);
+    const playing = activeSessions.some(
+      (s) =>
+        s.state.kind === "loading" ||
+        s.state.kind === "mainMenu" ||
+        s.state.kind === "connecting" ||
+        s.state.kind === "inWorld",
+    );
+    const launching = activeSessions.some((s) => s.state.kind === "starting");
+    const downloading = Object.values(jobs).some((j) => j.state === "running");
+    const hasError = activeSessions.some((s) => Boolean(s.error));
+
+    const lumiState = playing
+      ? "playing"
+      : launching
+        ? "launching"
+        : downloading
+          ? "downloading"
+          : hasError
+            ? "error"
+            : "idle";
+    const root = document.documentElement.dataset;
+    root.lumiState = lumiState;
+    if (playing || !windowActive) {
+      root.lumiPaused = "true";
+    } else {
+      delete root.lumiPaused;
+    }
+  }, [sessions, jobs, windowActive]);
 
   useEffect(() => {
     if (info) applyBackdrop(info.backdrop);
@@ -215,7 +284,7 @@ export function App() {
     // 流畅模式和减少动效：位移、缩放类动画关掉，只留淡入淡出
     <MotionConfig reducedMotion={reduceMotion || effects === "lite" ? "always" : "user"}>
       <RouterProvider router={router} />
-      <Toaster position="bottom-right" theme={theme} />
+      <Toaster position="top-right" offset={{ top: 56, right: 16 }} theme={theme} />
     </MotionConfig>
   );
 }

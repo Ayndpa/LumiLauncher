@@ -40,7 +40,7 @@ import { Menu } from "@/components/ui/Menu";
 import { Tabs } from "@/components/ui/Tabs";
 import { unwrap } from "@/lib/api";
 import { type ContentKind, commands } from "@/lib/bindings";
-import { imageAt, useCoverAccent, useWorldAccent } from "@/lib/cover";
+import { imageAt, useInstanceAccent } from "@/lib/cover";
 import { PAGE } from "@/lib/layout";
 import { duration, ease } from "@/lib/motion";
 import { useGameStore } from "@/stores/game";
@@ -84,9 +84,8 @@ export function InstanceDetailPage() {
   const [action, setAction] = useState<Action | null>(null);
   const [settingsSection, setSettingsSection] = useState<InstanceSection | null>(null);
   const [packUpdateVersion, setPackUpdateVersion] = useState<string | null>(null);
-  // 整套界面换成这个实例最近那个世界的颜色（招牌 2）
-  const color = useCoverAccent(world?.imageUrl);
-  useWorldAccent(recentLoaded ? color : undefined);
+  // 整套界面与实例库保持统一主色来源（自定义预设 → 封面/世界采样 → 默认微光色板）
+  useInstanceAccent(instance, world, recentLoaded);
 
   const packCacheKey =
     instance && !instance.linked && instance.packSource && instance.packProjectId
@@ -230,7 +229,7 @@ export function InstanceDetailPage() {
                 <button
                   type="button"
                   onClick={() => setAction("packUpdate")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-hero-chip px-2 py-0.5 font-medium text-on-hero text-xs ring-1 ring-hero-chip-line ring-inset backdrop-blur-md transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-badge bg-hero-chip px-2 py-0.5 font-medium text-on-hero text-xs ring-1 ring-hero-chip-line ring-inset transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
                 >
                   <ArrowUpCircle className="size-3.5 text-accent" aria-hidden />
                   <span>{t("packUpdate.updatePill", { version: packUpdateVersion })}</span>
