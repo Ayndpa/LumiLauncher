@@ -134,8 +134,42 @@ function WorldCard({
       })
     : factsLine;
   return (
-    <article className="group flex flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
-      <WorldThumb world={world} />
+    <article className="group flex flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised transition-colors duration-(--motion-press) hover:border-line-accent">
+      <div className="relative">
+        <WorldThumb world={world} />
+        <div className="pointer-events-none absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity duration-(--motion-press) group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+          <HoverHint hint={t("notes.menu")}>
+            <button
+              type="button"
+              onClick={onNotes}
+              aria-label={t("notes.menu")}
+              className="grid size-7 cursor-pointer place-items-center rounded-icon border border-hero-chip-line bg-hero-chip/85 text-on-hero shadow-raised transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+            >
+              <NotebookPen className="size-3.5" aria-hidden />
+            </button>
+          </HoverHint>
+          <HoverHint hint={t("backup.menu")}>
+            <button
+              type="button"
+              onClick={onBackups}
+              aria-label={t("backup.menu")}
+              className="grid size-7 cursor-pointer place-items-center rounded-icon border border-hero-chip-line bg-hero-chip/85 text-on-hero shadow-raised transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+            >
+              <Archive className="size-3.5" aria-hidden />
+            </button>
+          </HoverHint>
+          <HoverHint hint={t("shareCard.menu")}>
+            <button
+              type="button"
+              onClick={onShareCard}
+              aria-label={t("shareCard.menu")}
+              className="grid size-7 cursor-pointer place-items-center rounded-icon border border-hero-chip-line bg-hero-chip/85 text-on-hero shadow-raised transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+            >
+              <Share2 className="size-3.5" aria-hidden />
+            </button>
+          </HoverHint>
+        </div>
+      </div>
       <div className="flex items-center gap-2 p-3">
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-sm">{world.name}</p>

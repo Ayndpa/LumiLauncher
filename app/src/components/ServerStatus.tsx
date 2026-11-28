@@ -37,9 +37,10 @@ export function useServerStatus(address: string | null | undefined, refresh = 0)
   return status;
 }
 
-/** 延迟分三档：快（主色）、一般（黄）、慢（红） */
+/** 延迟分四档：极佳（绿）、良好（主色）、一般（黄）、较慢（红） */
 function latencyTone(ms: number) {
-  if (ms < 150) return "bg-accent";
+  if (ms < 100) return "bg-success";
+  if (ms < 200) return "bg-accent";
   if (ms < 400) return "bg-warning";
   return "bg-danger";
 }

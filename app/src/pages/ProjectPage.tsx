@@ -381,15 +381,15 @@ export function ProjectPage() {
           )}
         </section>
 
-        <aside className="flex flex-col gap-4">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
           {detail && (detail.gameVersions.length > 0 || detail.loaders.length > 0 || hit.side) && (
             <Card title={t("discover.project.compat")}>
               {support && instance && (
                 <div
-                  className={`flex items-start gap-2 rounded-row px-3 py-2 text-xs ${
+                  className={`flex items-start gap-2 rounded-row border px-3 py-2 text-xs ${
                     support === "yes"
-                      ? "bg-accent-soft text-accent"
-                      : "bg-warning-soft text-warning"
+                      ? "border-line-accent bg-accent-soft text-accent-text"
+                      : "border-warning/40 bg-warning-soft text-warning"
                   }`}
                 >
                   {support === "yes" ? (

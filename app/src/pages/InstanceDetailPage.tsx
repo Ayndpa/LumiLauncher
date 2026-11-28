@@ -162,7 +162,7 @@ export function InstanceDetailPage() {
         只有小图标的世界铺它的颜色，图标放到名字左边当头像；没有存档时头像是名字的第一个字。
         右边三个按钮一样高（48 像素）：实例设置、「⋯」更多操作 + 中号的开始游戏。
       */}
-      <header className="relative flex h-36 shrink-0 items-center overflow-hidden rounded-panel">
+      <header className="relative flex h-32 shrink-0 items-center overflow-hidden rounded-panel">
         <InstanceCover
           instance={instance}
           world={world}
@@ -172,6 +172,7 @@ export function InstanceDetailPage() {
         />
         {onHero && <div className="absolute inset-0 bg-hero-tint" />}
         <div className="absolute inset-0 bg-linear-to-r from-hero-scrim from-10% via-hero-scrim/75 via-40% to-hero-scrim/0" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-linear-to-r from-transparent via-accent/70 to-transparent" />
         <div className="relative flex w-full items-center gap-4 px-6 text-on-hero">
           {(iconOnly || figure || !onHero) && (
             <div

@@ -1,10 +1,12 @@
 import { FolderOpen, Pin, Trash2, Unlink } from "lucide-react";
 import { motion } from "motion/react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { InstanceSummary, WorldView } from "@/lib/bindings";
 import { imageAt, resolveInstanceAccent, useCoverAccent } from "@/lib/cover";
 import { formatAgo, instanceSubtitle } from "@/lib/format";
+import { useSpecularBorder } from "@/lib/interactions";
 import { accentStyle } from "@/lib/themeEngine";
 import { InstanceDefaultCover } from "./art/InstanceDefaultCover";
 import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
@@ -91,19 +93,27 @@ export function InstanceCover({
   );
 }
 
-/** 实例库里的一张卡片（网格）或一行（列表）。每张卡片随封面/默认色板柔和变色。 */
+export type InstanceViewMode = "grid" | "featured" | "list";
+
+/** 实例库里的一张卡片（画廊/精选）或紧凑列表项。每张卡片随封面/默认色板柔和变色。 */
 export function InstanceTile({
   instance,
   world,
   view,
   shared = true,
+  featured = false,
+  virtualized = false,
   onDelete,
 }: {
   instance: InstanceSummary;
   world: WorldView | undefined;
-  view: "grid" | "list";
+  view: InstanceViewMode;
   /** 见 `InstanceCover` 的 `shared` */
   shared?: boolean;
+  /** 精选视图首卡画报增强展示 */
+  featured?: boolean;
+  /** 超 30 项虚拟化时关闭高开销逐帧追光边框 */
+  virtualized?: boolean;
   /** 从实例库卡片直接删除实例或移除外部关联实例 */
   onDelete?: (instance: InstanceSummary) => void;
 }) {
@@ -113,50 +123,64 @@ export function InstanceTile({
   const sampled = useCoverAccent(isLocalCover ? instance.coverUrl : world?.imageUrl, true);
   // 统一走 resolveInstanceAccent 与实例详情页同源取色
   const accent = resolveInstanceAccent(instance, sampled);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const specular = useSpecularBorder(cardRef);
   const open = () => navigate(`/instances/${encodeURIComponent(instance.id)}`);
   const played = instance.lastPlayed
     ? t("instances.lastPlayed", { ago: formatAgo(instance.lastPlayed, t) })
     : t("instances.neverPlayed");
+  const isCard = view !== "list";
 
   return (
     <div
+      ref={cardRef}
       role="button"
       tabIndex={0}
       onClick={open}
+      {...(!virtualized && isCard ? specular : {})}
       onKeyDown={(event) => {
         if (event.key === "Enter") open();
       }}
       style={accentStyle(accent.hue, accent.chroma)}
-      className={`accent-scope group cursor-pointer overflow-hidden rounded-panel border border-line bg-surface shadow-raised transition-[background-color,border-color] duration-(--motion-press) hover:border-line-accent hover:bg-surface-hover ${
-        view === "grid" ? "flex flex-col p-1.5" : "flex items-center gap-4 p-2"
+      className={`accent-scope ${!virtualized && isCard ? "lumi-specular-card" : ""} group cursor-pointer overflow-hidden rounded-panel border border-line bg-surface shadow-raised transition-[background-color,border-color] duration-(--motion-press) hover:border-line-accent hover:bg-surface-hover ${
+        isCard ? "flex h-full flex-col p-1.5" : "flex items-center gap-3 p-2"
       }`}
     >
-      <InstanceCover
-        instance={instance}
-        world={world}
-        shared={shared}
-        compact={view === "list"}
-        width={view === "grid" ? 360 : 112}
-        className={
-          view === "grid"
-            ? "relative aspect-video rounded-item"
-            : "relative h-16 w-28 shrink-0 rounded-item"
-        }
-      />
       <div
-        className={`flex min-w-0 flex-1 items-center ${view === "grid" ? "gap-2.5 px-1.5 pt-2.5 pb-1.5" : "gap-3"}`}
+        className={`relative overflow-hidden rounded-item ${
+          isCard
+            ? featured
+              ? "aspect-[21/9] w-full"
+              : "aspect-video w-full"
+            : "h-12 w-18 shrink-0"
+        }`}
       >
-        {view === "grid" && (
-          <HoverHint hint={instance.loader ?? t("create.vanilla")} className="shrink-0">
-            <div className="grid size-9 place-items-center rounded-row border border-line/70 bg-bg/75">
+        <InstanceCover
+          instance={instance}
+          world={world}
+          shared={shared}
+          compact={!isCard}
+          width={featured ? 680 : isCard ? 360 : 96}
+          className="relative size-full"
+        />
+        {isCard && (
+          <HoverHint
+            hint={instance.loader ?? t("create.vanilla")}
+            className="absolute bottom-2 left-2 z-10"
+          >
+            <div className="grid size-7 place-items-center rounded-row border border-hero-chip-line bg-hero-chip/85 shadow-raised">
               <LoaderBadgeIcon
                 loader={instance.loader}
                 title={instance.loader ?? t("create.vanilla")}
-                className="size-6"
+                className="size-4.5"
               />
             </div>
           </HoverHint>
         )}
+      </div>
+      <div
+        className={`flex min-w-0 flex-1 items-center ${isCard ? "gap-2 px-1.5 pt-2.5 pb-1.5" : "gap-2"}`}
+      >
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             {instance.pinnedAt !== null && (
@@ -169,20 +193,14 @@ export function InstanceTile({
             {/* 挂上的别家版本：是哪家的 */}
             {instance.linked && <Tag>{t(`launchers.${instance.linked}`)}</Tag>}
           </div>
-          {view === "list" ? (
-            <p className="flex min-w-0 items-center gap-1.5 text-fg-muted text-xs leading-tight tabular-nums">
-              <span className="shrink-0">{instance.gameVersion}</span>
-              {instance.loader && (
-                <>
-                  <span aria-hidden>·</span>
-                  <LoaderBadgeIcon
-                    loader={instance.loader}
-                    title={instance.loader}
-                    className="size-3.5 shrink-0"
-                  />
-                  <span className="truncate">{instance.loader}</span>
-                </>
-              )}
+          {!isCard ? (
+            <p className="flex min-w-0 items-center gap-1 text-fg-muted text-xs leading-tight tabular-nums">
+              <LoaderBadgeIcon
+                loader={instance.loader}
+                title={instance.loader ?? t("create.vanilla")}
+                className="size-3.5 shrink-0"
+              />
+              <span className="truncate">{instanceSubtitle(instance)}</span>
             </p>
           ) : (
             <p className="truncate text-fg-muted text-xs leading-tight tabular-nums">
@@ -231,7 +249,9 @@ export function InstanceTile({
             ]}
           />
         </div>
-        <PlayButton instanceId={instance.id} compact />
+        <div className={isCard ? "opacity-90 transition-opacity group-hover:opacity-100" : ""}>
+          <PlayButton instanceId={instance.id} compact />
+        </div>
       </div>
     </div>
   );

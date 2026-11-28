@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Select } from "@/components/ui/Select";
 import { Tag } from "@/components/ui/Tag";
+import { VirtualList } from "@/components/VirtualList";
 import { unwrap } from "@/lib/api";
 import {
   type ContentItem,
@@ -211,6 +212,126 @@ export function ProjectVersionsTab({
     }
   };
 
+  const renderVersion = (v: ContentVersion) => {
+    const current = isCurrentVersion(v);
+    const isOpen = expanded === v.id;
+    const logText = v.changelog ?? changelogs[v.id] ?? "";
+    const since = formatSince(v.published, t);
+    return (
+      <div
+        key={v.id}
+        className={`flex flex-col rounded-panel border shadow-raised transition-colors duration-(--motion-press) ${
+          current
+            ? "border-line-accent bg-accent-soft/30"
+            : "border-line bg-surface hover:bg-surface-hover/50"
+        }`}
+      >
+        <div className="flex items-center gap-3 px-4 py-3">
+          <button
+            type="button"
+            onClick={() => void toggleChangelog(v)}
+            aria-label={t("discover.project.versionsChangelog")}
+            className="grid size-6 shrink-0 place-items-center rounded-row text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-2 hover:text-fg"
+          >
+            {isOpen ? (
+              <ChevronDown className="size-4" aria-hidden />
+            ) : (
+              <ChevronRight className="size-4" aria-hidden />
+            )}
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="truncate font-medium text-sm">{v.versionNumber}</span>
+              <Tag
+                className={
+                  v.releaseType === "release"
+                    ? "text-accent-text"
+                    : v.releaseType === "beta"
+                      ? "text-warning"
+                      : "text-fg-muted"
+                }
+              >
+                {t(`discover.project.releaseType.${v.releaseType}`)}
+              </Tag>
+              {current && (
+                <Tag className="gap-1 bg-accent-soft text-accent-text">
+                  <Check className="size-3" aria-hidden />
+                  {t("discover.project.versionsInstalled")}
+                </Tag>
+              )}
+            </div>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-fg-muted text-xs tabular-nums">
+              {v.gameVersions.slice(0, 4).join(", ")}
+              {v.loaders.length > 0 && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {v.loaders
+                      .map((l) => t(`discover.loader.${l}`, { defaultValue: l }))
+                      .join(" / ")}
+                  </span>
+                </>
+              )}
+              {since && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>{since}</span>
+                </>
+              )}
+              {v.fileSize != null && v.fileSize > 0 && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>{formatSize(v.fileSize)}</span>
+                </>
+              )}
+              {v.downloads != null && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span className="inline-flex items-center gap-0.5">
+                    <Download className="size-3" aria-hidden />
+                    {formatCount(v.downloads)}
+                  </span>
+                </>
+              )}
+            </p>
+          </div>
+          {instance && !current && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busyId !== null}
+              onClick={() => void handleAction(v)}
+            >
+              {busyId === v.id ? (
+                <LightSpinner className="size-3.5" />
+              ) : installedItem ? (
+                <ArrowLeftRight className="size-3.5" aria-hidden />
+              ) : (
+                <Plus className="size-3.5" aria-hidden />
+              )}
+              {installedItem
+                ? t("discover.project.versionsSwitch")
+                : t("discover.project.versionsInstall")}
+            </Button>
+          )}
+        </div>
+        {isOpen && (
+          <div className="border-line border-t bg-surface-2/40 px-5 py-3.5 text-sm">
+            {loadingLog === v.id ? (
+              <LightSpinner className="size-4 text-accent" />
+            ) : logText.trim() ? (
+              <Suspense fallback={<LightSpinner className="size-4 text-accent" />}>
+                <RichText body={logText} format={v.changelogFormat} />
+              </Suspense>
+            ) : (
+              <p className="text-fg-muted text-xs">{t("discover.project.versionsNoChangelog")}</p>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -244,130 +365,18 @@ export function ProjectVersionsTab({
           title={t("discover.project.versionsEmpty")}
           hint={t("discover.project.versionsEmptyHint")}
         />
+      ) : versions.length > 30 ? (
+        <VirtualList
+          className="h-[520px]"
+          itemClassName="pb-2"
+          items={versions}
+          estimate={76}
+          overscan={4}
+          getKey={(v) => v.id}
+          render={renderVersion}
+        />
       ) : (
-        <div className="flex flex-col gap-2">
-          {versions.map((v) => {
-            const current = isCurrentVersion(v);
-            const isOpen = expanded === v.id;
-            const logText = v.changelog ?? changelogs[v.id] ?? "";
-            const since = formatSince(v.published, t);
-            return (
-              <div
-                key={v.id}
-                className={`flex flex-col rounded-panel border shadow-raised transition-colors duration-(--motion-press) ${
-                  current
-                    ? "border-accent/60 bg-accent-soft/30"
-                    : "border-line bg-surface hover:bg-surface-hover/50"
-                }`}
-              >
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => void toggleChangelog(v)}
-                    aria-label={t("discover.project.versionsChangelog")}
-                    className="grid size-6 shrink-0 place-items-center rounded-row text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-2 hover:text-fg"
-                  >
-                    {isOpen ? (
-                      <ChevronDown className="size-4" aria-hidden />
-                    ) : (
-                      <ChevronRight className="size-4" aria-hidden />
-                    )}
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-medium text-sm">{v.versionNumber}</span>
-                      <Tag
-                        className={
-                          v.releaseType === "release"
-                            ? "text-accent"
-                            : v.releaseType === "beta"
-                              ? "text-warning"
-                              : "text-fg-muted"
-                        }
-                      >
-                        {t(`discover.project.releaseType.${v.releaseType}`)}
-                      </Tag>
-                      {current && (
-                        <Tag className="gap-1 bg-accent-soft text-accent">
-                          <Check className="size-3" aria-hidden />
-                          {t("discover.project.versionsInstalled")}
-                        </Tag>
-                      )}
-                    </div>
-                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-fg-muted text-xs tabular-nums">
-                      {v.gameVersions.slice(0, 4).join(", ")}
-                      {v.loaders.length > 0 && (
-                        <>
-                          <span aria-hidden>·</span>
-                          <span>
-                            {v.loaders
-                              .map((l) => t(`discover.loader.${l}`, { defaultValue: l }))
-                              .join(" / ")}
-                          </span>
-                        </>
-                      )}
-                      {since && (
-                        <>
-                          <span aria-hidden>·</span>
-                          <span>{since}</span>
-                        </>
-                      )}
-                      {v.fileSize != null && v.fileSize > 0 && (
-                        <>
-                          <span aria-hidden>·</span>
-                          <span>{formatSize(v.fileSize)}</span>
-                        </>
-                      )}
-                      {v.downloads != null && (
-                        <>
-                          <span aria-hidden>·</span>
-                          <span className="inline-flex items-center gap-0.5">
-                            <Download className="size-3" aria-hidden />
-                            {formatCount(v.downloads)}
-                          </span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  {instance && !current && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busyId !== null}
-                      onClick={() => void handleAction(v)}
-                    >
-                      {busyId === v.id ? (
-                        <LightSpinner className="size-3.5" />
-                      ) : installedItem ? (
-                        <ArrowLeftRight className="size-3.5" aria-hidden />
-                      ) : (
-                        <Plus className="size-3.5" aria-hidden />
-                      )}
-                      {installedItem
-                        ? t("discover.project.versionsSwitch")
-                        : t("discover.project.versionsInstall")}
-                    </Button>
-                  )}
-                </div>
-                {isOpen && (
-                  <div className="border-line border-t bg-surface-2/40 px-5 py-3.5 text-sm">
-                    {loadingLog === v.id ? (
-                      <LightSpinner className="size-4 text-accent" />
-                    ) : logText.trim() ? (
-                      <Suspense fallback={<LightSpinner className="size-4 text-accent" />}>
-                        <RichText body={logText} format={v.changelogFormat} />
-                      </Suspense>
-                    ) : (
-                      <p className="text-fg-muted text-xs">
-                        {t("discover.project.versionsNoChangelog")}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <div className="flex flex-col gap-2">{versions.map(renderVersion)}</div>
       )}
 
       {confirmPlan && instance && (

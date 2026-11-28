@@ -294,6 +294,31 @@
     },
     "instance": {
       "title": "Minecraft {{version}}"
+    },
+    "character": {
+      "stageLabel": "当前角色预览",
+      "view3d": "切换 3D 预览（按需加载）",
+      "view2d": "切回 2D 像素立绘",
+      "workshop": "皮肤工坊"
+    },
+    "dock": {
+      "ready": "账户与启动预检就绪",
+      "needsAuth": "正版令牌需要刷新或重新登录",
+      "noAccount": "尚未登录正版 Microsoft 账号",
+      "directMode": "直达世界/服务器",
+      "titleMode": "停在主菜单"
+    },
+    "quickStrip": {
+      "allCount": "全部 {{count}} 个",
+      "serverPulse": "服务器脉搏",
+      "playPulse": "游玩脉搏",
+      "readyCount": "{{count}} 个实例就绪",
+      "worldsCount": "{{count}} 个最近世界",
+      "statusTitle": "同步与更新",
+      "updateAvailable": "发现可用更新",
+      "linkedCount": "{{count}} 个外部关联",
+      "syncedIdle": "全部实例已就绪",
+      "manageInstances": "管理全部实例"
     }
   },
   "play": {
@@ -484,8 +509,10 @@
     "fromPack": "来自整合包 {{pack}}",
     "search": "搜索实例",
     "view": "显示方式",
-    "grid": "卡片",
+    "grid": "画廊",
+    "featured": "精选",
     "list": "列表",
+    "filterAll": "全部",
     "noMatch": "没有叫「{{query}}」的实例",
     "noMatchHint": "试试整合包的名字，或者少打几个字。",
     "lastPlayed": "{{ago}}玩过",
@@ -1100,6 +1127,7 @@
     "favoritesEmptyHint": "在任何项目上点 ♡ 就会收进这里。",
     "view": "显示方式",
     "cards": "卡片",
+    "featuredPick": "精选推荐",
     "list": "列表",
     "end": "到底了",
     "addTo": "给这个实例添加内容",

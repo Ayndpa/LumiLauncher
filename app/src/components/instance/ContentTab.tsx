@@ -410,7 +410,9 @@ function ContentRow({
               <span className="max-w-40 shrink-0 truncate">{author}</span>
             ))}
           {author && <span aria-hidden>·</span>}
-          <Truncated className="min-w-0 truncate" text={item.versionNumber ?? item.fileName} />
+          <span className="inline-flex min-w-0 max-w-44 items-center rounded-badge bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
+            <Truncated className="truncate" text={item.versionNumber ?? item.fileName} />
+          </span>
           {item.locked && (
             <HoverHint hint={t("content.lockedHint")} className="inline-flex shrink-0 items-center">
               <Lock className="size-3 text-accent" aria-label={t("content.lockedHint")} />
@@ -465,7 +467,11 @@ function ContentRow({
             </HoverHint>
           )}
           {update && !item.locked && (
-            <span className="shrink-0 text-accent">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent-text">
+              <span
+                className="size-1.5 rounded-full bg-accent animate-pulse motion-reduce:animate-none"
+                aria-hidden
+              />
               {t("content.updateTo", { version: update.versionNumber })}
             </span>
           )}

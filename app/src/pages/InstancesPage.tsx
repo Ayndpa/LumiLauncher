@@ -4,9 +4,10 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { groupNames } from "@/components/GroupDialog";
-import { InstanceTile } from "@/components/InstanceTile";
+import { InstanceTile, type InstanceViewMode } from "@/components/InstanceTile";
 import { DeleteDialog } from "@/components/instance/CopyDeleteDialogs";
 import { NewInstanceDialog } from "@/components/NewInstanceDialog";
+import { ActionChip } from "@/components/ui/ActionChip";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -16,18 +17,22 @@ import { Menu } from "@/components/ui/Menu";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Segmented } from "@/components/ui/Segmented";
+import { VirtualGrid } from "@/components/VirtualGrid";
 import type { InstanceSummary, JobSnapshot, WorldView } from "@/lib/bindings";
 import { jobProgressLabel, jobTitle } from "@/lib/jobLabels";
 import { PAGE } from "@/lib/layout";
 import { duration, ease, spring } from "@/lib/motion";
 import { useGameStore } from "@/stores/game";
 
-type View = "grid" | "list";
+type View = InstanceViewMode;
 const VIEW_KEY = "mcl.instancesView";
+const VIRTUAL_THRESHOLD = 30;
 
 function savedView(): View {
   try {
-    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+    const raw = localStorage.getItem(VIEW_KEY);
+    if (raw === "list" || raw === "featured" || raw === "grid") return raw;
+    return "grid";
   } catch {
     return "grid";
   }
@@ -119,39 +124,41 @@ const TileList = memo(function TileList({
   layoutKey: string;
   onDelete: (instance: InstanceSummary) => void;
 }) {
+  const listClass =
+    view === "list"
+      ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      : "grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4";
+
   return (
-    <motion.ul
-      layout
-      layoutDependency={layoutKey}
-      className={
-        view === "grid"
-          ? "grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4"
-          : "flex flex-col gap-2"
-      }
-    >
+    <motion.ul layout layoutDependency={layoutKey} className={listClass}>
       <AnimatePresence mode="popLayout" initial={false}>
-        {items.map((instance) => (
-          <motion.li
-            key={instance.id}
-            layout
-            layoutDependency={layoutKey}
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1, transition: spring.gentle }}
-            exit={{
-              opacity: 0,
-              scale: 0.96,
-              transition: { duration: duration.press, ease: ease.in },
-            }}
-          >
-            <InstanceTile
-              instance={instance}
-              world={worldOf.get(instance.id)}
-              view={view}
-              shared={pinnedSection || instance.pinnedAt === null}
-              onDelete={onDelete}
-            />
-          </motion.li>
-        ))}
+        {items.map((instance, index) => {
+          const isFeatured = view === "featured" && !pinnedSection && index === 0;
+          return (
+            <motion.li
+              key={instance.id}
+              layout
+              layoutDependency={layoutKey}
+              className={isFeatured ? "sm:col-span-2" : ""}
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1, transition: spring.gentle }}
+              exit={{
+                opacity: 0,
+                scale: 0.96,
+                transition: { duration: duration.press, ease: ease.in },
+              }}
+            >
+              <InstanceTile
+                instance={instance}
+                world={worldOf.get(instance.id)}
+                view={view}
+                featured={isFeatured}
+                shared={pinnedSection || instance.pinnedAt === null}
+                onDelete={onDelete}
+              />
+            </motion.li>
+          );
+        })}
       </AnimatePresence>
     </motion.ul>
   );
@@ -251,6 +258,7 @@ export function InstancesPage() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(() => params.get("new") === "1");
   const [query, setQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState<string>("__all__");
   const [view, setView] = useState<View>(savedView);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dissolving, setDissolving] = useState<string | null>(null);
@@ -262,19 +270,25 @@ export function InstancesPage() {
     () => new Map((recent ?? []).map((r) => [r.instanceId, r.world])),
     [recent],
   );
+  const groups = useMemo(() => groupNames(instances), [instances]);
+  const hasLoose = useMemo(() => instances.some((i) => i.group === null), [instances]);
   const q = query.trim().toLowerCase();
   const shown = useMemo(
     () =>
-      q
-        ? instances.filter(
-            (i) =>
-              i.name.toLowerCase().includes(q) ||
-              (i.pack ?? "").toLowerCase().includes(q) ||
-              (i.group ?? "").toLowerCase().includes(q),
-          )
-        : instances,
-    [instances, q],
+      instances.filter((i) => {
+        if (groupFilter === "__none__" && i.group !== null) return false;
+        if (groupFilter !== "__all__" && groupFilter !== "__none__" && i.group !== groupFilter)
+          return false;
+        if (!q) return true;
+        return (
+          i.name.toLowerCase().includes(q) ||
+          (i.pack ?? "").toLowerCase().includes(q) ||
+          (i.group ?? "").toLowerCase().includes(q)
+        );
+      }),
+    [instances, q, groupFilter],
   );
+  const virtualized = shown.length > VIRTUAL_THRESHOLD && groupFilter === "__all__" && !q;
   const sections = useMemo(
     () =>
       sectionsOf(instances, shown, {
@@ -317,14 +331,14 @@ export function InstancesPage() {
     <div className={`${PAGE} flex flex-col gap-6`}>
       {/* 和资源中心一样：标题那一排放这一页最重要的按钮，下面一排是搜索，视图切换在最右 */}
       <div className="flex flex-col gap-4">
-        <header className="flex items-center gap-3">
+        <header className="flex h-9 items-center gap-3">
           <h1 className="mr-auto font-semibold text-2xl">{t("instances.title")}</h1>
           <Button variant="primary" onClick={() => setCreating(true)}>
             <Plus className="size-4" aria-hidden />
             {t("instances.create")}
           </Button>
         </header>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-h-9 flex-wrap items-center gap-3">
           <div className="relative min-w-56 max-w-96 flex-1">
             <Search
               className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 size-4 text-fg-muted"
@@ -338,6 +352,38 @@ export function InstancesPage() {
               className="pl-10"
             />
           </div>
+          {groups.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <ActionChip
+                tone={groupFilter === "__all__" ? "accent" : "neutral"}
+                trailing="none"
+                label={t("instances.filterAll")}
+                aria-pressed={groupFilter === "__all__"}
+                onClick={() => setGroupFilter("__all__")}
+              />
+              {groups.map((g) => (
+                <ActionChip
+                  key={g}
+                  tone={groupFilter === g ? "accent" : "neutral"}
+                  trailing={groupFilter === g ? "clear" : "none"}
+                  label={g}
+                  aria-pressed={groupFilter === g}
+                  onClick={() => setGroupFilter((cur) => (cur === g ? "__all__" : g))}
+                />
+              ))}
+              {hasLoose && (
+                <ActionChip
+                  tone={groupFilter === "__none__" ? "accent" : "neutral"}
+                  trailing={groupFilter === "__none__" ? "clear" : "none"}
+                  label={t("instances.ungrouped")}
+                  aria-pressed={groupFilter === "__none__"}
+                  onClick={() =>
+                    setGroupFilter((cur) => (cur === "__none__" ? "__all__" : "__none__"))
+                  }
+                />
+              )}
+            </div>
+          )}
           <div className="ml-auto">
             <Segmented<View>
               label={t("instances.view")}
@@ -345,6 +391,7 @@ export function InstancesPage() {
               onChange={changeView}
               options={[
                 { value: "grid", label: t("instances.grid") },
+                { value: "featured", label: t("instances.featured") },
                 { value: "list", label: t("instances.list") },
               ]}
             />
@@ -365,12 +412,33 @@ export function InstancesPage() {
           title={t("instances.empty")}
           hint={t("instances.emptyHint")}
         />
-      ) : shown.length === 0 && q ? (
+      ) : shown.length === 0 && (q || groupFilter !== "__all__") ? (
         <EmptyState
           icon={Search}
-          title={t("instances.noMatch", { query: query.trim() })}
+          title={t("instances.noMatch", { query: query.trim() || groupFilter })}
           hint={t("instances.noMatchHint")}
         />
+      ) : virtualized ? (
+        <div className="min-h-0 flex-1">
+          <VirtualGrid
+            className="h-[calc(100vh-14rem)]"
+            items={shown}
+            minWidth={view === "list" ? 260 : 250}
+            gap={view === "list" ? 8 : 16}
+            estimate={(width) => (view === "list" ? 64 : (width * 9) / 16 + 76)}
+            getKey={(instance) => instance.id}
+            render={(instance) => (
+              <InstanceTile
+                instance={instance}
+                world={worldOf.get(instance.id)}
+                view={view}
+                shared={false}
+                virtualized
+                onDelete={setDeleting}
+              />
+            )}
+          />
+        </div>
       ) : (
         <LayoutGroup>
           <div className="flex flex-col gap-6">

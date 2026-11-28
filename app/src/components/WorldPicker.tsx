@@ -83,10 +83,14 @@ export function WorldPicker({
           <motion.div
             role="listbox"
             aria-label={t("home.world.pickTitle")}
-            className="absolute bottom-full left-0 z-30 mb-3 w-[560px] origin-bottom-left rounded-panel border border-line bg-overlay p-2 text-fg shadow-overlay"
+            className="absolute bottom-full left-0 z-(--z-popover) mb-3 w-[min(560px,calc(100vw-6rem))] origin-bottom-left rounded-panel border border-line bg-overlay p-2 text-fg shadow-overlay"
             initial={{ opacity: 0, scale: 0.97, y: 6 }}
-            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
-            exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
+            exit={{
+              opacity: 0,
+              transition: { duration: duration.press, ease: ease.in },
+              pointerEvents: "none",
+            }}
           >
             <div className="max-h-96 space-y-2 overflow-y-auto">
               {worlds.length > 0 && (
@@ -94,7 +98,7 @@ export function WorldPicker({
                   <p className="px-2 pt-1 pb-1.5 text-fg-muted text-xs">
                     {hasBoth ? t("home.world.sectionWorlds") : t("home.world.pickTitle")}
                   </p>
-                  <div className="grid grid-cols-2 gap-1">
+                  <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                     {worlds.slice(0, 12).map((entry) => {
                       const target: HomeTarget = { kind: "world", instanceId: entry.instanceId };
                       const selected = isSameTarget(current, target);
@@ -154,7 +158,7 @@ export function WorldPicker({
                   <p className="px-2 pt-1 pb-1.5 text-fg-muted text-xs">
                     {t("home.world.sectionServers")}
                   </p>
-                  <div className="grid grid-cols-2 gap-1">
+                  <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                     {servers.slice(0, 12).map((entry) => {
                       const target: HomeTarget = {
                         kind: "server",

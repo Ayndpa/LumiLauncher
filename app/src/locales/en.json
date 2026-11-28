@@ -294,6 +294,31 @@
     },
     "instance": {
       "title": "Minecraft {{version}}"
+    },
+    "character": {
+      "stageLabel": "Active character preview",
+      "view3d": "Toggle 3D preview (loaded on demand)",
+      "view2d": "Switch back to 2D pixel figure",
+      "workshop": "Skin studio"
+    },
+    "dock": {
+      "ready": "Account and launch preflight ready",
+      "needsAuth": "Session needs refresh or sign-in",
+      "noAccount": "Sign in with Microsoft to launch",
+      "directMode": "Direct join",
+      "titleMode": "Title screen"
+    },
+    "quickStrip": {
+      "allCount": "All {{count}}",
+      "serverPulse": "Server pulse",
+      "playPulse": "Play pulse",
+      "readyCount": "{{count}} instances ready",
+      "worldsCount": "{{count}} recent worlds",
+      "statusTitle": "Sync & updates",
+      "updateAvailable": "Update available",
+      "linkedCount": "{{count}} linked",
+      "syncedIdle": "Everything ready",
+      "manageInstances": "Manage instances"
     }
   },
   "play": {
@@ -486,8 +511,10 @@
     "fromPack": "From the {{pack}} modpack",
     "search": "Search instances",
     "view": "View",
-    "grid": "Cards",
+    "grid": "Gallery",
+    "featured": "Featured",
     "list": "List",
+    "filterAll": "All",
     "noMatch": "No instances match “{{query}}”",
     "noMatchHint": "Try the modpack's name or a shorter search.",
     "lastPlayed": "Last played {{ago}}",
@@ -1102,6 +1129,7 @@
     "favoritesEmptyHint": "Click ♡ on any project to save it here.",
     "view": "View",
     "cards": "Cards",
+    "featuredPick": "Featured pick",
     "list": "List",
     "end": "End of results",
     "addTo": "Add content to this instance",

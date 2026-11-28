@@ -23,15 +23,24 @@ import {
 import { worldFacts } from "@/lib/format";
 import { HOME_STAGE, HOME_STAGE_CONTENT } from "@/lib/layout";
 import { reportError } from "@/lib/report";
+import { useAccountStore, useCurrentAccount } from "@/stores/accounts";
 import { isActive, useGameStore } from "@/stores/game";
 import { useBackgroundItems } from "./backgroundItems";
 import { PlayButton } from "./PlayButton";
 import { ServerIcon, ServerStatusLine, useServerStatus } from "./ServerStatus";
 import { Stagger, StaggerItem } from "./Stagger";
-import { Truncated } from "./ui/HoverCard";
+import { ActionChip } from "./ui/ActionChip";
+import { HoverHint, Truncated } from "./ui/HoverCard";
 import { Menu, type MenuItem } from "./ui/Menu";
 import { Tag } from "./ui/Tag";
 import { type HomeTarget, WorldPicker } from "./WorldPicker";
+
+const HomeCharacterStage = lazy(async () => ({
+  default: (await import("./HomeCharacterStage")).HomeCharacterStage,
+}));
+const HomeQuickStrip = lazy(async () => ({
+  default: (await import("./HomeQuickStrip")).HomeQuickStrip,
+}));
 
 const NotesDialog = lazy(async () => ({
   default: (await import("./worlds/NotesDialog")).NotesDialog,
@@ -78,6 +87,11 @@ export function HomeHero({
   const navigate = useNavigate();
   const launch = useGameStore((s) => s.launch);
   const running = useGameStore((s) => isActive(s.sessions[instance.id]));
+  const currentAccount = useCurrentAccount();
+  const accountHealth = useAccountStore((s) =>
+    currentAccount ? s.health[currentAccount.id]?.status : undefined,
+  );
+  const [directQuickPlay, setDirectQuickPlay] = useState(true);
   const [picking, setPicking] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesLoaded, setNotesLoaded] = useState(false);
@@ -178,10 +192,24 @@ export function HomeHero({
   const staggerKey = world
     ? `world:${instance.id}:${world.folder}`
     : `server:${instance.id}:${server?.address ?? ""}`;
+  const useQuickPlay = Boolean(quickPlay && directQuickPlay);
+  const preflightHint = !currentAccount
+    ? t("home.dock.noAccount")
+    : accountHealth === "needsRelogin" || accountHealth === "networkError"
+      ? t("home.dock.needsAuth")
+      : t("home.dock.ready");
+  const preflightTone = !currentAccount
+    ? "bg-fg-muted/60"
+    : accountHealth === "needsRelogin" || accountHealth === "networkError"
+      ? "bg-warning"
+      : "bg-success";
 
   return (
     <section className={`relative ${HOME_STAGE}`}>
-      <div className={HOME_STAGE_CONTENT}>
+      <Suspense fallback={null}>
+        <HomeCharacterStage />
+      </Suspense>
+      <div className={`${HOME_STAGE_CONTENT} pb-5`}>
         <Stagger key={staggerKey} className="min-w-0 flex-1 text-on-hero">
           {world && world.imageKind === "icon" && world.imageUrl && (
             <StaggerItem>
@@ -231,20 +259,21 @@ export function HomeHero({
             )}
           </StaggerItem>
           {world?.note && (
-            <StaggerItem className="mt-2 flex min-w-0">
-              {/* 世界笔记：第一条没做完的待办，点一下打开笔记 */}
-              <button
-                type="button"
-                className="inline-flex min-w-0 items-center gap-2 rounded-control bg-hero-chip px-3 py-1.5 text-on-hero text-sm ring-1 ring-hero-chip-line ring-inset transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
-                onClick={openNotes}
-              >
-                {world.note.kind === "todo" && <ListTodo className="size-4 shrink-0" aria-hidden />}
-                <span className="truncate">
-                  {world.note.kind === "todo"
+            <StaggerItem className="mt-2.5 flex min-w-0">
+              {/* 世界笔记：第一条没做完的待办，使用 2.0 ActionChip 清晰传达可交互语义 */}
+              <ActionChip
+                icon={
+                  world.note.kind === "todo" ? (
+                    <ListTodo className="size-3.5" aria-hidden />
+                  ) : undefined
+                }
+                label={
+                  world.note.kind === "todo"
                     ? t("notes.next", { text: world.note.text })
-                    : world.note.text}
-                </span>
-              </button>
+                    : world.note.text
+                }
+                onClick={openNotes}
+              />
             </StaggerItem>
           )}
           {world && (
@@ -276,38 +305,67 @@ export function HomeHero({
             </StaggerItem>
           )}
         </Stagger>
-        <div className="flex shrink-0 items-center gap-3">
-          {world ? (
-            <PlayButton
-              instanceId={instance.id}
-              world={quickPlay ? world.folder : undefined}
-              label={quickPlay ? t("home.world.resume") : undefined}
-              sub={quickPlay ? t("home.world.resumeSub", { world: world.name }) : undefined}
-              large
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <div className="flex items-center gap-2 rounded-control border border-hero-chip-line bg-hero-chip/80 px-2.5 py-1 text-2xs text-on-hero">
+            <HoverHint hint={preflightHint} className="inline-flex items-center gap-1.5">
+              <span className={`size-2 rounded-full ${preflightTone}`} aria-hidden />
+              <span className="max-w-36 truncate">{currentAccount?.name ?? t("account.none")}</span>
+            </HoverHint>
+            {quickPlay && !running && (
+              <>
+                <span className="h-3 w-px bg-hero-chip-line" aria-hidden />
+                <button
+                  type="button"
+                  onClick={() => setDirectQuickPlay((prev) => !prev)}
+                  className="cursor-pointer rounded-badge px-1.5 py-0.5 text-2xs text-on-hero-muted transition-colors duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero"
+                >
+                  {directQuickPlay ? t("home.dock.directMode") : t("home.dock.titleMode")}
+                </button>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            {world ? (
+              <PlayButton
+                instanceId={instance.id}
+                world={useQuickPlay ? world.folder : undefined}
+                label={useQuickPlay ? t("home.world.resume") : undefined}
+                sub={useQuickPlay ? t("home.world.resumeSub", { world: world.name }) : undefined}
+                large
+              />
+            ) : server ? (
+              <PlayButton
+                instanceId={instance.id}
+                server={useQuickPlay ? server.address : undefined}
+                label={useQuickPlay ? t("home.server.join") : undefined}
+                sub={
+                  useQuickPlay
+                    ? t("home.server.joinSub", { server: server.name || server.address })
+                    : undefined
+                }
+                large
+              />
+            ) : null}
+            <Menu
+              label={t("home.world.more")}
+              items={items}
+              up
+              trigger="hero"
+              size="lg"
+              icon={MoreHorizontal}
             />
-          ) : server ? (
-            <PlayButton
-              instanceId={instance.id}
-              server={quickPlay ? server.address : undefined}
-              label={quickPlay ? t("home.server.join") : undefined}
-              sub={
-                quickPlay
-                  ? t("home.server.joinSub", { server: server.name || server.address })
-                  : undefined
-              }
-              large
-            />
-          ) : null}
-          <Menu
-            label={t("home.world.more")}
-            items={items}
-            up
-            trigger="hero"
-            size="lg"
-            icon={MoreHorizontal}
-          />
+          </div>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <HomeQuickStrip
+          current={currentTarget}
+          worlds={worlds}
+          servers={servers}
+          instances={instances}
+          onPick={onPick}
+        />
+      </Suspense>
       {world && notesLoaded && (
         <Suspense fallback={null}>
           <NotesDialog

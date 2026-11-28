@@ -433,9 +433,10 @@ function RecordDetail({
       )}
 
       {/* 窗口窄的时候（最小 960）错误 / 警告 / 信息换到第二行 */}
-      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2">
+      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-2">
         <Segmented<View>
           label={t("detail.logTab.view")}
+          size="sm"
           value={view}
           onChange={setView}
           options={views}

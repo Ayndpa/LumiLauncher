@@ -76,20 +76,20 @@ export function InstallButton({
         event.stopPropagation();
         onClick();
       }}
-      className={`relative inline-flex h-9 w-28 shrink-0 items-center justify-center overflow-hidden rounded-control font-medium text-sm transition-[background-color,color,border-color,opacity] duration-(--motion-toggle) ${
+      className={`relative inline-flex h-9 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-control font-medium text-sm transition-[background-color,color,border-color,opacity,transform] duration-(--motion-toggle) active:scale-97 disabled:cursor-default ${
         idle
           ? prominent
-            ? "bg-accent text-on-accent shadow-raised hover:bg-accent-hover disabled:bg-surface disabled:text-fg-muted disabled:opacity-60"
-            : "border border-accent/55 bg-surface text-accent hover:bg-accent-soft disabled:border-line disabled:text-fg-muted disabled:opacity-60"
+            ? "bg-accent text-on-accent shadow-cta hover:bg-accent-hover disabled:bg-surface disabled:text-fg-muted disabled:opacity-60"
+            : "border border-line-accent bg-surface text-accent-text hover:bg-accent-soft disabled:border-line disabled:text-fg-muted disabled:opacity-60"
           : state.kind === "joined"
-            ? "border border-transparent bg-accent-soft text-accent hover:border-accent/55"
-            : "border border-transparent bg-accent-soft text-accent"
+            ? "border border-transparent bg-accent-soft text-accent-text hover:border-line-accent"
+            : "border border-transparent bg-accent-soft text-accent-text"
       }`}
     >
       {state.kind === "running" && state.progress !== null && (
         <span
           aria-hidden
-          className="lumi-install-fill absolute inset-0 origin-left bg-linear-to-r from-accent/10 to-accent/35"
+          className="lumi-install-fill absolute inset-0 origin-left bg-linear-to-r from-accent/15 to-accent/40"
           style={{ transform: `scaleX(${state.progress})` }}
         />
       )}
@@ -97,8 +97,13 @@ export function InstallButton({
         <motion.span
           key={state.kind}
           className="relative inline-flex items-center gap-1.5"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0, transition: spring.snappy }}
+          initial={{ opacity: 0, y: 8, scale: state.kind === "done" ? 0.85 : 1 }}
+          animate={{
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            transition: state.kind === "done" ? spring.ritual : spring.snap,
+          }}
           exit={{ opacity: 0, y: -8, transition: { duration: duration.press, ease: ease.in } }}
         >
           {icon}

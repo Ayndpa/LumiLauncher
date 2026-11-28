@@ -1,4 +1,19 @@
-import { ArrowUp, CircleAlert, Compass, Heart, Lock, LockOpen, Search } from "lucide-react";
+import {
+  ArrowUp,
+  Boxes,
+  CircleAlert,
+  Compass,
+  Heart,
+  Layers,
+  Lock,
+  LockOpen,
+  Map as MapIcon,
+  Package,
+  Palette,
+  Search,
+  Server,
+  Sparkles,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,9 +33,13 @@ import {
   useInstall,
   useInstalledContent,
 } from "@/components/discover/useInstall";
+import { ActionChip } from "@/components/ui/ActionChip";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Segmented } from "@/components/ui/Segmented";
+import { Tabs } from "@/components/ui/Tabs";
+import { Tag } from "@/components/ui/Tag";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { VirtualList } from "@/components/VirtualList";
 import { CommandError, unwrap } from "@/lib/api";
@@ -124,7 +143,8 @@ function useColumns() {
  * 精美模式默认大图卡片，流畅模式默认列表，可以手动换。
  */
 export function DiscoverPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const showZh = i18n.language === "zh-CN";
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const instances = useGameStore((s) => s.instances);
@@ -469,6 +489,18 @@ export function DiscoverPage() {
     void search(false);
   }, [hideInstalled, hiddenCount, loading, hasMore, rows.length, entries]);
 
+  const showFeaturedSpotlight =
+    kind !== "favorites" &&
+    query.trim() === "" &&
+    sort === "relevance" &&
+    category === undefined &&
+    !unlocked &&
+    !hideInstalled &&
+    !customGameVersion &&
+    !customLoader &&
+    !clientOnly &&
+    rows.length > 0;
+  const featuredRow = showFeaturedSpotlight ? rows[0] : null;
   const { ref: listBox, columns } = useColumns();
   const cols = columns ?? 1;
   const grid = useMemo(() => {
@@ -537,62 +569,64 @@ export function DiscoverPage() {
 
   return (
     <div className="relative flex h-full flex-col">
-      <div className={`${PAGE_X} flex flex-col gap-4 pt-8 pb-4`}>
-        {fromInstance && instance ? (
-          <header className="flex items-center gap-4">
-            <InstanceThumb
-              instance={instance}
-              world={worldOf.get(instance.id)}
-              className="h-12 w-20 rounded-item"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-fg-muted text-xs">{t("discover.addTo")}</p>
-              <h1 className="truncate font-semibold text-2xl">{instance.name}</h1>
-              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
-                <LoaderBadgeIcon
-                  loader={instance.loader}
-                  title={instance.loader ?? t("create.vanilla")}
-                  className="size-3.5 shrink-0"
-                />
-                <span className="truncate">{instanceSubtitle(instance)}</span>
-              </p>
-            </div>
-          </header>
-        ) : (
-          <header className="flex items-center gap-3">
-            <h1 className="mr-auto font-semibold text-2xl">{t("discover.title")}</h1>
-            {showTarget && (
-              <TargetPicker
-                instances={instances}
-                worldOf={worldOf}
-                value={instanceId}
-                onChange={(id) => setParam("instance", id)}
+      <div className="sticky top-0 z-(--z-sticky) border-line-subtle border-b bg-bg/95 pt-6 pb-3">
+        <div className={`${PAGE_X} flex flex-col gap-3`}>
+          {fromInstance && instance ? (
+            <header className="flex items-center gap-4">
+              <InstanceThumb
+                instance={instance}
+                world={worldOf.get(instance.id)}
+                className="h-12 w-20 rounded-item"
               />
-            )}
-          </header>
-        )}
+              <div className="min-w-0 flex-1">
+                <p className="text-fg-muted text-xs">{t("discover.addTo")}</p>
+                <h1 className="truncate font-semibold text-2xl">{instance.name}</h1>
+                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
+                  <LoaderBadgeIcon
+                    loader={instance.loader}
+                    title={instance.loader ?? t("create.vanilla")}
+                    className="size-3.5 shrink-0"
+                  />
+                  <span className="truncate">{instanceSubtitle(instance)}</span>
+                </p>
+              </div>
+            </header>
+          ) : (
+            <header className="flex h-9 items-center gap-3">
+              <h1 className="mr-auto font-semibold text-2xl">{t("discover.title")}</h1>
+              {showTarget && (
+                <TargetPicker
+                  instances={instances}
+                  worldOf={worldOf}
+                  value={instanceId}
+                  onChange={(id) => setParam("instance", id)}
+                />
+              )}
+            </header>
+          )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Segmented
+          <Tabs
             label={t("discover.kind")}
             value={kind}
-            // 每一类的分类不一样：换类型时分类清空（排序、隐藏已安装留着）
             onChange={(value) => setParamsOf({ kind: value, cat: null })}
             options={KINDS.filter((k) => !fromInstance || k !== "modpack").map((k) => ({
               value: k,
               label: t(`kind.${k}`),
+              icon: KIND_ICON[k],
             }))}
           />
-          {fixedSource(kind) === null && (
-            <Segmented
-              label={t("discover.source")}
-              value={sourceFilter}
-              onChange={(value) => setParam("source", value)}
-              options={SOURCES.map((s) => ({ value: s, label: t(`discover.sourceName.${s}`) }))}
-            />
-          )}
-          <div className="flex min-w-52 flex-1 items-center gap-2.5">
-            <div className="relative min-w-0 flex-1">
+
+          <div className="flex min-h-9 flex-wrap items-center gap-2">
+            {fixedSource(kind) === null && (
+              <Segmented
+                label={t("discover.source")}
+                size="sm"
+                value={sourceFilter}
+                onChange={(value) => setParam("source", value)}
+                options={SOURCES.map((s) => ({ value: s, label: t(`discover.sourceName.${s}`) }))}
+              />
+            )}
+            <div className="relative min-w-52 flex-1">
               <Search
                 className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 size-4 text-fg-muted"
                 aria-hidden
@@ -620,80 +654,162 @@ export function DiscoverPage() {
                 onChange={changeFilter}
               />
             )}
+            <Segmented<View>
+              label={t("discover.view")}
+              size="sm"
+              value={view}
+              onChange={changeView}
+              options={[
+                { value: "cards", label: t("discover.cards") },
+                { value: "list", label: t("discover.list") },
+              ]}
+            />
           </div>
-        </div>
 
-        {/* 第二排：左边是提示（版本锁定、整合包说明……），右边一直是视图切换，位置不会跟着分类跳 */}
-        <div className="flex min-h-9 items-center gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {(isContentKind(kind) || kind === "map") && instance && (
-              <div className="flex flex-wrap items-center gap-2 text-fg-muted text-xs">
-                {unlocked ? (
-                  <LockOpen className="size-3.5 text-warning" aria-hidden />
-                ) : (
-                  <Lock className="size-3.5" aria-hidden />
-                )}
-                <span>
-                  {unlocked
-                    ? t("discover.unlockedHint")
-                    : kind === "map"
-                      ? t("discover.filteredMap", { version: instance.gameVersion })
-                      : t("discover.filtered", {
-                          version: instance.gameVersion,
-                          loader: instance.loader ?? t("create.vanilla"),
-                        })}
-                </span>
+          {((isContentKind(kind) || kind === "map") && instance) ||
+          sort !== "relevance" ||
+          category ||
+          hideInstalled ||
+          effectiveGameVersion ||
+          effectiveLoader ||
+          clientOnly ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {(isContentKind(kind) || kind === "map") && instance && (
                 <button
                   type="button"
                   onClick={() => setParam("unlock", unlocked ? null : "1")}
-                  className="rounded-control px-2 py-0.5 text-accent transition-colors duration-(--motion-press) hover:bg-accent-soft"
+                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-badge border border-line bg-surface px-2 text-xs text-fg-muted transition-colors duration-(--motion-press) hover:border-line-accent hover:text-fg"
                 >
-                  {unlocked ? t("discover.relock") : t("discover.unlock")}
+                  {unlocked ? (
+                    <LockOpen className="size-3 text-warning" aria-hidden />
+                  ) : (
+                    <Lock className="size-3 text-accent" aria-hidden />
+                  )}
+                  <span className="truncate">
+                    {unlocked
+                      ? t("discover.unlockedHint")
+                      : kind === "map"
+                        ? t("discover.filteredMap", { version: instance.gameVersion })
+                        : t("discover.filtered", {
+                            version: instance.gameVersion,
+                            loader: instance.loader ?? t("create.vanilla"),
+                          })}
+                  </span>
+                  <span className="font-medium text-accent-text">
+                    {unlocked ? t("discover.relock") : t("discover.unlock")}
+                  </span>
                 </button>
-              </div>
-            )}
-            {kind === "modpack" && (
-              <p className="text-fg-muted text-xs">{t("discover.modpackHint")}</p>
-            )}
-            {kind === "server" && (
-              <p className="text-fg-muted text-xs">{t("discover.serverHint")}</p>
-            )}
-            {kind === "favorites" && (
-              <p className="text-fg-muted text-xs">{t("discover.favoritesHint")}</p>
-            )}
-            {hideInstalled && canHide && hiddenCount > 0 && (
-              <p className="text-fg-muted text-xs">
-                {t(kind === "server" ? "discover.filter.hiddenJoined" : "discover.filter.hidden", {
-                  n: hiddenCount,
-                })}
-              </p>
-            )}
-          </div>
-          <Segmented<View>
-            label={t("discover.view")}
-            value={view}
-            onChange={changeView}
-            options={[
-              { value: "cards", label: t("discover.cards") },
-              { value: "list", label: t("discover.list") },
-            ]}
-          />
+              )}
+              {category && (
+                <ActionChip
+                  label={t(
+                    category.key.startsWith("discover.")
+                      ? category.key
+                      : `discover.tag.modrinth.${category.key}`,
+                    { defaultValue: category.key },
+                  )}
+                  trailing="clear"
+                  onClick={() => setParam("cat", null)}
+                />
+              )}
+              {sort !== "relevance" && (
+                <ActionChip
+                  label={t(`discover.sort.${sort}`, { defaultValue: sort })}
+                  trailing="clear"
+                  onClick={() => setParam("sort", null)}
+                />
+              )}
+              {effectiveGameVersion && (
+                <ActionChip
+                  label={effectiveGameVersion}
+                  trailing="clear"
+                  onClick={() => setParam("gv", null)}
+                />
+              )}
+              {effectiveLoader && (
+                <ActionChip
+                  label={effectiveLoader}
+                  trailing="clear"
+                  onClick={() => setParam("loader", null)}
+                />
+              )}
+              {clientOnly && (
+                <ActionChip
+                  label={t("discover.side.client")}
+                  trailing="clear"
+                  onClick={() => setParam("client", null)}
+                />
+              )}
+              {hideInstalled && canHide && (
+                <ActionChip
+                  label={
+                    hiddenCount > 0
+                      ? t(
+                          kind === "server"
+                            ? "discover.filter.hiddenJoined"
+                            : "discover.filter.hidden",
+                          { n: hiddenCount },
+                        )
+                      : t("discover.filter.hideInstalled", { defaultValue: "Hide installed" })
+                  }
+                  trailing="clear"
+                  onClick={() => setParam("hide", null)}
+                />
+              )}
+            </div>
+          ) : null}
+
+          {cfNotice && kind !== "favorites" && (
+            <div className="flex items-start gap-2 rounded-panel border border-line bg-surface p-3 text-sm">
+              <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+              <p className="min-w-0 flex-1">{cfNotice}</p>
+            </div>
+          )}
+          {matches.length > 0 && (
+            <NameChoices
+              matches={matches}
+              raw={query.trim()}
+              current={searchText}
+              onPick={setPicked}
+            />
+          )}
         </div>
-        {cfNotice && kind !== "favorites" && (
-          <div className="flex items-start gap-2 rounded-panel border border-line bg-surface p-3 text-sm">
-            <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-            <p className="min-w-0 flex-1">{cfNotice}</p>
-          </div>
-        )}
-        {matches.length > 0 && (
-          <NameChoices
-            matches={matches}
-            raw={query.trim()}
-            current={searchText}
-            onPick={setPicked}
-          />
-        )}
       </div>
+
+      {featuredRow && (
+        <div className={`${PAGE_X} pt-4 pb-1`}>
+          <div className="group relative flex items-center gap-4 overflow-hidden rounded-panel border border-line bg-surface p-4 shadow-raised transition-colors duration-(--motion-press) hover:border-line-accent">
+            <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-row border border-line bg-surface-2">
+              {featuredRow.entry.hit.iconUrl ? (
+                <img
+                  src={featuredRow.entry.hit.iconUrl}
+                  alt=""
+                  loading="lazy"
+                  className="size-full object-cover"
+                />
+              ) : (
+                <Layers className="size-6 text-accent" aria-hidden />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <Tag className="bg-accent-soft text-accent-text">{t("discover.featuredPick")}</Tag>
+                <p className="truncate font-semibold text-base">
+                  {(showZh && featuredRow.entry.hit.titleZh) || featuredRow.entry.hit.title}
+                </p>
+              </div>
+              <p className="mt-0.5 truncate text-fg-muted text-xs">
+                {featuredRow.entry.hit.description}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => openDetail(featuredRow)}>
+                {t("discover.project.tabs")}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div ref={listBox} className="flex min-h-0 flex-1 flex-col">
         {empty ? (
@@ -815,13 +931,25 @@ export function DiscoverPage() {
           </motion.div>
         )}
       </AnimatePresence>
-      {fromInstance && instance && <InstallTray instanceId={instance.id} />}
+      {fromInstance && instance && (
+        <InstallTray instanceId={instance.id} instanceName={instance.name} />
+      )}
       {installer.dialogs}
     </div>
   );
 }
 
-/** 有没有汉字（中文搜索要先查中文名表） */
+const KIND_ICON: Record<DiscoverKind, typeof Boxes> = {
+  mod: Boxes,
+  resourcePack: Palette,
+  shader: Sparkles,
+  modpack: Package,
+  map: MapIcon,
+  server: Server,
+  favorites: Heart,
+};
+
+/** 发现内容页面与顶部粘性筛选指令栏。 */
 const HAN = /\p{Script=Han}/u;
 
 const SKELETON_ITEMS = [0, 1, 2, 3, 4, 5];
