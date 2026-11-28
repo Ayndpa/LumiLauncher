@@ -601,7 +601,7 @@ export function DiscoverPage() {
 
   return (
     <div className="relative flex h-full flex-col">
-      <div className="sticky top-0 z-(--z-sticky) border-line-subtle border-b bg-bg/95 pt-6 pb-3">
+      <div className="sticky top-0 z-(--z-sticky) rounded-tl-panel border-line-hairline border-b bg-surface-2 pt-6 pb-3.5">
         <div className={`${PAGE_X} flex flex-col gap-3`}>
           {fromInstance && instance ? (
             <header className="flex items-center gap-4">
@@ -862,7 +862,7 @@ export function DiscoverPage() {
 
       <div ref={listBox} className="flex min-h-0 flex-1 flex-col">
         {empty ? (
-          <div className={`${PAGE_X} pb-8`}>
+          <div className={`${PAGE_X} pt-4 pb-8`}>
             {kind === "favorites" ? (
               <EmptyState
                 icon={Heart}
@@ -893,7 +893,7 @@ export function DiscoverPage() {
         ) : view === "cards" && columns !== null ? (
           <VirtualList
             key={`${key}|cards`}
-            className="min-h-0 flex-1"
+            className="min-h-0 flex-1 pt-4"
             items={grid}
             estimate={kind === "mod" || kind === "datapack" ? 214 : 368}
             overscan={1}
@@ -927,7 +927,7 @@ export function DiscoverPage() {
         ) : view === "list" ? (
           <VirtualList
             key={`${key}|list`}
-            className="min-h-0 flex-1"
+            className="min-h-0 flex-1 pt-4"
             items={rows}
             estimate={96}
             overscan={4}
@@ -1012,7 +1012,7 @@ const SKELETON_ITEMS = [0, 1, 2, 3, 4, 5];
 function DiscoverSkeleton({ view }: { view: View }) {
   if (view === "list") {
     return (
-      <div aria-busy className={`${PAGE_X} flex flex-col gap-2 pb-6`}>
+      <div aria-busy className={`${PAGE_X} flex flex-col gap-2 pt-4 pb-6`}>
         {SKELETON_ITEMS.map((item) => (
           <div
             key={item}
@@ -1032,7 +1032,7 @@ function DiscoverSkeleton({ view }: { view: View }) {
   return (
     <div
       aria-busy
-      className={`${PAGE_X} grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 pb-6`}
+      className={`${PAGE_X} grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 pt-4 pb-6`}
     >
       {SKELETON_ITEMS.map((item) => (
         <div

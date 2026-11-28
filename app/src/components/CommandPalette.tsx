@@ -383,7 +383,7 @@ export function CommandPalette() {
             role="dialog"
             aria-modal="true"
             aria-label={t("palette.title")}
-            className="flex h-fit max-h-[72vh] w-[680px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-dialog border border-line bg-overlay shadow-dialog"
+            className="lumi-glass-hud flex h-fit max-h-[72vh] w-[680px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-dialog border border-line"
             initial={{ opacity: 0, scale: 0.98, y: -8 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
             exit={{
@@ -393,8 +393,8 @@ export function CommandPalette() {
             }}
             onKeyDown={onKeyDown}
           >
-            <div className="flex items-center gap-3 border-line border-b px-5">
-              <Search className="size-5 shrink-0 text-fg-muted" aria-hidden />
+            <div className="flex items-center gap-3 border-line-subtle border-b px-5 py-3.5">
+              <Search className="size-4.5 shrink-0 text-fg-muted" aria-hidden />
               <input
                 ref={inputRef}
                 value={query}
@@ -404,10 +404,10 @@ export function CommandPalette() {
                 }}
                 placeholder={t("palette.placeholder")}
                 aria-label={t("palette.placeholder")}
-                className="h-13 min-w-0 flex-1 bg-transparent text-base text-fg outline-none"
+                className="lumi-bare-input min-w-0 flex-1 bg-transparent text-base text-fg leading-normal outline-none placeholder:text-fg-muted/75 focus-visible:shadow-none focus-visible:outline-none"
               />
             </div>
-            <div className="flex items-center gap-1 border-line-subtle border-b bg-surface-2/60 px-4 py-1.5">
+            <div className="flex items-center gap-1.5 border-line-subtle border-b bg-surface-2/45 px-5 pt-2.5 pb-2">
               {SCOPES.map((s) => (
                 <button
                   key={s}
@@ -416,7 +416,7 @@ export function CommandPalette() {
                     setScope(s);
                     setActive(0);
                   }}
-                  className={`cursor-pointer rounded-row px-2 py-0.5 text-2xs font-medium transition-colors duration-(--motion-press) ${
+                  className={`cursor-pointer rounded-control px-2.5 py-1 font-medium text-xs transition-colors duration-(--motion-press) ${
                     scope === s
                       ? "bg-accent-soft text-accent-text"
                       : "text-fg-muted hover:bg-surface-hover hover:text-fg"
@@ -451,7 +451,7 @@ export function CommandPalette() {
                         data-index={index}
                         onMouseMove={() => setActive(index)}
                         onClick={() => runAt(index)}
-                        className={`relative flex w-full cursor-pointer items-center gap-3 rounded-item px-3 py-2 text-left text-fg text-sm transition-colors duration-(--motion-press) ${
+                        className={`relative flex w-full cursor-pointer items-center gap-3 rounded-item py-2 pr-3 pl-3.5 text-left text-fg text-sm transition-colors duration-(--motion-press) ${
                           isActive ? "bg-surface-hover" : ""
                         }`}
                       >
@@ -459,7 +459,7 @@ export function CommandPalette() {
                           <motion.span
                             layoutId="palette-active-bar"
                             transition={spring.snap}
-                            className="absolute top-2 bottom-2 left-0 w-[3px] rounded-tag bg-accent"
+                            className="absolute top-2 bottom-2 left-1.5 w-[3px] rounded-control bg-accent"
                             aria-hidden
                           />
                         )}
@@ -482,7 +482,7 @@ export function CommandPalette() {
                   );
                 })}
               </div>
-              <aside className="hidden w-56 shrink-0 flex-col justify-between border-line border-l bg-surface-2/60 p-4 sm:flex">
+              <aside className="hidden w-56 shrink-0 flex-col justify-between border-line-subtle border-l bg-surface-2/45 p-4 sm:flex">
                 {currentCmd ? (
                   <div className="flex flex-col gap-3">
                     {currentCmd.preview?.kind === "instance" ? (
@@ -504,10 +504,10 @@ export function CommandPalette() {
                       </div>
                     )}
                     <div className="space-y-1">
-                      <span className="inline-block rounded-badge bg-accent-soft px-1.5 py-0.5 text-2xs font-medium text-accent-text">
+                      <span className="inline-block rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent-text">
                         {t(`palette.group.${currentCmd.group}`)}
                       </span>
-                      <p className="font-medium text-sm text-fg leading-snug">{currentCmd.title}</p>
+                      <p className="font-medium text-fg text-sm leading-snug">{currentCmd.title}</p>
                       {currentCmd.subtitle && (
                         <p className="text-fg-muted text-xs leading-relaxed">
                           {currentCmd.subtitle}
@@ -519,7 +519,7 @@ export function CommandPalette() {
                 <p className="text-2xs text-fg-muted">{t("palette.previewHint")}</p>
               </aside>
             </div>
-            <div className="flex gap-4 border-line border-t px-5 py-2.5 text-fg-muted text-xs">
+            <div className="flex gap-4 border-line-subtle border-t px-5 py-2.5 text-fg-muted text-xs">
               <span>{t("palette.hint.move")}</span>
               <span>{t("palette.hint.run")}</span>
               <span>{t("palette.hint.close")}</span>

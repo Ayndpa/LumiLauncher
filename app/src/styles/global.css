@@ -139,6 +139,13 @@
     box-shadow: var(--focus-ring);
   }
 
+  /* 无边框嵌入搜索栏内的裸输入框：由外层容器承担边界，避免方形焦点框裁切圆角与邻接胶囊 */
+  .lumi-bare-input:focus,
+  .lumi-bare-input:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
   /* 2.0 纯 CSS mask-composite: exclude 1px 液态高光追光边框（仅高配桌面卡片启用，禁止用于虚拟列表） */
   .lumi-specular-card {
     position: relative;

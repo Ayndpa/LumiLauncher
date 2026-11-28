@@ -85,7 +85,9 @@ function NavIcon({
         onFocus={preload}
         onClick={respondToClick}
         className={({ isActive: active, isPending }) =>
-          `lumi-nav-link relative grid size-10 place-items-center rounded-icon transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${
+          `lumi-nav-link relative grid place-items-center rounded-row transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${
+            immersive ? "size-9" : "size-10"
+          } ${
             isPending && !active
               ? immersive
                 ? "bg-hero-chip/70 text-on-hero"
@@ -100,7 +102,7 @@ function NavIcon({
               <>
                 <motion.span
                   layoutId="rail-active"
-                  className={`absolute inset-0 rounded-icon ${
+                  className={`absolute inset-0 rounded-row ${
                     immersive
                       ? "bg-hero-chip/80 ring-1 ring-hero-chip-line/75 ring-inset"
                       : "bg-accent-soft"
@@ -110,7 +112,9 @@ function NavIcon({
                 <motion.span
                   layoutId="rail-beam"
                   aria-hidden
-                  className="absolute top-1/2 left-0.5 h-4 w-[2.5px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]"
+                  className={`absolute top-1/2 h-3.5 w-[2.5px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_8px_var(--accent)] ${
+                    immersive ? "-left-[4.5px]" : "-left-[5.5px]"
+                  }`}
                   transition={spring.silky}
                 />
               </>
@@ -142,7 +146,7 @@ function preloadDiscover() {
 /**
  * 3.0 终末地秩序 × 液态光学脊柱：
  * - 首页沉浸态：脱离 72px 死占位，悬浮于左侧垂直居中位（left-3 / w-12，轴心精确对齐顶栏 x=36px），
- *   采用液态光学玻璃 4 槽紧凑结构（首页/实例/发现 | +），激活光条内嵌 left-0.5 彻底杜绝左缘裁切与 500px 死区；
+ *   采用液态光学玻璃 4 槽紧凑结构（首页/实例/发现 | +），槽位使用 rounded-row（36px）与左缘 2.5×14px 激活光条间隔 2px，零圆弧裁切与碰撞；
  * - 工作台页面：自然回归 72px 清爽秩序导轨。
  */
 export function Rail({
@@ -200,7 +204,9 @@ export function Rail({
           setCreatingLoaded(true);
           setCreating(true);
         }}
-        className={`grid size-10 place-items-center rounded-icon transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${tone(false, immersive)}`}
+        className={`grid place-items-center rounded-row transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${
+          immersive ? "size-9" : "size-10"
+        } ${tone(false, immersive)}`}
       >
         <LumiIcon name="add" className="size-5" />
       </button>
@@ -227,7 +233,7 @@ export function Rail({
                 type="button"
                 aria-label={t("capsule.log")}
                 onClick={() => void openLog(runningInstanceId)}
-                className="grid size-10 place-items-center rounded-icon transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
+                className="grid size-9 place-items-center rounded-row transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
               >
                 <span className="relative flex size-2.5">
                   <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />

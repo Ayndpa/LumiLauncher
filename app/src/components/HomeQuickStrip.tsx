@@ -1,6 +1,6 @@
 import { ArrowRight, Globe2, Server } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { HomeTarget } from "@/components/WorldPicker";
@@ -22,11 +22,11 @@ interface ScrubberItem {
 }
 
 /**
- * 首页 3.0 · 边缘显影电影底轨（Edge-Reveal Cinema Scrubber）：
- * - 电影模式（默认）：底部静息仅留极简无框微光刻度点；指针靠近底边 96px、悬停、滚轮或 [ / ] 键
- *   平滑浮起液态玻璃无框宽银幕缩略画幅（零 ring-1/ring-2 黑框墙，仅底部 2px --accent 焦点光条）；
- * - 平衡模式：底轨轻浮常驻；纯净模式：彻底隐身；
- * - 修复截屏 1 数据缺陷：单人世界绝不错标 Server 图标；服务器按 (instanceId, address) 严格去重，重名自动显地址。
+ * 首页 3.0 · 统一边缘显影电影底轨（唯一世界/服务器切换器）：
+ * - 电影模式（默认）：底部静息仅留极简居中微光刻度点（— · · · ·）；指针靠近底边 96px、点击标题旁折叠箭、
+ *   滚轮或 [ / ] 键平滑浮起液态玻璃宽银幕缩略画幅（无冗余暗色边框墙，仅底部 2px --accent 焦点光条）；
+ * - 平衡模式：底轨轻浮常驻；纯净模式：静息隐身，主动点切换箭仍可唤醒；
+ * - 严格去重：单人世界绝不错标 Server 图标；服务器按 (instanceId, address) 去重，重名自动显地址。
  */
 export function HomeQuickStrip({
   current,
@@ -35,6 +35,8 @@ export function HomeQuickStrip({
   instances,
   hudMode = "cinema",
   dimmed = false,
+  pinned = false,
+  onPinnedChange,
   onPick,
 }: {
   current: HomeTarget;
@@ -43,12 +45,15 @@ export function HomeQuickStrip({
   instances: InstanceSummary[];
   hudMode?: HomeHudMode;
   dimmed?: boolean;
+  pinned?: boolean;
+  onPinnedChange?: (open: boolean) => void;
   onPick: (next: HomeTarget) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [nearBottom, setNearBottom] = useState(false);
   const [trayHovered, setTrayHovered] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const items = useMemo<ScrubberItem[]>(() => {
     const instanceName = (id: string) => instances.find((i) => i.id === id)?.name ?? id;
@@ -64,7 +69,10 @@ export function HomeQuickStrip({
         imageUrl: w.world.imageUrl ?? null,
         pixelated: w.world.imageKind === "icon",
         active,
-        onSelect: () => onPick({ kind: "world", instanceId: w.instanceId }),
+        onSelect: () => {
+          onPick({ kind: "world", instanceId: w.instanceId });
+          onPinnedChange?.(false);
+        },
       });
     }
 
@@ -106,12 +114,35 @@ export function HomeQuickStrip({
         imageUrl: null,
         pixelated: false,
         active,
-        onSelect: () => onPick({ kind: "server", instanceId: s.instanceId, address: s.address }),
+        onSelect: () => {
+          onPick({ kind: "server", instanceId: s.instanceId, address: s.address });
+          onPinnedChange?.(false);
+        },
       });
     }
 
     return list;
-  }, [current, worlds, servers, instances, onPick]);
+  }, [current, worlds, servers, instances, onPick, onPinnedChange]);
+
+  // 点击外部或按 Esc 收起由标题折叠箭钉选展开的底轨
+  useEffect(() => {
+    if (!pinned || !onPinnedChange) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (rootRef.current?.contains(target)) return;
+      if (target?.closest('[aria-controls="home-world-strip"]')) return;
+      onPinnedChange(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onPinnedChange(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [pinned, onPinnedChange]);
 
   // 监测指针靠近窗口底边 96px 唤醒电影底轨
   useEffect(() => {
@@ -152,17 +183,19 @@ export function HomeQuickStrip({
     return () => window.removeEventListener("keydown", onKey);
   }, [items]);
 
-  if (hudMode === "zen" || (items.length <= 1 && instances.length <= 1)) return null;
+  if ((hudMode === "zen" && !pinned) || (items.length <= 1 && instances.length <= 1)) return null;
 
   const activeIndex = Math.max(
     0,
     items.findIndex((i) => i.active),
   );
-  const expanded = hudMode === "balanced" || nearBottom || trayHovered;
+  const expanded = pinned || hudMode === "balanced" || nearBottom || trayHovered;
 
   return (
     <LayoutGroup id="home-filmstrip">
       <div
+        ref={rootRef}
+        id="home-world-strip"
         className={`relative z-(--z-sticky) px-[clamp(32px,5.5vw,88px)] pb-5 transition-[opacity,transform] duration-(--motion-enter) ${
           dimmed ? "pointer-events-none translate-y-2 opacity-0" : "opacity-100"
         }`}
@@ -188,7 +221,7 @@ export function HomeQuickStrip({
                 scale: 0.99,
                 transition: { duration: duration.press, ease: ease.in },
               }}
-              className="lumi-glass-hud mx-auto mb-2.5 flex w-fit max-w-full items-center gap-2 overflow-x-auto rounded-panel border border-hero-chip-line/65 p-1.5"
+              className="lumi-glass-hud mx-auto mb-2.5 flex w-fit max-w-full items-center gap-2 overflow-x-auto rounded-panel p-1.5 ring-1 ring-hero-chip-line/35 ring-inset"
             >
               {items.map((item) => (
                 <button

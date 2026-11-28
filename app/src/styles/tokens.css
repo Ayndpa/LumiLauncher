@@ -138,6 +138,8 @@
   --accent-l-dark: 76%;
   --accent-c-dark: 0.1319;
 
+  /* 浅色主题的底色色相：晴瓷冷白，秩序恒定，不随世界变色 */
+  --day-h: 248;
   /* 深色主题的底色色相：夜空蓝，秩序恒定，不随世界变色 */
   --night-h: 268;
 }
@@ -203,33 +205,33 @@
 /* ── 浅色模式：Daylight Porcelain 晴瓷精密光学 ── */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: oklch(97.2% 0.005 var(--accent-h));
-  --surface-2: oklch(94.6% 0.008 var(--accent-h));
-  --surface-recessed: oklch(92.4% 0.01 var(--accent-h));
+  --bg: oklch(97.6% 0.004 var(--day-h));
+  --surface-2: oklch(95.2% 0.005 var(--day-h));
+  --surface-recessed: oklch(92.8% 0.006 var(--day-h));
   --surface: oklch(100% 0 0);
   --surface-elevated: oklch(100% 0 0);
   /* 浮层（下拉列表、弹窗、面板）：恒不透明，永不透字 */
-  --overlay: oklch(97.8% 0.004 var(--accent-h));
+  --overlay: oklch(98.4% 0.003 var(--day-h));
   --overlay-card: oklch(100% 0 0);
-  --surface-hover: oklch(92.6% 0.01 var(--accent-h));
+  --surface-hover: oklch(93.2% 0.006 var(--day-h));
 
   /* 五级光学边框 + 1px 顶部高光脊 + 角落极淡环境氛围渗光 + 3.0 控件与液态玻璃表面 */
-  --line-hairline: oklch(24% 0.014 var(--accent-h) / 0.04);
-  --line-subtle: oklch(24% 0.014 var(--accent-h) / 0.06);
-  --line: oklch(24% 0.014 var(--accent-h) / 0.11);
-  --line-strong: oklch(24% 0.014 var(--accent-h) / 0.18);
+  --line-hairline: oklch(24% 0.008 var(--day-h) / 0.05);
+  --line-subtle: oklch(24% 0.008 var(--day-h) / 0.07);
+  --line: oklch(24% 0.008 var(--day-h) / 0.11);
+  --line-strong: oklch(24% 0.008 var(--day-h) / 0.18);
   --line-accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.44);
   --specular-top: oklch(100% 0 0 / 0.9);
   --specular-top-strong: oklch(100% 0 0 / 0.98);
   --ambient-bleed: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.07);
-  --control-track: oklch(91.8% 0.01 var(--accent-h));
+  --control-track: oklch(92.2% 0.007 var(--day-h));
   --control-thumb-active: oklch(100% 0 0);
-  --shadow-recessed: inset 0 1px 2px oklch(20% 0.02 var(--accent-h) / 0.09);
-  --surface-hud: oklch(98.5% 0.004 var(--accent-h) / 0.93);
-  --glass-hud: oklch(98.8% 0.005 var(--accent-h) / 0.72);
+  --shadow-recessed: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.08);
+  --surface-hud: oklch(98.6% 0.003 var(--day-h) / 0.94);
+  --glass-hud: oklch(98.8% 0.004 var(--day-h) / 0.78);
 
-  --fg: oklch(22% 0.014 var(--accent-h));
-  --fg-muted: oklch(48% 0.014 var(--accent-h));
+  --fg: oklch(21% 0.008 var(--day-h));
+  --fg-muted: oklch(47% 0.008 var(--day-h));
 
   --accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h));
   --accent-hover: oklch(calc(var(--accent-l-light) - 5%) var(--accent-c-light) var(--accent-h));
@@ -247,38 +249,38 @@
   --warning-soft: oklch(70% 0.14 75 / 0.16);
   --success: oklch(51% 0.14 150);
   --success-soft: oklch(55% 0.14 150 / 0.14);
-  --scrim: oklch(18% 0.02 260 / 0.36);
+  --scrim: oklch(18% 0.008 var(--day-h) / 0.36);
 
   /* 多层零模糊精密光学阴影 */
   --shadow-raised:
-    inset 0 1px 0 var(--specular-top), 0 1px 2px oklch(20% 0.02 var(--accent-h) / 0.06),
-    0 2px 6px oklch(20% 0.02 var(--accent-h) / 0.04);
+    inset 0 1px 0 var(--specular-top), 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.06),
+    0 2px 6px oklch(20% 0.008 var(--day-h) / 0.04);
   --shadow-card-hover:
-    inset 0 1px 0 var(--specular-top), 0 4px 14px -4px oklch(20% 0.03 var(--accent-h) / 0.12),
-    0 1px 3px oklch(20% 0.02 var(--accent-h) / 0.06);
+    inset 0 1px 0 var(--specular-top), 0 4px 14px -4px oklch(20% 0.008 var(--day-h) / 0.12),
+    0 1px 3px oklch(20% 0.008 var(--day-h) / 0.06);
   --shadow-overlay:
-    inset 0 1px 0 var(--specular-top), 0 12px 32px -8px oklch(18% 0.03 260 / 0.18),
-    0 2px 8px -2px oklch(18% 0.02 260 / 0.08);
+    inset 0 1px 0 var(--specular-top), 0 12px 32px -8px oklch(18% 0.008 var(--day-h) / 0.16),
+    0 2px 8px -2px oklch(18% 0.008 var(--day-h) / 0.07);
   --shadow-dialog:
-    inset 0 1px 0 var(--specular-top), 0 28px 72px -18px oklch(15% 0.03 260 / 0.32),
-    0 4px 16px -4px oklch(15% 0.02 260 / 0.1);
+    inset 0 1px 0 var(--specular-top), 0 28px 72px -18px oklch(15% 0.008 var(--day-h) / 0.28),
+    0 4px 16px -4px oklch(15% 0.008 var(--day-h) / 0.09);
   --shadow-floating-glow:
     inset 0 1px 0 var(--specular-top),
     0 12px 36px -10px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.22),
-    0 4px 12px -4px oklch(20% 0.02 260 / 0.12);
+    0 4px 12px -4px oklch(20% 0.008 var(--day-h) / 0.11);
   --shadow-cta:
     inset 0 1px 0 oklch(100% 0 0 / 0.38),
     0 0 0 1px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.25),
     0 12px 30px -8px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.45);
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 
-  --hero-scrim: oklch(97.2% 0.005 var(--accent-h));
+  --hero-scrim: oklch(97.6% 0.004 var(--day-h));
   --hero-tint: oklch(100% 0 0 / 0);
   --on-hero: var(--fg);
   --on-hero-muted: var(--fg-muted);
   --hero-chip: oklch(100% 0 0 / 0.78);
   --hero-chip-hover: oklch(100% 0 0 / 0.94);
-  --hero-chip-line: oklch(20% 0.02 260 / 0.12);
+  --hero-chip-line: oklch(20% 0.008 var(--day-h) / 0.12);
 
   --sky-top: oklch(98.5% 0.008 230);
   --sky-bottom: oklch(89% 0.045 232);
@@ -293,9 +295,9 @@
   --art-fill-mid: oklch(83.5% 0.062 var(--accent-h));
   --art-line: oklch(54% 0.045 var(--accent-h) / 0.28);
 
-  --scene-hill-far: oklch(91.5% 0.032 var(--accent-h) / 0.65);
-  --scene-hill-mid: oklch(94.5% 0.024 var(--accent-h) / 0.82);
-  --scene-hill-near: oklch(97.2% 0.012 var(--accent-h) / 0.95);
+  --scene-hill-far: oklch(91.5% 0.02 var(--day-h) / 0.65);
+  --scene-hill-mid: oklch(94.8% 0.014 var(--day-h) / 0.82);
+  --scene-hill-near: oklch(97.6% 0.006 var(--day-h) / 0.95);
   --scene-beacon: oklch(80% 0.15 78);
 }
 
@@ -430,14 +432,14 @@
   --line-accent: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.48);
 }
 
-/* Windows 11 原生云母背景：保留淡天色半透明基底与 2.0 表面差 */
+/* Windows 11 原生云母背景：保留晴瓷半透明基底与 2.0 表面差 */
 [data-backdrop="mica"][data-theme="light"] {
-  --bg: oklch(97.2% 0.005 var(--accent-h) / 0.38);
-  --surface: oklch(100% 0 0 / 0.68);
-  --surface-2: oklch(97% 0.006 var(--accent-h) / 0.46);
-  --surface-recessed: oklch(93% 0.01 var(--accent-h) / 0.55);
-  --surface-hover: oklch(100% 0 0 / 0.8);
-  --control-track: oklch(92% 0.01 var(--accent-h) / 0.72);
+  --bg: oklch(97.6% 0.004 var(--day-h) / 0.38);
+  --surface: oklch(100% 0 0 / 0.7);
+  --surface-2: oklch(96.4% 0.005 var(--day-h) / 0.48);
+  --surface-recessed: oklch(93% 0.006 var(--day-h) / 0.55);
+  --surface-hover: oklch(100% 0 0 / 0.82);
+  --control-track: oklch(92.4% 0.007 var(--day-h) / 0.72);
   --control-thumb-active: oklch(100% 0 0 / 0.96);
 }
 

@@ -22,17 +22,17 @@ export function Group({
   return (
     <section className="flex flex-col gap-2">
       {(title || action) && (
-        <div className="flex min-h-8 items-center justify-between gap-3 px-1">
+        <div className="flex min-h-7 items-center justify-between gap-3 px-1">
           {title && (
             <div className="flex min-w-0 items-center gap-2">
-              <h3 className="font-medium text-fg-muted text-xs">{title}</h3>
+              <h3 className="font-semibold text-fg-muted text-xs tracking-wide">{title}</h3>
               {badge}
             </div>
           )}
           {action && <div className="flex items-center gap-2">{action}</div>}
         </div>
       )}
-      <div className="divide-y divide-line rounded-panel border border-line bg-surface">
+      <div className="divide-y divide-line-hairline rounded-panel border border-line-hairline bg-surface shadow-raised">
         {children}
       </div>
     </section>
@@ -50,10 +50,10 @@ export function Row({
   control: ReactNode;
 }) {
   return (
-    <div className="flex min-h-14 items-center justify-between gap-6 px-4 py-3">
+    <div className="flex min-h-14 items-center justify-between gap-6 px-5 py-3.5">
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{label}</p>
-        {hint && <p className="mt-0.5 text-fg-muted text-xs">{hint}</p>}
+        <p className="font-medium text-fg text-sm">{label}</p>
+        {hint && <p className="mt-0.5 text-fg-muted text-xs leading-relaxed">{hint}</p>}
       </div>
       {/* 控件不许被说明文字挤窄（中文能在任意两个字之间换行，挤窄就变成一字一行） */}
       <div className="shrink-0">{control}</div>
@@ -72,10 +72,10 @@ export function StackedRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 px-4 py-3">
+    <div className="flex flex-col gap-3 px-5 py-4">
       <div>
-        <p className="font-medium">{label}</p>
-        {hint && <p className="mt-0.5 text-fg-muted text-xs">{hint}</p>}
+        <p className="font-medium text-fg text-sm">{label}</p>
+        {hint && <p className="mt-0.5 text-fg-muted text-xs leading-relaxed">{hint}</p>}
       </div>
       {children}
     </div>

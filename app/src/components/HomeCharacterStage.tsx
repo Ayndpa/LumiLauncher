@@ -10,9 +10,9 @@ import { useEffectsLevel } from "@/stores/app";
 const SkinViewer3D = lazy(() => import("@/components/account/SkinViewer3D"));
 
 /**
- * 首页 3.0 地平线融合舞台化角色（《星布谷地》温暖陪伴 × PS6 电影空间）：
- * - 告别右上虚空悬空贴纸，放大立绘比例并沉降锚定于右侧地平线上方，叠加同源 --accent 氛围背光晕与地影；
- * - 静止时零按钮无框入景，悬停或聚焦才轻浮液态玻璃「3D / 皮肤工坊」瞬态微条；
+ * 首页 3.0 · 右上高空伴生舞台角色：
+ * - 锚定于右上开阔天际（top-16），在 620px–4K 全视口高度下彻底避开右下主按钮、菜单与展开底轨；
+ * - 叠加同源 --accent 氛围背光晕与脚底柔和雾影，静态零按钮入景，悬停/聚焦轻浮「3D / 皮肤工坊」微条；
  * - 严守首屏防火墙：`skinview3d` 仅在玩家主动切 3D 且非流畅档时按需加载。
  */
 export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
@@ -32,42 +32,42 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
   return (
     <aside
       aria-label={t("home.character.stageLabel")}
-      className={`group pointer-events-auto absolute right-[clamp(32px,6vw,96px)] bottom-[clamp(156px,22vh,220px)] z-(--z-sticky) hidden min-[1060px]:flex [@media(max-height:679px)]:hidden flex-col items-center text-on-hero transition-[opacity,transform] duration-(--motion-enter) ${
+      className={`group pointer-events-auto absolute top-16 right-[clamp(36px,5.5vw,84px)] z-(--z-sticky) hidden min-[1020px]:flex flex-col items-center text-on-hero transition-[opacity,transform] duration-(--motion-enter) ${
         dimmed ? "pointer-events-none scale-[0.96] opacity-15" : "opacity-95 hover:opacity-100"
       }`}
       style={{
         transform: "translate3d(calc(var(--cam-x, 0) * 8px), calc(var(--cam-y, 0) * 5px), 0)",
       }}
     >
-      <div className="relative flex h-48 w-36 items-end justify-center pb-2">
-        {/* 同源 --accent 氛围背光晕，让角色自然融入世界天光 */}
+      <div className="relative flex h-40 w-32 items-end justify-center pb-2">
+        {/* 同源 --accent 氛围轮廓背光晕 */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -inset-x-6 top-2 bottom-0 rounded-full opacity-75 transition-opacity duration-(--motion-enter) group-hover:opacity-100"
+          className="pointer-events-none absolute -inset-x-5 top-1 bottom-0 rounded-full opacity-75 transition-opacity duration-(--motion-enter) group-hover:opacity-100"
           style={{
             background:
-              "radial-gradient(ellipse 68% 64% at 50% 56%, color-mix(in oklch, var(--accent) 26%, transparent) 0%, transparent 72%)",
+              "radial-gradient(ellipse 68% 64% at 50% 54%, color-mix(in oklch, var(--accent) 28%, transparent) 0%, transparent 72%)",
           }}
         />
-        {/* 脚底柔和椭圆地影与微光环 */}
+        {/* 脚底柔和雾影与微光托底 */}
         <div
           aria-hidden
-          className="pointer-events-none absolute right-3 bottom-0 left-3 h-6 rounded-full opacity-90 transition-transform duration-(--motion-toggle) group-hover:scale-110"
+          className="pointer-events-none absolute right-3 bottom-0 left-3 h-5 rounded-full opacity-85 transition-transform duration-(--motion-toggle) group-hover:scale-110"
           style={{
             background:
-              "radial-gradient(ellipse at center, color-mix(in oklch, var(--accent) 44%, transparent) 0%, color-mix(in oklch, var(--hero-scrim) 45%, transparent) 54%, transparent 76%)",
+              "radial-gradient(ellipse at center, color-mix(in oklch, var(--accent) 42%, transparent) 0%, color-mix(in oklch, var(--hero-scrim) 40%, transparent) 54%, transparent 76%)",
           }}
         />
         {preview3d && canUse3D && skin ? (
           <Suspense
-            fallback={<SkinFigure skin={skin} model={account.skinModel} className="h-44 w-22" />}
+            fallback={<SkinFigure skin={skin} model={account.skinModel} className="h-36 w-18" />}
           >
             <SkinViewer3D
               skin={skin}
               cape={cape}
               model={account.skinModel}
-              width={136}
-              height={176}
+              width={118}
+              height={148}
             />
           </Suspense>
         ) : (
@@ -78,9 +78,9 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
             className="relative grid cursor-pointer place-items-center rounded-panel p-1 transition-transform duration-(--motion-toggle) ease-out hover:-translate-y-1.5"
           >
             {skin ? (
-              <SkinFigure skin={skin} model={account.skinModel} className="h-44 w-22" />
+              <SkinFigure skin={skin} model={account.skinModel} className="h-36 w-18" />
             ) : (
-              <PlayerHead name={account.name} skin={null} className="size-20 rounded-panel" />
+              <PlayerHead name={account.name} skin={null} className="size-16 rounded-panel" />
             )}
           </button>
         )}

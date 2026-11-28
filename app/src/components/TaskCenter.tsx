@@ -76,11 +76,6 @@ export function TaskCenter({ immersive = false }: { immersive?: boolean }) {
 
   const activeTotal = runningCount + pausedCount;
 
-  // 3.0 电影首页静默原则：无活跃/失败任务且面板未展开时静默退隐，绝不抢占顶栏视觉
-  if (immersive && !open && !lead && !hasFailed) {
-    return null;
-  }
-
   return (
     <div
       ref={panelRef}

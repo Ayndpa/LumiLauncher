@@ -3,19 +3,17 @@ import {
   ArrowLeftRight,
   BarChart3,
   Boxes,
-  Compass,
+  ChevronDown,
   FolderOpen,
-  Image as ImageIcon,
   ListTodo,
   MonitorUp,
   MoreHorizontal,
   NotebookPen,
   Package,
-  Play,
   Share2,
   Shuffle,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { unwrap } from "@/lib/api";
@@ -33,7 +31,6 @@ import { useAppStore } from "@/stores/app";
 import { isActive, useGameStore } from "@/stores/game";
 import { useBackgroundItems } from "./backgroundItems";
 import type { HomeHudMode } from "./HomeQuickStrip";
-import type { RadialAction } from "./home/HomeRadialWheel";
 import { PortalLaunchBeam } from "./home/PortalLaunchBeam";
 import { TelemetryPills } from "./home/TelemetryPills";
 import { PlayButton } from "./PlayButton";
@@ -43,16 +40,13 @@ import { ActionChip } from "./ui/ActionChip";
 import { Truncated } from "./ui/HoverCard";
 import { IconButton } from "./ui/IconButton";
 import { Menu, type MenuItem } from "./ui/Menu";
-import { type HomeTarget, WorldPicker } from "./WorldPicker";
+import type { HomeTarget } from "./WorldPicker";
 
 const HomeCharacterStage = lazy(async () => ({
   default: (await import("./HomeCharacterStage")).HomeCharacterStage,
 }));
 const HomeQuickStrip = lazy(async () => ({
   default: (await import("./HomeQuickStrip")).HomeQuickStrip,
-}));
-const HomeRadialWheel = lazy(async () => ({
-  default: (await import("./home/HomeRadialWheel")).HomeRadialWheel,
 }));
 
 const NotesDialog = lazy(async () => ({
@@ -91,10 +85,10 @@ export type HomeHeroTarget =
   | { kind: "server"; entry: RecentServer };
 
 /**
- * 首页 3.0「空间电影门户」（PS6 宽银幕 × GTA 6 瞬态交互层）：
- * - 左下无框电影排版 + 右下发光主按钮，零黑盒仪表盘、零重复用户名；
- * - 右键画布 / 长按 Tab / 点击微光轮盘钮原位绽放 GTA 6 液态玻璃径向轮盘；
- * - H 键一键切换「电影沉浸 / 平衡门户 / 纯净无界」；
+ * 首页 3.0「空间电影门户」：
+ * - 左下无框电影排版 + 右下发光主按钮与单一「⋯」菜单，零重复弹窗、零冗余轮盘；
+ * - 底部统一边缘显影液态玻璃胶片条作为唯一世界/服务器切换器（标题旁折叠箭亦可一键展开/收起）；
+ * - H 键一键切换「电影模式 / 平衡模式 / 纯净模式」；
  * - 3 层相机响应微视差 + 启动三段式光学充能光带 + 事件驱动诊断微胶囊。
  */
 export function HomeHero({
@@ -154,21 +148,15 @@ export function HomeHero({
     });
   }, []);
 
-  const [picking, setPicking] = useState(false);
+  const [stripOpen, setStripOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [autoCoverOpen, setAutoCoverOpen] = useState(false);
   const [autoCoverLoaded, setAutoCoverLoaded] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLoaded, setShareLoaded] = useState(false);
-  const [radialLoaded, setRadialLoaded] = useState(false);
-  const [radialState, setRadialState] = useState<{
-    open: boolean;
-    origin: { x: number; y: number } | null;
-    holdMode: boolean;
-  }>({ open: false, origin: null, holdMode: false });
 
-  useCinemaParallax(!radialState.open && !launching);
+  useCinemaParallax(!launching);
 
   const world = target.kind === "world" ? target.entry.world : null;
   const server = target.kind === "server" ? target.entry : null;
@@ -188,16 +176,8 @@ export function HomeHero({
     setShareLoaded(true);
     setShareOpen(true);
   }, []);
-  const openRadial = useCallback((origin: { x: number; y: number } | null, holdMode = false) => {
-    setRadialLoaded(true);
-    setRadialState({ open: true, origin, holdMode });
-  }, []);
-  const closeRadial = useCallback(() => {
-    setRadialState((prev) => (prev.open ? { ...prev, open: false, holdMode: false } : prev));
-  }, []);
 
-  // H 键切 HUD 沉浸档；长按 Tab（≥140ms）呼出 GTA 6 径向轮盘
-  const tabTimerRef = useRef<number>(0);
+  // H 键一键切换首页 HUD 沉浸档位
   useEffect(() => {
     const isTyping = (targetEl: EventTarget | null) => {
       const tag = (targetEl as HTMLElement | null)?.tagName;
@@ -209,29 +189,13 @@ export function HomeHero({
       if (event.key.toLowerCase() === "h" && !event.repeat) {
         event.preventDefault();
         cycleHudMode();
-        return;
-      }
-      if (event.key === "Tab" && !event.repeat && !tabTimerRef.current) {
-        tabTimerRef.current = window.setTimeout(() => {
-          tabTimerRef.current = 0;
-          openRadial(null, true);
-        }, 150);
-      }
-    };
-    const onKeyUp = (event: KeyboardEvent) => {
-      if (event.key === "Tab" && tabTimerRef.current) {
-        window.clearTimeout(tabTimerRef.current);
-        tabTimerRef.current = 0;
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
     return () => {
-      if (tabTimerRef.current) window.clearTimeout(tabTimerRef.current);
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
     };
-  }, [cycleHudMode, openRadial]);
+  }, [cycleHudMode]);
 
   const background = useBackgroundItems(instance.id, world, world ? openAutoCovers : undefined);
 
@@ -241,14 +205,6 @@ export function HomeHero({
       : { kind: "server", instanceId: instance.id, address: target.entry.address };
 
   const useQuickPlay = Boolean(quickPlay && directQuickPlay);
-
-  const triggerLaunch = useCallback(() => {
-    if (world) {
-      void launch(instance.id, useQuickPlay ? world.folder : undefined, undefined);
-    } else if (server) {
-      void launch(instance.id, undefined, useQuickPlay ? server.address : undefined);
-    }
-  }, [instance.id, launch, server, useQuickPlay, world]);
 
   const items: MenuItem[] = [
     ...(quickPlay && !running
@@ -273,7 +229,7 @@ export function HomeHero({
             key: "pick",
             label: t("home.world.pick"),
             icon: Shuffle,
-            onSelect: () => setPicking(true),
+            onSelect: () => setStripOpen(true),
           },
         ]
       : []),
@@ -320,72 +276,6 @@ export function HomeHero({
     },
   ];
 
-  const radialActions = useMemo<RadialAction[]>(() => {
-    const list: RadialAction[] = [
-      {
-        key: "launch",
-        label: world
-          ? useQuickPlay
-            ? t("home.world.resume")
-            : t("play.start")
-          : t("home.server.join"),
-        icon: Play,
-        onSelect: triggerLaunch,
-      },
-      {
-        key: "manage",
-        label: t("home.manage"),
-        icon: Package,
-        onSelect: () => navigate(`/instances/${encodeURIComponent(instance.id)}`),
-      },
-    ];
-    if (canPick) {
-      list.push({
-        key: "pick",
-        label: t("home.world.pick"),
-        icon: Shuffle,
-        onSelect: () => setPicking(true),
-      });
-    }
-    if (world) {
-      list.push(
-        { key: "notes", label: t("notes.menu"), icon: NotebookPen, onSelect: openNotes },
-        { key: "cover", label: t("home.radial.cover"), icon: ImageIcon, onSelect: openAutoCovers },
-        { key: "share", label: t("shareCard.menu"), icon: Share2, onSelect: openShareCard },
-      );
-    }
-    if (quickPlay && !running) {
-      list.push({
-        key: "mode",
-        label: directQuickPlay ? t("home.dock.titleMode") : t("home.dock.directMode"),
-        icon: ArrowLeftRight,
-        onSelect: toggleDirectQuickPlay,
-      });
-    }
-    list.push({
-      key: "folder",
-      label: t("home.world.openFolder"),
-      icon: FolderOpen,
-      onSelect: () => openInstanceFolder(instance.id),
-    });
-    return list.slice(0, 8);
-  }, [
-    canPick,
-    directQuickPlay,
-    instance.id,
-    navigate,
-    openAutoCovers,
-    openNotes,
-    openShareCard,
-    quickPlay,
-    running,
-    t,
-    toggleDirectQuickPlay,
-    triggerLaunch,
-    useQuickPlay,
-    world,
-  ]);
-
   const staggerKey = world
     ? `world:${instance.id}:${world.folder}`
     : `server:${instance.id}:${server?.address ?? ""}`;
@@ -396,16 +286,7 @@ export function HomeHero({
       : t("home.portal.preparing", { name: targetTitle });
 
   return (
-    <section
-      className={`relative ${HOME_STAGE}`}
-      onContextMenu={(event) => {
-        if ((event.target as HTMLElement | null)?.closest("button, a, input, [role='menu']")) {
-          return;
-        }
-        event.preventDefault();
-        openRadial({ x: event.clientX, y: event.clientY }, false);
-      }}
-    >
+    <section className={`relative ${HOME_STAGE}`}>
       <TelemetryPills dimmed={launching || hudMode === "zen"} />
       <Suspense fallback={null}>
         <HomeCharacterStage dimmed={launching || hudMode === "zen"} />
@@ -448,15 +329,18 @@ export function HomeHero({
               text={targetTitle}
             />
             {canPick && (
-              <WorldPicker
-                worlds={worlds}
-                servers={servers}
-                instances={instances}
-                current={currentTarget}
-                open={picking}
-                onOpenChange={setPicking}
-                onPick={onPick}
-              />
+              <IconButton
+                label={t("home.world.pick")}
+                variant="hero"
+                aria-expanded={stripOpen}
+                aria-controls="home-world-strip"
+                onClick={() => setStripOpen((prev) => !prev)}
+              >
+                <ChevronDown
+                  className={`size-5 transition-transform duration-(--motion-toggle) ${stripOpen ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </IconButton>
             )}
           </StaggerItem>
           {world?.note && (
@@ -533,14 +417,6 @@ export function HomeHero({
                 large
               />
             ) : null}
-            <IconButton
-              label={t("home.radial.trigger")}
-              variant="hero"
-              size="lg"
-              onClick={() => openRadial(null, false)}
-            >
-              <Compass className="size-5" aria-hidden />
-            </IconButton>
             <Menu
               label={t("home.world.more")}
               items={items}
@@ -580,25 +456,13 @@ export function HomeHero({
           instances={instances}
           hudMode={hudMode}
           dimmed={launching}
+          pinned={stripOpen}
+          onPinnedChange={setStripOpen}
           onPick={onPick}
         />
       </Suspense>
 
       <PortalLaunchBeam active={launching} stageText={launchStageText} />
-
-      {radialLoaded && (
-        <Suspense fallback={null}>
-          <HomeRadialWheel
-            open={radialState.open}
-            origin={radialState.origin}
-            holdMode={radialState.holdMode}
-            title={targetTitle}
-            hint={t("home.radial.hint")}
-            actions={radialActions}
-            onClose={closeRadial}
-          />
-        </Suspense>
-      )}
 
       {world && notesLoaded && (
         <Suspense fallback={null}>

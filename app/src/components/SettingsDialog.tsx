@@ -1,4 +1,5 @@
 import {
+  Check,
   ChevronDown,
   ChevronUp,
   Coffee,
@@ -7,8 +8,11 @@ import {
   HardDrive,
   Info,
   type LucideIcon,
+  Monitor,
+  Moon,
   Palette,
   RefreshCw,
+  Sun,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,7 +24,12 @@ import type {
   ThemeMode,
 } from "@/lib/bindings";
 import { resolveEffects } from "@/lib/effects";
-import { getSoundEnabled, setSoundEnabled, subscribeSoundEnabled } from "@/lib/sound";
+import {
+  getSoundEnabled,
+  playLumiSound,
+  setSoundEnabled,
+  subscribeSoundEnabled,
+} from "@/lib/sound";
 import { type SettingsSection, useAppStore } from "@/stores/app";
 import { AboutSettings } from "./settings/AboutSettings";
 import { AccentPicker } from "./settings/AccentPicker";
@@ -375,23 +384,14 @@ export function SettingsDialog() {
           <>
             <Group>
               <Row label={t("language.title")} control={<LanguagePicker />} />
-              <Row
-                label={t("settings.theme")}
-                control={
-                  <Segmented<ThemeMode>
-                    label={t("settings.theme")}
-                    value={settings.appearance.theme}
-                    options={[
-                      { value: "system", label: t("settings.themeSystem") },
-                      { value: "light", label: t("settings.themeLight") },
-                      { value: "dark", label: t("settings.themeDark") },
-                    ]}
-                    onChange={(theme) =>
-                      update((s) => ({ ...s, appearance: { ...s.appearance, theme } }))
-                    }
-                  />
-                }
-              />
+              <StackedRow label={t("settings.theme")}>
+                <ThemePreviewCards
+                  value={settings.appearance.theme}
+                  onChange={(theme) =>
+                    update((s) => ({ ...s, appearance: { ...s.appearance, theme } }))
+                  }
+                />
+              </StackedRow>
               <Row
                 label={t("settings.uiScale")}
                 hint={t("settings.uiScaleHint")}
@@ -414,7 +414,7 @@ export function SettingsDialog() {
               />
             </Group>
             <Group title={t("accent.label")}>
-              <div className="px-4 py-3">
+              <div className="px-5 py-4">
                 <AccentPicker settings={settings} update={update} />
               </div>
             </Group>
@@ -700,5 +700,122 @@ export function SettingsDialog() {
     >
       {pages[current]}
     </SettingsShell>
+  );
+}
+
+const THEME_CARDS: { value: ThemeMode; labelKey: string; icon: LucideIcon }[] = [
+  { value: "system", labelKey: "settings.themeSystem", icon: Monitor },
+  { value: "light", labelKey: "settings.themeLight", icon: Sun },
+  { value: "dark", labelKey: "settings.themeDark", icon: Moon },
+];
+
+/** 纯 CSS 微缩 Lumi 窗口样张：复用 [data-theme] 语义令牌并实时同步当前主色，零颜色字面量 */
+function MiniWindowMockup({ mode }: { mode: "light" | "dark" }) {
+  return (
+    <div data-theme={mode} aria-hidden className="flex h-full w-full flex-col bg-bg text-fg">
+      <div className="flex h-3.5 shrink-0 items-center justify-between border-line-hairline border-b px-2">
+        <div className="flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-accent" />
+          <span className="h-1 w-6 rounded-control bg-fg-muted/35" />
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="size-1 rounded-full bg-fg-muted/30" />
+          <span className="size-1 rounded-full bg-fg-muted/30" />
+          <span className="size-1 rounded-full bg-fg-muted/30" />
+        </div>
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <div className="flex w-4 shrink-0 flex-col items-center gap-1.5 py-1.5">
+          <span className="h-2.5 w-1.5 rounded-control bg-accent" />
+          <span className="size-1.5 rounded-full bg-fg-muted/25" />
+          <span className="size-1.5 rounded-full bg-fg-muted/25" />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col rounded-tl-badge bg-surface-2 p-1.5">
+          <div className="flex flex-1 flex-col justify-between rounded-badge border border-line-hairline bg-surface p-1.5 shadow-raised">
+            <div className="flex flex-col gap-1">
+              <span className="h-1.5 w-3/5 rounded-control bg-fg/75" />
+              <span className="h-1 w-2/5 rounded-control bg-fg-muted/35" />
+            </div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="h-2.5 w-7 rounded-control bg-accent" />
+              <span className="h-2 w-4 rounded-badge bg-accent-soft" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 3.0 三联微缩窗口主题选择卡（跟随系统 / 浅色 / 深色）：实时反映当前主色与昼夜表面层次 */
+function ThemePreviewCards({
+  value,
+  onChange,
+}: {
+  value: ThemeMode;
+  onChange: (theme: ThemeMode) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div role="radiogroup" aria-label={t("settings.theme")} className="grid grid-cols-3 gap-3">
+      {THEME_CARDS.map(({ value: mode, labelKey, icon: Icon }) => {
+        const active = value === mode;
+        return (
+          <button
+            key={mode}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => {
+              if (!active) playLumiSound("tick");
+              onChange(mode);
+            }}
+            className={`group flex flex-col gap-2 rounded-row border p-2 text-left transition-[border-color,box-shadow,background-color] duration-(--motion-press) ${
+              active
+                ? "border-accent bg-accent-soft/45 shadow-raised ring-2 ring-accent"
+                : "border-line-hairline bg-surface-2/70 hover:border-line-strong hover:bg-surface-hover/50"
+            }`}
+          >
+            <div className="relative h-[78px] w-full overflow-hidden rounded-badge border border-line-subtle shadow-raised">
+              {mode === "system" ? (
+                <>
+                  <MiniWindowMockup mode="light" />
+                  <div
+                    aria-hidden
+                    className="absolute inset-0"
+                    style={{ clipPath: "polygon(54% 0, 100% 0, 100% 100%, 40% 100%)" }}
+                  >
+                    <MiniWindowMockup mode="dark" />
+                  </div>
+                </>
+              ) : (
+                <MiniWindowMockup mode={mode} />
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-1.5 px-1 pt-0.5">
+              <span
+                className={`inline-flex min-w-0 items-center gap-1.5 font-medium text-xs ${
+                  active ? "text-accent-text" : "text-fg"
+                }`}
+              >
+                <Icon
+                  className={`size-3.5 shrink-0 ${active ? "text-accent" : "text-fg-muted"}`}
+                  aria-hidden
+                />
+                <span className="truncate">{t(labelKey)}</span>
+              </span>
+              <span
+                aria-hidden
+                className={`grid size-4 shrink-0 place-items-center rounded-full transition-colors duration-(--motion-press) ${
+                  active ? "bg-accent text-on-accent" : "border border-line bg-surface/60"
+                }`}
+              >
+                {active && <Check className="size-2.5 stroke-[3]" />}
+              </span>
+            </div>
+          </button>
+        );
+      })}
+    </div>
   );
 }
