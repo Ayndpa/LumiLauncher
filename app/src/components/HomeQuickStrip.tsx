@@ -5,6 +5,7 @@ import type { HomeTarget } from "@/components/WorldPicker";
 import type { InstanceSummary, RecentServer, RecentWorld } from "@/lib/bindings";
 import { imageAt } from "@/lib/cover";
 import { formatDuration } from "@/lib/format";
+import { useAppStore } from "@/stores/app";
 import { useUpdateStore } from "@/stores/updates";
 import { ServerStatusLine, useServerStatus } from "./ServerStatus";
 
@@ -38,6 +39,7 @@ export function HomeQuickStrip({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const openSettings = useAppStore((s) => s.openSettings);
   const updateStatus = useUpdateStore((s) => s.status);
 
   const primaryServer =
@@ -179,7 +181,7 @@ export function HomeQuickStrip({
 
       <button
         type="button"
-        onClick={() => navigate("/instances")}
+        onClick={() => (hasUpdate ? openSettings("about") : navigate("/instances"))}
         className="col-span-6 hidden min-h-[88px] cursor-pointer flex-col justify-between rounded-panel border border-hero-chip-line bg-hero-chip/75 px-3.5 py-2.5 text-left text-on-hero shadow-raised transition-colors duration-(--motion-press) hover:border-line-accent hover:bg-hero-chip-hover md:flex md:col-span-2"
       >
         <div className="flex items-center justify-between gap-2">
@@ -194,7 +196,7 @@ export function HomeQuickStrip({
               : t("home.quickStrip.syncedIdle")}
         </p>
         <p className="truncate text-2xs text-on-hero-muted">
-          {t("home.quickStrip.manageInstances")}
+          {t(hasUpdate ? "home.quickStrip.openUpdate" : "home.quickStrip.manageInstances")}
         </p>
       </button>
     </div>

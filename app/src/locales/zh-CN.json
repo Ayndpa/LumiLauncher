@@ -335,7 +335,8 @@
       "updateAvailable": "发现可用更新",
       "linkedCount": "{{count}} 个外部关联",
       "syncedIdle": "全部实例已就绪",
-      "manageInstances": "管理全部实例"
+      "manageInstances": "管理全部实例",
+      "openUpdate": "查看版本详情"
     }
   },
   "play": {
@@ -1932,7 +1933,11 @@
     "compareSlider": "左右对比滑块",
     "pickHint": "点击下方缩略图分别设定左右对比的两天：",
     "export": "导出对比图",
-    "exported": "已保存世界成长对比图"
+    "exported": "已保存世界成长对比图",
+    "exportStrip": "导出成长长图",
+    "stripTitle": "「{{name}}」世界成长足迹",
+    "stripSubtitle": "精选 {{count}} 张记录 · 第 {{first}} 天至第 {{last}} 天",
+    "stripExported": "已保存世界多日成长长图"
   },
   "weekly": {
     "menu": "7 日游玩周报",

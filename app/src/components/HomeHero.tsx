@@ -93,7 +93,27 @@ export function HomeHero({
   const accountHealth = useAccountStore((s) =>
     currentAccount ? s.health[currentAccount.id]?.status : undefined,
   );
-  const [directQuickPlay, setDirectQuickPlay] = useState(true);
+  const [directQuickPlay, setDirectQuickPlay] = useState(() => {
+    try {
+      const saved = localStorage.getItem("mcl.directQuickPlay");
+      return saved === null ? true : saved === "1";
+    } catch {
+      return true;
+    }
+  });
+  const toggleDirectQuickPlay = () => {
+    setDirectQuickPlay((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("mcl.directQuickPlay", next ? "1" : "0");
+      } catch {
+        // 忽略受限存储环境，仍保留当前会话切换
+      }
+      return next;
+    });
+  };
+  const accountNeedsAttention =
+    !currentAccount || accountHealth === "needsRelogin" || accountHealth === "networkError";
   const [picking, setPicking] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesLoaded, setNotesLoaded] = useState(false);
@@ -314,24 +334,30 @@ export function HomeHero({
           )}
         </Stagger>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          <div className="flex items-center gap-2 rounded-control border border-hero-chip-line bg-hero-chip/80 px-2.5 py-1 text-2xs text-on-hero">
-            <HoverHint hint={preflightHint} className="inline-flex items-center gap-1.5">
-              <span className={`size-2 rounded-full ${preflightTone}`} aria-hidden />
-              <span className="max-w-36 truncate">{currentAccount?.name ?? t("account.none")}</span>
-            </HoverHint>
-            {quickPlay && !running && (
-              <>
+          {(accountNeedsAttention || (quickPlay && !running)) && (
+            <div className="flex items-center gap-2 rounded-control border border-hero-chip-line bg-hero-chip/80 px-2.5 py-1 text-2xs text-on-hero">
+              {accountNeedsAttention && (
+                <HoverHint hint={preflightHint} className="inline-flex items-center gap-1.5">
+                  <span className={`size-2 rounded-full ${preflightTone}`} aria-hidden />
+                  <span className="max-w-36 truncate">
+                    {currentAccount?.name ?? t("account.none")}
+                  </span>
+                </HoverHint>
+              )}
+              {accountNeedsAttention && quickPlay && !running && (
                 <span className="h-3 w-px bg-hero-chip-line" aria-hidden />
+              )}
+              {quickPlay && !running && (
                 <button
                   type="button"
-                  onClick={() => setDirectQuickPlay((prev) => !prev)}
-                  className="cursor-pointer rounded-badge px-1.5 py-0.5 text-2xs text-on-hero-muted transition-colors duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero"
+                  onClick={toggleDirectQuickPlay}
+                  className="cursor-pointer rounded-control px-1.5 py-0.5 text-2xs text-on-hero-muted transition-colors duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero"
                 >
                   {directQuickPlay ? t("home.dock.directMode") : t("home.dock.titleMode")}
                 </button>
-              </>
-            )}
-          </div>
+              )}
+            </div>
+          )}
           <div className="flex items-center gap-3">
             {world ? (
               <PlayButton

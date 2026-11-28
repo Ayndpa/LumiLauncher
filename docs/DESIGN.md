@@ -72,10 +72,10 @@ fs / config / redact / jobs  ←  net  ←  meta  ←  java / auth  ←  install
 
 ### Mathematical Concentric Corner Radii & Six-Tier Form Hierarchy
 
-Use only the named radius levels: `rounded-badge` (`6px`, static badges/tags), `rounded-row` (`10px`, list rows, icon tiles, action chips), `rounded-control` (`999px`, buttons, inputs, selects, segmented controls), `rounded-panel` (`16px`, panels, cards, menus), `rounded-dialog` (`22px`, dialogs), `rounded-cta` (`999px`, primary ignition button), `rounded-icon` (`999px`, icon buttons, avatars), plus derived `rounded-item`, `rounded-inner`, and `rounded-dialog-inner`. Two rules:
+Use only the named radius levels: `rounded-badge` (`6px`, static badges/tags only), `rounded-row` (`10px`, list rows, icon tiles, compact inline/action chips, filter scope chips), `rounded-control` (`999px`, buttons, inputs, selects, segmented controls, dock pill switches), `rounded-panel` (`16px`, panels, cards, menus), `rounded-dialog` (`22px`, dialogs, rail island groups), `rounded-cta` (`999px`, primary ignition button), `rounded-icon` (`999px`, icon buttons, avatars), plus derived `rounded-item`, `rounded-inner`, and `rounded-dialog-inner`. Two rules:
 
-1. **Every clickable control is a pill** (or a distinct `ActionChip` with `rounded-row` + 3px accent bar), and controls in the same row share the same height (`h-9` for primary toolbars, `h-8` for compact toolbars).
-2. **Six-tier form hierarchy**: Tier 0 solid `CtaButton` → Tier 1 pill `Button` / `Field` / `Select` → Tier 2 `ui/Tabs` (borderless bottom `2.5px` accent `layoutId` light rail, never pills) → Tier 3 `ui/Segmented` (`--surface-recessed` groove + elevated `bg-surface` slider) → Tier 4 clickable `ActionChip` (`rounded-row` + 3px accent bar) → Tier 5 static `ui/Tag` (`rounded-badge 6px`, no hover, no pointer cursor).
+1. **Clickable controls never use `rounded-badge`** — every clickable control is a pill (`rounded-control`), a rounded row/chip (`rounded-row`), or an icon circle (`rounded-icon`), and controls in the same row share the same height (`h-9` for primary toolbars, `h-8` for compact toolbars).
+2. **Six-tier form hierarchy**: Tier 0 solid `CtaButton` → Tier 1 pill `Button` / `Field` / `Select` → Tier 2 horizontal `ui/Tabs` (borderless `text-accent` + bottom `2.5px` accent `layoutId` light rail, never `bg-accent-soft` or pills) → Tier 3 `ui/Segmented` (`--surface-recessed` groove + elevated `bg-surface` slider) → Tier 4 clickable `ActionChip` (`rounded-row` + 3px accent bar; selected filter uses `bg-accent-soft text-accent-text`) → Tier 5 static `ui/Tag` (`rounded-badge 6px`, no hover, no pointer cursor).
 
 ### The Six Color Roles
 
@@ -83,7 +83,7 @@ The same everywhere — never one style here and another there:
 
 | Role | Look | Used for |
 |---|---|---|
-| Selected (where you are) | Soft accent background `bg-accent-soft` + accent text `text-accent` | Sidebar, tabs, segmented controls, the selected item in lists and dropdowns, the settings dialog sidebar, the current page — no exceptions |
+| Selected (where you are) | Soft accent background `bg-accent-soft` + high-contrast accent text `text-accent-text` (exception: horizontal `ui/Tabs` uses `text-accent` + `2.5px` bottom indicator rail) | Primary navigation sidebar, rail, group filter chips, segmented controls, selected list/dropdown items, settings sidebar, current page |
 | Hovered (mouse or keyboard focus) | Grey background `bg-surface-hover` | Never the soft accent background; in the command palette, the focused row gets an accent bar on its left |
 | The single most important button on a page | Solid accent `bg-accent` (`CtaButton` or `Button` primary) | Continue, Play, New instance |
 | Repeated actions | Accent outline + accent text, soft fill only on hover | The install button on every card; the play button on instance cards uses the `card` variant of `IconButton` |

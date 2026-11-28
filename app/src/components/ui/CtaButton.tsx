@@ -87,7 +87,7 @@ export function CtaButton({
           aria-hidden
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-cta"
         >
-          <span className="absolute inset-y-0 -left-1/2 w-1/2 -translate-x-full skew-x-[-25deg] bg-linear-to-r from-transparent via-(--specular-top) to-transparent transition-transform duration-500 ease-out group-hover/cta:translate-x-[360%]" />
+          <span className="absolute inset-y-0 -left-1/2 w-1/2 -translate-x-full skew-x-[-25deg] bg-linear-to-r from-transparent via-(--specular-top) to-transparent transition-transform duration-(--motion-ritual) ease-out group-hover/cta:translate-x-[360%]" />
         </span>
       )}
 

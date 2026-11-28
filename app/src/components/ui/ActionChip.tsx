@@ -5,6 +5,8 @@ interface ActionChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   label: string;
   /** 左侧 3px 微光点缀色 */
   tone?: "accent" | "neutral";
+  /** 是否处于当前选中态（如分组筛选激活项） */
+  selected?: boolean;
   /** 可选尾部图标：arrow 导航箭头 / clear 清除筛选 × */
   trailing?: "arrow" | "clear" | "none";
   icon?: ReactNode;
@@ -17,6 +19,7 @@ interface ActionChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
 export function ActionChip({
   label,
   tone = "accent",
+  selected = false,
   trailing = "arrow",
   icon,
   className = "",
@@ -25,7 +28,11 @@ export function ActionChip({
   return (
     <button
       type="button"
-      className={`group/chip relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-row border border-line bg-surface pr-2.5 pl-3 text-xs font-medium text-fg shadow-raised transition-[background-color,border-color,scale] duration-(--motion-press) hover:border-line-accent hover:bg-surface-hover active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${className}`}
+      className={`group/chip relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-row border pr-2.5 pl-3 text-xs font-medium shadow-raised transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${
+        selected
+          ? "border-line-accent bg-accent-soft text-accent-text hover:border-line-accent hover:bg-accent-soft"
+          : "border-line bg-surface text-fg hover:border-line-accent hover:bg-surface-hover"
+      } ${className}`}
       {...props}
     >
       <span

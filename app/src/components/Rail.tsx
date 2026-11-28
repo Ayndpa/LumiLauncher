@@ -136,7 +136,7 @@ export function Rail() {
   return (
     <LayoutGroup>
       <nav className="flex w-[72px] shrink-0 flex-col items-center gap-3 pt-2 pb-4">
-        <div className="flex w-[52px] flex-col items-center gap-1.5 rounded-[22px] border border-line-subtle bg-surface/92 py-1.5 shadow-raised">
+        <div className="flex w-[52px] flex-col items-center gap-1.5 rounded-dialog border border-line-subtle bg-surface/92 py-1.5 shadow-raised">
           <NavIcon to="/" icon="home" label={t("nav.home")} shortcut="Ctrl 1" end />
           <NavIcon
             to="/instances"
@@ -171,7 +171,7 @@ export function Rail() {
         )}
 
         <div className="mt-auto">
-          <div className="grid w-[52px] place-items-center rounded-[22px] border border-line-subtle bg-surface/92 py-1.5 shadow-raised">
+          <div className="grid w-[52px] place-items-center rounded-dialog border border-line-subtle bg-surface/92 py-1.5 shadow-raised">
             <Tooltip label={t("nav.newInstance")}>
               <button
                 type="button"

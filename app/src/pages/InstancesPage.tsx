@@ -288,7 +288,7 @@ export function InstancesPage() {
       }),
     [instances, q, groupFilter],
   );
-  const virtualized = shown.length > VIRTUAL_THRESHOLD && groupFilter === "__all__" && !q;
+  const virtualized = shown.length > VIRTUAL_THRESHOLD;
   const sections = useMemo(
     () =>
       sectionsOf(instances, shown, {
@@ -356,6 +356,7 @@ export function InstancesPage() {
             <div className="flex flex-wrap items-center gap-1.5">
               <ActionChip
                 tone={groupFilter === "__all__" ? "accent" : "neutral"}
+                selected={groupFilter === "__all__"}
                 trailing="none"
                 label={t("instances.filterAll")}
                 aria-pressed={groupFilter === "__all__"}
@@ -365,6 +366,7 @@ export function InstancesPage() {
                 <ActionChip
                   key={g}
                   tone={groupFilter === g ? "accent" : "neutral"}
+                  selected={groupFilter === g}
                   trailing={groupFilter === g ? "clear" : "none"}
                   label={g}
                   aria-pressed={groupFilter === g}
@@ -374,6 +376,7 @@ export function InstancesPage() {
               {hasLoose && (
                 <ActionChip
                   tone={groupFilter === "__none__" ? "accent" : "neutral"}
+                  selected={groupFilter === "__none__"}
                   trailing={groupFilter === "__none__" ? "clear" : "none"}
                   label={t("instances.ungrouped")}
                   aria-pressed={groupFilter === "__none__"}

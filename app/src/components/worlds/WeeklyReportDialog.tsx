@@ -76,6 +76,7 @@ export function WeeklyReportDialog() {
       const dark = theme === "dark";
       const bg = dark ? "#0f131a" : "#f7f8fb";
       const surface = dark ? "#181e28" : "#ffffff";
+      const line = dark ? "rgba(255,255,255,0.1)" : "rgba(21,25,35,0.08)";
       const fg = dark ? "#f3f5f9" : "#151923";
       const muted = dark ? "#98a2b3" : "#5e6879";
       const accent =
@@ -84,46 +85,99 @@ export function WeeklyReportDialog() {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+      const glow = ctx.createRadialGradient(180, 40, 20, 180, 40, 520);
+      glow.addColorStop(0, accent);
+      glow.addColorStop(1, "transparent");
+      ctx.save();
+      ctx.globalAlpha = dark ? 0.14 : 0.08;
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
       ctx.fillStyle = fg;
-      ctx.font = '700 40px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
-      ctx.fillText(t("weekly.cardHeader"), 56, 84);
+      ctx.font = '700 36px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
+      ctx.fillText(t("weekly.cardHeader"), 56, 76);
 
-      ctx.fillStyle = muted;
-      ctx.font = '500 20px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
-      ctx.fillText(
-        `${t("weekly.total")}: ${formatDuration(report.totalSeconds ?? 0, t)} · ${t("weekly.sessions", { n: report.sessionCount })}`,
-        56,
-        124,
-      );
+      // 顶部 3 枚圆角 KPI 指标卡
+      const kpis = [
+        { label: t("weekly.total"), value: formatDuration(report.totalSeconds ?? 0, t) },
+        {
+          label: t("weekly.sessionTitle"),
+          value: t("weekly.sessions", { n: report.sessionCount }),
+        },
+        {
+          label: t("weekly.longest"),
+          value: formatDuration(report.longestSessionSecs ?? 0, t),
+        },
+      ];
+      kpis.forEach((kpi, idx) => {
+        const kx = 56 + idx * 368;
+        ctx.fillStyle = surface;
+        ctx.beginPath();
+        ctx.roundRect(kx, 102, 352, 82, 14);
+        ctx.fill();
+        ctx.strokeStyle = line;
+        ctx.lineWidth = 1;
+        ctx.stroke();
 
-      // 7 日柱状图卡片
+        ctx.fillStyle = muted;
+        ctx.font = '500 15px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
+        ctx.fillText(kpi.label, kx + 20, 132);
+        ctx.fillStyle = fg;
+        ctx.font = '700 24px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
+        ctx.fillText(kpi.value, kx + 20, 167, 312);
+      });
+
+      // 7 日圆角柱状图面板
       ctx.fillStyle = surface;
-      ctx.fillRect(56, 160, 1088, 280);
+      ctx.beginPath();
+      ctx.roundRect(56, 206, 1088, 256, 16);
+      ctx.fill();
+      ctx.strokeStyle = line;
+      ctx.stroke();
 
       const barAreaW = 1000;
       const colW = barAreaW / Math.max(1, report.daily.length);
       report.daily.forEach((day, i) => {
         const val = day.seconds ?? 0;
-        const barH = Math.max(6, Math.round((val / maxDaySeconds) * 165));
+        const barH = val > 0 ? Math.max(12, Math.round((val / maxDaySeconds) * 158)) : 6;
         const x = 100 + i * colW + (colW - 44) / 2;
-        const y = 370 - barH;
-        ctx.fillStyle = accent;
-        ctx.fillRect(x, y, 44, barH);
+        const y = 402 - barH;
+        ctx.fillStyle = val > 0 ? accent : line;
+        ctx.beginPath();
+        ctx.roundRect(x, y, 44, barH, [8, 8, 2, 2]);
+        ctx.fill();
         ctx.fillStyle = muted;
-        ctx.font = '500 16px "Segoe UI Variable", system-ui, sans-serif';
-        ctx.fillText(day.dateLabel, x + 2, 405);
+        ctx.font = '500 15px "Segoe UI Variable", system-ui, sans-serif';
+        ctx.fillText(day.dateLabel, x + 2, 434);
       });
 
       const topInst = report.topInstances[0]?.name ?? "-";
       const topWorld = report.topWorlds[0]?.name ?? "-";
-      ctx.fillStyle = fg;
-      ctx.font = '600 22px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
-      ctx.fillText(`${t("weekly.topInstance")}: ${topInst}`, 56, 510);
-      ctx.fillText(`${t("weekly.topWorld")}: ${topWorld}`, 56, 552);
+      const summaries = [
+        { label: t("weekly.topInstance"), value: topInst },
+        { label: t("weekly.topWorld"), value: topWorld },
+      ];
+      summaries.forEach((item, idx) => {
+        const sx = 56 + idx * 554;
+        ctx.fillStyle = surface;
+        ctx.beginPath();
+        ctx.roundRect(sx, 484, 534, 96, 14);
+        ctx.fill();
+        ctx.strokeStyle = line;
+        ctx.stroke();
+
+        ctx.fillStyle = muted;
+        ctx.font = '500 15px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
+        ctx.fillText(item.label, sx + 22, 518);
+        ctx.fillStyle = fg;
+        ctx.font = '600 22px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
+        ctx.fillText(item.value, sx + 22, 554, 490);
+      });
 
       ctx.fillStyle = muted;
-      ctx.font = '500 16px "Segoe UI Variable", system-ui, sans-serif';
-      ctx.fillText("Lumi Launcher · Local Stats", 56, 622);
+      ctx.font = '500 15px "Segoe UI Variable", system-ui, sans-serif';
+      ctx.fillText("Lumi Launcher · Local Stats", 56, 628);
 
       const dataUrl = canvas.toDataURL("image/png");
       const saved = unwrap(await commands.worldsSaveShareCard("lumi-weekly-report.png", dataUrl));

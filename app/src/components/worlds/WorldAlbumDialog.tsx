@@ -27,9 +27,64 @@ function loadImg(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
+function pickGrowthSamples(entries: AlbumEntryView[], maxCount = 6): AlbumEntryView[] {
+  if (entries.length <= maxCount) return entries;
+  const picked: AlbumEntryView[] = [];
+  const lastIndex = entries.length - 1;
+  for (let i = 0; i < maxCount; i++) {
+    const idx = Math.round((i * lastIndex) / (maxCount - 1));
+    const entry = entries[idx];
+    if (entry && !picked.some((item) => item.file === entry.file)) {
+      picked.push(entry);
+    }
+  }
+  return picked;
+}
+
+function readCanvasTheme() {
+  const style = getComputedStyle(document.documentElement);
+  const pick = (token: string, fallback: string) =>
+    style.getPropertyValue(token).trim() || fallback;
+  return {
+    bg: pick("--bg", "#0f131a"),
+    surface: pick("--surface", "#181e28"),
+    line: pick("--line", "rgba(255,255,255,0.12)"),
+    fg: pick("--fg", "#f4f6fa"),
+    muted: pick("--fg-muted", "#9aa4b5"),
+    accent: pick("--accent", "#4f7cff"),
+    heroScrim: pick("--hero-scrim", "#0b0e14"),
+    onHero: pick("--on-hero", "#ffffff"),
+  };
+}
+
+function drawCoverRounded(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  fallbackBg: string,
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  ctx.fillStyle = fallbackBg;
+  ctx.fillRect(x, y, w, h);
+  if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+    const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const dw = img.naturalWidth * scale;
+    const dh = img.naturalHeight * scale;
+    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  }
+  ctx.restore();
+}
+
 /**
  * 世界成长相册与前后对比滑块弹窗（懒加载）：
- * 展示按游戏内天数归档的阶段快照，支持选中两日做 `clip-path` 对比滑动与纯本地 Canvas PNG 导出。
+ * 展示按游戏内天数归档的阶段快照，支持选中两日做 `clip-path` 对比滑动与多日成长拼图 PNG 导出。
  */
 export function WorldAlbumDialog({
   instanceId,
@@ -90,7 +145,8 @@ export function WorldAlbumDialog({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      ctx.fillStyle = "#0e1116";
+      const palette = readCanvasTheme();
+      ctx.fillStyle = palette.heroScrim;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       const drawHalf = (img: HTMLImageElement | null, x: number, w: number) => {
@@ -110,19 +166,23 @@ export function WorldAlbumDialog({
       drawHalf(rightImg, 0, canvas.width);
       drawHalf(leftImg, 0, splitX);
 
-      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.fillStyle = palette.accent;
       ctx.fillRect(splitX - 1, 0, 2, canvas.height);
 
-      ctx.fillStyle = "rgba(14,17,22,0.72)";
-      ctx.fillRect(24, 24, 340, 56);
-      ctx.fillStyle = "#f4f6fa";
+      ctx.fillStyle = "rgba(14,17,22,0.74)";
+      ctx.beginPath();
+      ctx.roundRect(24, 24, 340, 52, 12);
+      ctx.fill();
+      ctx.fillStyle = palette.onHero;
       ctx.font = '600 22px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
-      ctx.fillText(world.name, 40, 58);
+      ctx.fillText(world.name, 42, 57, 304);
 
       const badge = (text: string, x: number) => {
         ctx.fillStyle = "rgba(14,17,22,0.78)";
-        ctx.fillRect(x, canvas.height - 64, 150, 40);
-        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(x, canvas.height - 64, 150, 40, 10);
+        ctx.fill();
+        ctx.fillStyle = palette.onHero;
         ctx.font = '600 18px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
         ctx.fillText(text, x + 16, canvas.height - 38);
       };
@@ -141,6 +201,94 @@ export function WorldAlbumDialog({
     }
   };
 
+  const exportGrowthStrip = async () => {
+    if (!world || !entries || entries.length < 2 || exporting) return;
+    setExporting(true);
+    try {
+      const samples = pickGrowthSamples(entries, 6);
+      const images = await Promise.all(samples.map((entry) => loadImg(imageAt(entry.url, 640))));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 1600;
+      canvas.height = 900;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const palette = readCanvasTheme();
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const glow = ctx.createRadialGradient(220, 80, 20, 220, 80, 620);
+      glow.addColorStop(0, palette.accent);
+      glow.addColorStop(1, "transparent");
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      const padX = 56;
+      ctx.fillStyle = palette.fg;
+      ctx.font = '700 36px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
+      ctx.fillText(t("album.stripTitle", { name: world.name }), padX, 74, 1180);
+
+      const firstDay = samples[0]?.day ?? 1;
+      const lastDay = samples[samples.length - 1]?.day ?? firstDay;
+      ctx.fillStyle = palette.muted;
+      ctx.font = '500 20px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
+      ctx.fillText(
+        t("album.stripSubtitle", { count: samples.length, first: firstDay, last: lastDay }),
+        padX,
+        112,
+      );
+
+      const cols = samples.length <= 3 ? samples.length : 3;
+      const rowsCount = Math.ceil(samples.length / cols);
+      const gap = 22;
+      const areaTop = 148;
+      const areaH = 668;
+      const areaW = canvas.width - padX * 2;
+      const cellW = Math.floor((areaW - gap * (cols - 1)) / cols);
+      const cellH = Math.floor((areaH - gap * (rowsCount - 1)) / rowsCount);
+
+      samples.forEach((entry, index) => {
+        const col = index % cols;
+        const row = Math.floor(index / cols);
+        const x = padX + col * (cellW + gap);
+        const y = areaTop + row * (cellH + gap);
+
+        drawCoverRounded(ctx, images[index] ?? null, x, y, cellW, cellH, 16, palette.surface);
+        ctx.strokeStyle = palette.line;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, cellW, cellH, 16);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(14,17,22,0.78)";
+        ctx.beginPath();
+        ctx.roundRect(x + 14, y + cellH - 48, 128, 34, 999);
+        ctx.fill();
+        ctx.fillStyle = palette.onHero;
+        ctx.font = '600 16px "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif';
+        ctx.fillText(t("album.day", { n: entry.day }), x + 30, y + cellH - 25);
+      });
+
+      ctx.fillStyle = palette.muted;
+      ctx.font = '500 16px "Segoe UI Variable", system-ui, sans-serif';
+      ctx.fillText("Lumi Launcher · Growth Album", padX, 858);
+
+      const dataUrl = canvas.toDataURL("image/png");
+      const saved = unwrap(
+        await commands.worldsSaveShareCard(`${world.name}-growth-strip.png`, dataUrl),
+      );
+      if (saved) toast.success(t("album.stripExported"));
+    } catch (error) {
+      reportError(error, "导出世界多日成长长图");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <Dialog
       open={world !== null}
@@ -149,6 +297,16 @@ export function WorldAlbumDialog({
       wider
       footer={
         <>
+          {entries && entries.length >= 2 && (
+            <Button
+              variant="secondary"
+              disabled={exporting}
+              onClick={() => void exportGrowthStrip()}
+            >
+              <Images className="size-4" aria-hidden />
+              {t("album.exportStrip")}
+            </Button>
+          )}
           {before && after && (
             <Button
               variant="secondary"

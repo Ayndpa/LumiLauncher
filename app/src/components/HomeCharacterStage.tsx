@@ -71,7 +71,7 @@ export function HomeCharacterStage() {
               type="button"
               onClick={() => setPreview3d((prev) => !prev)}
               aria-pressed={preview3d}
-              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-badge border border-hero-chip-line bg-hero-scrim/25 px-2 text-2xs font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-row border border-hero-chip-line bg-hero-scrim/25 px-2 text-2xs font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
             >
               <Box className="size-3" aria-hidden />
               {preview3d ? "2D" : "3D"}
@@ -81,7 +81,7 @@ export function HomeCharacterStage() {
         <button
           type="button"
           onClick={() => openSkin(account.id)}
-          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-badge border border-hero-chip-line bg-hero-scrim/25 px-2 text-2xs font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-row border border-hero-chip-line bg-hero-scrim/25 px-2 text-2xs font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
         >
           <Shirt className="size-3" aria-hidden />
           {t("home.character.workshop")}

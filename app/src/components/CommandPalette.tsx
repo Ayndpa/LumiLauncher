@@ -416,7 +416,7 @@ export function CommandPalette() {
                     setScope(s);
                     setActive(0);
                   }}
-                  className={`cursor-pointer rounded-badge px-2 py-0.5 text-2xs font-medium transition-colors duration-(--motion-press) ${
+                  className={`cursor-pointer rounded-row px-2 py-0.5 text-2xs font-medium transition-colors duration-(--motion-press) ${
                     scope === s
                       ? "bg-accent-soft text-accent-text"
                       : "text-fg-muted hover:bg-surface-hover hover:text-fg"

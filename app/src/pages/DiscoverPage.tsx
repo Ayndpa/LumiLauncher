@@ -34,13 +34,11 @@ import {
   useInstalledContent,
 } from "@/components/discover/useInstall";
 import { ActionChip } from "@/components/ui/ActionChip";
-import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
 import { Tabs } from "@/components/ui/Tabs";
-import { Tag } from "@/components/ui/Tag";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { VirtualList } from "@/components/VirtualList";
 import { CommandError, unwrap } from "@/lib/api";
@@ -144,8 +142,7 @@ function useColumns() {
  * 精美模式默认大图卡片，流畅模式默认列表，可以手动换。
  */
 export function DiscoverPage() {
-  const { t, i18n } = useTranslation();
-  const showZh = i18n.language === "zh-CN";
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const instances = useGameStore((s) => s.instances);
@@ -533,18 +530,6 @@ export function DiscoverPage() {
     void search(false);
   }, [hideInstalled, hiddenCount, loading, hasMore, rows.length, entries]);
 
-  const showFeaturedSpotlight =
-    kind !== "favorites" &&
-    query.trim() === "" &&
-    sort === "relevance" &&
-    category === undefined &&
-    !unlocked &&
-    !hideInstalled &&
-    !customGameVersion &&
-    !customLoader &&
-    !clientOnly &&
-    rows.length > 0;
-  const featuredRow = showFeaturedSpotlight ? rows[0] : null;
   const { ref: listBox, columns } = useColumns();
   const cols = columns ?? 1;
   const grid = useMemo(() => {
@@ -840,41 +825,6 @@ export function DiscoverPage() {
           )}
         </div>
       </div>
-
-      {featuredRow && (
-        <div className={`${PAGE_X} pt-4 pb-1`}>
-          <div className="group relative flex items-center gap-4 overflow-hidden rounded-panel border border-line bg-surface p-4 shadow-raised transition-colors duration-(--motion-press) hover:border-line-accent">
-            <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-row border border-line bg-surface-2">
-              {featuredRow.entry.hit.iconUrl ? (
-                <img
-                  src={featuredRow.entry.hit.iconUrl}
-                  alt=""
-                  loading="lazy"
-                  className="size-full object-cover"
-                />
-              ) : (
-                <Layers className="size-6 text-accent" aria-hidden />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <Tag className="bg-accent-soft text-accent-text">{t("discover.featuredPick")}</Tag>
-                <p className="truncate font-semibold text-base">
-                  {(showZh && featuredRow.entry.hit.titleZh) || featuredRow.entry.hit.title}
-                </p>
-              </div>
-              <p className="mt-0.5 truncate text-fg-muted text-xs">
-                {featuredRow.entry.hit.description}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => openDetail(featuredRow)}>
-                {t("discover.project.tabs")}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <div ref={listBox} className="flex min-h-0 flex-1 flex-col">
         {empty ? (

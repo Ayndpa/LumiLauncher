@@ -335,7 +335,8 @@
       "updateAvailable": "Update available",
       "linkedCount": "{{count}} linked",
       "syncedIdle": "Everything ready",
-      "manageInstances": "Manage instances"
+      "manageInstances": "Manage instances",
+      "openUpdate": "View update details"
     }
   },
   "play": {
@@ -1934,7 +1935,11 @@
     "compareSlider": "Comparison slider",
     "pickHint": "Click thumbnails below to compare any two days:",
     "export": "Export comparison",
-    "exported": "World comparison saved"
+    "exported": "World comparison saved",
+    "exportStrip": "Export growth strip",
+    "stripTitle": "{{name}} · World Growth",
+    "stripSubtitle": "{{count}} snapshots · Day {{first}} to Day {{last}}",
+    "stripExported": "World growth strip saved"
   },
   "weekly": {
     "menu": "Weekly play report",
