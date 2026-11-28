@@ -1848,6 +1848,7 @@
     "autoBackupHint": "在游玩结束且存档有变动时，自动创建世界备份。",
     "worldAlbum": "世界成长相册",
     "worldAlbumHint": "游玩单人世界时每个游戏日保留一张无界面快照，供随时滑块对比与导出成长图。",
+    "worldAlbumDisabledByAutoCover": "请先在「外观」中开启自动封面截图；关闭自动封面时相册不会在后台截图。",
     "keepBackups": "每个世界保留的备份数",
     "keepBackupsHint": "达到上限后，自动清理最早的自动备份。",
     "backupUsage": "备份占用",

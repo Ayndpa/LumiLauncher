@@ -21,8 +21,31 @@ const STEP = 320;
 
 /** 给启动器图片协议的地址加上宽度：后端把大图缩到这么宽（小图原样返回） */
 export function imageAt(url: string, cssWidth: number): string {
-  const px = Math.ceil((cssWidth * (window.devicePixelRatio || 1)) / STEP) * STEP;
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const px = Math.ceil((cssWidth * dpr) / STEP) * STEP;
   return `${url}${url.includes("?") ? "&" : "?"}w=${px}`;
+}
+
+/** 判断图片地址是否属于启动器本地或自定义协议资源（含 Windows 下 http://*.localhost）。 */
+export function isLocalImageUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  if (
+    url.startsWith("mcl-image:") ||
+    url.startsWith("asset:") ||
+    url.startsWith("data:") ||
+    url.startsWith("blob:")
+  ) {
+    return true;
+  }
+  if (/^https?:\/\/(mcl-image|asset)\.localhost(?:\/|$)/i.test(url)) {
+    return true;
+  }
+  return !url.startsWith("http://") && !url.startsWith("https://");
+}
+
+/** 按封面来源决定展示 URL：本地资源按展示宽度请求缩略图，外部图保持原 URL。 */
+export function resolveCoverUrl(url: string, cssWidth: number): string {
+  return isLocalImageUrl(url) ? imageAt(url, cssWidth) : url;
 }
 
 export type HeroTone = "bright-photo" | "dark-photo";
@@ -246,7 +269,7 @@ export function useInstanceAccent(
   world: WorldView | undefined,
   ready: boolean,
 ): void {
-  const isLocalCover = Boolean(instance?.coverUrl && !instance.coverUrl.startsWith("http"));
+  const isLocalCover = isLocalImageUrl(instance?.coverUrl);
   const sampled = useCoverAccent(isLocalCover ? instance?.coverUrl : world?.imageUrl);
   const accent =
     instance && ready && sampled !== undefined

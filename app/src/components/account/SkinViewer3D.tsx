@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { SkinModel } from "@/lib/bindings";
 import { logError } from "@/lib/report";
+import { useGameStore } from "@/stores/game";
+import { SkinFigure } from "./SkinFigure";
 
 export type SkinPose = "walk" | "idle" | "wave" | "run";
 export type SkinLighting = "studio" | "daylight" | "twilight";
@@ -68,6 +70,12 @@ export default function SkinViewer3D({
   const viewerRef = useRef<import("skinview3d").SkinViewer | null>(null);
   const modRef = useRef<SkinViewModule | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const hasRunningGame = useGameStore((s) =>
+    Object.values(s.sessions).some((session) => session.state.kind !== "exited"),
+  );
+  const paused = still || hasRunningGame;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -81,8 +89,12 @@ export default function SkinViewer3D({
     const onContextRestored = () => setContextLost(false);
     const onVisibility = () => {
       const viewer = viewerRef.current;
-      if (!viewer || !viewer.animation) return;
-      viewer.animation.paused = document.hidden || still;
+      if (!viewer) return;
+      const shouldPause = document.hidden || pausedRef.current;
+      if (viewer.animation) {
+        viewer.animation.paused = shouldPause;
+      }
+      viewer.controls.autoRotate = !shouldPause;
     };
 
     canvas.addEventListener("webglcontextlost", onContextLost);
@@ -107,7 +119,7 @@ export default function SkinViewer3D({
           void viewer.loadCape(cape);
         }
         applyLighting(viewer, lighting);
-        if (!still) {
+        if (!pausedRef.current) {
           viewer.animation = createPoseAnimation(skinview3d, pose);
           viewer.controls.autoRotate = true;
           viewer.controls.autoRotateSpeed = 1.0;
@@ -149,14 +161,14 @@ export default function SkinViewer3D({
     const viewer = viewerRef.current;
     const mod = modRef.current;
     if (!viewer || !mod) return;
-    if (still) {
+    if (paused) {
       viewer.animation = null;
       viewer.controls.autoRotate = false;
     } else {
       viewer.animation = createPoseAnimation(mod, pose);
       viewer.controls.autoRotate = true;
     }
-  }, [pose, still]);
+  }, [pose, paused]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -169,7 +181,11 @@ export default function SkinViewer3D({
   }, [width, height]);
 
   if (contextLost) {
-    return null;
+    return (
+      <div className="flex items-center justify-center" style={{ width, height }}>
+        <SkinFigure skin={skin} model={model} className="h-full max-h-48" />
+      </div>
+    );
   }
 
   return <canvas ref={canvasRef} className="cursor-grab active:cursor-grabbing" />;

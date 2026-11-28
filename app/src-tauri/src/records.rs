@@ -126,7 +126,12 @@ pub(crate) fn finish(
 #[tauri::command]
 #[specta::specta]
 pub fn stats_weekly_report(state: State<'_, AppState>, utc_offset_minutes: i32) -> WeeklyReport {
-    stats::weekly_report(state.game().root(), now(), utc_offset_minutes)
+    let live_names: std::collections::HashMap<String, String> =
+        launcher_core::instance::list(&state.game())
+            .into_iter()
+            .map(|inst| (inst.id, inst.config.name))
+            .collect();
+    stats::weekly_report_named(state.game().root(), now(), utc_offset_minutes, &live_names)
 }
 
 fn instance_dir(state: &AppState, instance_id: &str) -> Result<PathBuf, AppError> {

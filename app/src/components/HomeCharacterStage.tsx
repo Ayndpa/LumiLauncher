@@ -32,7 +32,7 @@ export function HomeCharacterStage() {
   return (
     <aside
       aria-label={t("home.character.stageLabel")}
-      className="pointer-events-auto absolute top-14 right-12 z-(--z-raised) hidden min-[1040px]:flex [@media(max-height:679px)]:hidden flex-col items-center rounded-panel border border-hero-chip-line bg-hero-chip/80 px-3.5 pt-3 pb-2.5 text-on-hero shadow-overlay transition-[transform,border-color,background-color] duration-(--motion-transition) hover:border-line-accent"
+      className="pointer-events-auto absolute top-14 right-12 z-(--z-sticky) hidden min-[1040px]:flex [@media(max-height:679px)]:hidden flex-col items-center rounded-panel border border-hero-chip-line bg-hero-chip/80 px-3.5 pt-3 pb-2.5 text-on-hero shadow-overlay transition-[transform,border-color,background-color] duration-(--motion-toggle) hover:border-line-accent"
     >
       <div className="relative flex h-34 w-28 items-center justify-center">
         <div

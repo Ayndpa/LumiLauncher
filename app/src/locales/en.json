@@ -1850,6 +1850,7 @@
     "autoBackupHint": "Automatically back up a world after playing when its files have changed.",
     "worldAlbum": "World growth album",
     "worldAlbumHint": "Archive one HUD-free snapshot per in-game day while playing singleplayer for timeline comparisons.",
+    "worldAlbumDisabledByAutoCover": "Enable auto world covers in Appearance first; the album never captures screenshots while auto cover is off.",
     "keepBackups": "Backups to keep per world",
     "keepBackupsHint": "When the limit is reached, Lumi deletes the oldest automatic backups.",
     "backupUsage": "Backup storage",

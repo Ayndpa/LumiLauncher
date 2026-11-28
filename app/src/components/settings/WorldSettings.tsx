@@ -48,6 +48,7 @@ export function WorldSettings({
   update: UpdateSettings;
 }) {
   const { t } = useTranslation();
+  const autoCover = settings.appearance.autoCover ?? true;
   const gameDir = useAppStore((s) => s.gameDir);
   const chooseGameDir = useAppStore((s) => s.chooseGameDir);
   const backupsVersion = useGameStore((s) => s.backupsVersion);
@@ -412,11 +413,14 @@ export function WorldSettings({
         />
         <Row
           label={t("settings.worldAlbum")}
-          hint={t("settings.worldAlbumHint")}
+          hint={
+            autoCover ? t("settings.worldAlbumHint") : t("settings.worldAlbumDisabledByAutoCover")
+          }
           control={
             <Switch
               label={t("settings.worldAlbum")}
-              checked={settings.worlds.albumEnabled ?? true}
+              checked={autoCover && (settings.worlds.albumEnabled ?? true)}
+              disabled={!autoCover}
               onChange={(albumEnabled) =>
                 update((s) => ({ ...s, worlds: { ...s.worlds, albumEnabled } }))
               }

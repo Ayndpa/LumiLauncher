@@ -110,10 +110,24 @@ pub fn record_if_due(
     if after.len() > MAX_ALBUM_ENTRIES {
         let drop_count = after.len() - MAX_ALBUM_ENTRIES;
         for old in after.into_iter().take(drop_count) {
-            let _ = std::fs::remove_file(old.path);
+            if let Err(error) = std::fs::remove_file(&old.path)
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!(%error, file = %old.path.display(), "清理超上限成长相册旧图失败");
+            }
         }
     }
     Ok(Some(path))
+}
+
+/// 删除指定世界的全部成长相册归档目录（不存在时静默忽略）。
+pub fn remove_world(instance_dir: &Path, folder: &str) -> Result<(), std::io::Error> {
+    let dir = world_album_dir(instance_dir, folder);
+    match std::fs::remove_dir_all(&dir) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 #[cfg(test)]
@@ -159,5 +173,20 @@ mod tests {
         let entries = list(root.path(), "w1");
         assert_eq!(entries.len(), MAX_ALBUM_ENTRIES);
         assert!(entries.windows(2).all(|w| w[0].day <= w[1].day));
+    }
+
+    #[test]
+    fn remove_world_deletes_album_directory_and_ignores_missing() {
+        let root = tempfile::tempdir().unwrap();
+        let world_dir = root.path().join("saves/w1");
+        let frame = rich_frame();
+        write_level_dat(&world_dir, 1);
+        record_if_due(root.path(), "w1", &frame, 1_000).unwrap();
+        assert_eq!(list(root.path(), "w1").len(), 1);
+
+        remove_world(root.path(), "w1").unwrap();
+        assert!(list(root.path(), "w1").is_empty());
+        // 不存在的目录再次清理不应报错
+        remove_world(root.path(), "w1").unwrap();
     }
 }

@@ -198,7 +198,8 @@ export function DiscoverPage() {
           setInstanceWorlds(res.worlds.map((w) => ({ folder: w.folder, name: w.name })));
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        logError(error, "加载实例世界列表");
         if (!cancelled) setInstanceWorlds([]);
       });
     return () => {

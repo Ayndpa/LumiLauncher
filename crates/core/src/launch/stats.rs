@@ -87,7 +87,24 @@ pub fn append_session(game_root: &Path, entry: PlaySessionRecord) {
         return;
     }
     let path = stats_path(game_root);
-    let mut file: StatsFile = read_json(&path).ok().flatten().unwrap_or_default();
+    let mut file: StatsFile = match read_json(&path) {
+        Ok(Some(existing)) => existing,
+        Ok(None) => StatsFile::default(),
+        Err(error) => {
+            if path.is_file() {
+                let ts = entry.ended_at_ms.max(0.0) as u64;
+                let backup = path.with_file_name(format!("play-stats.corrupt-{ts}.json"));
+                if let Err(rename_err) = std::fs::rename(&path, &backup) {
+                    tracing::warn!(%error, %rename_err, "游玩统计文件损坏且备份失败，将重建");
+                } else {
+                    tracing::warn!(%error, backup = %backup.display(), "游玩统计文件损坏，已自动备份并重置");
+                }
+            } else {
+                tracing::warn!(%error, "读取游玩统计失败，将创建新文件");
+            }
+            StatsFile::default()
+        }
+    };
     file.version = STATS_SCHEMA_VERSION;
     file.sessions.push(entry);
     if file.sessions.len() > MAX_RETAINED_SESSIONS {
@@ -115,6 +132,16 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 
 /// 生成截至 `now_ms` 的本地最近 7 个自然日游玩周报。
 pub fn weekly_report(game_root: &Path, now_ms: f64, utc_offset_minutes: i32) -> WeeklyReport {
+    weekly_report_named(game_root, now_ms, utc_offset_minutes, &HashMap::new())
+}
+
+/// 生成截至 `now_ms` 的本地最近 7 个自然日游玩周报，按 `instance_id` 聚合并优先显示最新/实时实例名称。
+pub fn weekly_report_named(
+    game_root: &Path,
+    now_ms: f64,
+    utc_offset_minutes: i32,
+    live_instance_names: &HashMap<String, String>,
+) -> WeeklyReport {
     let offset_ms = i64::from(utc_offset_minutes.clamp(-840, 840)) * 60_000;
     let local_now_ms = now_ms as i64 + offset_ms;
     let today_day = local_now_ms.div_euclid(MS_PER_DAY);
@@ -132,15 +159,20 @@ pub fn weekly_report(game_root: &Path, now_ms: f64, utc_offset_minutes: i32) -> 
         })
         .collect();
 
-    let file: StatsFile = read_json(&stats_path(game_root))
-        .ok()
-        .flatten()
-        .unwrap_or_default();
+    let file: StatsFile = match read_json(&stats_path(game_root)) {
+        Ok(Some(existing)) => existing,
+        Ok(None) => StatsFile::default(),
+        Err(error) => {
+            tracing::warn!(%error, "读取游玩统计失败，暂按空数据生成周报");
+            StatsFile::default()
+        }
+    };
 
     let mut total_seconds = 0.0;
     let mut session_count = 0u32;
     let mut longest_session_secs = 0.0f64;
-    let mut instances: HashMap<String, (f64, u32)> = HashMap::new();
+    // 按 instance_id 聚合：(最新 ended_at_ms, 历史最近名称, 总秒数, 总次数)
+    let mut instances_by_id: HashMap<String, (f64, String, f64, u32)> = HashMap::new();
     let mut worlds: HashMap<String, (f64, u32)> = HashMap::new();
 
     for item in file.sessions {
@@ -161,14 +193,20 @@ pub fn weekly_report(game_root: &Path, now_ms: f64, utc_offset_minutes: i32) -> 
         session_count += 1;
         longest_session_secs = longest_session_secs.max(item.duration_secs);
 
-        let inst_name = if item.instance_name.trim().is_empty() {
+        let fallback_name = if item.instance_name.trim().is_empty() {
             item.instance_id.clone()
         } else {
             item.instance_name.clone()
         };
-        let inst_entry = instances.entry(inst_name).or_insert((0.0, 0));
-        inst_entry.0 += item.duration_secs;
-        inst_entry.1 += 1;
+        let entry = instances_by_id
+            .entry(item.instance_id.clone())
+            .or_insert_with(|| (item.ended_at_ms, fallback_name.clone(), 0.0, 0));
+        if item.ended_at_ms >= entry.0 && !item.instance_name.trim().is_empty() {
+            entry.0 = item.ended_at_ms;
+            entry.1 = item.instance_name.clone();
+        }
+        entry.2 += item.duration_secs;
+        entry.3 += 1;
 
         if let Some(world) = item
             .world
@@ -181,6 +219,23 @@ pub fn weekly_report(game_root: &Path, now_ms: f64, utc_offset_minutes: i32) -> 
             world_entry.1 += 1;
         }
     }
+
+    let instances: HashMap<String, (f64, u32)> = instances_by_id.into_iter().fold(
+        HashMap::new(),
+        |mut acc, (id, (_ts, fallback, secs, count))| {
+            let name = live_instance_names
+                .get(&id)
+                .map(String::as_str)
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(str::to_owned)
+                .unwrap_or(fallback);
+            let slot = acc.entry(name).or_insert((0.0, 0));
+            slot.0 += secs;
+            slot.1 += count;
+            acc
+        },
+    );
 
     let to_sorted = |map: HashMap<String, (f64, u32)>| {
         let mut items: Vec<PlayEntityStat> = map
@@ -252,5 +307,79 @@ mod tests {
         assert_eq!(report.longest_session_secs, 120.0);
         assert_eq!(report.top_instances[0].name, "Lumi Survival");
         assert_eq!(report.top_worlds[0].name, "Starlight");
+    }
+
+    #[test]
+    fn aggregates_renamed_instance_under_latest_or_live_name() {
+        let root = tempfile::tempdir().unwrap();
+        let now_ms = 1_781_092_800_000.0;
+        append_session(
+            root.path(),
+            PlaySessionRecord {
+                instance_id: "inst-a".to_owned(),
+                instance_name: "Old Name".to_owned(),
+                world: None,
+                started_at_ms: now_ms - 500_000.0,
+                ended_at_ms: now_ms - 200_000.0,
+                duration_secs: 300.0,
+            },
+        );
+        append_session(
+            root.path(),
+            PlaySessionRecord {
+                instance_id: "inst-a".to_owned(),
+                instance_name: "Mid Name".to_owned(),
+                world: None,
+                started_at_ms: now_ms - 100_000.0,
+                ended_at_ms: now_ms - 40_000.0,
+                duration_secs: 60.0,
+            },
+        );
+
+        let no_live = weekly_report(root.path(), now_ms, 0);
+        assert_eq!(no_live.top_instances.len(), 1);
+        assert_eq!(no_live.top_instances[0].name, "Mid Name");
+        assert_eq!(no_live.top_instances[0].seconds, 360.0);
+        assert_eq!(no_live.top_instances[0].sessions, 2);
+
+        let live = HashMap::from([("inst-a".to_owned(), "Live Renamed".to_owned())]);
+        let with_live = weekly_report_named(root.path(), now_ms, 0, &live);
+        assert_eq!(with_live.top_instances.len(), 1);
+        assert_eq!(with_live.top_instances[0].name, "Live Renamed");
+        assert_eq!(with_live.top_instances[0].seconds, 360.0);
+    }
+
+    #[test]
+    fn backs_up_corrupt_stats_file_before_appending() {
+        let root = tempfile::tempdir().unwrap();
+        let path = stats_path(root.path());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "{corrupt json").unwrap();
+
+        let now_ms = 1_781_092_800_000.0;
+        append_session(
+            root.path(),
+            PlaySessionRecord {
+                instance_id: "inst-1".to_owned(),
+                instance_name: "Pack".to_owned(),
+                world: None,
+                started_at_ms: now_ms - 60_000.0,
+                ended_at_ms: now_ms,
+                duration_secs: 60.0,
+            },
+        );
+
+        let report = weekly_report(root.path(), now_ms, 0);
+        assert_eq!(report.total_seconds, 60.0);
+        let backups: Vec<_> = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("play-stats.corrupt-")
+            })
+            .collect();
+        assert_eq!(backups.len(), 1);
     }
 }

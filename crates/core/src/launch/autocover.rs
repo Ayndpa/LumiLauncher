@@ -67,7 +67,7 @@ pub async fn run(
                 }
             }
             let capture = enabled();
-            if !capture.auto_cover && !capture.album_enabled {
+            if !capture.auto_cover {
                 wait = EVERY;
                 continue;
             }
@@ -94,6 +94,9 @@ fn now_ms() -> u64 {
 }
 
 fn tick(instance_dir: &Path, pid: u32, entered: SystemTime, capture: CaptureSettings) -> Tick {
+    if !capture.auto_cover {
+        return Tick::NotNow;
+    }
     let since = entered.checked_sub(LOCK_SLACK).unwrap_or(UNIX_EPOCH);
     let Some(world) = cover::open_world(instance_dir, since) else {
         return Tick::NotNow;
@@ -107,13 +110,11 @@ fn tick(instance_dir: &Path, pid: u32, entered: SystemTime, capture: CaptureSett
         }
     };
     let now = now_ms();
-    if capture.album_enabled
+    if capture.auto_cover
+        && capture.album_enabled
         && let Err(error) = album::record_if_due(instance_dir, &world, &image, now)
     {
         tracing::warn!(%error, %world, "保存世界成长相册快照失败");
-    }
-    if !capture.auto_cover {
-        return Tick::Saved;
     }
     match cover::save_auto(instance_dir, &world, &image, now) {
         Ok(Some(path)) => {
@@ -165,6 +166,20 @@ mod tests {
             Tick::NotNow
         );
         assert!(!cover::covers_dir(dir.path()).exists(), "什么都没存");
+    }
+
+    #[test]
+    fn disabled_auto_cover_never_captures_or_touches_album() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = CaptureSettings {
+            auto_cover: false,
+            album_enabled: true,
+        };
+        assert_eq!(
+            tick(dir.path(), u32::MAX, SystemTime::now(), settings),
+            Tick::NotNow
+        );
+        assert!(!cover::covers_dir(dir.path()).exists());
     }
 
     #[tokio::test]

@@ -896,6 +896,8 @@ pub fn launch_start(
 
         // 这次有没有进过世界（「永不玩坏」：进过世界并且正常退出，才算这个状态能玩）
         let reached_world = std::sync::atomic::AtomicBool::new(false);
+        // 真实进程拉起时间戳（排除资源补全与加载器解压耗时，供游玩时长统计使用）
+        let play_started_ms = std::sync::atomic::AtomicU64::new(0);
         // 这次从什么时候开始玩（自动备份按它找这次玩过的世界）
         let started_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -926,6 +928,12 @@ pub fn launch_start(
         };
         let result = run_game(&prepared, &stop, |event| match event {
             GameEvent::Spawned(pid) => {
+                play_started_ms.store(
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
+                    std::sync::atomic::Ordering::Relaxed,
+                );
                 game_pid = Some(pid);
                 if let Some(watch) = cover_watch.take() {
                     let app = app.clone();
@@ -937,7 +945,7 @@ pub fn launch_start(
                             let s = app.state::<AppState>().settings.get();
                             autocover::CaptureSettings {
                                 auto_cover: s.appearance.auto_cover,
-                                album_enabled: s.worlds.album_enabled,
+                                album_enabled: s.appearance.auto_cover && s.worlds.album_enabled,
                             }
                         },
                     ));
@@ -1015,6 +1023,7 @@ pub fn launch_start(
             };
             records::with(&recorder, |writer| writer.set_failure_code(code));
         }
+        let actual_play_start = play_started_ms.load(std::sync::atomic::Ordering::Relaxed) as f64;
         if let Some(done) = records::finish(
             &app,
             &recorder,
@@ -1022,8 +1031,9 @@ pub fn launch_start(
             record_end(&result, stop.is_cancelled(), reached),
             Some(&prepared),
         ) && done.outcome != LaunchOutcome::Failed
+            && actual_play_start > 0.0
             && let Some(ended_at) = done.ended_at
-            && ended_at > done.started_at
+            && ended_at > actual_play_start
         {
             let world_folder = match &done.quick_play {
                 Some(launcher_core::launch::QuickPlayRecord::World { folder }) => {
@@ -1037,9 +1047,9 @@ pub fn launch_start(
                     instance_id: instance_id.clone(),
                     instance_name: hook_ctx.instance_name.clone(),
                     world: world_folder,
-                    started_at_ms: done.started_at,
+                    started_at_ms: actual_play_start,
                     ended_at_ms: ended_at,
-                    duration_secs: (ended_at - done.started_at) / 1000.0,
+                    duration_secs: (ended_at - actual_play_start) / 1000.0,
                 },
             );
         }

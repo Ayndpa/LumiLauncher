@@ -391,7 +391,11 @@ pub fn datapacks_install(
                 })?;
             let installed = tauri::async_runtime::spawn_blocking(move || {
                 let res = datapacks::install_zip(&dir, &world_folder, &temp_file, &safe_name);
-                let _ = std::fs::remove_file(&temp_file);
+                if let Err(error) = std::fs::remove_file(&temp_file)
+                    && error.kind() != std::io::ErrorKind::NotFound
+                {
+                    tracing::warn!(%error, file = %temp_file.display(), "清理临时数据包失败");
+                }
                 res
             })
             .await

@@ -166,7 +166,9 @@
   :root[data-lumi-paused="true"] .lumi-hero-breathe,
   :root[data-lumi-paused="true"] .lumi-cta-breath,
   :root[data-lumi-paused="true"] .lumi-progress-shimmer,
-  :root[data-lumi-paused="true"] .lumi-skeleton {
+  :root[data-lumi-paused="true"] .lumi-skeleton,
+  :root[data-lumi-paused="true"] .animate-ping,
+  :root[data-lumi-state="playing"] .animate-ping {
     animation-play-state: paused !important;
   }
 

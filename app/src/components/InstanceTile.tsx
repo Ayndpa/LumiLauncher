@@ -4,7 +4,12 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { InstanceSummary, WorldView } from "@/lib/bindings";
-import { imageAt, resolveInstanceAccent, useCoverAccent } from "@/lib/cover";
+import {
+  isLocalImageUrl,
+  resolveCoverUrl,
+  resolveInstanceAccent,
+  useCoverAccent,
+} from "@/lib/cover";
 import { formatAgo, instanceSubtitle } from "@/lib/format";
 import { useSpecularBorder } from "@/lib/interactions";
 import { accentStyle } from "@/lib/themeEngine";
@@ -20,7 +25,7 @@ import { WorldPicture } from "./WorldPicture";
 
 /** 本地 `lumi-img://` 支持按宽度缩图，远程整合包官方图直接加载 */
 export function resolveCoverSrc(url: string, width: number): string {
-  return url.startsWith("https://") || url.startsWith("http://") ? url : imageAt(url, width);
+  return resolveCoverUrl(url, width);
 }
 
 /**
@@ -119,7 +124,7 @@ export function InstanceTile({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const isLocalCover = Boolean(instance.coverUrl && !instance.coverUrl.startsWith("http"));
+  const isLocalCover = isLocalImageUrl(instance.coverUrl);
   const sampled = useCoverAccent(isLocalCover ? instance.coverUrl : world?.imageUrl, true);
   // 统一走 resolveInstanceAccent 与实例详情页同源取色
   const accent = resolveInstanceAccent(instance, sampled);

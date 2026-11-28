@@ -43,8 +43,26 @@ export function App() {
   const setLowEnd = useAppStore((s) => s.setLowEnd);
   const lowEnd = useAppStore((s) => s.lowEnd);
   const effects = useEffectsLevel();
-  const sessions = useGameStore((s) => s.sessions);
-  const jobs = useGameStore((s) => s.jobs);
+  const hasRunningJob = useGameStore((s) =>
+    Object.values(s.jobs).some((job) => job.state === "running"),
+  );
+  const sessionUiState = useGameStore((s) => {
+    const activeSessions = Object.values(s.sessions);
+    if (
+      activeSessions.some(
+        (item) =>
+          item.state.kind === "loading" ||
+          item.state.kind === "mainMenu" ||
+          item.state.kind === "connecting" ||
+          item.state.kind === "inWorld",
+      )
+    ) {
+      return "playing" as const;
+    }
+    if (activeSessions.some((item) => item.state.kind === "starting")) return "launching" as const;
+    if (activeSessions.some((item) => Boolean(item.error))) return "error" as const;
+    return "idle" as const;
+  });
   const [booted, setBooted] = useState(false);
   const [windowActive, setWindowActive] = useState(() =>
     typeof document === "undefined" ? true : document.visibilityState === "visible",
@@ -181,27 +199,15 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const activeSessions = Object.values(sessions);
-    const playing = activeSessions.some(
-      (s) =>
-        s.state.kind === "loading" ||
-        s.state.kind === "mainMenu" ||
-        s.state.kind === "connecting" ||
-        s.state.kind === "inWorld",
-    );
-    const launching = activeSessions.some((s) => s.state.kind === "starting");
-    const downloading = Object.values(jobs).some((j) => j.state === "running");
-    const hasError = activeSessions.some((s) => Boolean(s.error));
-
-    const lumiState = playing
-      ? "playing"
-      : launching
-        ? "launching"
-        : downloading
-          ? "downloading"
-          : hasError
-            ? "error"
-            : "idle";
+    const playing = sessionUiState === "playing";
+    const lumiState =
+      sessionUiState === "playing"
+        ? "playing"
+        : sessionUiState === "launching"
+          ? "launching"
+          : hasRunningJob
+            ? "downloading"
+            : sessionUiState;
     const root = document.documentElement.dataset;
     root.lumiState = lumiState;
     if (playing || !windowActive) {
@@ -209,7 +215,7 @@ export function App() {
     } else {
       delete root.lumiPaused;
     }
-  }, [sessions, jobs, windowActive]);
+  }, [hasRunningJob, sessionUiState, windowActive]);
 
   useEffect(() => {
     if (info) applyBackdrop(info.backdrop);
