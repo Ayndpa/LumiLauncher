@@ -77,12 +77,18 @@ export function LaunchCapsule() {
       {session && (
         <motion.div
           key={`${session.instanceId}-${session.startedAt}`}
-          className="-translate-x-1/2 fixed bottom-5 left-1/2 z-30 w-[min(560px,calc(100%-2rem))]"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0, transition: spring.gentle }}
-          exit={{ opacity: 0, y: 16, transition: { duration: duration.enter, ease: ease.in } }}
+          className="-translate-x-1/2 fixed top-13 left-[calc(50%+36px)] z-(--z-dock) w-[min(520px,calc(100%-6rem))]"
+          initial={{ opacity: 0, y: -14, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1, transition: spring.float }}
+          exit={{
+            opacity: 0,
+            y: -10,
+            scale: 0.98,
+            pointerEvents: "none",
+            transition: { duration: duration.overlay, ease: ease.in },
+          }}
         >
-          <div className="relative flex flex-col gap-2 overflow-hidden rounded-panel border border-line bg-overlay px-4 py-3 shadow-overlay">
+          <div className="relative flex flex-col gap-2 overflow-hidden rounded-panel border border-line bg-overlay px-4 py-2.5 shadow-floating-glow">
             {kind === "inWorld" && (
               <span aria-hidden className="lumi-launch-light pointer-events-none absolute inset-0">
                 <span className="absolute inset-y-0 right-1/2 w-32 bg-linear-to-r from-transparent to-accent/20" />

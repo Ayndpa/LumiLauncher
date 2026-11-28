@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { LightField } from "@/components/art/LightField";
 import { SceneBackground } from "@/components/art/SceneBackground";
+import { useHeroTone } from "@/lib/cover";
 import { duration, ease } from "@/lib/motion";
 import { type Backdrop, useEffectsLevel } from "@/stores/app";
 import { WorldPicture } from "./WorldPicture";
@@ -25,20 +26,23 @@ function useWindowWidth(): number {
 }
 
 /**
- * 首页铺满整个窗口的背景，在标题栏和侧栏后面。没有世界封面时使用 Lumi 插画。
- * 图片按窗口宽度缩小后再取（省内存）。三层渐变（上：标题栏，左：侧栏，下：世界名和按钮）用的是窗口底色：
- * 浅色是白天，截图融进浅色底；深色是夜晚，整张图再压一层夜空蓝。不用实时模糊。
- * 截图、自动封面、自己选的立绘、只有小图标的世界各怎么画，见 `WorldPicture`。
+ * 首页 2.0 自适应去雾背景：
+ * - 复用 32×32 亮度探针（data-hero-tone="bright-photo" | "dark-photo"），彻底根除浅色首页乳白雾霾；
+ * - 收窄顶栏与左侧渐变，释放 65%+ 纯净世界截图张力；
+ * - 右下角注入柔和主色氛围渗出（--ambient-bleed），不用实时模糊。
  */
 export function HomeBackdrop({ backdrop, ready }: { backdrop: Backdrop | null; ready: boolean }) {
   const animated = useEffectsLevel() === "rich";
   const width = useWindowWidth();
   const [loaded, setLoaded] = useState(false);
+  const heroTone = useHeroTone(backdrop?.url);
+
   return (
     <motion.div
       aria-hidden
       className="pointer-events-none absolute inset-0 overflow-hidden"
       data-home-backdrop={backdrop?.kind ?? "default"}
+      data-hero-tone={backdrop ? heroTone : "bright-photo"}
       initial={animated ? { opacity: 0 } : false}
       animate={{
         opacity: 1,
@@ -62,7 +66,6 @@ export function HomeBackdrop({ backdrop, ready }: { backdrop: Backdrop | null; r
             } ${loaded ? "opacity-100" : "opacity-0"}`}
           />
           <div className="absolute inset-0 bg-hero-tint" />
-          {/* 有世界截图的首页在精美模式下仍保留少量淡微光尘埃，颜色随世界主色变化 */}
           {ready && animated && (
             <LightField count={7} seed={47} area="low" className="absolute inset-0 opacity-65" />
           )}
@@ -75,10 +78,28 @@ export function HomeBackdrop({ backdrop, ready }: { backdrop: Backdrop | null; r
           )}
         </div>
       )}
-      <div className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-hero-scrim/80 via-hero-scrim/35 via-55% to-transparent" />
-      <div className="absolute inset-y-0 left-0 w-64 bg-linear-to-r from-hero-scrim/75 via-hero-scrim/30 via-55% to-transparent" />
-      {/* 非线性多段缓动遮罩：消除高对比截图上的渐变断层，同时保持画面通透 */}
-      <div className="absolute inset-x-0 bottom-0 h-[56%] bg-linear-to-t from-hero-scrim from-0% via-hero-scrim/72 via-28% via-hero-scrim/28 via-62% to-transparent" />
+
+      {/* 收窄顶部与左侧渐变，释放 65%+ 原图画面 */}
+      <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-hero-scrim/68 via-hero-scrim/24 via-60% to-transparent" />
+      <div className="absolute inset-y-0 left-0 w-44 bg-linear-to-r from-hero-scrim/62 via-hero-scrim/20 via-60% to-transparent" />
+
+      {/* 底部非线性去雾托字遮罩：亮景收窄至 38%，暗景保护文字与底部快捷带可读性同时保留通透原图 */}
+      <div
+        className={`absolute inset-x-0 bottom-0 bg-linear-to-t from-hero-scrim from-0% to-transparent ${
+          backdrop && heroTone === "dark-photo"
+            ? "h-[46%] via-hero-scrim/62 via-32% via-hero-scrim/18 via-68%"
+            : "h-[38%] via-hero-scrim/56 via-28% via-hero-scrim/14 via-64%"
+        }`}
+      />
+
+      {/* 右下角主色氛围微光渗出 */}
+      <div
+        className="absolute right-0 bottom-0 h-72 w-96"
+        style={{
+          background:
+            "radial-gradient(circle at 82% 86%, var(--ambient-bleed) 0%, transparent 70%)",
+        }}
+      />
     </motion.div>
   );
 }

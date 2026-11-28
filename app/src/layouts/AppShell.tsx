@@ -1,6 +1,6 @@
 import { AnimatePresence, LayoutGroup, motion, useReducedMotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useLocation, useOutlet } from "react-router";
+import { useLocation, useNavigate, useOutlet } from "react-router";
 import { LightField } from "@/components/art/LightField";
 import { DropOverlay } from "@/components/DropOverlay";
 import { HomeBackdrop } from "@/components/HomeBackdrop";
@@ -86,6 +86,7 @@ const StopGameDialog = lazy(async () => ({
  */
 export function AppShell() {
   const location = useLocation();
+  const navigate = useNavigate();
   const outlet = useOutlet();
   const openSettings = useAppStore((s) => s.openSettings);
   const settingsOpen = useAppStore((s) => s.settingsSection !== null);
@@ -184,7 +185,7 @@ export function AppShell() {
     if (backupAsk) setBackupAskLoaded(true);
   }, [backupAsk]);
 
-  // Ctrl + , 打开设置（Windows 软件的通用习惯）；Ctrl + K 打开 / 关上命令面板
+  // Ctrl + , 打开设置；Ctrl + K 命令面板；Ctrl + 1/2/3 侧栏快速切换
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.key === ",") {
@@ -195,10 +196,22 @@ export function AppShell() {
         event.preventDefault();
         setPaletteOpen(!useAppStore.getState().paletteOpen);
       }
+      if (event.ctrlKey && !event.altKey && !event.shiftKey && !onboarding) {
+        if (event.key === "1") {
+          event.preventDefault();
+          navigate("/");
+        } else if (event.key === "2") {
+          event.preventDefault();
+          navigate("/instances");
+        } else if (event.key === "3") {
+          event.preventDefault();
+          navigate("/discover");
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openSettings, setPaletteOpen]);
+  }, [navigate, onboarding, openSettings, setPaletteOpen]);
 
   return (
     <div className="relative flex h-full flex-col">

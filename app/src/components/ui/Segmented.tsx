@@ -1,11 +1,11 @@
 import { motion } from "motion/react";
 import { useId } from "react";
 import { spring } from "@/lib/motion";
+import { playLumiSound } from "@/lib/sound";
 
 interface Option<T extends string> {
   value: T;
   label: string;
-  /** 灰着、点不了（「正版 · 暂未开放」这种以后会有的） */
   disabled?: boolean;
 }
 
@@ -14,14 +14,15 @@ interface SegmentedProps<T extends string> {
   options: Option<T>[];
   onChange: (value: T) => void;
   label: string;
-  /** 占满父容器宽度、各选项等宽铺开（用于弹窗/筛选面板内对齐左右边界） */
+  /** 占满父容器宽度、各选项等宽铺开 */
   fullWidth?: boolean;
+  /** 紧凑工具栏 h-8（默认主栏 h-9） */
+  size?: "sm" | "md";
 }
 
 /**
- * 分段选择器：一条胶囊，选中的那格是主色浅底 + 主色字（和侧栏、列表里的「选中」一个样子，
- * 见docs/DESIGN.md 第 5 节「颜色的六种角色」），选中块平滑滑到新位置。
- * 和按钮、输入框一样高（36 像素），放在一排里边缘对齐。
+ * 2.0 二级筛选拨片（Tier 3 形态语义：物理凹槽 --surface-recessed + 抬升瓷面滑块 bg-surface shadow-raised）：
+ * 一眼区分于 L1 光学底线轨 Tabs，触感如实体拨片。
  */
 export function Segmented<T extends string>({
   value,
@@ -29,11 +30,15 @@ export function Segmented<T extends string>({
   onChange,
   label,
   fullWidth = false,
+  size = "md",
 }: SegmentedProps<T>) {
   const id = useId();
+  const trackH = size === "sm" ? "h-8" : "h-9";
+  const btnH = size === "sm" ? "h-[24px]" : "h-[28px]";
+
   return (
     <fieldset
-      className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} rounded-control border border-line bg-surface p-[3px] shadow-raised`}
+      className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} ${trackH} items-center rounded-control border border-line-subtle bg-surface-recessed p-[3px]`}
     >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => {
@@ -44,16 +49,19 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={active}
             disabled={option.disabled}
-            onClick={() => onChange(option.value)}
-            className={`relative h-7 whitespace-nowrap rounded-inner transition-colors duration-(--motion-toggle) disabled:cursor-default disabled:opacity-45 ${
-              fullWidth ? "flex-1 px-2 text-xs" : "px-3.5 text-sm"
-            } ${active ? "font-medium text-accent" : "text-fg-muted enabled:hover:text-fg"}`}
+            onClick={() => {
+              if (!active) playLumiSound("tick");
+              onChange(option.value);
+            }}
+            className={`relative ${btnH} whitespace-nowrap rounded-inner transition-[color,scale] duration-(--motion-press) active:scale-97 disabled:cursor-default disabled:opacity-45 ${
+              fullWidth ? "flex-1 px-2 text-xs" : size === "sm" ? "px-3 text-xs" : "px-3.5 text-sm"
+            } ${active ? "font-medium text-accent-text" : "text-fg-muted enabled:hover:text-fg"}`}
           >
             {active && (
               <motion.span
                 layoutId={`segmented-${id}`}
-                className="absolute inset-0 rounded-inner bg-accent-soft"
-                transition={spring.snappy}
+                className="absolute inset-0 rounded-inner border border-line-subtle bg-surface shadow-raised"
+                transition={spring.snap}
               />
             )}
             <span className="relative">{option.label}</span>

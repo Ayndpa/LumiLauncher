@@ -1,9 +1,9 @@
-import { Check, Minus } from "lucide-react";
+import { motion } from "motion/react";
+import { duration, ease } from "@/lib/motion";
+import { playLumiSound } from "@/lib/sound";
 
 /**
- * 多选用的勾选框：圆的（能点的控件一律胶囊）。选中是实心主色 + 勾，和开关打开时一个样子；
- * `mixed` 是「选了一部分」（全选框用），显示一条横线。
- * `onChange` 的第二个参数是有没有按住 Shift（列表里按住 Shift 选一段）。
+ * 2.0 多选勾选框：SVG pathLength 0 → 1 流式绘制勾/横线，选中为实心主色。
  */
 export function Checkbox({
   checked,
@@ -31,18 +31,40 @@ export function Checkbox({
       disabled={disabled}
       onClick={(event) => {
         event.stopPropagation();
+        playLumiSound("tick");
         onChange(!checked, event.shiftKey);
       }}
-      className={`grid size-5 shrink-0 place-items-center rounded-icon border transition-[background-color,border-color,opacity] duration-(--motion-toggle) disabled:pointer-events-none disabled:opacity-40 ${
+      className={`grid size-5 shrink-0 place-items-center rounded-icon border transition-[background-color,border-color,opacity,scale] duration-(--motion-toggle) active:scale-92 disabled:pointer-events-none disabled:opacity-40 ${
         on
           ? "border-accent bg-accent text-on-accent"
           : "border-fg-muted/45 bg-surface hover:border-accent"
       } ${className}`}
     >
       {mixed ? (
-        <Minus className="size-3" strokeWidth={3} aria-hidden />
+        <svg viewBox="0 0 12 12" className="size-3" fill="none" aria-hidden>
+          <motion.path
+            d="M2.5 6H9.5"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: duration.toggle, ease: ease.out }}
+          />
+        </svg>
       ) : checked ? (
-        <Check className="size-3" strokeWidth={3} aria-hidden />
+        <svg viewBox="0 0 12 12" className="size-3" fill="none" aria-hidden>
+          <motion.path
+            d="M2.4 6.2L4.9 8.7L9.6 3.5"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: duration.toggle, ease: ease.out }}
+          />
+        </svg>
       ) : null}
     </button>
   );

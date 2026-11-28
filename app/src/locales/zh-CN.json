@@ -16,7 +16,9 @@
     "back": "后退",
     "forward": "前进",
     "home": "回到首页",
-    "project": "项目详情"
+    "project": "项目详情",
+    "searchChip": "搜索世界、实例或模组…",
+    "themeToggle": "切换浅色或深色主题"
   },
   "nav": {
     "home": "首页",

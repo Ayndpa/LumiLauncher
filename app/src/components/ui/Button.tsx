@@ -4,10 +4,10 @@ type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type Size = "sm" | "md";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-on-accent hover:bg-accent-hover",
+  primary: "bg-accent text-on-accent shadow-raised hover:bg-accent-hover",
   secondary: "border border-line bg-surface text-fg shadow-raised hover:bg-surface-hover",
   /** 反复出现的操作（每个世界上的「进入」、每行的「更新」）：主色描边 + 主色字，悬停才铺浅底 */
-  outline: "border border-accent/55 bg-surface text-accent hover:bg-accent-soft",
+  outline: "border border-line-accent bg-surface text-accent-text hover:bg-accent-soft",
   ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg",
   danger: "bg-danger text-on-danger hover:bg-danger/90",
 };

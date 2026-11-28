@@ -16,7 +16,9 @@
     "back": "Back",
     "forward": "Forward",
     "home": "Go to Home",
-    "project": "Project details"
+    "project": "Project details",
+    "searchChip": "Search worlds, instances, or mods…",
+    "themeToggle": "Switch light or dark theme"
   },
   "nav": {
     "home": "Home",

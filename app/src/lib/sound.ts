@@ -1,13 +1,24 @@
-// 微光轻音效：纯 Web Audio 合成的极克制柔音，零第三方依赖、零网络、默认关闭。
-// 后续若作者提供原声采样文件，可在此模块内无缝替换为缓冲播放，调用方不用改。
+// 微光轻声景：纯 Web Audio 合成的 9 种 C 大调五声雪晶晶体柔音，45ms 防抖 + 2.4kHz 低通，零第三方依赖、零网络、默认关闭。
 
 const SOUND_KEY = "mcl.soundEffects";
+const DEBOUNCE_MS = 45;
 
-export type SoundKind = "launch" | "complete" | "rollback" | "toggle";
+export type SoundKind =
+  | "tick"
+  | "toggleOn"
+  | "toggleOff"
+  | "tab"
+  | "launch"
+  | "complete"
+  | "rollback"
+  | "themeIris"
+  | "error"
+  | "toggle";
 
 const listeners = new Set<() => void>();
 let cached: boolean | null = null;
 let audioCtx: AudioContext | null = null;
+const lastPlayedAt = new Map<SoundKind, number>();
 
 function readPreference(): boolean {
   try {
@@ -30,7 +41,7 @@ export function setSoundEnabled(enabled: boolean): void {
     // 存储不可用时仅在本次会话生效
   }
   for (const listener of listeners) listener();
-  if (enabled) playLumiSound("toggle");
+  if (enabled) playLumiSound("toggleOn");
 }
 
 export function subscribeSoundEnabled(listener: () => void): () => void {
@@ -49,25 +60,49 @@ interface Tone {
 }
 
 const VOICES: Record<SoundKind, Tone[]> = {
-  // 点击「继续 / 开始游戏」：柔和上扬的五度玻璃共鸣
+  // 轻触晶体
+  tick: [{ freq: 1046.5, start: 0, duration: 0.06, gain: 0.018, type: "sine" }],
+  // 开启拨片（上行五声）
+  toggleOn: [
+    { freq: 659.25, start: 0, duration: 0.09, gain: 0.022, type: "sine" },
+    { freq: 987.77, start: 0.035, duration: 0.14, gain: 0.024, type: "sine" },
+  ],
+  // 关闭拨片（下行五声）
+  toggleOff: [
+    { freq: 783.99, start: 0, duration: 0.08, gain: 0.02, type: "sine" },
+    { freq: 523.25, start: 0.035, duration: 0.12, gain: 0.018, type: "sine" },
+  ],
+  // 页签切换
+  tab: [{ freq: 880, start: 0, duration: 0.08, gain: 0.016, type: "sine" }],
+  // 点火启动仪式：柔和上扬的 C 大调五声共鸣
   launch: [
-    { freq: 523.25, start: 0, duration: 0.24, gain: 0.038, type: "sine" },
-    { freq: 783.99, start: 0.055, duration: 0.28, gain: 0.032, type: "sine" },
+    { freq: 523.25, start: 0, duration: 0.24, gain: 0.036, type: "sine" },
+    { freq: 783.99, start: 0.055, duration: 0.28, gain: 0.03, type: "sine" },
     { freq: 1046.5, start: 0.09, duration: 0.24, gain: 0.016, type: "triangle" },
   ],
-  // 下载或安装完成：清澈微光提示
+  // 完成：清澈双音
   complete: [
-    { freq: 659.25, start: 0, duration: 0.18, gain: 0.032, type: "sine" },
-    { freq: 987.77, start: 0.06, duration: 0.24, gain: 0.028, type: "sine" },
+    { freq: 659.25, start: 0, duration: 0.18, gain: 0.03, type: "sine" },
+    { freq: 987.77, start: 0.06, duration: 0.24, gain: 0.026, type: "sine" },
   ],
-  // 崩溃后一键回滚成功：温和回落再点亮
+  // 回滚复原
   rollback: [
-    { freq: 783.99, start: 0, duration: 0.15, gain: 0.03, type: "sine" },
-    { freq: 587.33, start: 0.06, duration: 0.16, gain: 0.03, type: "sine" },
-    { freq: 880, start: 0.13, duration: 0.26, gain: 0.032, type: "sine" },
+    { freq: 783.99, start: 0, duration: 0.15, gain: 0.028, type: "sine" },
+    { freq: 587.33, start: 0.06, duration: 0.16, gain: 0.028, type: "sine" },
+    { freq: 880, start: 0.13, duration: 0.26, gain: 0.03, type: "sine" },
   ],
-  // 设置里开启轻音效时的试听轻音
-  toggle: [{ freq: 783.99, start: 0, duration: 0.16, gain: 0.028, type: "sine" }],
+  // 昼夜虹膜转场
+  themeIris: [
+    { freq: 587.33, start: 0, duration: 0.16, gain: 0.022, type: "sine" },
+    { freq: 880, start: 0.045, duration: 0.22, gain: 0.024, type: "sine" },
+  ],
+  // 温和提示音（不刺耳）
+  error: [
+    { freq: 392.0, start: 0, duration: 0.14, gain: 0.026, type: "triangle" },
+    { freq: 329.63, start: 0.07, duration: 0.2, gain: 0.024, type: "sine" },
+  ],
+  // 兼容旧试听键
+  toggle: [{ freq: 783.99, start: 0, duration: 0.16, gain: 0.026, type: "sine" }],
 };
 
 function getAudioContext(): AudioContext | null {
@@ -80,18 +115,30 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
-/** 播放一枚极轻柔的微光交互音效。未开启或运行环境不支持音频时静默跳过。 */
+/** 播放一枚极轻柔的微光晶体声景（带 45ms 防抖与 2.4kHz 低通滤波）。 */
 export function playLumiSound(kind: SoundKind): void {
   if (!getSoundEnabled()) return;
+  const nowMs = Date.now();
+  const prevMs = lastPlayedAt.get(kind);
+  if (prevMs !== undefined && nowMs - prevMs < DEBOUNCE_MS) return;
+  lastPlayedAt.set(kind, nowMs);
+
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
     if (ctx.state === "suspended") {
-      void ctx.resume().catch(() => {
-        // 未触发用户手势前浏览器会拦截自动恢复，静默忽略
-      });
+      void ctx.resume().catch(() => undefined);
     }
     const now = ctx.currentTime;
+    const filter =
+      typeof ctx.createBiquadFilter === "function" ? ctx.createBiquadFilter() : undefined;
+    if (filter) {
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2400, now);
+      filter.connect(ctx.destination);
+    }
+    const output = filter ?? ctx.destination;
+
     for (const tone of VOICES[kind]) {
       const osc = ctx.createOscillator();
       const amp = ctx.createGain();
@@ -103,7 +150,7 @@ export function playLumiSound(kind: SoundKind): void {
       amp.gain.exponentialRampToValueAtTime(0.0001, now + tone.start + tone.duration);
 
       osc.connect(amp);
-      amp.connect(ctx.destination);
+      amp.connect(output);
       osc.start(now + tone.start);
       osc.stop(now + tone.start + tone.duration + 0.02);
     }

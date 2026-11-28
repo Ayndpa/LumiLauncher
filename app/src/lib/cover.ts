@@ -25,7 +25,9 @@ export function imageAt(url: string, cssWidth: number): string {
   return `${url}${url.includes("?") ? "&" : "?"}w=${px}`;
 }
 
-/** 一张封面采样一次得到的两样东西 */
+export type HeroTone = "bright-photo" | "dark-photo";
+
+/** 一张封面采样一次得到的四样东西 */
 interface CoverSample {
   /** 主色；整张很灰、挑不出来时是 null */
   accent: AccentColor | null;
@@ -33,13 +35,20 @@ interface CoverSample {
   soft: string | null;
   /** 有一块地方是透明的（透明底的立绘）：后面不垫它自己的颜色格，不然会多出一个糊掉的影子 */
   transparent: boolean;
+  /** 左下角主视觉区与顶部区域平均亮度，决定首页遮罩使用通透微光还是防刺眼收窄渐变 */
+  heroTone: HeroTone;
 }
 
 const cache = new Map<string, CoverSample>();
 const pending = new Map<string, Promise<CoverSample>>();
 const SAMPLE = 32;
 const SOFT = 8;
-const EMPTY: CoverSample = { accent: null, soft: null, transparent: false };
+const EMPTY: CoverSample = {
+  accent: null,
+  soft: null,
+  transparent: false,
+  heroTone: "dark-photo",
+};
 /** 透明的像素超过这么多算「透明底」 */
 const TRANSPARENT_SHARE = 0.05;
 
@@ -63,8 +72,38 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
         const pixels = ctx.getImageData(0, 0, SAMPLE, SAMPLE).data;
         const accent = pickAccent(pixels);
         let clear = 0;
-        for (let i = 3; i < pixels.length; i += 4) if ((pixels[i] ?? 255) < 128) clear += 1;
+        let bottomLumaSum = 0;
+        let bottomCount = 0;
+        let topLumaSum = 0;
+        let topCount = 0;
+        for (let y = 0; y < SAMPLE; y += 1) {
+          for (let x = 0; x < SAMPLE; x += 1) {
+            const idx = (y * SAMPLE + x) * 4;
+            const alpha = pixels[idx + 3] ?? 255;
+            if (alpha < 128) {
+              clear += 1;
+              continue;
+            }
+            const luma =
+              (0.2126 * (pixels[idx] ?? 0) +
+                0.7152 * (pixels[idx + 1] ?? 0) +
+                0.0722 * (pixels[idx + 2] ?? 0)) /
+              255;
+            if (x < 20 && y >= 18) {
+              bottomLumaSum += luma;
+              bottomCount += 1;
+            }
+            if (y < 6) {
+              topLumaSum += luma;
+              topCount += 1;
+            }
+          }
+        }
         const transparent = clear / (SAMPLE * SAMPLE) > TRANSPARENT_SHARE;
+        const bottomLuma = bottomCount > 0 ? bottomLumaSum / bottomCount : 0.35;
+        const topLuma = topCount > 0 ? topLumaSum / topCount : 0.35;
+        const heroTone: HeroTone =
+          bottomLuma * 0.72 + topLuma * 0.28 >= 0.44 ? "bright-photo" : "dark-photo";
         // 再缩一次到 8×8：每一格是一小片的平均色，放大后没有马赛克的硬边
         const small = document.createElement("canvas");
         small.width = SOFT;
@@ -76,7 +115,7 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
           smallCtx.drawImage(canvas, 0, 0, SOFT, SOFT);
           soft = small.toDataURL("image/png");
         }
-        resolve({ accent, soft, transparent });
+        resolve({ accent, soft, transparent, heroTone });
       } catch (error) {
         logError(error, "从截图取色");
         resolve(EMPTY);
@@ -153,6 +192,12 @@ export function useCoverTransparent(
 ): boolean {
   const result = useCoverSample(enabled ? url : null, idle);
   return result?.transparent ?? false;
+}
+
+/** 区域亮度探针输出：决定首页遮罩采取亮图或暗图护眼策略（零额外图像解码） */
+export function useHeroTone(url: string | null | undefined): HeroTone {
+  const result = useCoverSample(url, false);
+  return result?.heroTone ?? "dark-photo";
 }
 
 /**

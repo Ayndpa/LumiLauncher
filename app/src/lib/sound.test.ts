@@ -81,6 +81,9 @@ describe("微光轻音效偏好与播放", () => {
     playLumiSound("launch");
     playLumiSound("complete");
     playLumiSound("rollback");
-    expect(starts.length).toBe(8);
+    playLumiSound("themeIris");
+    // 45ms 防抖：紧接着连播同一种只触发一次
+    playLumiSound("launch");
+    expect(starts.length).toBe(10);
   });
 });

@@ -100,7 +100,7 @@ export function TaskCenter() {
           onClick={() => setOpen(!open)}
           className={`relative h-8 overflow-hidden rounded-icon transition-colors duration-(--motion-press) ${
             lead
-              ? "flex max-w-72 min-w-0 items-center gap-1.5 border border-accent/55 bg-surface px-2.5 font-medium text-fg text-xs"
+              ? "flex max-w-72 min-w-0 items-center gap-1.5 border border-line-accent bg-surface px-2.5 font-medium text-fg text-xs"
               : `grid size-8 place-items-center hover:bg-surface-hover hover:text-fg ${open ? "bg-surface-hover text-fg" : "text-fg-muted"}`
           }`}
         >

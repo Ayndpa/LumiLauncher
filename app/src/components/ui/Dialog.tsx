@@ -120,10 +120,14 @@ export function Dialog({
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-40 flex items-center justify-center p-6"
+          className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
-          exit={{ opacity: 0, transition: { duration: duration.overlay, ease: ease.in } }}
+          exit={{
+            opacity: 0,
+            pointerEvents: "none",
+            transition: { duration: duration.overlay, ease: ease.in },
+          }}
         >
           <button
             type="button"
@@ -140,7 +144,7 @@ export function Dialog({
             tabIndex={-1}
             className={`relative flex max-h-full w-full flex-col overflow-hidden rounded-dialog border border-line bg-overlay shadow-dialog outline-none ${size} ${className}`}
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
             exit={{
               opacity: 0,
               scale: 0.98,

@@ -11,7 +11,7 @@ const variants: Record<Variant, string> = {
    * 每张卡片上的主操作（实例卡片的开始游戏）：平时主色描边（「反复出现的操作」不许每张一个实心），
    * 鼠标移到卡片上（外面要有 `group`）或按钮上才铺满主色
    */
-  card: "border border-accent/55 bg-surface text-accent group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent hover:border-accent hover:bg-accent hover:text-on-accent",
+  card: "border border-line-accent bg-surface text-accent-text group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent hover:border-accent hover:bg-accent hover:text-on-accent",
   primary: "bg-accent text-on-accent hover:bg-accent-hover",
   /** 压在截图上：白天是半透明白底，夜晚是半透明浅色底，加一圈细线，不用毛玻璃 */
   hero: "bg-hero-chip text-on-hero ring-1 ring-hero-chip-line ring-inset hover:bg-hero-chip-hover",

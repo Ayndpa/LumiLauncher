@@ -8,6 +8,7 @@ export const duration = {
   overlay: 0.22,
   enter: 0.26,
   page: 0.34,
+  ritual: 0.36,
 } as const;
 
 /** 缓动曲线 */
@@ -17,11 +18,23 @@ export const ease = {
   inOut: [0.65, 0, 0.35, 1],
 } as const;
 
-/** 两档弹簧 */
+/** 六档命名物理弹簧（保留 snappy / gentle 兼容别名） */
 export const spring = {
-  gentle: { type: "spring", stiffness: 260, damping: 30 },
-  snappy: { type: "spring", stiffness: 520, damping: 38 },
+  snap: { type: "spring", stiffness: 560, damping: 36, mass: 0.85 },
+  silky: { type: "spring", stiffness: 300, damping: 32, mass: 1.0 },
+  magnetic: { type: "spring", stiffness: 220, damping: 20, mass: 0.6 },
+  float: { type: "spring", stiffness: 140, damping: 22, mass: 1.1 },
+  ritual: { type: "spring", stiffness: 380, damping: 26, mass: 1.0 },
+  sheet: { type: "spring", stiffness: 420, damping: 38, mass: 0.95 },
+  // 向下兼容别名
+  gentle: { type: "spring", stiffness: 300, damping: 32, mass: 1.0 },
+  snappy: { type: "spring", stiffness: 560, damping: 36, mass: 0.85 },
 } as const satisfies Record<string, Transition>;
+
+/** 对数交错延迟上限：保证列表再长也不让后续条目傻等 */
+export function staggerDelay(index: number): number {
+  return Math.min(Math.max(0, index) * 0.028, 0.18);
+}
 
 /** 路由层级深度：首页 0，平级列表 1，详情页 2。用于判断下钻与返回方向。 */
 export type RouteDirection = "peer" | "forward" | "back";
@@ -33,16 +46,12 @@ export function routeDepth(pathname: string): number {
 export function routeDirection(from: string, to: string): RouteDirection {
   const fromDepth = routeDepth(from);
   const toDepth = routeDepth(to);
-  // 首页与一级页之间保持柔和平级切页；一级页 ↔ 详情页体现下钻与返回的空间方向
   if (fromDepth === 0 || toDepth === 0 || fromDepth === toDepth) return "peer";
   return toDepth > fromDepth ? "forward" : "back";
 }
 
 /**
- * 页面切换：旧页面很快淡出（120–180 毫秒），新页面淡入 + 轻微位移；外壳的底板和首页截图同时用 340 毫秒交叉。
- * 平级切页采用 10 像素轻上移；下钻 / 返回采用 14 像素水平方向位移；流畅与减少动效下只保留淡入淡出。
- * 返回给 AnimatePresence 的 variants（配合 `custom={direction}`），确保退场页始终按「当前这一次切换的方向」退场。
- * 使用完整 transform，让 WebView 的合成器驱动位移，主线程可以继续排版和加载数据。
+ * 页面切换：使用完整 transform 驱动合成器位移，退场首帧立即阻断点击。
  */
 export const pageVariants = (reduceMotion: boolean | null) => ({
   initial: (direction: RouteDirection = "peer") => ({
