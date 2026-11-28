@@ -1,4 +1,4 @@
-import { Check, LogOut, Plus, ShieldCheck, Shirt } from "lucide-react";
+import { Check, LogIn, LogOut, Plus, ShieldCheck, Shirt } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -58,52 +58,50 @@ export function AccountMenu({ immersive = false }: { immersive?: boolean }) {
     };
   }, [open, setOpen]);
 
-  const name = current?.name ?? t("account.none");
+  const name = current?.name ?? t("account.signInShort");
   return (
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        aria-label={current ? `${name} · ${t("account.microsoft.label")}` : t("account.none")}
+        aria-label={
+          current ? `${name} · ${t("account.microsoft.label")}` : t("account.signInShort")
+        }
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
-        className={`relative flex h-8 items-center rounded-icon transition-colors duration-(--motion-press) ${
-          immersive
-            ? current
-              ? `size-8 justify-center p-0.5 ${open ? "bg-hero-chip-hover" : "hover:bg-hero-chip/70"}`
-              : "lumi-glass-subtle gap-1.5 border border-hero-chip-line/70 px-2.5 text-on-hero text-xs hover:bg-hero-chip-hover"
-            : `gap-2 border border-line pr-2.5 pl-1 text-fg text-sm shadow-raised hover:bg-surface-hover ${
-                open ? "bg-surface-hover" : "bg-surface"
-              }`
+        className={`relative flex h-9 items-center rounded-control transition-[background-color,border-color,color,box-shadow] duration-(--motion-press) ${
+          current
+            ? immersive
+              ? `lumi-glass-subtle gap-2 border border-hero-chip-line/70 pr-3 pl-1 text-on-hero text-sm hover:border-line-accent ${
+                  open ? "border-line-accent bg-hero-chip-hover" : "hover:bg-hero-chip-hover"
+                }`
+              : `gap-2 border border-line pr-3 pl-1 text-fg text-sm shadow-raised hover:bg-surface-hover ${
+                  open ? "bg-surface-hover" : "bg-surface"
+                }`
+            : immersive
+              ? "lumi-glass-subtle gap-1.5 border border-line-accent bg-accent/20 px-3 font-medium text-on-hero text-xs shadow-raised hover:bg-accent/30"
+              : "gap-1.5 border border-line-accent bg-accent-soft px-3 font-medium text-accent-text text-xs shadow-raised hover:bg-accent/22"
         }`}
       >
         {current ? (
-          <span className="relative inline-flex shrink-0">
-            <PlayerHead
-              name={current.name}
-              skin={skin}
-              className={immersive ? "size-7 rounded-icon" : "size-6"}
-            />
-            <span
-              aria-hidden
-              className={`absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ${
-                immersive ? "ring-hero-scrim/90" : "ring-surface"
-              } ${healthDotClass(healthStatus)}`}
-            />
-          </span>
+          <>
+            <span className="relative inline-flex shrink-0">
+              <PlayerHead name={current.name} skin={skin} className="size-[30px] rounded-icon" />
+              <span
+                aria-hidden
+                className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ${
+                  immersive ? "ring-hero-scrim/90" : "ring-surface"
+                } ${healthDotClass(healthStatus)}`}
+              />
+            </span>
+            <span className="max-w-28 truncate font-medium">{name}</span>
+          </>
         ) : (
-          <span
-            className={`grid size-6 place-items-center rounded-[3px] ${
-              immersive ? "bg-hero-scrim/35" : "bg-surface-2"
-            }`}
-          >
-            <Plus
-              className={`size-3.5 ${immersive ? "text-on-hero-muted" : "text-fg-muted"}`}
-              aria-hidden
-            />
-          </span>
+          <>
+            <LogIn className="size-3.5 shrink-0 text-accent" aria-hidden />
+            <span className="whitespace-nowrap">{name}</span>
+          </>
         )}
-        {(!immersive || !current) && <span className="max-w-28 truncate">{name}</span>}
       </button>
       <AnimatePresence>
         {open && current && (

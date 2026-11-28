@@ -351,7 +351,7 @@ export function InstancesPage() {
       {/* 和资源中心一样：标题那一排放这一页最重要的按钮，下面一排是搜索，视图切换在最右 */}
       <div className="flex flex-col gap-4">
         <header className="flex h-9 items-center gap-3">
-          <h1 className="mr-auto font-semibold text-2xl">{t("instances.title")}</h1>
+          <h1 className="mr-auto font-semibold text-2xl tracking-tight">{t("instances.title")}</h1>
           <Button variant="primary" onClick={() => setCreating(true)}>
             <Plus className="size-4" aria-hidden />
             {t("instances.create")}

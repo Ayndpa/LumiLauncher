@@ -29,6 +29,7 @@
   "account": {
     "menu": "账号",
     "none": "登录",
+    "signInShort": "登录 Microsoft",
     "list": "账号列表",
     "add": "添加 Microsoft 账号",
     "addTitle": "登录 Minecraft",
@@ -225,6 +226,20 @@
       "studio": "影棚",
       "daylight": "日光",
       "twilight": "暮色"
+    },
+    "outerLayer": "外层装饰",
+    "autoRotate": "自动旋转",
+    "resetView": "重置视角",
+    "exportPng": "导出 3D 图",
+    "exportedPng": "已导出 3D 角色渲染图",
+    "dragHint": "拖拽 360° 旋转 · 滚轮缩放",
+    "uploadHint": "支持 64×64 或 64×32 PNG，直接同步至 Mojang 官方档案",
+    "activeBadge": "当前装备",
+    "syncStatus": "Microsoft 官方档案",
+    "modelDesc": {
+      "auto": "由贴图自动识别",
+      "classic": "4px 宽手臂",
+      "slim": "3px 细手臂"
     }
   },
   "security": {
@@ -316,7 +331,10 @@
       "stageLabel": "当前角色预览",
       "view3d": "切换 3D 预览（按需加载）",
       "view2d": "切回 2D 像素立绘",
-      "workshop": "皮肤工坊"
+      "workshop": "皮肤工坊",
+      "signInTitle": "登录你的冒险者档案",
+      "signInHint": "同步正版皮肤、官方披风与多人联机",
+      "switchAccount": "切换或管理账号"
     },
     "dock": {
       "ready": "账户与启动预检就绪",
@@ -327,6 +345,7 @@
     },
     "quickStrip": {
       "allCount": "全部 {{count}} 个",
+      "keyHint": "[ / ] 快速切换",
       "serverPulse": "服务器脉搏",
       "playPulse": "游玩脉搏",
       "readyCount": "{{count}} 个实例就绪",
@@ -341,11 +360,6 @@
     "portal": {
       "preparing": "正在校验凭据与资源 · 准备进入「{{name}}」",
       "entering": "正在唤醒「{{name}}」…"
-    },
-    "hud": {
-      "cinema": "电影模式 (H)",
-      "balanced": "平衡模式 (H)",
-      "zen": "纯净模式 (H)"
     }
   },
   "play": {

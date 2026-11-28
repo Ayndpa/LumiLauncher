@@ -3,7 +3,6 @@ import {
   ArrowLeftRight,
   BarChart3,
   Boxes,
-  ChevronDown,
   FolderOpen,
   ListTodo,
   MonitorUp,
@@ -13,7 +12,7 @@ import {
   Share2,
   Shuffle,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { unwrap } from "@/lib/api";
@@ -30,7 +29,7 @@ import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { isActive, useGameStore } from "@/stores/game";
 import { useBackgroundItems } from "./backgroundItems";
-import type { HomeHudMode } from "./HomeQuickStrip";
+import { HomeWorldSwitcher } from "./HomeQuickStrip";
 import { PortalLaunchBeam } from "./home/PortalLaunchBeam";
 import { TelemetryPills } from "./home/TelemetryPills";
 import { PlayButton } from "./PlayButton";
@@ -38,15 +37,11 @@ import { ServerIcon, ServerStatusLine, useServerStatus } from "./ServerStatus";
 import { Stagger, StaggerItem } from "./Stagger";
 import { ActionChip } from "./ui/ActionChip";
 import { Truncated } from "./ui/HoverCard";
-import { IconButton } from "./ui/IconButton";
 import { Menu, type MenuItem } from "./ui/Menu";
 import type { HomeTarget } from "./WorldPicker";
 
 const HomeCharacterStage = lazy(async () => ({
   default: (await import("./HomeCharacterStage")).HomeCharacterStage,
-}));
-const HomeQuickStrip = lazy(async () => ({
-  default: (await import("./HomeQuickStrip")).HomeQuickStrip,
 }));
 
 const NotesDialog = lazy(async () => ({
@@ -58,19 +53,6 @@ const AutoCoverDialog = lazy(async () => ({
 const ShareCardDialog = lazy(async () => ({
   default: (await import("./worlds/ShareCardDialog")).ShareCardDialog,
 }));
-
-const HUD_MODE_KEY = "mcl.homeHudMode";
-const HUD_MODES: HomeHudMode[] = ["cinema", "balanced", "zen"];
-
-function readHudMode(): HomeHudMode {
-  try {
-    const raw = localStorage.getItem(HUD_MODE_KEY);
-    if (raw === "cinema" || raw === "balanced" || raw === "zen") return raw;
-  } catch {
-    // 忽略受限存储
-  }
-  return "cinema";
-}
 
 /** 在资源管理器里打开实例文件夹（路径由后端解析，界面只传 ID） */
 export function openInstanceFolder(instanceId: string): void {
@@ -85,11 +67,10 @@ export type HomeHeroTarget =
   | { kind: "server"; entry: RecentServer };
 
 /**
- * 首页 3.0「空间电影门户」：
- * - 左下无框电影排版 + 右下发光主按钮与单一「⋯」菜单，零重复弹窗、零冗余轮盘；
- * - 底部统一边缘显影液态玻璃胶片条作为唯一世界/服务器切换器（标题旁折叠箭亦可一键展开/收起）；
- * - H 键一键切换「电影模式 / 平衡模式 / 纯净模式」；
- * - 3 层相机响应微视差 + 启动三段式光学充能光带 + 事件驱动诊断微胶囊。
+ * 首页 3.2「纯净宽银幕门户」：
+ * - 100vw 全幅电影构图，彻底移除多余 HUD 模式切换与遮挡底条，底部地平线 100% 干净留白；
+ * - 标题旁 ▾ 与「⋯」共用唯一液态玻璃世界切换弹层（+ [ / ] 快捷键）；
+ * - 右上开放天际锚定自适应角色伴生舞台（登录态展示大头像档案，未登录呈现发光登录邀请卡）。
  */
 export function HomeHero({
   instance,
@@ -135,20 +116,7 @@ export function HomeHero({
     });
   }, []);
 
-  const [hudMode, setHudMode] = useState<HomeHudMode>(readHudMode);
-  const cycleHudMode = useCallback(() => {
-    setHudMode((prev) => {
-      const next = HUD_MODES[(HUD_MODES.indexOf(prev) + 1) % HUD_MODES.length] ?? "cinema";
-      try {
-        localStorage.setItem(HUD_MODE_KEY, next);
-      } catch {
-        // 忽略受限存储
-      }
-      return next;
-    });
-  }, []);
-
-  const [stripOpen, setStripOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [autoCoverOpen, setAutoCoverOpen] = useState(false);
@@ -156,7 +124,7 @@ export function HomeHero({
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLoaded, setShareLoaded] = useState(false);
 
-  useCinemaParallax(!launching);
+  useCinemaParallax(!launching && !pickerOpen);
 
   const world = target.kind === "world" ? target.entry.world : null;
   const server = target.kind === "server" ? target.entry : null;
@@ -176,26 +144,6 @@ export function HomeHero({
     setShareLoaded(true);
     setShareOpen(true);
   }, []);
-
-  // H 键一键切换首页 HUD 沉浸档位
-  useEffect(() => {
-    const isTyping = (targetEl: EventTarget | null) => {
-      const tag = (targetEl as HTMLElement | null)?.tagName;
-      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      if (event.key.toLowerCase() === "h" && !event.repeat) {
-        event.preventDefault();
-        cycleHudMode();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [cycleHudMode]);
 
   const background = useBackgroundItems(instance.id, world, world ? openAutoCovers : undefined);
 
@@ -229,7 +177,7 @@ export function HomeHero({
             key: "pick",
             label: t("home.world.pick"),
             icon: Shuffle,
-            onSelect: () => setStripOpen(true),
+            onSelect: () => setPickerOpen(true),
           },
         ]
       : []),
@@ -287,16 +235,12 @@ export function HomeHero({
 
   return (
     <section className={`relative ${HOME_STAGE}`}>
-      <TelemetryPills dimmed={launching || hudMode === "zen"} />
+      <TelemetryPills dimmed={launching} />
       <Suspense fallback={null}>
-        <HomeCharacterStage dimmed={launching || hudMode === "zen"} />
+        <HomeCharacterStage dimmed={launching} />
       </Suspense>
 
-      <div
-        className={`${HOME_STAGE_CONTENT} pb-5 transition-opacity duration-(--motion-enter) ${
-          hudMode === "zen" && !launching ? "opacity-85 hover:opacity-100" : "opacity-100"
-        }`}
-      >
+      <div className={HOME_STAGE_CONTENT}>
         <Stagger key={staggerKey} className="min-w-0 flex-1 text-on-hero">
           <StaggerItem className="flex items-center gap-3">
             {world && world.imageKind === "icon" && world.imageUrl && (
@@ -329,18 +273,15 @@ export function HomeHero({
               text={targetTitle}
             />
             {canPick && (
-              <IconButton
-                label={t("home.world.pick")}
-                variant="hero"
-                aria-expanded={stripOpen}
-                aria-controls="home-world-strip"
-                onClick={() => setStripOpen((prev) => !prev)}
-              >
-                <ChevronDown
-                  className={`size-5 transition-transform duration-(--motion-toggle) ${stripOpen ? "rotate-180" : ""}`}
-                  aria-hidden
-                />
-              </IconButton>
+              <HomeWorldSwitcher
+                current={currentTarget}
+                worlds={worlds}
+                servers={servers}
+                instances={instances}
+                open={pickerOpen}
+                onOpenChange={setPickerOpen}
+                onPick={onPick}
+              />
             )}
           </StaggerItem>
           {world?.note && (
@@ -427,40 +368,17 @@ export function HomeHero({
             />
           </div>
           {quickPlay && !running && !launching && (
-            <div className="flex items-center gap-3 pr-1 text-2xs text-on-hero-muted/75">
-              <button
-                type="button"
-                onClick={toggleDirectQuickPlay}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-2xs text-on-hero-muted/80 transition-colors duration-(--motion-press) hover:text-on-hero"
-              >
-                <ArrowLeftRight className="size-3 opacity-75" aria-hidden />
-                {directQuickPlay ? t("home.dock.directMode") : t("home.dock.titleMode")}
-              </button>
-              <button
-                type="button"
-                onClick={cycleHudMode}
-                className="cursor-pointer rounded-control px-1.5 py-0.5 text-2xs text-on-hero-muted/65 transition-colors duration-(--motion-press) hover:text-on-hero"
-              >
-                {t(`home.hud.${hudMode}`)}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={toggleDirectQuickPlay}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 text-2xs text-on-hero-muted/80 transition-colors duration-(--motion-press) hover:text-on-hero"
+            >
+              <ArrowLeftRight className="size-3 opacity-75" aria-hidden />
+              {directQuickPlay ? t("home.dock.directMode") : t("home.dock.titleMode")}
+            </button>
           )}
         </div>
       </div>
-
-      <Suspense fallback={null}>
-        <HomeQuickStrip
-          current={currentTarget}
-          worlds={worlds}
-          servers={servers}
-          instances={instances}
-          hudMode={hudMode}
-          dimmed={launching}
-          pinned={stripOpen}
-          onPinnedChange={setStripOpen}
-          onPick={onPick}
-        />
-      </Suspense>
 
       <PortalLaunchBeam active={launching} stageText={launchStageText} />
 

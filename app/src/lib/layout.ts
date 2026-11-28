@@ -8,8 +8,8 @@ export const PAGE = `${PAGE_X} py-8`;
 /** 内容的最大宽度（像素，去掉左右留白），资源中心按它算一排放几张卡片 */
 export const PAGE_CONTENT_MAX = 1152 - 64;
 
-/** 沉浸首页的整页布局和底部操作排布（100vw 宽银幕，左侧避让悬浮光学脊柱 60px）。 */
+/** 沉浸首页的整页布局和底部操作排布（100vw 对称黄金宽银幕留白）。 */
 export const HOME_STAGE =
   "relative isolate flex h-full min-h-[480px] flex-col justify-end overflow-hidden";
 export const HOME_STAGE_CONTENT =
-  "flex items-end gap-8 pt-10 pb-10 pl-[clamp(80px,7vw,108px)] pr-[clamp(32px,5.5vw,88px)]";
+  "flex items-end gap-8 pt-10 pb-[clamp(36px,5.5vh,64px)] px-[clamp(36px,5.5vw,96px)]";

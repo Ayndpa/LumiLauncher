@@ -279,6 +279,7 @@ export function DiscoverPage() {
   const scrollTop = useRef(cached?.scrollTop ?? 0);
   const scroller = useRef<HTMLDivElement | null>(null);
   const [showTop, setShowTop] = useState((cached?.scrollTop ?? 0) > TOP_BUTTON_AFTER);
+  const [scrolled, setScrolled] = useState((cached?.scrollTop ?? 0) > 8);
 
   const installedKinds: ContentKind[] = isContentKind(kind)
     ? [kind]
@@ -408,6 +409,8 @@ export function DiscoverPage() {
     if (reset) {
       cursors.current = freshCursors();
       scrollTop.current = 0;
+      setShowTop(false);
+      setScrolled(false);
     }
     const sources = activeSources;
     const wanted = wantedSources(cursors.current, sources, sort);
@@ -474,11 +477,15 @@ export function DiscoverPage() {
     typing.current = false;
     if (kind === "favorites") {
       setLoading(false);
+      setScrolled(false);
+      setShowTop(false);
       return;
     }
     // 中文名表还没查完：先别拿中文原文去搜
     if (!namesReady) {
       setEntries(null);
+      setScrolled(false);
+      setShowTop(false);
       return;
     }
     const hit = cachedResults(key);
@@ -486,6 +493,8 @@ export function DiscoverPage() {
       requestId.current++;
       cursors.current = structuredClone(hit.cursors);
       scrollTop.current = hit.scrollTop;
+      setScrolled(hit.scrollTop > 8);
+      setShowTop(hit.scrollTop > TOP_BUTTON_AFTER);
       setEntries(hit.entries);
       setHasMore(hit.hasMore);
       setCfNotice(hit.cfNotice);
@@ -493,6 +502,8 @@ export function DiscoverPage() {
       return;
     }
     setEntries(null);
+    setScrolled(false);
+    setShowTop(false);
     void search(true);
   }, [key, namesReady]);
 
@@ -601,7 +612,11 @@ export function DiscoverPage() {
 
   return (
     <div className="relative flex h-full flex-col">
-      <div className="sticky top-0 z-(--z-sticky) rounded-tl-panel border-line-hairline border-b bg-surface-2 pt-6 pb-3.5">
+      <div
+        className={`sticky top-0 z-(--z-sticky) border-b bg-surface-2 pt-7 pb-3 transition-[border-color,box-shadow] duration-(--motion-press) ${
+          scrolled ? "border-line-hairline shadow-raised" : "border-transparent"
+        }`}
+      >
         <div className={`${PAGE_X} flex flex-col gap-3`}>
           {fromInstance && instance ? (
             <header className="flex items-center gap-4">
@@ -612,7 +627,7 @@ export function DiscoverPage() {
               />
               <div className="min-w-0 flex-1">
                 <p className="text-fg-muted text-xs">{t("discover.addTo")}</p>
-                <h1 className="truncate font-semibold text-2xl">{instance.name}</h1>
+                <h1 className="truncate font-semibold text-2xl tracking-tight">{instance.name}</h1>
                 <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
                   <LoaderBadgeIcon
                     loader={instance.loader}
@@ -625,7 +640,9 @@ export function DiscoverPage() {
             </header>
           ) : (
             <header className="flex h-9 items-center gap-3">
-              <h1 className="mr-auto font-semibold text-2xl">{t("discover.title")}</h1>
+              <h1 className="mr-auto font-semibold text-2xl tracking-tight">
+                {t("discover.title")}
+              </h1>
               <button
                 type="button"
                 aria-pressed={kind === "favorites"}
@@ -904,6 +921,7 @@ export function DiscoverPage() {
             }}
             onScrollOffset={(top) => {
               scrollTop.current = top;
+              setScrolled(top > 8);
               setShowTop(top > TOP_BUTTON_AFTER);
               rememberScroll(key, top);
             }}
@@ -938,6 +956,7 @@ export function DiscoverPage() {
             }}
             onScrollOffset={(top) => {
               scrollTop.current = top;
+              setScrolled(top > 8);
               setShowTop(top > TOP_BUTTON_AFTER);
               rememberScroll(key, top);
             }}

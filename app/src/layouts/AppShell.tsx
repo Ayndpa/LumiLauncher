@@ -5,7 +5,6 @@ import { LightField } from "@/components/art/LightField";
 import { DropOverlay } from "@/components/DropOverlay";
 import { HomeBackdrop } from "@/components/HomeBackdrop";
 import { LaunchCapsule } from "@/components/LaunchCapsule";
-import { Rail } from "@/components/Rail";
 import { TitleBar } from "@/components/TitleBar";
 import { useHeroTone } from "@/lib/cover";
 import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
@@ -171,40 +170,6 @@ export function AppShell() {
         (session) => session.state.kind === "starting" || session.state.kind === "loading",
       ),
   );
-  // GTA 6 闲置退隐：首页指针静置中景 2.5s 后顶栏与悬浮脊柱柔和退让；靠近顶/左边缘或按键即刻唤醒
-  const [homeIdle, setHomeIdle] = useState(false);
-  useEffect(() => {
-    if (!immersive) {
-      setHomeIdle(false);
-      return;
-    }
-    let timer = 0;
-    const arm = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setHomeIdle(true), 2500);
-    };
-    const wake = (event?: PointerEvent | KeyboardEvent) => {
-      if (event && "clientX" in event) {
-        if (event.clientY <= 64 || event.clientX <= 88) {
-          setHomeIdle(false);
-          window.clearTimeout(timer);
-          return;
-        }
-      }
-      setHomeIdle(false);
-      arm();
-    };
-    arm();
-    window.addEventListener("pointermove", wake, { passive: true });
-    window.addEventListener("pointerdown", wake, { passive: true });
-    window.addEventListener("keydown", wake);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("pointermove", wake);
-      window.removeEventListener("pointerdown", wake);
-      window.removeEventListener("keydown", wake);
-    };
-  }, [immersive]);
   const heroTone = useHeroTone(
     immersive && backdrop && backdrop.kind !== "icon" ? backdrop.url : null,
   );
@@ -303,7 +268,7 @@ export function AppShell() {
           </motion.div>
         )}
       </AnimatePresence>
-      <TitleBar idle={homeIdle} launching={launching} />
+      <TitleBar launching={launching} />
       {onboarding ? (
         <div className="relative flex min-h-0 flex-1">
           <Suspense fallback={null}>
@@ -311,38 +276,35 @@ export function AppShell() {
           </Suspense>
         </div>
       ) : (
-        <div className="relative flex min-h-0 flex-1">
-          <Rail immersive={immersive} launching={launching} idle={homeIdle} />
-          <main className="relative min-w-0 flex-1 overflow-hidden">
-            {/* 内容面板：到首页时往下沉一点并淡出，露出后面 100vw 全幅世界；离开首页浮上来，去多余双边框 */}
-            <div
-              aria-hidden
-              className={`absolute inset-0 rounded-tl-panel bg-surface-2 transition-[opacity,translate] duration-(--motion-page) ease-in-out ${
-                immersive ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100"
-              }`}
-            />
-            {/*
-              使用 LayoutGroup + 无阻断 AnimatePresence：
-              新旧页面在同一帧并存（绝对定位叠放），使实例卡片 → 实例详情的 layoutId 共享封面变形真正衔接，
-              且平级切页 / 下钻 / 返回各自具备空间方向反馈。
-            */}
-            <LayoutGroup id="app-pages">
-              <AnimatePresence initial={false} custom={direction}>
-                <motion.div
-                  key={location.pathname}
-                  custom={direction}
-                  variants={variants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  className="absolute inset-0 overflow-y-auto"
-                >
-                  {outlet}
-                </motion.div>
-              </AnimatePresence>
-            </LayoutGroup>
-          </main>
-        </div>
+        <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+          {/* 内容面板：全宽 100vw 无左侧栏割裂；到首页时下沉淡出，离开首页浮起承载页面 */}
+          <div
+            aria-hidden
+            className={`absolute inset-0 bg-surface-2 transition-[opacity,translate] duration-(--motion-page) ease-in-out ${
+              immersive ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100"
+            }`}
+          />
+          {/*
+            使用 LayoutGroup + 无阻断 AnimatePresence：
+            新旧页面在同一帧并存（绝对定位叠放），使实例卡片 → 实例详情的 layoutId 共享封面变形真正衔接，
+            且平级切页 / 下钻 / 返回各自具备空间方向反馈。
+          */}
+          <LayoutGroup id="app-pages">
+            <AnimatePresence initial={false} custom={direction}>
+              <motion.div
+                key={location.pathname}
+                custom={direction}
+                variants={variants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="absolute inset-0 overflow-y-auto"
+              >
+                {outlet}
+              </motion.div>
+            </AnimatePresence>
+          </LayoutGroup>
+        </main>
       )}
       {/* 引导最后点了「新建实例」：常驻在这里，弹窗里接着打开的导入、新建窗口不会跟着引导一起消失 */}
       {startNewLoaded && (

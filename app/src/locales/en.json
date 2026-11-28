@@ -29,6 +29,7 @@
   "account": {
     "menu": "Account",
     "none": "Sign in",
+    "signInShort": "Sign in",
     "list": "Accounts",
     "add": "Add Microsoft account",
     "addTitle": "Sign in to Minecraft",
@@ -225,6 +226,20 @@
       "studio": "Studio",
       "daylight": "Daylight",
       "twilight": "Twilight"
+    },
+    "outerLayer": "Outer layer",
+    "autoRotate": "Auto-rotate",
+    "resetView": "Reset view",
+    "exportPng": "Export 3D PNG",
+    "exportedPng": "Saved 3D character render as PNG",
+    "dragHint": "Drag 360° to orbit · Scroll to zoom",
+    "uploadHint": "64×64 or 64×32 PNG, synced directly to your Mojang profile",
+    "activeBadge": "Equipped",
+    "syncStatus": "Official Microsoft profile",
+    "modelDesc": {
+      "auto": "Infer from PNG",
+      "classic": "4px arms",
+      "slim": "3px arms"
     }
   },
   "security": {
@@ -316,7 +331,10 @@
       "stageLabel": "Active character preview",
       "view3d": "Toggle 3D preview (loaded on demand)",
       "view2d": "Switch back to 2D pixel figure",
-      "workshop": "Skin studio"
+      "workshop": "Skin studio",
+      "signInTitle": "Sign in to your profile",
+      "signInHint": "Sync official skin, capes & multiplayer",
+      "switchAccount": "Switch or manage account"
     },
     "dock": {
       "ready": "Account and launch preflight ready",
@@ -327,6 +345,7 @@
     },
     "quickStrip": {
       "allCount": "All {{count}}",
+      "keyHint": "[ / ] Quick switch",
       "serverPulse": "Server pulse",
       "playPulse": "Play pulse",
       "readyCount": "{{count}} instances ready",
@@ -341,11 +360,6 @@
     "portal": {
       "preparing": "Verifying session & assets · Preparing “{{name}}”",
       "entering": "Entering “{{name}}”…"
-    },
-    "hud": {
-      "cinema": "Cinema (H)",
-      "balanced": "Balanced (H)",
-      "zen": "Zen (H)"
     }
   },
   "play": {

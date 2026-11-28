@@ -13,22 +13,13 @@ const NewInstanceDialog = lazy(async () => ({
   default: (await import("./NewInstanceDialog")).NewInstanceDialog,
 }));
 
-const tone = (active: boolean, immersive: boolean) => {
-  if (immersive) {
-    return active
-      ? "text-on-hero"
-      : "text-on-hero-muted/80 hover:bg-hero-chip/70 hover:text-on-hero";
-  }
-  return active ? "text-accent-text" : "text-fg-muted hover:bg-surface-hover hover:text-fg";
-};
-
 const iconMovement = {
-  home: ["translateY(1px)", "translateY(-2px)", "translateY(0)"],
-  library: ["rotate(0deg)", "rotate(-9deg)", "rotate(0deg)"],
-  discover: ["rotate(0deg) scale(0.96)", "rotate(11deg) scale(1.05)", "rotate(0deg) scale(1)"],
+  home: ["translateY(1px)", "translateY(-1.5px)", "translateY(0)"],
+  library: ["rotate(0deg)", "rotate(-8deg)", "rotate(0deg)"],
+  discover: ["rotate(0deg) scale(0.96)", "rotate(10deg) scale(1.05)", "rotate(0deg) scale(1)"],
 };
 
-function NavIcon({
+function TopNavTab({
   to,
   icon,
   label,
@@ -76,7 +67,7 @@ function NavIcon({
   }
 
   return (
-    <Tooltip label={`${label} (${shortcut})`}>
+    <Tooltip label={`${label} (${shortcut})`} side="bottom">
       <NavLink
         to={to}
         end={end}
@@ -85,48 +76,44 @@ function NavIcon({
         onFocus={preload}
         onClick={respondToClick}
         className={({ isActive: active, isPending }) =>
-          `lumi-nav-link relative grid place-items-center rounded-row transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${
-            immersive ? "size-9" : "size-10"
-          } ${
-            isPending && !active
+          `lumi-nav-link relative inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-control px-2.5 font-medium text-xs transition-[color,background-color,scale] duration-(--motion-press) active:scale-97 ${
+            active
               ? immersive
-                ? "bg-hero-chip/70 text-on-hero"
-                : "bg-surface-hover text-fg"
-              : tone(active, immersive)
+                ? "text-on-hero"
+                : "text-accent-text"
+              : isPending
+                ? immersive
+                  ? "bg-hero-chip/65 text-on-hero"
+                  : "bg-surface-hover text-fg"
+                : immersive
+                  ? "text-on-hero-muted hover:text-on-hero"
+                  : "text-fg-muted hover:text-fg"
           }`
         }
       >
         {({ isActive: active }) => (
           <>
             {active && (
-              <>
-                <motion.span
-                  layoutId="rail-active"
-                  className={`absolute inset-0 rounded-row ${
-                    immersive
-                      ? "bg-hero-chip/80 ring-1 ring-hero-chip-line/75 ring-inset"
-                      : "bg-accent-soft"
-                  }`}
-                  transition={spring.silky}
-                />
-                <motion.span
-                  layoutId="rail-beam"
-                  aria-hidden
-                  className={`absolute top-1/2 h-3.5 w-[2.5px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_8px_var(--accent)] ${
-                    immersive ? "-left-[4.5px]" : "-left-[5.5px]"
-                  }`}
-                  transition={spring.silky}
-                />
-              </>
+              <motion.span
+                layoutId="top-nav-active"
+                aria-hidden
+                className={`absolute inset-0 rounded-control ${
+                  immersive
+                    ? "bg-hero-chip/90 ring-1 ring-hero-chip-line/70 ring-inset"
+                    : "bg-surface shadow-raised ring-1 ring-line/65 ring-inset"
+                }`}
+                transition={spring.silky}
+              />
             )}
-            <span className="lumi-nav-hover relative flex">
+            <span className="lumi-nav-hover relative flex items-center gap-1.5">
               <span ref={glyph} className="lumi-nav-glyph flex">
                 <LumiIcon
                   name={icon}
                   active={active}
-                  className={`size-[19px] ${active ? "lumi-rail-active lumi-icon-lit" : ""}`}
+                  className={`size-[15px] ${active ? "lumi-icon-lit" : ""}`}
                 />
               </span>
+              <span className="hidden min-[1080px]:inline">{label}</span>
             </span>
           </>
         )}
@@ -144,20 +131,11 @@ function preloadDiscover() {
 }
 
 /**
- * 3.0 终末地秩序 × 液态光学脊柱：
- * - 首页沉浸态：脱离 72px 死占位，悬浮于左侧垂直居中位（left-3 / w-12，轴心精确对齐顶栏 x=36px），
- *   采用液态光学玻璃 4 槽紧凑结构（首页/实例/发现 | +），槽位使用 rounded-row（36px）与左缘 2.5×14px 激活光条间隔 2px，零圆弧裁切与碰撞；
- * - 工作台页面：自然回归 72px 清爽秩序导轨。
+ * 3.2 顶栏一体化空间导航胶囊（取代旧左侧栏，释放 100vw 全宽画布）：
+ * - 统一液态光学胶囊收纳「首页 / 实例库 / 发现内容」+「+ 新建实例」+ 运行态绿色脉搏灯；
+ * - 激活项采用同源 spring `layoutId="top-nav-active"` 顺滑滑轨，窄窗自动收拢为图标态。
  */
-export function Rail({
-  immersive = false,
-  launching = false,
-  idle = false,
-}: {
-  immersive?: boolean;
-  launching?: boolean;
-  idle?: boolean;
-}) {
+export function TopNav({ immersive = false }: { immersive?: boolean }) {
   const { t } = useTranslation();
   const [creating, setCreating] = useState(false);
   const [creatingLoaded, setCreatingLoaded] = useState(false);
@@ -166,108 +144,80 @@ export function Rail({
   );
   const openLog = useGameStore((s) => s.openLog);
 
-  const navItems = (
-    <>
-      <NavIcon
-        to="/"
-        icon="home"
-        label={t("nav.home")}
-        shortcut="Ctrl 1"
-        end
-        immersive={immersive}
-      />
-      <NavIcon
-        to="/instances"
-        icon="library"
-        label={t("nav.instances")}
-        shortcut="Ctrl 2"
-        immersive={immersive}
-        preload={preloadInstances}
-      />
-      <NavIcon
-        to="/discover"
-        icon="discover"
-        label={t("nav.discover")}
-        shortcut="Ctrl 3"
-        immersive={immersive}
-        preload={preloadDiscover}
-      />
-    </>
-  );
-
-  const addButton = (
-    <Tooltip label={t("nav.newInstance")}>
-      <button
-        type="button"
-        aria-label={t("nav.newInstance")}
-        onClick={() => {
-          setCreatingLoaded(true);
-          setCreating(true);
-        }}
-        className={`grid place-items-center rounded-row transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${
-          immersive ? "size-9" : "size-10"
-        } ${tone(false, immersive)}`}
-      >
-        <LumiIcon name="add" className="size-5" />
-      </button>
-    </Tooltip>
-  );
-
   return (
-    <LayoutGroup>
-      {immersive ? (
-        <nav
-          aria-label={t("nav.home")}
-          className={`lumi-glass-hud fixed top-1/2 left-3 z-(--z-hud) flex w-12 -translate-y-1/2 flex-col items-center gap-1.5 rounded-dialog border border-hero-chip-line/65 py-2 transition-opacity duration-(--motion-enter) ${
-            launching
-              ? "pointer-events-none opacity-20"
-              : idle
-                ? "opacity-40 hover:opacity-100 focus-within:opacity-100"
-                : "opacity-92 hover:opacity-100"
-          }`}
-        >
-          {navItems}
-          {runningInstanceId && (
-            <Tooltip label={t("capsule.log")}>
-              <button
-                type="button"
-                aria-label={t("capsule.log")}
-                onClick={() => void openLog(runningInstanceId)}
-                className="grid size-9 place-items-center rounded-row transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
-              >
-                <span className="relative flex size-2.5">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
-                  <span className="relative inline-flex size-2.5 rounded-full bg-success" />
-                </span>
-              </button>
-            </Tooltip>
-          )}
-          <span aria-hidden className="my-0.5 h-px w-5 bg-hero-chip-line/60" />
-          {addButton}
-        </nav>
-      ) : (
-        <nav className="flex w-[72px] shrink-0 flex-col items-center pt-3 pb-5">
-          <div className="flex flex-col items-center gap-2">{navItems}</div>
-          {runningInstanceId && (
-            <div className="mt-4">
-              <Tooltip label={t("capsule.log")}>
-                <button
-                  type="button"
-                  aria-label={t("capsule.log")}
-                  onClick={() => void openLog(runningInstanceId)}
-                  className="grid size-10 place-items-center rounded-icon border border-line bg-surface shadow-raised transition-colors duration-(--motion-press) hover:bg-surface-hover"
-                >
-                  <span className="relative flex size-2.5">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
-                    <span className="relative inline-flex size-2.5 rounded-full bg-success" />
-                  </span>
-                </button>
-              </Tooltip>
-            </div>
-          )}
-          <div className="mt-auto flex flex-col items-center">{addButton}</div>
-        </nav>
-      )}
+    <LayoutGroup id="top-spatial-nav">
+      <div
+        role="navigation"
+        aria-label={t("nav.home")}
+        className={`flex h-9 shrink-0 items-center gap-0.5 rounded-control p-1 ${
+          immersive
+            ? "lumi-glass-subtle border border-hero-chip-line/65"
+            : "border border-line-hairline bg-control-track shadow-recessed"
+        }`}
+      >
+        <TopNavTab
+          to="/"
+          icon="home"
+          label={t("nav.home")}
+          shortcut="Ctrl 1"
+          end
+          immersive={immersive}
+        />
+        <TopNavTab
+          to="/instances"
+          icon="library"
+          label={t("nav.instances")}
+          shortcut="Ctrl 2"
+          immersive={immersive}
+          preload={preloadInstances}
+        />
+        <TopNavTab
+          to="/discover"
+          icon="discover"
+          label={t("nav.discover")}
+          shortcut="Ctrl 3"
+          immersive={immersive}
+          preload={preloadDiscover}
+        />
+        <span
+          aria-hidden
+          className={`mx-1 h-4 w-px shrink-0 ${immersive ? "bg-hero-chip-line/60" : "bg-line"}`}
+        />
+        <Tooltip label={t("nav.newInstance")} side="bottom">
+          <button
+            type="button"
+            aria-label={t("nav.newInstance")}
+            onClick={() => {
+              setCreatingLoaded(true);
+              setCreating(true);
+            }}
+            className={`grid size-7 shrink-0 place-items-center rounded-icon transition-[background-color,color,scale] duration-(--motion-press) active:scale-95 ${
+              immersive
+                ? "text-on-hero-muted hover:bg-hero-chip/80 hover:text-on-hero"
+                : "text-fg-muted hover:bg-surface hover:text-fg"
+            }`}
+          >
+            <LumiIcon name="add" className="size-4" />
+          </button>
+        </Tooltip>
+        {runningInstanceId && (
+          <Tooltip label={t("capsule.log")} side="bottom">
+            <button
+              type="button"
+              aria-label={t("capsule.log")}
+              onClick={() => void openLog(runningInstanceId)}
+              className={`grid size-7 shrink-0 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
+                immersive ? "hover:bg-hero-chip/80" : "hover:bg-surface"
+              }`}
+            >
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-65" />
+                <span className="relative inline-flex size-2 rounded-full bg-success" />
+              </span>
+            </button>
+          </Tooltip>
+        )}
+      </div>
       {creatingLoaded && (
         <Suspense fallback={null}>
           <NewInstanceDialog open={creating} onClose={() => setCreating(false)} />

@@ -48,7 +48,7 @@ export function Tabs<T extends string>({
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-line-hairline border-b"
+      className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap"
     >
       {options.map(({ value: v, label: text, icon: Icon, count }) => {
         const active = v === value;
@@ -64,7 +64,7 @@ export function Tabs<T extends string>({
               if (!active) playLumiSound("tab");
               onChange(v);
             }}
-            className={`relative inline-flex h-10 items-center gap-2 rounded-t-row px-3.5 text-sm transition-colors duration-(--motion-toggle) ${
+            className={`relative inline-flex h-10 items-center gap-2 rounded-row px-3.5 text-sm transition-colors duration-(--motion-toggle) ${
               active
                 ? "font-medium text-accent-text"
                 : "text-fg-muted hover:bg-surface-hover/65 hover:text-fg"

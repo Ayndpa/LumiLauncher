@@ -214,6 +214,7 @@
   --overlay: oklch(98.4% 0.003 var(--day-h));
   --overlay-card: oklch(100% 0 0);
   --surface-hover: oklch(93.2% 0.006 var(--day-h));
+  --surface-chip: oklch(94.4% 0.006 var(--day-h));
 
   /* 五级光学边框 + 1px 顶部高光脊 + 角落极淡环境氛围渗光 + 3.0 控件与液态玻璃表面 */
   --line-hairline: oklch(24% 0.008 var(--day-h) / 0.05);
@@ -325,6 +326,7 @@
   --overlay: oklch(19.2% 0.028 var(--night-h));
   --overlay-card: oklch(23.8% 0.03 var(--night-h));
   --surface-hover: oklch(26.5% 0.032 var(--night-h));
+  --surface-chip: oklch(27.8% 0.03 var(--night-h));
 
   --line-hairline: oklch(100% 0 0 / 0.045);
   --line-subtle: oklch(100% 0 0 / 0.055);
@@ -439,17 +441,19 @@
   --surface-2: oklch(96.4% 0.005 var(--day-h) / 0.48);
   --surface-recessed: oklch(93% 0.006 var(--day-h) / 0.55);
   --surface-hover: oklch(100% 0 0 / 0.82);
+  --surface-chip: oklch(94.4% 0.006 var(--day-h) / 0.85);
   --control-track: oklch(92.4% 0.007 var(--day-h) / 0.72);
   --control-thumb-active: oklch(100% 0 0 / 0.96);
 }
 
 [data-backdrop="mica"][data-theme="dark"] {
-  --bg: oklch(14.5% 0.024 var(--night-h) / 0.62);
-  --surface-2: oklch(18.5% 0.028 var(--night-h) / 0.44);
-  --surface-recessed: oklch(13% 0.022 var(--night-h) / 0.56);
-  --surface: oklch(23% 0.03 var(--night-h) / 0.58);
-  --surface-hover: oklch(28% 0.032 var(--night-h) / 0.64);
-  --control-track: oklch(10% 0.02 var(--night-h) / 0.76);
+  --bg: oklch(14.5% 0.024 var(--night-h) / 0.84);
+  --surface-2: oklch(17.5% 0.026 var(--night-h) / 0.86);
+  --surface-recessed: oklch(13.2% 0.022 var(--night-h) / 0.88);
+  --surface: oklch(21.2% 0.028 var(--night-h) / 0.9);
+  --surface-hover: oklch(26.5% 0.032 var(--night-h) / 0.92);
+  --surface-chip: oklch(28.5% 0.03 var(--night-h) / 0.88);
+  --control-track: oklch(11.5% 0.02 var(--night-h) / 0.9);
   --control-thumb-active: color-mix(
     in oklch,
     oklch(26.5% 0.032 var(--night-h) / 0.95) 80%,

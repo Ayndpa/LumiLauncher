@@ -27,6 +27,7 @@
   --color-overlay: var(--overlay);
   --color-overlay-card: var(--overlay-card);
   --color-surface-hover: var(--surface-hover);
+  --color-surface-chip: var(--surface-chip);
   --color-control-track: var(--control-track);
   --color-control-thumb-active: var(--control-thumb-active);
   --color-surface-hud: var(--surface-hud);
@@ -102,6 +103,10 @@
   body,
   #root {
     height: 100%;
+  }
+
+  html {
+    background: transparent;
   }
 
   body {

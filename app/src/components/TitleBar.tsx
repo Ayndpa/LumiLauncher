@@ -22,6 +22,7 @@ import { useGameStore } from "@/stores/game";
 import { useUpdateStore } from "@/stores/updates";
 import { AccountMenu } from "./account/AccountMenu";
 import { LumiIcon, type LumiIconName } from "./art/LumiIcon";
+import { TopNav } from "./Rail";
 import { TaskCenter } from "./TaskCenter";
 import { Tooltip } from "./ui/Tooltip";
 
@@ -283,18 +284,12 @@ function OnboardingSteps() {
 }
 
 /**
- * 3.0 物理防撞三栏弹性顶栏（grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]，h-12 / 48px）：
- * - 左栏：品牌微光球圆心精确校准 x=36px 与悬浮光学脊柱共轴，沉浸首页隐藏无用前进/后退箭；
- * - 中栏：流内弹性液态玻璃搜索胶囊，视口 <1160px 或下载展开时自动让位为图标按钮，彻底根绝像素碰撞；
- * - 右栏：常驻下载任务中心 + 昼夜虹膜切换 + 无框像素头像健康光点 + 设置微光更新点 + 窗控。
+ * 3.2 一体化空间顶栏（grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]，h-[52px]）：
+ * - 左栏：品牌微光球 + 顶栏液态玻璃空间导航胶囊（首页/实例库/发现内容/+）+ 按需历史箭与下钻面包屑；
+ * - 中栏：流内弹性液态玻璃搜索胶囊，视口 <1280px 或下载展开时自动让位为右侧图标按钮，零像素碰撞；
+ * - 右栏：常驻下载任务中心 + 昼夜虹膜切换 + 醒目大头像账号/登录胶囊 + 设置微光更新点 + 窗控。
  */
-export function TitleBar({
-  idle = false,
-  launching = false,
-}: {
-  idle?: boolean;
-  launching?: boolean;
-}) {
+export function TitleBar({ launching = false }: { launching?: boolean }) {
   const { t } = useTranslation();
   const onboarding = useAccountStore((s) => s.onboarding);
   const onboardingStep = useAccountStore((s) => s.onboardingStep);
@@ -361,28 +356,22 @@ export function TitleBar({
       typeof document !== "undefined" &&
       document.documentElement.dataset.theme === "dark");
 
-  const chromeRetreat =
-    immersive && launching
-      ? "pointer-events-none opacity-20"
-      : immersive && idle
-        ? "opacity-45 hover:opacity-100 focus-within:opacity-100"
-        : "opacity-100";
+  const chromeRetreat = immersive && launching ? "pointer-events-none opacity-20" : "opacity-100";
+  const visibleCrumbs = location.pathname.startsWith("/discover") ? crumbs : crumbs.slice(1);
 
   return (
     <header
       data-tauri-drag-region
-      className="relative z-(--z-chrome) grid h-12 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
+      className="relative z-(--z-chrome) grid h-[52px] shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
     >
-      <nav
+      <div
         data-tauri-drag-region
-        aria-label={t("titlebar.where")}
-        className={`flex min-w-0 items-center gap-1 pl-[28px] text-sm transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
+        className={`flex min-w-0 items-center gap-2.5 pl-5 text-sm transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
       >
-        {/* 品牌微光球圆心精准对齐 x=36px（pl-[28px] + size-4/2），与左侧悬浮光学脊柱共轴 */}
         {location.pathname === "/" || onboarding ? (
           <span
             data-tauri-drag-region
-            className={`inline-flex shrink-0 items-center gap-2.5 pr-2 font-semibold text-sm ${
+            className={`inline-flex shrink-0 items-center gap-2 pr-1 font-semibold text-sm ${
               immersive ? "text-on-hero" : "text-fg"
             }`}
           >
@@ -397,7 +386,7 @@ export function TitleBar({
             type="button"
             aria-label={t("titlebar.home")}
             onClick={() => navigate("/")}
-            className="-ml-2 inline-flex h-8 shrink-0 items-center gap-2.5 rounded-control px-2 font-semibold text-fg text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
+            className="-ml-1.5 inline-flex h-8 shrink-0 items-center gap-2 rounded-control px-2 font-semibold text-fg text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
           >
             <span
               aria-hidden
@@ -407,8 +396,10 @@ export function TitleBar({
           </button>
         )}
 
+        {!onboarding && <TopNav immersive={immersive} />}
+
         {!onboarding && (!immersive || canBack || canForward) && (
-          <>
+          <div className="flex min-w-0 items-center gap-0.5">
             <HistoryButton
               label={t("titlebar.back")}
               disabled={!canBack}
@@ -425,43 +416,42 @@ export function TitleBar({
             >
               <ChevronRight className="size-[18px]" aria-hidden />
             </HistoryButton>
-            {crumbs.length > 0 && (
-              <ol className="ml-0.5 flex min-w-0 max-w-[240px] items-center gap-1">
-                {crumbs.map((crumb, i) => {
-                  const last = i === crumbs.length - 1;
-                  const content = (
-                    <>
-                      {crumb.icon && <LumiIcon name={crumb.icon} className="size-4 shrink-0" />}
-                      <span className="min-w-0 truncate">{crumb.label}</span>
-                    </>
-                  );
-                  return (
-                    <li key={`${i}-${crumb.label}`} className="flex min-w-0 items-center gap-1">
-                      {i > 0 && <span className="shrink-0 text-fg-muted/60">›</span>}
-                      {crumb.to && !last ? (
-                        <button
-                          type="button"
-                          onClick={() => crumb.to && navigate(crumb.to)}
-                          className="flex min-w-0 items-center gap-1.5 rounded-control px-1.5 py-0.5 text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-hover hover:text-fg"
-                        >
-                          {content}
-                        </button>
-                      ) : (
-                        <span
-                          data-tauri-drag-region
-                          className={`flex min-w-0 items-center gap-1.5 px-1.5 ${last ? "font-medium text-fg" : "text-fg-muted"}`}
-                        >
-                          {content}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+            {visibleCrumbs.length > 0 && (
+              <nav
+                aria-label={t("titlebar.where")}
+                className="ml-0.5 flex min-w-0 max-w-[200px] items-center"
+              >
+                <ol className="flex min-w-0 items-center gap-1">
+                  {visibleCrumbs.map((crumb, i, arr) => {
+                    const last = i === arr.length - 1;
+                    return (
+                      <li key={`${i}-${crumb.label}`} className="flex min-w-0 items-center gap-1">
+                        <span className="shrink-0 text-fg-muted/55">›</span>
+                        {crumb.to && !last ? (
+                          <button
+                            type="button"
+                            onClick={() => crumb.to && navigate(crumb.to)}
+                            className="min-w-0 truncate rounded-control px-1.5 py-0.5 text-fg-muted text-xs transition-colors duration-(--motion-press) hover:bg-surface-hover hover:text-fg"
+                          >
+                            {crumb.label}
+                          </button>
+                        ) : (
+                          <span
+                            data-tauri-drag-region
+                            className={`min-w-0 truncate px-1 text-xs ${last ? "font-medium text-fg" : "text-fg-muted"}`}
+                          >
+                            {crumb.label}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
             )}
-          </>
+          </div>
         )}
-      </nav>
+      </div>
 
       {/* 中栏：文档流内物理防撞居中槽，宽屏显液态玻璃胶囊，窄窗/下载展开自动让位 */}
       <div
@@ -473,7 +463,7 @@ export function TitleBar({
             type="button"
             aria-label={t("titlebar.search")}
             onClick={() => setPaletteOpen(true)}
-            className={`hidden h-8 w-[clamp(180px,22vw,280px)] items-center justify-between gap-2 rounded-control px-3 text-xs transition-colors duration-(--motion-press) min-[1160px]:flex ${
+            className={`hidden h-8 w-[clamp(180px,18vw,260px)] items-center justify-between gap-2 rounded-control px-3 text-xs transition-colors duration-(--motion-press) min-[1280px]:flex ${
               immersive
                 ? "lumi-glass-subtle border border-hero-chip-line/65 text-on-hero-muted hover:text-on-hero"
                 : "border border-line-hairline bg-control-track text-fg-muted shadow-recessed hover:border-line hover:bg-surface hover:text-fg"
@@ -500,9 +490,9 @@ export function TitleBar({
       <div className="flex h-full min-w-0 items-center justify-end">
         {!onboarding && (
           <div
-            className={`flex items-center gap-1 pr-2 transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
+            className={`flex items-center gap-1.5 pr-2 transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
           >
-            <div className={hasActiveDownload ? "block" : "min-[1160px]:hidden"}>
+            <div className={hasActiveDownload ? "block" : "min-[1280px]:hidden"}>
               <TitleIconButton
                 label={t("titlebar.search")}
                 immersive={immersive}

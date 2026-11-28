@@ -18,7 +18,9 @@ import {
   applyBackdrop,
   applyReduceMotion,
   applyTheme,
+  cachedThemeMode,
   type ResolvedTheme,
+  rememberThemeMode,
   resolveTheme,
   systemPrefersDark,
   watchSystemTheme,
@@ -31,13 +33,25 @@ import { initDownloadMetricsEvents } from "./stores/downloadMetrics";
 import { initGameEvents, useGameStore } from "./stores/game";
 import { useUpdateStore } from "./stores/updates";
 
+let windowThemeQueue: Promise<void> = Promise.resolve();
+
+function syncNativeWindowTheme(resolved: ResolvedTheme): void {
+  windowThemeQueue = windowThemeQueue.then(() =>
+    getCurrentWindow()
+      .setTheme(resolved)
+      .catch((error: unknown) => logError(error, "设置窗口深浅色")),
+  );
+}
+
 export function App() {
   const { t, i18n } = useTranslation();
   const boot = useAppStore((s) => s.boot);
   const loadAppDetails = useAppStore((s) => s.loadAppDetails);
   const effectsMode = useAppStore((s) => s.settings?.appearance.effects ?? "auto");
   const info = useAppStore((s) => s.info);
-  const themeMode = useAppStore((s) => s.settings?.appearance.theme ?? "system");
+  const settingsLoaded = useAppStore((s) => s.settings !== null);
+  const savedThemeMode = useAppStore((s) => s.settings?.appearance.theme ?? null);
+  const themeMode = savedThemeMode ?? cachedThemeMode() ?? "system";
   const reduceMotion = useAppStore((s) => s.settings?.appearance.reduceMotion ?? false);
   const uiScalePercent = useAppStore((s) => s.settings?.appearance.uiScalePercent ?? 100);
   const setLowEnd = useAppStore((s) => s.setLowEnd);
@@ -67,9 +81,11 @@ export function App() {
   const [windowActive, setWindowActive] = useState(() =>
     typeof document === "undefined" ? true : document.visibilityState === "visible",
   );
-  const [theme, setTheme] = useState<ResolvedTheme>(() =>
-    resolveTheme("system", systemPrefersDark()),
-  );
+  const [theme, setTheme] = useState<ResolvedTheme>(() => {
+    const initial = resolveTheme(themeMode, systemPrefersDark());
+    applyTheme(initial);
+    return initial;
+  });
 
   // 读取版本信息和设置；失败也要继续显示界面（用默认值），并报告错误
   useEffect(() => {
@@ -112,20 +128,19 @@ export function App() {
     void useAccountStore.getState().refresh();
   }, []);
 
-  // 主题：手动选择或跟随系统，系统切换时实时生效
+  // 主题：手动选择或跟随系统，系统切换时实时生效；等待设置加载完成后再同步原生窗口深浅色，避免 F5 刷新前误发 setTheme(null) 把云母刷灰
   useEffect(() => {
     const apply = (prefersDark: boolean) => {
       const resolved = resolveTheme(themeMode, prefersDark);
       applyTheme(resolved);
       setTheme(resolved);
+      // 窗口自己也换深浅色：Windows 11 的云母背景跟着窗口走，显式传入已解析的深浅色以保证 DWM 与 CSS 永不错位
+      if (settingsLoaded) syncNativeWindowTheme(resolved);
     };
+    if (savedThemeMode) rememberThemeMode(savedThemeMode);
     apply(systemPrefersDark());
-    // 窗口自己也换深浅色：Windows 11 的云母背景跟着窗口走，不换的话深色界面底下垫着浅色云母，整片发灰
-    getCurrentWindow()
-      .setTheme(themeMode === "system" ? null : themeMode)
-      .catch((error: unknown) => logError(error, "设置窗口深浅色"));
     return watchSystemTheme(apply);
-  }, [themeMode]);
+  }, [themeMode, savedThemeMode, settingsLoaded]);
 
   useEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
 
@@ -218,8 +233,10 @@ export function App() {
   }, [hasRunningJob, sessionUiState, windowActive]);
 
   useEffect(() => {
-    if (info) applyBackdrop(info.backdrop);
-  }, [info]);
+    if (!info) return;
+    applyBackdrop(info.backdrop);
+    if (settingsLoaded) syncNativeWindowTheme(theme);
+  }, [info, settingsLoaded, theme]);
 
   // 上次改到一半启动器被关掉的实例：后端启动时已经退回改之前，这里告诉用户一声
   useEffect(() => {
