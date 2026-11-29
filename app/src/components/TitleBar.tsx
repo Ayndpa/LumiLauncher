@@ -67,6 +67,7 @@ function WindowButton({
 
   const button = (
     <button
+      data-icon-still
       type="button"
       aria-label={label}
       onClick={onClick}

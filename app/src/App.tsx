@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RouterProvider } from "react-router/dom";
 import { Toaster, toast } from "sonner";
+import { TooltipLayer } from "./components/ui/Tooltip";
 import { unwrap } from "./lib/api";
 import { commands } from "./lib/bindings";
 import {
@@ -13,6 +14,7 @@ import {
   rememberLowEnd,
   resolveGpuTier,
 } from "./lib/effects";
+import { installIconMotion } from "./lib/iconMotion/director";
 import { logError, reportError } from "./lib/report";
 import {
   applyBackdrop,
@@ -143,6 +145,9 @@ export function App() {
   }, [themeMode, savedThemeMode, settingsLoaded]);
 
   useEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
+
+  // 图标动效导演：全局事件委托，悬停入场 → 停留循环 → 离开弹簧回位（docs/DESIGN.md 第 6 节）
+  useEffect(() => installIconMotion(), []);
 
   useEffect(() => {
     void commands
@@ -315,6 +320,7 @@ export function App() {
     // 流畅模式和减少动效：位移、缩放类动画关掉，只留淡入淡出
     <MotionConfig reducedMotion={reduceMotion || effects === "lite" ? "always" : "user"}>
       <RouterProvider router={router} />
+      <TooltipLayer />
       <Toaster position="top-right" offset={{ top: 56, right: 16 }} theme={theme} />
     </MotionConfig>
   );

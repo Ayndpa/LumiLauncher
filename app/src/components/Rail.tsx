@@ -1,7 +1,23 @@
-import { motion } from "motion/react";
-import { lazy, type MouseEvent, Suspense, useEffect, useRef, useState } from "react";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useReducedMotionConfig,
+  useTransform,
+} from "motion/react";
+import {
+  lazy,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { duration, ease, spring } from "@/lib/motion";
 import { logError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
@@ -27,6 +43,7 @@ function RailTab({
   end = false,
   immersive = false,
   preload,
+  onPress,
 }: {
   to: string;
   icon: keyof typeof iconMovement;
@@ -35,6 +52,8 @@ function RailTab({
   end?: boolean;
   immersive?: boolean;
   preload?: () => void;
+  /** 鼠标一按下就告诉侧栏：光柱先动起来，不等页面切完 */
+  onPress?: (to: string) => void;
 }) {
   const glyph = useRef<HTMLSpanElement>(null);
   const movement = useRef<Animation | undefined>(undefined);
@@ -72,6 +91,12 @@ function RailTab({
         to={to}
         end={end}
         aria-label={label}
+        data-rail-to={to}
+        onPointerDown={(event: PointerEvent<HTMLAnchorElement>) => {
+          if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            onPress?.(to);
+          }
+        }}
         onPointerEnter={preload}
         onFocus={preload}
         onClick={respondToClick}
@@ -91,14 +116,6 @@ function RailTab({
       >
         {({ isActive: active }) => (
           <>
-            {active && (
-              <motion.span
-                layoutId="rail-active-stroke"
-                aria-hidden
-                className="absolute top-1/2 -left-2.5 h-4 w-[3px] -translate-y-1/2 rounded-control bg-accent shadow-[0_0_10px_var(--accent)]"
-                transition={spring.silky}
-              />
-            )}
             <span className="lumi-nav-hover relative flex items-center justify-center">
               <span ref={glyph} className="lumi-nav-glyph flex">
                 <LumiIcon
@@ -114,6 +131,80 @@ function RailTab({
         )}
       </NavLink>
     </Tooltip>
+  );
+}
+
+/** 光柱的高度（像素） */
+const BEAM = 16;
+/** 后面那条边晚出发多久（秒）：先拉长再收拢，像毛毛虫一样爬过去 */
+const TRAIL_DELAY = 0.12;
+
+/** 现在在哪一项（侧栏三项之一；实例详情、项目详情也算在对应那一项下面） */
+function railTargetOf(pathname: string): string | null {
+  if (pathname === "/") return "/";
+  if (pathname.startsWith("/instances")) return "/instances";
+  if (pathname.startsWith("/discover")) return "/discover";
+  return null;
+}
+
+/**
+ * 整条侧栏共用的一根选中光柱：用上下两条边定位（只动位移和缩放），
+ * 往下走时下边先走、上边晚 120 毫秒；往上走反过来。减少动效、流畅模式下直接跳过去。
+ */
+function RailBeam({
+  navRef,
+  target,
+}: {
+  navRef: RefObject<HTMLElement | null>;
+  target: string | null;
+}) {
+  const top = useMotionValue(0);
+  const bottom = useMotionValue(BEAM);
+  const scaleY = useTransform([top, bottom], ([t, b]) =>
+    Math.max(0.25, ((b as number) - (t as number)) / BEAM),
+  );
+  const placed = useRef(false);
+  const reduced = useReducedMotionConfig();
+  const [visible, setVisible] = useState(false);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const tab = target ? nav?.querySelector<HTMLElement>(`[data-rail-to="${target}"]`) : null;
+    if (!nav || !tab) {
+      setVisible(false);
+      return;
+    }
+    setVisible(true);
+    // 每一项外面包着提示框的定位层，offsetTop 量不准：直接按相对整条侧栏的位置算
+    const tabRect = tab.getBoundingClientRect();
+    const navTop = nav.getBoundingClientRect().top;
+    const nextTop = tabRect.top - navTop + (tabRect.height - BEAM) / 2;
+    const nextBottom = nextTop + BEAM;
+    if (!placed.current || reduced) {
+      top.set(nextTop);
+      bottom.set(nextBottom);
+      placed.current = true;
+      return;
+    }
+    const down = nextTop > top.get();
+    const lead = { ...spring.silky };
+    const trail = { ...spring.silky, delay: TRAIL_DELAY };
+    const moveBottom = animate(bottom, nextBottom, down ? lead : trail);
+    const moveTop = animate(top, nextTop, down ? trail : lead);
+    return () => {
+      moveBottom.stop();
+      moveTop.stop();
+    };
+  }, [target, navRef, reduced, top, bottom]);
+
+  return (
+    <motion.span
+      aria-hidden
+      className={`pointer-events-none absolute top-0 -left-2.5 h-4 w-[3px] origin-top rounded-control bg-accent shadow-[0_0_10px_var(--accent)] transition-opacity duration-(--motion-toggle) ${
+        visible ? "opacity-100" : "opacity-0"
+      }`}
+      style={{ y: top, scaleY }}
+    />
   );
 }
 
@@ -144,6 +235,20 @@ export function SideRail({
     (s) => Object.values(s.sessions).find((session) => isActive(session))?.instanceId ?? null,
   );
   const openLog = useGameStore((s) => s.openLog);
+  const location = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+  // 按下就先动：按住的那一项先当成「选中」，页面切完（地址变了）或 700 毫秒没切成就回到真实位置
+  const [pressed, setPressed] = useState<string | null>(null);
+  // 地址一变就作废「按下」
+  useEffect(() => {
+    setPressed(null);
+  }, [location.pathname]);
+  useEffect(() => {
+    if (!pressed) return;
+    const timer = window.setTimeout(() => setPressed(null), 700);
+    return () => window.clearTimeout(timer);
+  }, [pressed]);
+  const beamTarget = pressed ?? railTargetOf(location.pathname);
 
   return (
     <>
@@ -154,7 +259,12 @@ export function SideRail({
           immersive && launching ? "opacity-0" : "opacity-100"
         }`}
       >
-        <nav className="pointer-events-auto flex flex-col items-center gap-3.5">
+        <nav
+          ref={navRef}
+          className="pointer-events-auto relative flex flex-col items-center gap-3.5"
+          onPointerCancel={() => setPressed(null)}
+        >
+          <RailBeam navRef={navRef} target={beamTarget} />
           <RailTab
             to="/"
             icon="home"
@@ -162,6 +272,7 @@ export function SideRail({
             shortcut="Ctrl 1"
             end
             immersive={immersive}
+            onPress={setPressed}
           />
           <RailTab
             to="/instances"
@@ -170,6 +281,7 @@ export function SideRail({
             shortcut="Ctrl 2"
             immersive={immersive}
             preload={preloadInstances}
+            onPress={setPressed}
           />
           <RailTab
             to="/discover"
@@ -178,6 +290,7 @@ export function SideRail({
             shortcut="Ctrl 3"
             immersive={immersive}
             preload={preloadDiscover}
+            onPress={setPressed}
           />
           <span
             aria-hidden
