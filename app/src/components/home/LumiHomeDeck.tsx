@@ -1,11 +1,13 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { TFunction } from "i18next";
 import { BarChart3, ChevronDown, ChevronUp, Newspaper } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { HoverHint, Truncated } from "@/components/ui/HoverCard";
 import { Tabs } from "@/components/ui/Tabs";
+import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -16,6 +18,8 @@ import {
 } from "@/lib/bindings";
 import { formatDuration } from "@/lib/format";
 import { getUiLanguage } from "@/lib/i18n";
+import { spring } from "@/lib/motion";
+import { newsKind, unreadCount } from "@/lib/news";
 import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
@@ -23,6 +27,20 @@ import { useGameStore } from "@/stores/game";
 type DeckTab = "news" | "spark";
 
 const COLLAPSE_STORAGE_KEY = "mcl.homeDeckCollapsed";
+/** 看过的最新一条资讯（算「有几条新的」） */
+const SEEN_STORAGE_KEY = "mcl.homeDeckNewsSeen";
+/** 胶囊和面板共用一个 layoutId：点开时胶囊原地长成面板（Motion 只动 transform） */
+const DECK_LAYOUT_ID = "lumi-home-deck";
+/** 变形时 Motion 要知道圆角才能纠正拉伸（与 tokens.css 的 --radius-panel、胶囊半高一致） */
+/** 退场：第一帧就不再接鼠标，很快淡掉，让位给长出来的那一个 */
+const DECK_EXIT = {
+  opacity: 0,
+  pointerEvents: "none" as const,
+  transition: { duration: 0.12, ease: [0.4, 0, 1, 1] as const },
+};
+const PANEL_RADIUS = 22;
+const CAPSULE_RADIUS = 14;
+
 const CHALLENGE_COUNT = 12;
 const NEWS_ROTATE_MS = 8000;
 const EMPTY_WEEKLY_REPORT: WeeklyReport = {
@@ -48,12 +66,21 @@ const SCRIM_BG_STYLE = {
   background: "linear-gradient(to top, var(--hero-scrim) 0%, transparent 65%)",
 } as const;
 
+/** 默认收起；用户自己展开过就记住 */
 function readCollapsedState(): boolean {
   try {
     const saved = localStorage.getItem(COLLAPSE_STORAGE_KEY);
-    return saved === "1" || saved === "true";
+    return saved === null || saved === "1" || saved === "true";
   } catch {
-    return false;
+    return true;
+  }
+}
+
+function readSeen(): string | null {
+  try {
+    return localStorage.getItem(SEEN_STORAGE_KEY);
+  } catch {
+    return null;
   }
 }
 
@@ -75,20 +102,28 @@ function formatWeeklyTotal(totalSeconds: number, t: TFunction): string {
 }
 
 /**
- * 首页左下角 · Endfield 风格统一信息胶囊（LumiHomeDeck）：
- * 集成官方资讯轮播（news）、7 日游玩微图与每日小目标（spark）。
+ * 首页左下角 · 「资讯与灵感」（LumiHomeDeck）：
+ * 默认收成一颗胶囊（有新资讯时亮小点和条数），点开后胶囊原地长成浮在截图上的面板（往上长，不挤世界名）；
+ * Esc 或点面板外面收起，开关状态会记住；启动中、游戏运行时自动收起。
+ * 面板里两个页签：资讯（只留 Java 版，带中文分类，标题保留原文，悬停看摘要）、灵感（7 日游玩微图与每日小目标）。
  */
 export function LumiHomeDeck({
   instance,
   world,
+  suspended = false,
 }: {
   instance: InstanceSummary;
   world: WorldView | null;
+  /** 启动中或游戏运行中：只显示收起的胶囊 */
+  suspended?: boolean;
 }) {
   const { t } = useTranslation();
   const refreshRecentWorlds = useGameStore((s) => s.refreshRecentWorlds);
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  const [collapsed, setCollapsed] = useState<boolean>(readCollapsedState);
+  const [collapsedPref, setCollapsed] = useState<boolean>(readCollapsedState);
+  const collapsed = collapsedPref || suspended;
+  const [seenId, setSeenId] = useState<string | null>(readSeen);
   const [tab, setTab] = useState<DeckTab>("news");
   const [hovered, setHovered] = useState(false);
 
@@ -137,6 +172,38 @@ export function LumiHomeDeck({
   }, []);
 
   const headlines = news.slice(0, 3);
+  const unread = unreadCount(news, seenId);
+
+  // 打开「资讯」就算看过了
+  const newestId = news[0]?.id ?? null;
+  useEffect(() => {
+    if (collapsed || tab !== "news" || !newestId || newestId === seenId) return;
+    setSeenId(newestId);
+    try {
+      localStorage.setItem(SEEN_STORAGE_KEY, newestId);
+    } catch {
+      // 受限存储环境：只是下次还会显示有新资讯
+    }
+  }, [collapsed, tab, newestId, seenId]);
+
+  // Esc、点面板外面收起（有弹窗开着时 Esc 留给弹窗）
+  useEffect(() => {
+    if (collapsed) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector('[role="dialog"]')) return;
+      toggleCollapsed(true);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && rootRef.current && !rootRef.current.contains(target)) toggleCollapsed(true);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [collapsed, toggleCollapsed]);
   const activeSlideIndex = headlines.length > 0 ? newsIndex % headlines.length : 0;
   const activeNews = headlines[activeSlideIndex] ?? null;
 
@@ -213,209 +280,272 @@ export function LumiHomeDeck({
     }
   }, [world, addingTodo, instance.id, challengeText, refreshRecentWorlds, t]);
 
-  if (collapsed) {
-    return (
-      <button
-        type="button"
-        aria-expanded={false}
-        onClick={() => toggleCollapsed(false)}
-        className="lumi-mat-float inline-flex h-7 cursor-pointer items-center gap-2 rounded-control px-3 font-medium text-on-hero text-xs active:scale-[0.98]"
-      >
-        <span
-          aria-hidden
-          className="size-1.5 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]"
-        />
-        <span>{t("home.deck.expand")}</span>
-        <ChevronUp className="size-3.5 text-on-hero-muted" aria-hidden />
-      </button>
-    );
-  }
-
   return (
-    <aside
-      aria-label={t("home.deck.label")}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className="lumi-mat-float relative flex h-[112px] w-[min(440px,100%)] overflow-hidden rounded-panel text-on-hero"
-    >
-      {/* 左侧视觉区 */}
-      <div className="relative w-[144px] shrink-0 overflow-hidden bg-mat-well">
-        {tab === "news" && (
-          <>
-            {activeNews?.imageUrl && !failedImages[activeNews.imageUrl] ? (
-              <>
-                <img
-                  src={activeNews.imageUrl}
-                  alt=""
-                  onError={() => {
-                    if (activeNews.imageUrl) markImageFailed(activeNews.imageUrl);
-                  }}
-                  className="size-full object-cover"
-                />
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0"
-                  style={SCRIM_BG_STYLE}
-                />
-              </>
-            ) : (
-              <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
-                <div className="grid size-10 place-items-center rounded-panel lumi-mat-float">
-                  <Newspaper className="size-5 text-accent" aria-hidden />
-                </div>
-              </div>
-            )}
-            {headlines.length >= 2 && (
-              <div className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-1.5">
-                {headlines.map((entry, idx) => {
-                  const active = idx === activeSlideIndex;
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      aria-label={t("home.deck.newsSlide", { n: idx + 1 })}
-                      onClick={() => setNewsIndex(idx)}
-                      className={`h-1.5 cursor-pointer rounded-full transition-[width,background-color] duration-(--motion-press) ${
-                        active ? "w-4 bg-accent" : "w-1.5 bg-on-hero/45 hover:bg-on-hero/75"
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </>
-        )}
-
-        {tab === "spark" && (
-          <HoverHint hint={t("weekly.menu")} className="block size-full">
-            <button
-              type="button"
-              aria-label={t("weekly.menu")}
-              onClick={() => useAppStore.getState().setWeeklyReportOpen(true)}
-              className="flex size-full cursor-pointer flex-col justify-between p-2.5 text-left transition-colors duration-(--motion-press) hover:bg-hero-chip-hover/60"
+    <div ref={rootRef} className="relative h-7">
+      <AnimatePresence initial={false}>
+        {collapsed ? (
+          <motion.button
+            key="capsule"
+            layoutId={DECK_LAYOUT_ID}
+            transition={spring.silky}
+            exit={DECK_EXIT}
+            style={{ borderRadius: CAPSULE_RADIUS }}
+            type="button"
+            aria-expanded={false}
+            aria-label={
+              unread > 0
+                ? `${t("home.deck.expand")} · ${t("home.deck.unread", { n: unread })}`
+                : t("home.deck.expand")
+            }
+            onClick={() => toggleCollapsed(false)}
+            className="lumi-mat-float absolute bottom-0 left-0 inline-flex h-7 cursor-pointer items-center gap-2 rounded-control px-3 font-medium text-on-hero text-xs active:scale-[0.98]"
+          >
+            <motion.span
+              className="inline-flex items-center gap-2"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { delay: 0.08, duration: 0.18 } }}
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="lumi-num font-semibold text-on-hero text-xs">{todayLabel}</span>
-                <BarChart3 className="size-3.5 text-accent" aria-hidden />
-              </div>
-              <div className="flex h-8 items-end gap-1">
-                {dailyBars.map((day) => {
-                  const secs = day.seconds ?? 0;
-                  const pct =
-                    secs > 0 ? Math.max(22, Math.round((secs / maxDaySeconds) * 100)) : 14;
-                  return (
-                    <div key={day.dateLabel} className="flex h-full flex-1 items-end">
-                      <span
-                        style={{ height: `${pct}%` }}
-                        className={`w-full rounded-t-badge transition-[height] duration-(--motion-enter) ${
-                          secs > 0 ? "bg-accent" : "bg-hero-chip-line/70"
-                        }`}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-              <span className="lumi-num truncate font-medium text-2xs text-on-hero-muted">
-                {formatWeeklyTotal(weekly?.totalSeconds ?? 0, t)}
+              <span aria-hidden className="relative flex size-1.5">
+                {unread > 0 && (
+                  <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-60" />
+                )}
+                <span
+                  className={`relative size-1.5 rounded-full ${
+                    unread > 0 ? "bg-accent shadow-[0_0_8px_var(--accent)]" : "bg-on-hero/40"
+                  }`}
+                />
               </span>
-            </button>
-          </HoverHint>
-        )}
-      </div>
-
-      {/* 右侧内容区 */}
-      <div className="flex min-w-0 flex-1 flex-col px-3.5 py-2">
-        <div className="flex items-center justify-between gap-2 border-line-subtle border-b">
-          <Tabs
-            size="sm"
-            label={t("home.deck.label")}
-            value={tab}
-            onChange={setTab}
-            options={TABS.map((item) => ({ value: item.id, label: t(item.labelKey) }))}
-          />
-          <HoverHint hint={t("home.deck.collapse")}>
-            <button
-              type="button"
-              aria-label={t("home.deck.collapse")}
-              aria-expanded={true}
-              onClick={() => toggleCollapsed(true)}
-              className="mb-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-icon text-on-hero-muted transition-[background-color,color,transform] duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero active:scale-95"
-            >
-              <ChevronDown className="size-3.5" aria-hidden />
-            </button>
-          </HoverHint>
-        </div>
-
-        <div className="mt-1.5 flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
-          {tab === "news" && (
-            <>
-              {newsLoading && headlines.length === 0 ? (
-                <div className="flex flex-col gap-1.5 py-0.5">
-                  <span className="h-4 w-full lumi-skeleton rounded-badge bg-placeholder" />
-                  <span className="h-4 w-5/6 lumi-skeleton rounded-badge bg-placeholder" />
-                  <span className="h-4 w-2/3 lumi-skeleton rounded-badge bg-placeholder" />
-                </div>
-              ) : headlines.length === 0 ? (
-                <p className="my-auto text-on-hero-muted text-xs">{t("home.deck.newsEmpty")}</p>
-              ) : (
-                <div className="flex flex-col gap-0.5">
-                  {headlines.map((entry, idx) => {
-                    const active = idx === activeSlideIndex;
-                    const safeLink = entry.link?.startsWith("https://") ? entry.link : null;
-                    return (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        disabled={!safeLink}
-                        onClick={() => {
-                          if (safeLink) void openUrl(safeLink);
-                        }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-badge px-1.5 py-0.5 text-left transition-colors duration-(--motion-press) ${
-                          safeLink ? "cursor-pointer hover:bg-surface-hover" : "cursor-default"
-                        } ${active ? "bg-surface-hover" : ""}`}
-                      >
-                        <Truncated
-                          as="span"
-                          text={entry.title}
-                          className="min-w-0 flex-1 truncate font-medium text-on-hero text-xs"
-                        />
-                        <span className="lumi-num shrink-0 text-2xs text-on-hero-muted">
-                          {formatShortDate(entry.date)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </>
-          )}
-
-          {tab === "spark" && (
-            <>
-              <Truncated
-                as="p"
-                text={challengeText}
-                className="line-clamp-2 font-medium text-on-hero text-xs leading-snug"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="lumi-num min-w-0 truncate text-2xs text-on-hero-muted">
-                  {instanceInsight}
+              <span>{t("home.deck.expand")}</span>
+              {unread > 0 && (
+                <span aria-hidden className="lumi-num text-accent-text">
+                  {unread}
                 </span>
-                {world && (
-                  <button
-                    type="button"
-                    disabled={addingTodo}
-                    onClick={() => void handleAddTodo()}
-                    className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-badge border border-line-accent/60 bg-accent-soft px-2 font-medium text-2xs text-on-hero transition-[background-color,transform,opacity] duration-(--motion-press) hover:bg-accent/35 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {t("home.deck.addTodo")}
-                  </button>
+              )}
+              <ChevronUp className="size-3.5 text-on-hero-muted" aria-hidden />
+            </motion.span>
+          </motion.button>
+        ) : (
+          <motion.aside
+            key="panel"
+            layoutId={DECK_LAYOUT_ID}
+            transition={spring.silky}
+            exit={DECK_EXIT}
+            style={{ borderRadius: PANEL_RADIUS }}
+            aria-label={t("home.deck.label")}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            className="lumi-mat-float absolute bottom-0 left-0 z-(--z-hud) flex h-[112px] w-[min(440px,100%)] overflow-hidden rounded-panel text-on-hero"
+          >
+            <DeckPanelBody>
+              {/* 左侧视觉区 */}
+              <div className="relative w-[144px] shrink-0 overflow-hidden bg-mat-well">
+                {tab === "news" && (
+                  <>
+                    {activeNews?.imageUrl && !failedImages[activeNews.imageUrl] ? (
+                      <>
+                        <img
+                          src={activeNews.imageUrl}
+                          alt=""
+                          onError={() => {
+                            if (activeNews.imageUrl) markImageFailed(activeNews.imageUrl);
+                          }}
+                          className="size-full object-cover"
+                        />
+                        <div
+                          aria-hidden
+                          className="pointer-events-none absolute inset-0"
+                          style={SCRIM_BG_STYLE}
+                        />
+                      </>
+                    ) : (
+                      <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
+                        <div className="grid size-10 place-items-center rounded-panel lumi-mat-float">
+                          <Newspaper className="size-5 text-accent" aria-hidden />
+                        </div>
+                      </div>
+                    )}
+                    {headlines.length >= 2 && (
+                      <div className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-1.5">
+                        {headlines.map((entry, idx) => {
+                          const active = idx === activeSlideIndex;
+                          return (
+                            <button
+                              key={entry.id}
+                              type="button"
+                              aria-label={t("home.deck.newsSlide", { n: idx + 1 })}
+                              onClick={() => setNewsIndex(idx)}
+                              className={`h-1.5 cursor-pointer rounded-full transition-[width,background-color] duration-(--motion-press) ${
+                                active ? "w-4 bg-accent" : "w-1.5 bg-on-hero/45 hover:bg-on-hero/75"
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {tab === "spark" && (
+                  <HoverHint hint={t("weekly.menu")} className="block size-full">
+                    <button
+                      type="button"
+                      aria-label={t("weekly.menu")}
+                      onClick={() => useAppStore.getState().setWeeklyReportOpen(true)}
+                      className="flex size-full cursor-pointer flex-col justify-between p-2.5 text-left transition-colors duration-(--motion-press) hover:bg-hero-chip-hover/60"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="lumi-num font-semibold text-on-hero text-xs">
+                          {todayLabel}
+                        </span>
+                        <BarChart3 className="size-3.5 text-accent" aria-hidden />
+                      </div>
+                      <div className="flex h-8 items-end gap-1">
+                        {dailyBars.map((day) => {
+                          const secs = day.seconds ?? 0;
+                          const pct =
+                            secs > 0 ? Math.max(22, Math.round((secs / maxDaySeconds) * 100)) : 14;
+                          return (
+                            <div key={day.dateLabel} className="flex h-full flex-1 items-end">
+                              <span
+                                style={{ height: `${pct}%` }}
+                                className={`w-full rounded-t-badge transition-[height] duration-(--motion-enter) ${
+                                  secs > 0 ? "bg-accent" : "bg-hero-chip-line/70"
+                                }`}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <span className="lumi-num truncate font-medium text-2xs text-on-hero-muted">
+                        {formatWeeklyTotal(weekly?.totalSeconds ?? 0, t)}
+                      </span>
+                    </button>
+                  </HoverHint>
                 )}
               </div>
-            </>
-          )}
-        </div>
-      </div>
-    </aside>
+
+              {/* 右侧内容区 */}
+              <div className="flex min-w-0 flex-1 flex-col px-3.5 py-2">
+                <div className="flex items-center justify-between gap-2 border-line-subtle border-b">
+                  <Tabs
+                    size="sm"
+                    label={t("home.deck.label")}
+                    value={tab}
+                    onChange={setTab}
+                    options={TABS.map((item) => ({ value: item.id, label: t(item.labelKey) }))}
+                  />
+                  <HoverHint hint={t("home.deck.collapse")}>
+                    <button
+                      type="button"
+                      aria-label={t("home.deck.collapse")}
+                      aria-expanded={true}
+                      onClick={() => toggleCollapsed(true)}
+                      className="mb-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-icon text-on-hero-muted transition-[background-color,color,transform] duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero active:scale-95"
+                    >
+                      <ChevronDown className="size-3.5" aria-hidden />
+                    </button>
+                  </HoverHint>
+                </div>
+
+                <div className="mt-1.5 flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
+                  {tab === "news" && (
+                    <>
+                      {newsLoading && headlines.length === 0 ? (
+                        <div className="flex flex-col gap-1.5 py-0.5">
+                          <span className="h-4 w-full lumi-skeleton rounded-badge bg-placeholder" />
+                          <span className="h-4 w-5/6 lumi-skeleton rounded-badge bg-placeholder" />
+                          <span className="h-4 w-2/3 lumi-skeleton rounded-badge bg-placeholder" />
+                        </div>
+                      ) : headlines.length === 0 ? (
+                        <p className="my-auto text-on-hero-muted text-xs">
+                          {t("home.deck.newsEmpty")}
+                        </p>
+                      ) : (
+                        <div className="flex flex-col gap-0.5">
+                          {headlines.map((entry, idx) => {
+                            const active = idx === activeSlideIndex;
+                            const safeLink = entry.link?.startsWith("https://") ? entry.link : null;
+                            return (
+                              <button
+                                key={entry.id}
+                                type="button"
+                                disabled={!safeLink}
+                                onClick={() => {
+                                  if (safeLink) void openUrl(safeLink);
+                                }}
+                                className={`flex w-full items-center justify-between gap-2 rounded-badge px-1.5 py-0.5 text-left transition-colors duration-(--motion-press) ${
+                                  safeLink
+                                    ? "cursor-pointer hover:bg-surface-hover"
+                                    : "cursor-default"
+                                } ${active ? "bg-surface-hover" : ""}`}
+                              >
+                                <Tag className="px-1.5">
+                                  {t(`home.deck.kinds.${newsKind(entry.category)}`)}
+                                </Tag>
+                                <HoverHint
+                                  hint={
+                                    entry.summary
+                                      ? `${entry.title}\n\n${entry.summary}`
+                                      : entry.title
+                                  }
+                                  className="min-w-0 flex-1 truncate font-medium text-on-hero text-xs"
+                                >
+                                  {entry.title}
+                                </HoverHint>
+                                <span className="lumi-num shrink-0 text-2xs text-on-hero-muted">
+                                  {formatShortDate(entry.date)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {tab === "spark" && (
+                    <>
+                      <Truncated
+                        as="p"
+                        text={challengeText}
+                        className="line-clamp-2 font-medium text-on-hero text-xs leading-snug"
+                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="lumi-num min-w-0 truncate text-2xs text-on-hero-muted">
+                          {instanceInsight}
+                        </span>
+                        {world && (
+                          <button
+                            type="button"
+                            disabled={addingTodo}
+                            onClick={() => void handleAddTodo()}
+                            className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-badge border border-line-accent/60 bg-accent-soft px-2 font-medium text-2xs text-on-hero transition-[background-color,transform,opacity] duration-(--motion-press) hover:bg-accent/35 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                          >
+                            {t("home.deck.addTodo")}
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </DeckPanelBody>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/** 面板里的内容在变形快结束时再淡入（变形途中被拉伸的字不好看） */
+function DeckPanelBody({ children }: { children: ReactNode }) {
+  return (
+    <motion.div
+      className="flex min-w-0 flex-1"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { delay: 0.12, duration: 0.2 } }}
+    >
+      {children}
+    </motion.div>
   );
 }

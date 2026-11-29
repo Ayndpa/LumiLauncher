@@ -2603,7 +2603,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       summary:
         "Explore new luminous flora, crafted campfire ambiance, and smoother Vibrant Visuals defaults.",
       date: "2026-11-24",
-      category: "Minecraft: Java Edition",
+      category: "update",
       imageUrl: worldShot,
       link: "https://www.minecraft.net/en-us/article",
     },
@@ -2613,7 +2613,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       summary:
         "Faster chunk meshing, sharper mipmaps, and lower memory spikes during modpack launches.",
       date: "2026-11-20",
-      category: "Java Patch Notes",
+      category: "patch",
       imageUrl: standinArt,
       link: "https://www.minecraft.net/en-us/article",
     },
@@ -2622,7 +2622,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       title: "Builder Showcase: Cozy Redstone & Copper Clocktowers",
       summary: "Community builds pairing oxidized copper domes with hidden honeycomb doors.",
       date: "2026-11-16",
-      category: "Community",
+      category: "article",
       imageUrl: worldShot,
       link: "https://www.minecraft.net/en-us/article",
     },

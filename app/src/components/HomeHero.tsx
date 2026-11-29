@@ -277,7 +277,7 @@ export function HomeHero({
   return (
     <section data-mat="obsidian" className={`relative ${HOME_STAGE}`}>
       <Suspense fallback={null}>
-        <HomeCharacterStage dimmed={launching} />
+        <HomeCharacterStage dimmed={launching} world={world} />
       </Suspense>
 
       <div className={HOME_STAGE_CONTENT}>
@@ -288,7 +288,7 @@ export function HomeHero({
             }`}
           >
             <Suspense fallback={null}>
-              <LumiHomeDeck instance={instance} world={world} />
+              <LumiHomeDeck instance={instance} world={world} suspended={launching || running} />
             </Suspense>
           </div>
           <Stagger key={staggerKey} className="min-w-0">

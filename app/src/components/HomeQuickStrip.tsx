@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown, Globe2, Server } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { InstanceSummary, RecentServer, RecentWorld } from "@/lib/bindings";
@@ -12,6 +13,36 @@ import { IconButton } from "./ui/IconButton";
 export type HomeTarget =
   | { kind: "world"; instanceId: string }
   | { kind: "server"; instanceId: string; address: string };
+
+/** 弹层离窗口边、离按钮、离顶部标题栏留的空 */
+const EDGE = 16;
+const GAP = 12;
+const TITLEBAR_SAFE = 60;
+const MAX_WIDTH = 580;
+const MAX_LIST_HEIGHT = 340;
+/** 底部「[ / ] 切换 · 全部 N 个」那一栏的高度 */
+const FOOTER_HEIGHT = 40;
+
+interface Placement {
+  left: number;
+  bottom: number;
+  width: number;
+  listMax: number;
+}
+
+/** 弹层贴着按钮往上长；窄窗时往左挪、不出界；上面空间不够时列表变矮，不钻到标题栏下面 */
+function placeAbove(anchor: DOMRect): Placement {
+  const viewW = window.innerWidth;
+  const width = Math.min(MAX_WIDTH, viewW - EDGE * 2);
+  const left = Math.max(EDGE, Math.min(anchor.left, viewW - width - EDGE));
+  const room = anchor.top - GAP - TITLEBAR_SAFE - FOOTER_HEIGHT;
+  return {
+    left,
+    bottom: window.innerHeight - anchor.top + GAP,
+    width,
+    listMax: Math.max(120, Math.min(MAX_LIST_HEIGHT, room)),
+  };
+}
 
 interface SwitcherItem {
   key: string;
@@ -27,6 +58,7 @@ interface SwitcherItem {
 /**
  * 首页 3.2 · 唯一液态玻璃世界/服务器切换弹层（HomeWorldSwitcher）：
  * - 锚定于主标题旁 ▾ 按钮并向上展开至开阔天空区，彻底清除静息态底条遮挡，让底部地平线 100% 纯净；
+ * - 弹层挂到外层（`--z-portal-menu`，压在标题栏之上），窄窗时往左挪不出界，上方空间不够时列表自动变矮；
  * - 严格去重服务器并自动用地址区分重名；支持 [ / ] 快捷键随时循环切换，底部提供「全部 N 个 →」直达实例库。
  */
 export function HomeWorldSwitcher({
@@ -49,6 +81,20 @@ export function HomeWorldSwitcher({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<Placement | null>(null);
+
+  // 打开时按按钮的位置算弹层放哪；窗口大小变了重新算
+  useLayoutEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (rect) setPlace(placeAbove(rect));
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [open]);
 
   const { worldItems, serverItems, allItems } = useMemo(() => {
     const instanceName = (id: string) => instances.find((i) => i.id === id)?.name ?? id;
@@ -123,7 +169,11 @@ export function HomeWorldSwitcher({
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) onOpenChange(false);
+      const target = event.target as Node;
+      // 弹层挂在外层（portal），不在按钮里面，两处都要排除
+      if (!rootRef.current?.contains(target) && !popRef.current?.contains(target)) {
+        onOpenChange(false);
+      }
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onOpenChange(false);
@@ -175,99 +225,105 @@ export function HomeWorldSwitcher({
         />
       </IconButton>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="listbox"
-            aria-label={t("home.world.pickTitle")}
-            initial={{ opacity: 0, scale: 0.97, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
-            exit={{
-              opacity: 0,
-              scale: 0.98,
-              y: 6,
-              transition: { duration: duration.press, ease: ease.in },
-              pointerEvents: "none",
-            }}
-            className="lumi-mat-float absolute bottom-full left-0 z-(--z-popover) mb-3 w-[min(580px,calc(100vw-4.5rem))] origin-bottom-left overflow-hidden rounded-dialog text-on-hero"
-          >
-            <div className="max-h-[340px] space-y-3 overflow-y-auto p-3">
-              {worldItems.length > 0 && (
-                <div>
-                  <p className="mb-1.5 px-1 font-medium text-2xs text-on-hero-muted">
-                    {hasBoth ? t("home.world.sectionWorlds") : t("home.world.pickTitle")}
-                  </p>
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                    {worldItems.map((item, idx) => (
-                      <motion.div
-                        key={item.key}
-                        className="min-w-0"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{
-                          opacity: 1,
-                          y: 0,
-                          transition: { ...spring.snap, delay: Math.min(idx * 0.024, 0.14) },
-                        }}
-                      >
-                        <SwitcherRow item={item} />
-                      </motion.div>
-                    ))}
+      {createPortal(
+        <AnimatePresence>
+          {open && place && (
+            <motion.div
+              ref={popRef}
+              role="listbox"
+              data-mat="obsidian"
+              style={{ left: place.left, bottom: place.bottom, width: place.width }}
+              aria-label={t("home.world.pickTitle")}
+              initial={{ opacity: 0, scale: 0.97, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
+              exit={{
+                opacity: 0,
+                scale: 0.98,
+                y: 6,
+                transition: { duration: duration.press, ease: ease.in },
+                pointerEvents: "none",
+              }}
+              className="lumi-mat-float fixed z-(--z-portal-menu) origin-bottom-left overflow-hidden rounded-dialog text-on-hero"
+            >
+              <div className="space-y-3 overflow-y-auto p-3" style={{ maxHeight: place.listMax }}>
+                {worldItems.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 px-1 font-medium text-2xs text-on-hero-muted">
+                      {hasBoth ? t("home.world.sectionWorlds") : t("home.world.pickTitle")}
+                    </p>
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      {worldItems.map((item, idx) => (
+                        <motion.div
+                          key={item.key}
+                          className="min-w-0"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{
+                            opacity: 1,
+                            y: 0,
+                            transition: { ...spring.snap, delay: Math.min(idx * 0.024, 0.14) },
+                          }}
+                        >
+                          <SwitcherRow item={item} />
+                        </motion.div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {serverItems.length > 0 && (
-                <div>
-                  <p className="mb-1.5 px-1 font-medium text-2xs text-on-hero-muted">
-                    {t("home.world.sectionServers")}
-                  </p>
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                    {serverItems.map((item, idx) => (
-                      <motion.div
-                        key={item.key}
-                        className="min-w-0"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{
-                          opacity: 1,
-                          y: 0,
-                          transition: {
-                            ...spring.snap,
-                            delay: Math.min((worldItems.length + idx) * 0.024, 0.14),
-                          },
-                        }}
-                      >
-                        <SwitcherRow item={item} />
-                      </motion.div>
-                    ))}
+                {serverItems.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 px-1 font-medium text-2xs text-on-hero-muted">
+                      {t("home.world.sectionServers")}
+                    </p>
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      {serverItems.map((item, idx) => (
+                        <motion.div
+                          key={item.key}
+                          className="min-w-0"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{
+                            opacity: 1,
+                            y: 0,
+                            transition: {
+                              ...spring.snap,
+                              delay: Math.min((worldItems.length + idx) * 0.024, 0.14),
+                            },
+                          }}
+                        >
+                          <SwitcherRow item={item} />
+                        </motion.div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
-            <div className="flex items-center justify-between border-hero-chip-line/45 border-t px-3.5 py-2 text-2xs text-on-hero-muted">
-              <span className="font-mono opacity-75">{t("home.quickStrip.keyHint")}</span>
-              {instances.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenChange(false);
-                    navigate("/instances");
-                  }}
-                  className="group/all inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
-                >
-                  <span className="lumi-num">
-                    {t("home.quickStrip.allCount", { count: instances.length })}
-                  </span>
-                  <ArrowRight
-                    className="size-3 transition-transform duration-(--motion-press) group-hover/all:translate-x-0.5"
-                    aria-hidden
-                  />
-                </button>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <div className="flex items-center justify-between border-hero-chip-line/45 border-t px-3.5 py-2 text-2xs text-on-hero-muted">
+                <span className="font-mono opacity-75">{t("home.quickStrip.keyHint")}</span>
+                {instances.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenChange(false);
+                      navigate("/instances");
+                    }}
+                    className="group/all inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
+                  >
+                    <span className="lumi-num">
+                      {t("home.quickStrip.allCount", { count: instances.length })}
+                    </span>
+                    <ArrowRight
+                      className="size-3 transition-transform duration-(--motion-press) group-hover/all:translate-x-0.5"
+                      aria-hidden
+                    />
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }

@@ -371,7 +371,7 @@
       "collapse": "Collapse deck",
       "tabs": {
         "news": "News",
-        "spark": "Calendar · Insights"
+        "spark": "Sparks"
       },
       "newsEmpty": "No official news right now — check back later.",
       "newsSlide": "Show news item {{n}}",
@@ -390,6 +390,14 @@
         "9": "Forge a lodestone compass bound to a scenic landmark",
         "10": "Plant a neat amethyst bud grove with clear harvesting paths",
         "11": "Edge a pond with sugar cane and lily pads for a calm campfire view"
+      },
+      "unread": "{{n}} new",
+      "kinds": {
+        "update": "Update",
+        "snapshot": "Snapshot",
+        "patch": "Patch notes",
+        "article": "Article",
+        "event": "Event"
       }
     }
   },
