@@ -1,32 +1,22 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Minus,
-  Moon,
-  Palette,
-  Search,
-  Square,
-  Sun,
-  X,
-} from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Minus, Palette, Square, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { useThemeIris } from "@/lib/interactions";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
+import { closeWindowWithMotion, minimizeWindowWithMotion } from "@/lib/windowMotion";
 import { ONBOARDING_FLOW, ONBOARDING_STEPS, useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { useUpdateStore } from "@/stores/updates";
 import { AccountMenu } from "./account/AccountMenu";
 import { LumiIcon, type LumiIconName } from "./art/LumiIcon";
-import { TopNav } from "./Rail";
 import { TaskCenter } from "./TaskCenter";
 import { Tooltip } from "./ui/Tooltip";
 
-/** 标题栏右边的圆形图标按钮（设置、主题切换……） */
+/** 标题栏右边的裸融图标按钮（搜索、昼夜切换、设置……） */
 export function TitleIconButton({
   label,
   immersive = false,
@@ -44,10 +34,8 @@ export function TitleIconButton({
         type="button"
         aria-label={label}
         onClick={onClick}
-        className={`relative grid size-8 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
-          immersive
-            ? "text-on-hero-muted hover:bg-hero-chip/75 hover:text-on-hero"
-            : "text-fg-muted hover:bg-surface-hover hover:text-fg"
+        className={`lumi-melted-icon group/btn relative grid size-8 place-items-center rounded-icon ${
+          immersive ? "text-on-hero-muted hover:text-on-hero" : "text-fg-muted hover:text-fg"
         }`}
       >
         {children}
@@ -56,38 +44,46 @@ export function TitleIconButton({
   );
 }
 
-/** 窗口三键（最小化 / 最大化还原 / 关闭）：整条标题栏高度命中区 + 圆形悬停 */
+/** 窗口三键（最小化 / 最大化还原 / 关闭）：无边框融于顶栏，悬停微光或危险红高亮 */
 function WindowButton({
   label,
   danger = false,
   immersive = false,
+  melted = false,
   onClick,
   children,
 }: {
   label: string;
   danger?: boolean;
   immersive?: boolean;
+  melted?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
-  const hover = danger
-    ? "group-hover:bg-danger group-hover:text-on-danger"
-    : immersive
-      ? "group-hover:bg-hero-chip/75 group-hover:text-on-hero"
-      : "group-hover:bg-surface-hover group-hover:text-fg";
-  return (
+  const interactive = danger
+    ? "transition-[background-color,color] duration-(--motion-press) hover:bg-danger hover:text-on-danger"
+    : "lumi-melted-icon";
+  const tone = immersive ? "text-on-hero-muted hover:text-on-hero" : "text-fg-muted hover:text-fg";
+
+  const button = (
     <button
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`group grid h-full w-11 place-items-center ${immersive ? "text-on-hero-muted" : "text-fg-muted"}`}
+      className={`group/win grid place-items-center rounded-icon ${
+        melted ? "size-8" : "h-full w-11 rounded-none"
+      } ${interactive} ${tone}`}
     >
-      <span
-        className={`grid size-8 place-items-center rounded-icon transition-colors duration-(--motion-press) ${hover}`}
-      >
-        {children}
-      </span>
+      {children}
     </button>
+  );
+
+  return melted ? (
+    <Tooltip label={label} side="bottom">
+      {button}
+    </Tooltip>
+  ) : (
+    button
   );
 }
 
@@ -227,10 +223,8 @@ function HistoryButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`grid size-8 shrink-0 place-items-center rounded-icon transition-colors duration-(--motion-press) disabled:opacity-35 disabled:hover:bg-transparent ${
-        immersive
-          ? "text-on-hero-muted hover:bg-hero-chip/75 hover:text-on-hero disabled:hover:text-on-hero-muted"
-          : "text-fg-muted hover:bg-surface-hover hover:text-fg disabled:hover:text-fg-muted"
+      className={`lumi-melted-icon group/btn grid size-8 shrink-0 place-items-center rounded-icon disabled:pointer-events-none disabled:opacity-30 ${
+        immersive ? "text-on-hero-muted hover:text-on-hero" : "text-fg-muted hover:text-fg"
       }`}
     >
       {children}
@@ -284,10 +278,10 @@ function OnboardingSteps() {
 }
 
 /**
- * 3.2 一体化空间顶栏（grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]，h-[52px]）：
- * - 左栏：品牌微光球 + 顶栏液态玻璃空间导航胶囊（首页/实例库/发现内容/+）+ 按需历史箭与下钻面包屑；
- * - 中栏：流内弹性液态玻璃搜索胶囊，视口 <1280px 或下载展开时自动让位为右侧图标按钮，零像素碰撞；
- * - 右栏：常驻下载任务中心 + 昼夜虹膜切换 + 醒目大头像账号/登录胶囊 + 设置微光更新点 + 窗控。
+ * 无边框融化顶控（2B Seamless Melted Top Bar）：
+ * - 引导页保留原有分步导航；
+ * - 主界面全程零背景、零底线：左上角为微光 Lumi 图标与文字字标（按需附带 < > 与面包屑），
+ *   右上角仅保留裸融图标群与 30px 纯像素头像，悬停透出径向微光与 Tooltip。
  */
 export function TitleBar({ launching = false }: { launching?: boolean }) {
   const { t } = useTranslation();
@@ -306,12 +300,36 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
   const hasUpdate = useUpdateStore(
     (s) => s.status.kind === "available" || s.status.kind === "handoff",
   );
-  const hasActiveDownload = useGameStore((s) =>
-    Object.values(s.jobs).some((j) => j.state === "running" || j.state === "paused"),
-  );
   const { canBack, canForward } = useHistoryButtons();
   useHistoryKeys(canBack, canForward);
   const [maximized, setMaximized] = useState(false);
+  const [orbPulse, setOrbPulse] = useState(0);
+  const [orbBurst, setOrbBurst] = useState(0);
+  const orbStreakRef = useRef(0);
+  const orbTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (orbTimerRef.current !== null) window.clearTimeout(orbTimerRef.current);
+    };
+  }, []);
+
+  const handleOrbClick = () => {
+    setOrbPulse((n) => n + 1);
+    orbStreakRef.current += 1;
+    if (orbTimerRef.current !== null) window.clearTimeout(orbTimerRef.current);
+    if (orbStreakRef.current >= 5) {
+      orbStreakRef.current = 0;
+      setOrbBurst((n) => n + 1);
+      playLumiSound("toggleOn");
+    } else {
+      playLumiSound("tick");
+      orbTimerRef.current = window.setTimeout(() => {
+        orbStreakRef.current = 0;
+        orbTimerRef.current = null;
+      }, 1200);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -359,21 +377,16 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
   const chromeRetreat = immersive && launching ? "pointer-events-none opacity-20" : "opacity-100";
   const visibleCrumbs = location.pathname.startsWith("/discover") ? crumbs : crumbs.slice(1);
 
-  return (
-    <header
-      data-tauri-drag-region
-      className="relative z-(--z-chrome) grid h-[52px] shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
-    >
-      <div
+  if (onboarding) {
+    return (
+      <header
         data-tauri-drag-region
-        className={`flex min-w-0 items-center gap-2.5 pl-5 text-sm transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
+        className="relative z-(--z-chrome) grid h-[52px] shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
       >
-        {location.pathname === "/" || onboarding ? (
+        <div data-tauri-drag-region className="flex min-w-0 items-center gap-2.5 pl-5 text-sm">
           <span
             data-tauri-drag-region
-            className={`inline-flex shrink-0 items-center gap-2 pr-1 font-semibold text-sm ${
-              immersive ? "text-on-hero" : "text-fg"
-            }`}
+            className="inline-flex shrink-0 items-center gap-2 pr-1 font-semibold text-fg text-sm"
           >
             <span
               aria-hidden
@@ -381,24 +394,104 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             />
             {t("app.name")}
           </span>
-        ) : (
+        </div>
+        <div data-tauri-drag-region className="flex items-center justify-center">
+          {onboardingStep !== "welcome" && <OnboardingSteps />}
+        </div>
+        <div className="flex h-full min-w-0 items-center justify-end">
+          <WindowButton
+            label={t("titlebar.minimize")}
+            onClick={run(minimizeWindowWithMotion, "最小化窗口")}
+          >
+            <Minus className="lumi-icon-min size-4" aria-hidden />
+          </WindowButton>
+          <WindowButton
+            label={t("titlebar.maximize")}
+            onClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
+          >
+            <span className="lumi-icon-max grid place-items-center">
+              {maximized ? <RestoreWindowIcon /> : <Square className="size-3.5" aria-hidden />}
+            </span>
+          </WindowButton>
+          <WindowButton
+            danger
+            label={t("titlebar.close")}
+            onClick={run(closeWindowWithMotion, "关闭窗口")}
+          >
+            <X className="lumi-icon-close size-4" aria-hidden />
+          </WindowButton>
+        </div>
+      </header>
+    );
+  }
+
+  return (
+    <header
+      data-tauri-drag-region
+      className="absolute inset-x-0 top-0 z-(--z-chrome) flex h-14 items-center gap-3 px-6"
+    >
+      <div
+        data-tauri-drag-region
+        className={`flex min-w-0 items-center gap-2 text-sm transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
+      >
+        <div className="inline-flex shrink-0 items-center gap-2.5 pr-1">
           <button
             type="button"
-            aria-label={t("titlebar.home")}
-            onClick={() => navigate("/")}
-            className="-ml-1.5 inline-flex h-8 shrink-0 items-center gap-2 rounded-control px-2 font-semibold text-fg text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
+            aria-label={t("app.name")}
+            onClick={handleOrbClick}
+            className="relative grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full"
           >
+            {orbPulse > 0 && (
+              <span
+                key={orbPulse}
+                aria-hidden
+                className="lumi-orb-ripple pointer-events-none absolute -inset-1.5 rounded-full border border-accent"
+              />
+            )}
+            {orbBurst > 0 && (
+              <span
+                key={`burst-${orbBurst}`}
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+              >
+                {[0, 72, 144, 216, 288].map((deg) => (
+                  <span
+                    key={deg}
+                    className="pointer-events-none absolute top-1/2 left-1/2"
+                    style={{ transform: `rotate(${deg}deg)` }}
+                  >
+                    <span className="lumi-orb-burst-dot block size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]" />
+                  </span>
+                ))}
+              </span>
+            )}
             <span
+              key={`dot-${orbPulse}`}
               aria-hidden
-              className="size-4 shrink-0 rounded-full bg-accent shadow-[0_0_8px_var(--glow)]"
+              className={`size-[18px] rounded-full bg-accent shadow-[0_0_12px_var(--glow)] transition-transform duration-(--motion-press) hover:scale-110 ${
+                orbPulse > 0 ? "lumi-orb-bounce" : ""
+              }`}
             />
-            {t("app.name")}
           </button>
-        )}
+          {immersive ? (
+            <span
+              data-tauri-drag-region
+              className="font-semibold text-[15px] text-on-hero tracking-tight"
+            >
+              {t("app.name")}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="rounded-control px-1 py-0.5 font-semibold text-[15px] text-fg tracking-tight transition-opacity duration-(--motion-press) hover:opacity-80"
+            >
+              {t("app.name")}
+            </button>
+          )}
+        </div>
 
-        {!onboarding && <TopNav immersive={immersive} />}
-
-        {!onboarding && (!immersive || canBack || canForward) && (
+        {(!immersive || canBack || canForward) && (
           <div className="flex min-w-0 items-center gap-0.5">
             <HistoryButton
               label={t("titlebar.back")}
@@ -406,7 +499,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
               immersive={immersive}
               onClick={() => navigate(-1)}
             >
-              <ChevronLeft className="size-[18px]" aria-hidden />
+              <ChevronLeft className="lumi-icon-back size-[18px]" aria-hidden />
             </HistoryButton>
             <HistoryButton
               label={t("titlebar.forward")}
@@ -414,31 +507,49 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
               immersive={immersive}
               onClick={() => navigate(1)}
             >
-              <ChevronRight className="size-[18px]" aria-hidden />
+              <ChevronRight className="lumi-icon-forward size-[18px]" aria-hidden />
             </HistoryButton>
             {visibleCrumbs.length > 0 && (
               <nav
                 aria-label={t("titlebar.where")}
-                className="ml-0.5 flex min-w-0 max-w-[200px] items-center"
+                className="ml-1 flex min-w-0 max-w-[260px] items-center"
               >
                 <ol className="flex min-w-0 items-center gap-1">
                   {visibleCrumbs.map((crumb, i, arr) => {
                     const last = i === arr.length - 1;
                     return (
                       <li key={`${i}-${crumb.label}`} className="flex min-w-0 items-center gap-1">
-                        <span className="shrink-0 text-fg-muted/55">›</span>
+                        {i > 0 && (
+                          <span
+                            className={`shrink-0 ${
+                              immersive ? "text-on-hero-muted/60" : "text-fg-muted/55"
+                            }`}
+                          >
+                            ›
+                          </span>
+                        )}
                         {crumb.to && !last ? (
                           <button
                             type="button"
                             onClick={() => crumb.to && navigate(crumb.to)}
-                            className="min-w-0 truncate rounded-control px-1.5 py-0.5 text-fg-muted text-xs transition-colors duration-(--motion-press) hover:bg-surface-hover hover:text-fg"
+                            className={`min-w-0 truncate rounded-control px-1.5 py-0.5 text-xs transition-colors duration-(--motion-press) ${
+                              immersive
+                                ? "text-on-hero-muted hover:bg-hero-chip/70 hover:text-on-hero"
+                                : "text-fg-muted hover:bg-surface-hover hover:text-fg"
+                            }`}
                           >
                             {crumb.label}
                           </button>
                         ) : (
                           <span
                             data-tauri-drag-region
-                            className={`min-w-0 truncate px-1 text-xs ${last ? "font-medium text-fg" : "text-fg-muted"}`}
+                            className={`min-w-0 truncate px-1 text-xs ${
+                              last
+                                ? `font-medium ${immersive ? "text-on-hero" : "text-fg"}`
+                                : immersive
+                                  ? "text-on-hero-muted"
+                                  : "text-fg-muted"
+                            }`}
                           >
                             {crumb.label}
                           </span>
@@ -453,113 +564,98 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
         )}
       </div>
 
-      {/* 中栏：文档流内物理防撞居中槽，宽屏显液态玻璃胶囊，窄窗/下载展开自动让位 */}
       <div
         data-tauri-drag-region
-        className={`flex items-center justify-center transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
-      >
-        {!onboarding && !hasActiveDownload && (
-          <button
-            type="button"
-            aria-label={t("titlebar.search")}
-            onClick={() => setPaletteOpen(true)}
-            className={`hidden h-8 w-[clamp(180px,18vw,260px)] items-center justify-between gap-2 rounded-control px-3 text-xs transition-colors duration-(--motion-press) min-[1280px]:flex ${
-              immersive
-                ? "lumi-glass-subtle border border-hero-chip-line/65 text-on-hero-muted hover:text-on-hero"
-                : "border border-line-hairline bg-control-track text-fg-muted shadow-recessed hover:border-line hover:bg-surface hover:text-fg"
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <Search className="size-3.5 shrink-0" aria-hidden />
-              <span className="truncate">{t("titlebar.searchChip")}</span>
-            </span>
-            <kbd
-              className={`shrink-0 rounded-badge border px-1.5 py-0.5 font-mono text-2xs leading-none opacity-80 ${
-                immersive
-                  ? "border-hero-chip-line/60 bg-hero-scrim/30 text-on-hero-muted"
-                  : "border-line-subtle bg-surface/65"
-              }`}
-            >
-              Ctrl K
-            </kbd>
-          </button>
-        )}
-        {onboarding && onboardingStep !== "welcome" && <OnboardingSteps />}
-      </div>
+        onDoubleClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
+        className="h-full min-w-12 flex-1"
+      />
 
-      <div className="flex h-full min-w-0 items-center justify-end">
-        {!onboarding && (
-          <div
-            className={`flex items-center gap-1.5 pr-2 transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
-          >
-            <div className={hasActiveDownload ? "block" : "min-[1280px]:hidden"}>
-              <TitleIconButton
-                label={t("titlebar.search")}
-                immersive={immersive}
-                onClick={() => setPaletteOpen(true)}
-              >
-                <Search className="size-4" aria-hidden />
-              </TitleIconButton>
-            </div>
-            <TaskCenter immersive={immersive} />
-            <TitleIconButton
-              label={t("titlebar.themeToggle")}
-              immersive={immersive}
-              onClick={toggleDayNight}
-            >
-              {isDark ? (
-                <Sun className="size-4" aria-hidden />
-              ) : (
-                <Moon className="size-4" aria-hidden />
-              )}
-            </TitleIconButton>
-            <AccountMenu immersive={immersive} />
-            {import.meta.env.DEV && (
-              <TitleIconButton
-                label="组件展示页（开发版）"
-                immersive={immersive}
-                onClick={() => navigate("/dev/components")}
-              >
-                <Palette className="size-4" aria-hidden />
-              </TitleIconButton>
-            )}
-            <TitleIconButton
-              label={t("titlebar.settings")}
-              immersive={immersive}
-              onClick={() => openSettings(hasUpdate ? "about" : undefined)}
-            >
-              <LumiIcon name="settings" className="size-4" />
-              {hasUpdate && (
-                <span
-                  aria-hidden
-                  className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]"
-                />
-              )}
-            </TitleIconButton>
+      <div className="flex shrink-0 items-center justify-end gap-1.5">
+        <div
+          className={`flex items-center gap-1 transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
+        >
+          <div className="mr-0.5 flex items-center">
+            <AccountMenu immersive={immersive} iconOnly />
           </div>
-        )}
-        <WindowButton
-          label={t("titlebar.minimize")}
-          immersive={immersive}
-          onClick={run(() => appWindow.minimize(), "最小化窗口")}
-        >
-          <Minus className="size-4" aria-hidden />
-        </WindowButton>
-        <WindowButton
-          label={t("titlebar.maximize")}
-          immersive={immersive}
-          onClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
-        >
-          {maximized ? <RestoreWindowIcon /> : <Square className="size-3.5" aria-hidden />}
-        </WindowButton>
-        <WindowButton
-          danger
-          label={t("titlebar.close")}
-          immersive={immersive}
-          onClick={run(() => appWindow.close(), "关闭窗口")}
-        >
-          <X className="size-4" aria-hidden />
-        </WindowButton>
+          <TitleIconButton
+            label={t("titlebar.search")}
+            immersive={immersive}
+            onClick={() => setPaletteOpen(true)}
+          >
+            <LumiIcon name="search" className="lumi-kinetic-search size-4" />
+          </TitleIconButton>
+          <TaskCenter immersive={immersive} melted />
+          <TitleIconButton
+            label={t("titlebar.themeToggle")}
+            immersive={immersive}
+            onClick={toggleDayNight}
+          >
+            {isDark ? (
+              <LumiIcon name="sun" className="lumi-kinetic-sun size-4" />
+            ) : (
+              <LumiIcon name="moon" className="lumi-kinetic-moon size-4" />
+            )}
+          </TitleIconButton>
+          {import.meta.env.DEV && (
+            <TitleIconButton
+              label="组件展示页（开发版）"
+              immersive={immersive}
+              onClick={() => navigate("/dev/components")}
+            >
+              <Palette className="size-4" aria-hidden />
+            </TitleIconButton>
+          )}
+          <TitleIconButton
+            label={t("titlebar.settings")}
+            immersive={immersive}
+            onClick={() => openSettings(hasUpdate ? "about" : undefined)}
+          >
+            <LumiIcon name="settings" className="lumi-kinetic-settings size-4" />
+            {hasUpdate && (
+              <span
+                aria-hidden
+                className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]"
+              />
+            )}
+          </TitleIconButton>
+        </div>
+
+        <span
+          aria-hidden
+          className={`mx-1 h-3.5 w-px shrink-0 ${
+            immersive ? "bg-hero-chip-line/55" : "bg-line-strong/60"
+          }`}
+        />
+
+        <div className="flex items-center gap-1">
+          <WindowButton
+            label={t("titlebar.minimize")}
+            immersive={immersive}
+            melted
+            onClick={run(minimizeWindowWithMotion, "最小化窗口")}
+          >
+            <Minus className="lumi-icon-min size-4" aria-hidden />
+          </WindowButton>
+          <WindowButton
+            label={t("titlebar.maximize")}
+            immersive={immersive}
+            melted
+            onClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
+          >
+            <span className="lumi-icon-max grid place-items-center">
+              {maximized ? <RestoreWindowIcon /> : <Square className="size-3.5" aria-hidden />}
+            </span>
+          </WindowButton>
+          <WindowButton
+            danger
+            label={t("titlebar.close")}
+            immersive={immersive}
+            melted
+            onClick={run(closeWindowWithMotion, "关闭窗口")}
+          >
+            <X className="lumi-icon-close size-4" aria-hidden />
+          </WindowButton>
+        </div>
       </div>
     </header>
   );

@@ -293,7 +293,7 @@ export function ProjectPage() {
         />
         <div
           aria-hidden
-          className="-z-10 pointer-events-none absolute -top-24 -left-16 size-80 rounded-full opacity-70"
+          className="-z-10 pointer-events-none absolute -top-24 -left-16 size-80 rounded-icon opacity-70"
           style={{
             background:
               "radial-gradient(circle, color-mix(in oklch, var(--accent) 16%, transparent) 0%, transparent 70%)",
@@ -424,7 +424,7 @@ export function ProjectPage() {
                   key={image.url}
                   type="button"
                   onClick={() => setViewing(i)}
-                  className="group relative aspect-video overflow-hidden rounded-item border border-line-hairline bg-surface-2 shadow-raised transition-[border-color] duration-(--motion-press) hover:border-line-accent"
+                  className="group relative aspect-video overflow-hidden rounded-item border border-line-hairline bg-surface-2 shadow-raised transition-[border-color,scale] duration-(--motion-press) hover:border-line-accent active:scale-[0.99]"
                 >
                   <img
                     src={image.thumbUrl}
@@ -482,9 +482,7 @@ export function ProjectPage() {
                         key={v}
                         tone={matched ? "accent" : "neutral"}
                         className={
-                          matched
-                            ? "lumi-num bg-accent-soft font-medium text-accent-text ring-1 ring-line-accent/45 ring-inset"
-                            : "lumi-num"
+                          matched ? "lumi-num ring-1 ring-line-accent/45 ring-inset" : "lumi-num"
                         }
                       >
                         {v}
@@ -504,11 +502,7 @@ export function ProjectPage() {
                       <Tag
                         key={l}
                         tone={matched ? "accent" : "neutral"}
-                        className={
-                          matched
-                            ? "bg-accent-soft font-medium text-accent-text ring-1 ring-line-accent/45 ring-inset"
-                            : ""
-                        }
+                        className={matched ? "ring-1 ring-line-accent/45 ring-inset" : ""}
                       >
                         {t(`discover.loader.${l}`, { defaultValue: l })}
                       </Tag>
@@ -548,9 +542,7 @@ export function ProjectPage() {
                         key={v}
                         tone={matched ? "accent" : "neutral"}
                         className={
-                          matched
-                            ? "lumi-num bg-accent-soft font-medium text-accent-text ring-1 ring-line-accent/45 ring-inset"
-                            : "lumi-num"
+                          matched ? "lumi-num ring-1 ring-line-accent/45 ring-inset" : "lumi-num"
                         }
                       >
                         {v}
@@ -616,7 +608,7 @@ export function ProjectPage() {
                   type="button"
                   disabled={!member.url}
                   onClick={() => member.url && open(member.url, "打开作者主页")}
-                  className="flex items-center gap-2.5 rounded-item px-2 py-1.5 text-left transition-colors duration-(--motion-press) hover:bg-surface-hover disabled:hover:bg-transparent"
+                  className="flex items-center gap-2.5 rounded-item px-2 py-1.5 text-left transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover enabled:active:scale-[0.99] disabled:hover:bg-transparent"
                 >
                   {member.avatarUrl ? (
                     <img
@@ -655,7 +647,7 @@ export function ProjectPage() {
                   key={link.url}
                   type="button"
                   onClick={() => open(link.url, "打开项目链接")}
-                  className="flex items-center gap-2.5 rounded-item px-2 py-2 text-left text-fg text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
+                  className="flex items-center gap-2.5 rounded-item px-2 py-2 text-left text-fg text-sm transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-[0.99]"
                 >
                   <ExternalLink className="size-4 shrink-0 text-fg-muted" aria-hidden />
                   <span className="truncate">{t(`discover.project.link.${link.kind}`)}</span>

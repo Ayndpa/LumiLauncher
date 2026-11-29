@@ -33,6 +33,8 @@ pub struct WorldView {
     pub image_kind: Option<ImageKind>,
     /// 铺满还是完整显示（只有自己选的图可能是完整显示）
     pub image_fit: ImageFit,
+    /// 当前背景是否为动态视频封面（`.mp4` / `.webm`）
+    pub is_video: bool,
     /// 世界种子（文字：64 位整数界面放不下）
     pub seed: Option<String>,
     /// 世界笔记在首页显示的那一行
@@ -97,6 +99,10 @@ fn view(state: &AppState, world: World) -> WorldView {
         image_url: world.image.as_ref().map(|i| state.images.url_for(&i.path)),
         image_kind: world.image.as_ref().map(|i| i.kind),
         image_fit: world.image.as_ref().map_or(ImageFit::Cover, |i| i.fit),
+        is_video: world
+            .image
+            .as_ref()
+            .is_some_and(|i| cover::is_video_path(&i.path)),
         folder: world.folder,
         name: world.name,
         last_played: world.last_played,

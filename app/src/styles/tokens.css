@@ -11,14 +11,14 @@
   --font-code: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 
   /*
-   * 数学同心圆角分级（Lumi 2.0 六级形态语义分权）：
-   * 静态微章 6px → 列表行/芯片 10px → 面板卡片 16px → 弹窗 22px → 按钮/控件 999px
+   * 数学同心圆角分级（Lumi 4.0 R28 大 R 角光学分级）：
+   * 静态微章 6px → 列表行/芯片 14px → 面板卡片 22px → 浮板/弹窗 28px → 按钮/控件 999px
    */
   --r-badge: 6px; /* 静态只读徽章 */
-  --r-row: 10px; /* 列表行、模组图标、可点内联芯片 */
+  --r-row: 14px; /* 列表行、模组图标、可点内联芯片 */
   --r-control: 999px; /* 按钮、输入框、下拉框、分段选择：胶囊 */
-  --r-panel: 16px; /* 面板、卡片、横幅、弹出菜单、启动岛 */
-  --r-dialog: 22px; /* 弹窗 */
+  --r-panel: 22px; /* 面板、卡片、横幅、弹出菜单、启动岛 */
+  --r-dialog: 28px; /* 弹窗与 5B 大 R 角空间浮板 */
   --r-cta: 999px; /* 主行动点火按钮 */
   --r-icon: 999px; /* 图标按钮、头像 */
   --r-tag: 6px; /* Tag 兼容映射：与 --r-badge 同值，静默消弭胶囊墙 */
@@ -205,29 +205,29 @@
 /* ── 浅色模式：Daylight Porcelain 晴瓷精密光学 ── */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: oklch(97.6% 0.004 var(--day-h));
-  --surface-2: oklch(95.2% 0.005 var(--day-h));
-  --surface-recessed: oklch(92.8% 0.006 var(--day-h));
-  --surface: oklch(100% 0 0);
+  --bg: oklch(96.6% 0.006 var(--day-h));
+  --surface-2: oklch(94.4% 0.007 var(--day-h));
+  --surface-recessed: oklch(90.6% 0.009 var(--day-h));
+  --surface: oklch(99.6% 0.002 var(--day-h));
   --surface-elevated: oklch(100% 0 0);
   /* 浮层（下拉列表、弹窗、面板）：恒不透明，永不透字 */
   --overlay: oklch(98.4% 0.003 var(--day-h));
   --overlay-card: oklch(100% 0 0);
-  --surface-hover: oklch(93.2% 0.006 var(--day-h));
-  --surface-chip: oklch(94.4% 0.006 var(--day-h));
+  --surface-hover: oklch(91.4% 0.008 var(--day-h));
+  --surface-chip: oklch(92.4% 0.009 var(--day-h));
 
   /* 五级光学边框 + 1px 顶部高光脊 + 角落极淡环境氛围渗光 + 3.0 控件与液态玻璃表面 */
-  --line-hairline: oklch(24% 0.008 var(--day-h) / 0.05);
-  --line-subtle: oklch(24% 0.008 var(--day-h) / 0.07);
-  --line: oklch(24% 0.008 var(--day-h) / 0.11);
-  --line-strong: oklch(24% 0.008 var(--day-h) / 0.18);
-  --line-accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.44);
+  --line-hairline: oklch(22% 0.012 var(--day-h) / 0.11);
+  --line-subtle: oklch(22% 0.012 var(--day-h) / 0.14);
+  --line: oklch(22% 0.012 var(--day-h) / 0.2);
+  --line-strong: oklch(22% 0.012 var(--day-h) / 0.28);
+  --line-accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.48);
   --specular-top: oklch(100% 0 0 / 0.9);
   --specular-top-strong: oklch(100% 0 0 / 0.98);
   --ambient-bleed: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.07);
-  --control-track: oklch(92.2% 0.007 var(--day-h));
+  --control-track: oklch(91.2% 0.009 var(--day-h));
   --control-thumb-active: oklch(100% 0 0);
-  --shadow-recessed: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.08);
+  --shadow-recessed: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.09);
   --surface-hud: oklch(98.6% 0.003 var(--day-h) / 0.94);
   --glass-hud: oklch(98.8% 0.004 var(--day-h) / 0.78);
 
@@ -254,8 +254,8 @@
 
   /* 多层零模糊精密光学阴影 */
   --shadow-raised:
-    inset 0 1px 0 var(--specular-top), 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.06),
-    0 2px 6px oklch(20% 0.008 var(--day-h) / 0.04);
+    inset 0 1px 0 var(--specular-top), 0 1px 2px oklch(20% 0.01 var(--day-h) / 0.09),
+    0 3px 8px -2px oklch(20% 0.01 var(--day-h) / 0.07);
   --shadow-card-hover:
     inset 0 1px 0 var(--specular-top), 0 4px 14px -4px oklch(20% 0.008 var(--day-h) / 0.12),
     0 1px 3px oklch(20% 0.008 var(--day-h) / 0.06);
@@ -279,9 +279,9 @@
   --hero-tint: oklch(100% 0 0 / 0);
   --on-hero: var(--fg);
   --on-hero-muted: var(--fg-muted);
-  --hero-chip: oklch(100% 0 0 / 0.78);
-  --hero-chip-hover: oklch(100% 0 0 / 0.94);
-  --hero-chip-line: oklch(20% 0.008 var(--day-h) / 0.12);
+  --hero-chip: oklch(93.8% 0.008 var(--day-h) / 0.84);
+  --hero-chip-hover: oklch(91.5% 0.009 var(--day-h) / 0.95);
+  --hero-chip-line: oklch(20% 0.012 var(--day-h) / 0.18);
 
   --sky-top: oklch(98.5% 0.008 230);
   --sky-bottom: oklch(89% 0.045 232);

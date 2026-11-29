@@ -9,8 +9,11 @@ import {
   MoreHorizontal,
   NotebookPen,
   Package,
+  Pause,
+  Play,
   Share2,
   Shuffle,
+  SkipForward,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,7 +34,6 @@ import { isActive, useGameStore } from "@/stores/game";
 import { useBackgroundItems } from "./backgroundItems";
 import { HomeWorldSwitcher } from "./HomeQuickStrip";
 import { PortalLaunchBeam } from "./home/PortalLaunchBeam";
-import { TelemetryPills } from "./home/TelemetryPills";
 import { PlayButton } from "./PlayButton";
 import { ServerIcon, ServerStatusLine, useServerStatus } from "./ServerStatus";
 import { Stagger, StaggerItem } from "./Stagger";
@@ -42,6 +44,9 @@ import type { HomeTarget } from "./WorldPicker";
 
 const HomeCharacterStage = lazy(async () => ({
   default: (await import("./HomeCharacterStage")).HomeCharacterStage,
+}));
+const LumiHomeDeck = lazy(async () => ({
+  default: (await import("./home/LumiHomeDeck")).LumiHomeDeck,
 }));
 
 const NotesDialog = lazy(async () => ({
@@ -79,6 +84,10 @@ export function HomeHero({
   servers,
   instances,
   onPick,
+  coverCount = 1,
+  dynamicCover = true,
+  onToggleDynamicCover,
+  onNextCover,
 }: {
   instance: InstanceSummary;
   target: HomeHeroTarget;
@@ -86,6 +95,10 @@ export function HomeHero({
   servers: RecentServer[];
   instances: InstanceSummary[];
   onPick: (next: HomeTarget) => void;
+  coverCount?: number;
+  dynamicCover?: boolean;
+  onToggleDynamicCover?: () => void;
+  onNextCover?: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -163,6 +176,14 @@ export function HomeHero({
             icon: AppWindow,
             onSelect: () => void launch(instance.id),
           },
+          {
+            key: "toggleDirectQuickPlay",
+            label: directQuickPlay
+              ? t("home.dock.switchToTitleMode")
+              : t("home.dock.switchToDirectMode"),
+            icon: ArrowLeftRight,
+            onSelect: toggleDirectQuickPlay,
+          },
         ]
       : []),
     {
@@ -202,6 +223,26 @@ export function HomeHero({
             onSelect: () => void useGameStore.getState().createShortcut(instance.id, world.folder),
           },
           ...background,
+          ...(coverCount >= 2 && onNextCover
+            ? [
+                {
+                  key: "background-next-slide",
+                  label: t("background.nextSlide"),
+                  icon: SkipForward,
+                  onSelect: onNextCover,
+                },
+              ]
+            : []),
+          ...(coverCount >= 2 && onToggleDynamicCover
+            ? [
+                {
+                  key: "background-dynamic-toggle",
+                  label: t(dynamicCover ? "background.dynamicPause" : "background.dynamicPlay"),
+                  icon: dynamicCover ? Pause : Play,
+                  onSelect: onToggleDynamicCover,
+                },
+              ]
+            : []),
         ]
       : []),
     {
@@ -235,148 +276,146 @@ export function HomeHero({
 
   return (
     <section className={`relative ${HOME_STAGE}`}>
-      <TelemetryPills dimmed={launching} />
       <Suspense fallback={null}>
         <HomeCharacterStage dimmed={launching} />
       </Suspense>
 
       <div className={HOME_STAGE_CONTENT}>
-        <Stagger key={staggerKey} className="min-w-0 flex-1 text-on-hero">
-          <StaggerItem className="flex items-center gap-3">
-            {world && world.imageKind === "icon" && world.imageUrl && (
-              <img
-                src={world.imageUrl}
-                alt=""
-                className="size-10 shrink-0 rounded-row shadow-raised ring-1 ring-hero-chip-line/70 [image-rendering:pixelated]"
+        <div className="min-w-0 flex-1 text-on-hero">
+          <div
+            className={`mb-4 hidden min-[680px]:block transition-opacity duration-(--motion-toggle) ${
+              launching ? "pointer-events-none opacity-25" : "opacity-100"
+            }`}
+          >
+            <Suspense fallback={null}>
+              <LumiHomeDeck instance={instance} world={world} onOpenNotes={openNotes} />
+            </Suspense>
+          </div>
+          <Stagger key={staggerKey} className="min-w-0">
+            <StaggerItem className="flex items-center gap-3">
+              {world && world.imageKind === "icon" && world.imageUrl && (
+                <img
+                  src={world.imageUrl}
+                  alt=""
+                  className="size-10 shrink-0 rounded-row shadow-raised ring-1 ring-hero-chip-line/70 [image-rendering:pixelated]"
+                />
+              )}
+              {server && (
+                <ServerIcon
+                  status={serverStatus}
+                  className="size-10 shrink-0 rounded-row shadow-raised ring-1 ring-hero-chip-line/70"
+                />
+              )}
+              <Truncated
+                as="p"
+                className="truncate font-medium text-on-hero-muted text-sm"
+                text={
+                  world
+                    ? t("home.world.continue", { instance: instance.name })
+                    : t("home.server.continue", { instance: instance.name })
+                }
               />
+            </StaggerItem>
+            <StaggerItem className="mt-1.5 flex min-w-0 items-center gap-3">
+              <Truncated
+                as="h1"
+                className="truncate font-semibold text-hero tracking-[-0.025em]"
+                text={targetTitle}
+              />
+              {canPick && (
+                <HomeWorldSwitcher
+                  current={currentTarget}
+                  worlds={worlds}
+                  servers={servers}
+                  instances={instances}
+                  open={pickerOpen}
+                  onOpenChange={setPickerOpen}
+                  onPick={onPick}
+                />
+              )}
+            </StaggerItem>
+            {world?.note && (
+              <StaggerItem className="mt-2.5 flex min-w-0">
+                <ActionChip
+                  icon={
+                    world.note.kind === "todo" ? (
+                      <ListTodo className="size-3.5" aria-hidden />
+                    ) : undefined
+                  }
+                  label={
+                    world.note.kind === "todo"
+                      ? t("notes.next", { text: world.note.text })
+                      : world.note.text
+                  }
+                  onClick={openNotes}
+                />
+              </StaggerItem>
+            )}
+            {world && (
+              <StaggerItem className="lumi-num mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-on-hero-muted text-sm">
+                {worldFacts(world, t).map((fact, idx) => (
+                  <span key={fact} className="inline-flex items-center gap-2.5">
+                    {idx > 0 && (
+                      <span aria-hidden className="opacity-45">
+                        ·
+                      </span>
+                    )}
+                    <span>{fact}</span>
+                  </span>
+                ))}
+              </StaggerItem>
             )}
             {server && (
-              <ServerIcon
-                status={serverStatus}
-                className="size-10 shrink-0 rounded-row shadow-raised ring-1 ring-hero-chip-line/70"
-              />
-            )}
-            <Truncated
-              as="p"
-              className="truncate font-medium text-on-hero-muted text-sm"
-              text={
-                world
-                  ? t("home.world.continue", { instance: instance.name })
-                  : t("home.server.continue", { instance: instance.name })
-              }
-            />
-          </StaggerItem>
-          <StaggerItem className="mt-1.5 flex min-w-0 items-center gap-3">
-            <Truncated
-              as="h1"
-              className="truncate font-semibold text-hero tracking-[-0.025em]"
-              text={targetTitle}
-            />
-            {canPick && (
-              <HomeWorldSwitcher
-                current={currentTarget}
-                worlds={worlds}
-                servers={servers}
-                instances={instances}
-                open={pickerOpen}
-                onOpenChange={setPickerOpen}
-                onPick={onPick}
-              />
-            )}
-          </StaggerItem>
-          {world?.note && (
-            <StaggerItem className="mt-2.5 flex min-w-0">
-              <ActionChip
-                icon={
-                  world.note.kind === "todo" ? (
-                    <ListTodo className="size-3.5" aria-hidden />
-                  ) : undefined
-                }
-                label={
-                  world.note.kind === "todo"
-                    ? t("notes.next", { text: world.note.text })
-                    : world.note.text
-                }
-                onClick={openNotes}
-              />
-            </StaggerItem>
-          )}
-          {world && (
-            <StaggerItem className="lumi-num mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-on-hero-muted text-sm">
-              {worldFacts(world, t).map((fact, idx) => (
-                <span key={fact} className="inline-flex items-center gap-2.5">
-                  {idx > 0 && (
-                    <span aria-hidden className="opacity-45">
-                      ·
-                    </span>
-                  )}
-                  <span>{fact}</span>
+              <StaggerItem className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-on-hero-muted text-sm">
+                <ServerStatusLine status={serverStatus} address={server.address} tone="hero" />
+                <span aria-hidden className="opacity-45">
+                  ·
                 </span>
-              ))}
-            </StaggerItem>
-          )}
-          {server && (
-            <StaggerItem className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-on-hero-muted text-sm">
-              <ServerStatusLine status={serverStatus} address={server.address} tone="hero" />
-              <span aria-hidden className="opacity-45">
-                ·
-              </span>
-              <span className="lumi-num">{server.address}</span>
-            </StaggerItem>
-          )}
-          {!quickPlay && (
-            <StaggerItem>
-              <p className="mt-2.5 text-on-hero-muted text-sm">
-                {t(world ? "home.world.noQuickPlay" : "home.server.noQuickPlay", {
-                  version: instance.gameVersion,
-                })}
-              </p>
-            </StaggerItem>
-          )}
-        </Stagger>
+                <span className="lumi-num">{server.address}</span>
+              </StaggerItem>
+            )}
+            {!quickPlay && (
+              <StaggerItem>
+                <p className="mt-2.5 text-on-hero-muted text-sm">
+                  {t(world ? "home.world.noQuickPlay" : "home.server.noQuickPlay", {
+                    version: instance.gameVersion,
+                  })}
+                </p>
+              </StaggerItem>
+            )}
+          </Stagger>
+        </div>
 
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <div className="flex items-center gap-2.5">
-            {world ? (
-              <PlayButton
-                instanceId={instance.id}
-                world={useQuickPlay ? world.folder : undefined}
-                label={useQuickPlay ? t("home.world.resume") : undefined}
-                sub={useQuickPlay ? t("home.world.resumeSub", { world: world.name }) : undefined}
-                large
-              />
-            ) : server ? (
-              <PlayButton
-                instanceId={instance.id}
-                server={useQuickPlay ? server.address : undefined}
-                label={useQuickPlay ? t("home.server.join") : undefined}
-                sub={
-                  useQuickPlay
-                    ? t("home.server.joinSub", { server: server.name || server.address })
-                    : undefined
-                }
-                large
-              />
-            ) : null}
-            <Menu
-              label={t("home.world.more")}
-              items={items}
-              up
-              trigger="hero"
-              size="lg"
-              icon={MoreHorizontal}
+        <div className="flex shrink-0 items-center gap-2.5">
+          {world ? (
+            <PlayButton
+              instanceId={instance.id}
+              world={useQuickPlay ? world.folder : undefined}
+              label={useQuickPlay ? t("home.world.resume") : undefined}
+              sub={useQuickPlay ? t("home.world.resumeSub", { world: world.name }) : undefined}
+              large
             />
-          </div>
-          {quickPlay && !running && !launching && (
-            <button
-              type="button"
-              onClick={toggleDirectQuickPlay}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 text-2xs text-on-hero-muted/80 transition-colors duration-(--motion-press) hover:text-on-hero"
-            >
-              <ArrowLeftRight className="size-3 opacity-75" aria-hidden />
-              {directQuickPlay ? t("home.dock.directMode") : t("home.dock.titleMode")}
-            </button>
-          )}
+          ) : server ? (
+            <PlayButton
+              instanceId={instance.id}
+              server={useQuickPlay ? server.address : undefined}
+              label={useQuickPlay ? t("home.server.join") : undefined}
+              sub={
+                useQuickPlay
+                  ? t("home.server.joinSub", { server: server.name || server.address })
+                  : undefined
+              }
+              large
+            />
+          ) : null}
+          <Menu
+            label={t("home.world.more")}
+            items={items}
+            up
+            trigger="hero"
+            size="lg"
+            icon={MoreHorizontal}
+          />
         </div>
       </div>
 

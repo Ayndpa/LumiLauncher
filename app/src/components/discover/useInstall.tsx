@@ -1,5 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import type { PackSourceRef } from "@/components/ImportPackDialog";
@@ -27,7 +27,7 @@ const ImportPackDialog = lazy(async () => ({
 export type InstallState =
   | { kind: "idle" }
   | { kind: "busy" }
-  | { kind: "running"; progress: number | null }
+  | { kind: "running"; progress: number | null; jobId?: string }
   | { kind: "done" }
   | { kind: "joined" }
   /** 作者不许第三方启动器下载的地图：按钮变成「去下载」，点了打开平台页面 */
@@ -70,14 +70,12 @@ function latestJob(
  * `kinds` 为空时不读。
  */
 export function useInstalledContent(instanceId: string, kinds: ContentKind[]) {
-  const jobs = useGameStore((s) => s.jobs);
   const [items, setItems] = useState<Partial<Record<ContentKind, ContentItem[]>>>({});
-  const doneCount = useMemo(
-    () =>
-      Object.values(jobs).filter(
+  const doneCount = useGameStore(
+    (s) =>
+      Object.values(s.jobs).filter(
         (j) => j.state === "succeeded" && j.key.startsWith(`content:${instanceId}:`),
       ).length,
-    [jobs, instanceId],
   );
   const kindsKey = kinds.join(",");
   // doneCount 是「装完了一个」的信号，变了就重读
@@ -121,7 +119,16 @@ export function useInstall(
   worldFolder: string | null = null,
 ) {
   const { t } = useTranslation();
-  const jobs = useGameStore((s) => s.jobs);
+  // 只订阅任务状态签名（不订阅 10Hz progress），避免下载时整个发现页全列表重渲染
+  const jobStateKey = useGameStore((s) => {
+    let sig = "";
+    for (const job of Object.values(s.jobs)) {
+      sig += `${job.id}:${job.state};`;
+    }
+    return sig;
+  });
+  // 显式保留依赖，使任务状态（新增/完成/失败）变化时重新计算 stateOf
+  void jobStateKey;
   const launch = useGameStore((s) => s.launch);
   // 设置决定确认弹窗中前置的初始勾选。
   const autoDependencies = useAppStore((s) => s.settings?.download.autoDependencies ?? true);
@@ -305,10 +312,10 @@ export function useInstall(
     ) {
       return { kind: "joined" };
     }
-    const job = latestJob(jobs, entry, kind, instanceId);
+    const job = latestJob(useGameStore.getState().jobs, entry, kind, instanceId);
     if (job?.state === "running") {
       const { done, total } = job.progress;
-      return { kind: "running", progress: total ? (done ?? 0) / total : null };
+      return { kind: "running", progress: total ? (done ?? 0) / total : null, jobId: job.id };
     }
     if (kind === "mod" || kind === "shader" || kind === "resourcePack") {
       const list = installed[kind];

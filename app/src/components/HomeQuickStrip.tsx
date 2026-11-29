@@ -194,8 +194,19 @@ export function HomeWorldSwitcher({
                     {hasBoth ? t("home.world.sectionWorlds") : t("home.world.pickTitle")}
                   </p>
                   <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                    {worldItems.map((item) => (
-                      <SwitcherRow key={item.key} item={item} />
+                    {worldItems.map((item, idx) => (
+                      <motion.div
+                        key={item.key}
+                        className="min-w-0"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{
+                          opacity: 1,
+                          y: 0,
+                          transition: { ...spring.snap, delay: Math.min(idx * 0.024, 0.14) },
+                        }}
+                      >
+                        <SwitcherRow item={item} />
+                      </motion.div>
                     ))}
                   </div>
                 </div>
@@ -207,8 +218,22 @@ export function HomeWorldSwitcher({
                     {t("home.world.sectionServers")}
                   </p>
                   <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                    {serverItems.map((item) => (
-                      <SwitcherRow key={item.key} item={item} />
+                    {serverItems.map((item, idx) => (
+                      <motion.div
+                        key={item.key}
+                        className="min-w-0"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{
+                          opacity: 1,
+                          y: 0,
+                          transition: {
+                            ...spring.snap,
+                            delay: Math.min((worldItems.length + idx) * 0.024, 0.14),
+                          },
+                        }}
+                      >
+                        <SwitcherRow item={item} />
+                      </motion.div>
                     ))}
                   </div>
                 </div>
@@ -224,12 +249,15 @@ export function HomeWorldSwitcher({
                     onOpenChange(false);
                     navigate("/instances");
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
+                  className="group/all inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
                 >
                   <span className="lumi-num">
                     {t("home.quickStrip.allCount", { count: instances.length })}
                   </span>
-                  <ArrowRight className="size-3" aria-hidden />
+                  <ArrowRight
+                    className="size-3 transition-transform duration-(--motion-press) group-hover/all:translate-x-0.5"
+                    aria-hidden
+                  />
                 </button>
               )}
             </div>
@@ -247,13 +275,13 @@ function SwitcherRow({ item }: { item: SwitcherItem }) {
       role="option"
       aria-selected={item.active}
       onClick={item.onSelect}
-      className={`group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-panel p-2 text-left transition-[background-color,border-color,transform] duration-(--motion-press) active:scale-[0.99] ${
+      className={`group relative flex w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-panel border p-2 text-left transition-[background-color,border-color,transform] duration-(--motion-press) active:scale-[0.99] ${
         item.active
-          ? "bg-accent-soft ring-1 ring-line-accent ring-inset"
-          : "bg-hero-chip/35 hover:bg-hero-chip/75"
+          ? "border-line-accent bg-accent-soft"
+          : "border-hero-chip-line/75 bg-hero-chip/65 hover:border-line-accent/65 hover:bg-hero-chip-hover"
       }`}
     >
-      <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-row bg-hero-scrim/45">
+      <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-row bg-hero-chip ring-1 ring-hero-chip-line/70 ring-inset">
         {item.imageUrl ? (
           <img
             src={imageAt(item.imageUrl, item.pixelated ? 64 : 240)}

@@ -63,6 +63,7 @@ interface CoverSample {
 }
 
 const cache = new Map<string, CoverSample>();
+const CACHE_MAX = 128;
 const pending = new Map<string, Promise<CoverSample>>();
 const SAMPLE = 32;
 const SOFT = 8;
@@ -75,9 +76,21 @@ const EMPTY: CoverSample = {
 /** 透明的像素超过这么多算「透明底」 */
 const TRANSPARENT_SHARE = 0.05;
 
+function touchCache(url: string, value: CoverSample) {
+  if (cache.has(url)) cache.delete(url);
+  cache.set(url, value);
+  if (cache.size > CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+}
+
 function sample(url: string, idle: boolean): Promise<CoverSample> {
   const cached = cache.get(url);
-  if (cached) return Promise.resolve(cached);
+  if (cached) {
+    touchCache(url, cached);
+    return Promise.resolve(cached);
+  }
   const running = pending.get(url);
   if (running) return running;
   const task = new Promise<CoverSample>((resolve) => {
@@ -152,7 +165,7 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
     // 取色只要一张很小的图（远端 HTTPS 图不附加 ?w=64，避免污染外部 CDN URL）
     img.src = resolveCoverUrl(url, 64);
   }).then((result) => {
-    cache.set(url, result);
+    touchCache(url, result);
     pending.delete(url);
     return result;
   });
@@ -170,13 +183,14 @@ function useCoverSample(
   );
   useEffect(() => {
     if (!url) {
-      setResult(null);
+      setResult((prev) => (prev === null ? prev : null));
       return;
     }
     let cancelled = false;
-    setResult(cache.get(url));
+    const hit = cache.get(url);
+    setResult((prev) => (prev === hit ? prev : hit));
     void sample(url, idle).then((r) => {
-      if (!cancelled) setResult(r);
+      if (!cancelled) setResult((prev) => (prev === r ? prev : r));
     });
     return () => {
       cancelled = true;

@@ -8,7 +8,7 @@
 //! 每次换图都换一个新文件名，图片地址跟着变，界面不会拿到浏览器缓存里的旧图。
 
 use std::collections::BTreeMap;
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -33,8 +33,10 @@ pub const AUTO_KEEP: usize = 5;
 /// 自动封面存多宽（再宽首页也用不上；界面要多宽还会再缩）
 const AUTO_MAX_WIDTH: u32 = 1920;
 const JPEG_QUALITY: u8 = 85;
-/// 自己选的图最大多少
+/// 自己选的图片最大多少
 pub const CUSTOM_MAX_BYTES: u64 = 32 * 1024 * 1024;
+/// 自己选的动态视频封面最大多少
+pub const CUSTOM_VIDEO_MAX_BYTES: u64 = 64 * 1024 * 1024;
 /// 解码时最多占多少内存（8K 的 PNG 解开约 130 MB）
 const MAX_ALLOC: u64 = 256 * 1024 * 1024;
 /// 图片至少这么宽、这么高
@@ -62,11 +64,11 @@ pub enum ImageFit {
 
 #[derive(Debug, thiserror::Error)]
 pub enum CoverError {
-    #[error("读不了这张图片：{0}")]
+    #[error("读不了这个背景文件：{0}")]
     Io(#[from] std::io::Error),
-    #[error("图片太大了（最大 32 MB，边长不超过 8000 像素左右）")]
+    #[error("文件太大了（图片最大 32 MB，视频最大 64 MB）")]
     TooLarge,
-    #[error("只支持 PNG 和 JPG 图片")]
+    #[error("只支持 PNG、JPG、WebP、GIF 图片及 MP4、WebM 动态视频")]
     Unsupported,
     #[error("图片太小了（至少 64 × 64 像素）")]
     TooSmall,
@@ -187,11 +189,98 @@ impl Covers {
     }
 }
 
+/// 判断背景路径是否为动态视频封面（`.mp4` / `.webm`）。
+pub fn is_video_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "mp4" | "webm"))
+}
+
 // ---------- 自定义背景 ----------
 
-fn validate_image_bytes(bytes: &[u8]) -> Result<(&'static str, ImageFit), CoverError> {
+fn read_bounded(source: &Path, limit: u64) -> Result<Vec<u8>, CoverError> {
+    if std::fs::metadata(source)?.len() > limit {
+        return Err(CoverError::TooLarge);
+    }
+    let file = std::fs::File::open(source)?;
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
+        return Err(CoverError::TooLarge);
+    }
+    Ok(bytes)
+}
+
+fn png_lacks_alpha(bytes: &[u8]) -> bool {
+    // PNG 固定 8 字节签名 + 4 字节长度 + "IHDR" (4) + 13 字节 IHDR 数据（下标 25 为 color_type）
+    if bytes.len() < 29 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" || &bytes[12..16] != b"IHDR" {
+        return false;
+    }
+    let color_type = bytes[25];
+    if color_type != 0 && color_type != 2 {
+        return false;
+    }
+    // 扫描 chunk 头检查是否存在 tRNS 透明色块（仅跳块，零像素解压）
+    let mut offset = 8usize;
+    while offset + 12 <= bytes.len() {
+        let len = u32::from_be_bytes([
+            bytes[offset],
+            bytes[offset + 1],
+            bytes[offset + 2],
+            bytes[offset + 3],
+        ]) as usize;
+        let kind = &bytes[offset + 4..offset + 8];
+        if kind == b"tRNS" {
+            return false;
+        }
+        if kind == b"IDAT" || kind == b"IEND" {
+            break;
+        }
+        let Some(next) = offset.checked_add(12).and_then(|v| v.checked_add(len)) else {
+            return false;
+        };
+        offset = next;
+    }
+    true
+}
+
+fn fit_from_dimensions(width: u32, height: u32) -> ImageFit {
+    if (width as f32) < (height as f32) * WIDE_ENOUGH {
+        ImageFit::Contain
+    } else {
+        ImageFit::Cover
+    }
+}
+
+fn validate_media_bytes(
+    bytes: &[u8],
+    allow_video: bool,
+) -> Result<(&'static str, ImageFit), CoverError> {
+    if allow_video && bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        if bytes.len() as u64 > CUSTOM_VIDEO_MAX_BYTES {
+            return Err(CoverError::TooLarge);
+        }
+        return Ok(("mp4", ImageFit::Cover));
+    }
+    if allow_video && bytes.len() >= 4 && bytes[..4] == [0x1A, 0x45, 0xDF, 0xA3] {
+        if bytes.len() as u64 > CUSTOM_VIDEO_MAX_BYTES {
+            return Err(CoverError::TooLarge);
+        }
+        return Ok(("webm", ImageFit::Cover));
+    }
     if bytes.len() as u64 > CUSTOM_MAX_BYTES {
         return Err(CoverError::TooLarge);
+    }
+    if bytes.len() >= 10 && (&bytes[..6] == b"GIF87a" || &bytes[..6] == b"GIF89a") {
+        let width = u32::from(u16::from_le_bytes([bytes[6], bytes[7]]));
+        let height = u32::from(u16::from_le_bytes([bytes[8], bytes[9]]));
+        if width < MIN_SIDE || height < MIN_SIDE {
+            return Err(CoverError::TooSmall);
+        }
+        return Ok(("gif", fit_from_dimensions(width, height)));
+    }
+    if bytes.len() >= 16 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        return Ok(("webp", ImageFit::Cover));
     }
     // 按文件内容认格式，不看扩展名
     let format = image::guess_format(bytes).map_err(|_| CoverError::Unsupported)?;
@@ -204,6 +293,23 @@ fn validate_image_bytes(bytes: &[u8]) -> Result<(&'static str, ImageFit), CoverE
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(MAX_ALLOC);
     reader.limits(limits);
+    // JPEG 与无透明通道 PNG 只需 0.1ms 校验尺寸与内存上限，跳过整图解压缩
+    if format == ImageFormat::Jpeg || png_lacks_alpha(bytes) {
+        let (width, height) = reader.into_dimensions().map_err(|error| match error {
+            image::ImageError::Limits(_) => CoverError::TooLarge,
+            other => CoverError::Image(other),
+        })?;
+        if width < MIN_SIDE || height < MIN_SIDE {
+            return Err(CoverError::TooSmall);
+        }
+        let decoded_bytes = u64::from(width)
+            .saturating_mul(u64::from(height))
+            .saturating_mul(4);
+        if decoded_bytes > MAX_ALLOC {
+            return Err(CoverError::TooLarge);
+        }
+        return Ok((ext, fit_from_dimensions(width, height)));
+    }
     let picture = reader.decode().map_err(|error| match error {
         image::ImageError::Limits(_) => CoverError::TooLarge,
         other => CoverError::Image(other),
@@ -215,7 +321,7 @@ fn validate_image_bytes(bytes: &[u8]) -> Result<(&'static str, ImageFit), CoverE
     Ok((ext, default_fit(&picture)))
 }
 
-/// 给一个世界换成自己选的图：检查是真的 PNG / JPG、大小合适，原样复制一份到实例自己的文件夹。
+/// 给一个世界换成自己选的图或动态视频：按魔数校验 PNG / JPG / WebP / GIF / MP4 / WebM 与大小，原样复制一份到实例文件夹。
 /// 返回默认的显示方式（竖图、透明底的图完整显示，其余铺满）。`now_ms` 用来起新文件名。
 pub fn set_custom(
     instance_dir: &Path,
@@ -223,11 +329,8 @@ pub fn set_custom(
     source: &Path,
     now_ms: u64,
 ) -> Result<ImageFit, CoverError> {
-    if std::fs::metadata(source)?.len() > CUSTOM_MAX_BYTES {
-        return Err(CoverError::TooLarge);
-    }
-    let bytes = std::fs::read(source)?;
-    let (ext, fit) = validate_image_bytes(&bytes)?;
+    let bytes = read_bounded(source, CUSTOM_VIDEO_MAX_BYTES)?;
+    let (ext, fit) = validate_media_bytes(&bytes, true)?;
 
     let custom_dir = covers_dir(instance_dir).join(CUSTOM_DIR);
     let file = format!("{}-{now_ms}.{ext}", world_key(folder));
@@ -264,10 +367,7 @@ pub fn set_instance_custom(
     source: &Path,
     now_ms: u64,
 ) -> Result<ImageFit, CoverError> {
-    if std::fs::metadata(source)?.len() > CUSTOM_MAX_BYTES {
-        return Err(CoverError::TooLarge);
-    }
-    let bytes = std::fs::read(source)?;
+    let bytes = read_bounded(source, CUSTOM_MAX_BYTES)?;
     set_instance_custom_bytes(instance_dir, &bytes, now_ms)
 }
 
@@ -277,7 +377,7 @@ pub fn set_instance_custom_bytes(
     bytes: &[u8],
     now_ms: u64,
 ) -> Result<ImageFit, CoverError> {
-    let (ext, fit) = validate_image_bytes(bytes)?;
+    let (ext, fit) = validate_media_bytes(bytes, false)?;
     let custom_dir = covers_dir(instance_dir).join(CUSTOM_DIR);
     let file = format!("instance-{now_ms}.{ext}");
     write_atomic(&custom_dir.join(&file), bytes)?;
@@ -1030,5 +1130,73 @@ mod tests {
         assert!(clear_instance_custom(dir.path()).unwrap());
         assert!(instance_custom(dir.path()).is_none());
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn custom_cover_accepts_animated_and_video_magic_bytes_and_rejects_fakes() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = tempfile::tempdir().unwrap();
+
+        let gif_ok = src.path().join("loop.gif");
+        let mut gif_bytes = b"GIF89a".to_vec();
+        gif_bytes.extend_from_slice(&128u16.to_le_bytes());
+        gif_bytes.extend_from_slice(&72u16.to_le_bytes());
+        gif_bytes.extend_from_slice(&[0u8; 16]);
+        std::fs::write(&gif_ok, &gif_bytes).unwrap();
+        assert_eq!(
+            set_custom(dir.path(), "w", &gif_ok, 1).unwrap(),
+            ImageFit::Cover
+        );
+
+        let gif_tiny = src.path().join("tiny.gif");
+        let mut tiny_bytes = b"GIF89a".to_vec();
+        tiny_bytes.extend_from_slice(&32u16.to_le_bytes());
+        tiny_bytes.extend_from_slice(&32u16.to_le_bytes());
+        std::fs::write(&gif_tiny, &tiny_bytes).unwrap();
+        assert!(matches!(
+            set_custom(dir.path(), "w", &gif_tiny, 2),
+            Err(CoverError::TooSmall)
+        ));
+
+        let webp_ok = src.path().join("cover.webp");
+        std::fs::write(&webp_ok, b"RIFF\x24\x00\x00\x00WEBPVP8 ").unwrap();
+        assert_eq!(
+            set_custom(dir.path(), "w", &webp_ok, 3).unwrap(),
+            ImageFit::Cover
+        );
+
+        let mp4_ok = src.path().join("motion.mp4");
+        let mut mp4_bytes = vec![0x00, 0x00, 0x00, 0x18];
+        mp4_bytes.extend_from_slice(b"ftypisom\x00\x00\x02\x00");
+        std::fs::write(&mp4_ok, &mp4_bytes).unwrap();
+        assert_eq!(
+            set_custom(dir.path(), "w", &mp4_ok, 4).unwrap(),
+            ImageFit::Cover
+        );
+        let (saved_mp4, _) = Covers::load(dir.path()).custom("w").unwrap();
+        assert!(is_video_path(&saved_mp4));
+
+        let webm_ok = src.path().join("motion.webm");
+        std::fs::write(&webm_ok, [0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42, 0x86, 0x81]).unwrap();
+        assert_eq!(
+            set_custom(dir.path(), "w", &webm_ok, 5).unwrap(),
+            ImageFit::Cover
+        );
+        let (saved_webm, _) = Covers::load(dir.path()).custom("w").unwrap();
+        assert!(is_video_path(&saved_webm));
+
+        let fake_mp4 = src.path().join("fake.mp4");
+        std::fs::write(&fake_mp4, b"not a real video container").unwrap();
+        assert!(matches!(
+            set_custom(dir.path(), "w", &fake_mp4, 6),
+            Err(CoverError::Unsupported)
+        ));
+
+        // 超过图片 32 MiB 限制的大体积 RIFF/WebP 或 PNG 会被拒绝
+        let huge_png = vec![0u8; (CUSTOM_MAX_BYTES as usize) + 1];
+        assert!(matches!(
+            validate_media_bytes(&huge_png, false),
+            Err(CoverError::TooLarge)
+        ));
     }
 }

@@ -51,6 +51,7 @@ winreg = "0.56"
 # 只给 crates/winmem（整理内存）用：界面框架已经带了这个版本，只多开几个功能
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Dwm",
     "Win32_Security",
     "Win32_System_Registry",
     "Win32_System_Threading",
@@ -97,6 +98,19 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# 图片编解码（缩略图与选图校验）在开发版同样开启优化，避免 4K 换封面解图耗时数秒
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
 
 # 压缩和哈希不开优化时慢很多（导出整合包时 9620 个文件要一分多钟），开发版也给这两个库开优化：
 # 只是多编译一次，调试我们自己的代码不受影响

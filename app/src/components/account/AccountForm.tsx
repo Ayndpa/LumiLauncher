@@ -301,7 +301,7 @@ export function AccountForm({
           {t("account.microsoft.signIn")}
         </Button>
         {pending && (
-          <Button disabled={cancelling} onClick={cancel}>
+          <Button variant="ghost" disabled={cancelling} onClick={cancel}>
             {t("common.cancel")}
           </Button>
         )}
@@ -321,7 +321,7 @@ export function AccountForm({
       {error && (
         <div
           role="alert"
-          className="flex w-full flex-col gap-2 rounded-panel border border-danger/40 bg-danger/10 p-3 text-xs"
+          className="flex w-full flex-col gap-2 rounded-panel border border-danger/40 bg-danger-soft p-3 text-xs"
         >
           <div className="flex items-start gap-2 text-danger">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />

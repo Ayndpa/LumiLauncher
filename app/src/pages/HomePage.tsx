@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { useReducedMotionConfig } from "motion/react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HomeHero, type HomeHeroTarget } from "@/components/HomeHero";
@@ -7,12 +8,12 @@ import { Stagger, StaggerItem } from "@/components/Stagger";
 import { CtaButton } from "@/components/ui/CtaButton";
 import { Truncated } from "@/components/ui/HoverCard";
 import type { HomeTarget } from "@/components/WorldPicker";
-import type { InstanceSummary } from "@/lib/bindings";
+import { commands, type InstanceSummary } from "@/lib/bindings";
 import { useCoverAccent, useWorldAccent } from "@/lib/cover";
 import { instanceSubtitle } from "@/lib/format";
 import { HOME_STAGE, HOME_STAGE_CONTENT } from "@/lib/layout";
-import { useAppStore } from "@/stores/app";
-import { useGameStore } from "@/stores/game";
+import { useAppStore, useEffectsLevel } from "@/stores/app";
+import { isActive, useGameStore } from "@/stores/game";
 
 const NewInstanceDialog = lazy(() =>
   import("@/components/NewInstanceDialog").then((m) => ({ default: m.NewInstanceDialog })),
@@ -107,14 +108,120 @@ export function HomePage() {
   const imageUrl = backdropWorld?.imageUrl ?? null;
   const imageKind = backdropWorld?.imageKind ?? null;
   const imageFit = backdropWorld?.imageFit ?? "cover";
+  const isVideo = backdropWorld?.isVideo ?? false;
 
-  const color = useCoverAccent(imageUrl);
+  const effects = useEffectsLevel();
+  const reduceMotion = useReducedMotionConfig();
+  const anyActiveGame = useGameStore((s) => Object.values(s.sessions).some(isActive));
+  const [dynamicCover, setDynamicCover] = useState(() => {
+    try {
+      const saved = localStorage.getItem("mcl.dynamicCover");
+      return saved === null ? true : saved === "1";
+    } catch {
+      return true;
+    }
+  });
+  const toggleDynamicCover = useCallback(() => {
+    setDynamicCover((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("mcl.dynamicCover", next ? "1" : "0");
+      } catch {
+        // 忽略受限存储环境
+      }
+      return next;
+    });
+  }, []);
+
+  const heroId = hero?.id ?? null;
+  const backdropFolder = backdropWorld?.folder ?? null;
+  const [extraCovers, setExtraCovers] = useState<string[]>([]);
+  const [slideIndex, setSlideIndex] = useState(0);
+
+  useEffect(() => {
+    setSlideIndex(0);
+    if (
+      !heroId ||
+      !backdropFolder ||
+      isVideo ||
+      imageKind === "custom" ||
+      !imageUrl ||
+      imageKind === "icon"
+    ) {
+      setExtraCovers([]);
+      return;
+    }
+    let alive = true;
+    const autoList =
+      commands.worldsAutoCoversList?.(heroId, backdropFolder) ?? Promise.resolve(null);
+    const albumList = commands.worldsAlbumList?.(heroId, backdropFolder) ?? Promise.resolve(null);
+    Promise.allSettled([autoList, albumList]).then(([autoRes, albumRes]) => {
+      if (!alive) return;
+      const urls: string[] = [];
+      if (autoRes.status === "fulfilled" && autoRes.value?.status === "ok") {
+        for (const item of autoRes.value.data) {
+          if (item?.url) urls.push(item.url);
+        }
+      }
+      if (albumRes.status === "fulfilled" && albumRes.value?.status === "ok") {
+        for (const item of albumRes.value.data) {
+          if (item?.url) urls.push(item.url);
+        }
+      }
+      setExtraCovers(urls);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [heroId, backdropFolder, imageKind, imageUrl, isVideo]);
+
+  const coverPool = useMemo(() => {
+    if (!imageUrl || imageKind === "icon" || isVideo || imageKind === "custom") return [];
+    const seen = new Set<string>([imageUrl]);
+    const list = [imageUrl];
+    for (const url of extraCovers) {
+      if (!seen.has(url)) {
+        seen.add(url);
+        list.push(url);
+      }
+    }
+    return list;
+  }, [imageUrl, imageKind, isVideo, extraCovers]);
+
+  useEffect(() => {
+    if (
+      !dynamicCover ||
+      coverPool.length < 2 ||
+      effects !== "rich" ||
+      reduceMotion ||
+      anyActiveGame
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        setSlideIndex((i) => (i + 1) % coverPool.length);
+      }
+    }, 12_000);
+    return () => window.clearInterval(timer);
+  }, [dynamicCover, coverPool.length, effects, reduceMotion, anyActiveGame]);
+
+  const nextCover = useCallback(() => {
+    if (coverPool.length < 2) return;
+    setSlideIndex((i) => (i + 1) % coverPool.length);
+  }, [coverPool.length]);
+
+  const activeImageUrl =
+    coverPool.length >= 2 ? (coverPool[slideIndex % coverPool.length] ?? imageUrl) : imageUrl;
+
+  const color = useCoverAccent(isVideo ? null : activeImageUrl);
   useWorldAccent(recent !== null && recentServers !== null ? color : undefined);
 
   useLayoutEffect(() => {
-    setBackdrop(imageUrl ? { url: imageUrl, kind: imageKind, fit: imageFit } : null);
-  }, [imageUrl, imageKind, imageFit, setBackdrop]);
-  useEffect(() => () => setBackdrop(null), [setBackdrop]);
+    setBackdrop(
+      activeImageUrl ? { url: activeImageUrl, kind: imageKind, fit: imageFit, isVideo } : null,
+    );
+  }, [activeImageUrl, imageKind, imageFit, isVideo, setBackdrop]);
 
   // 存档与服务器扫描期间保留窗口底色，扫完后再选用实际的封面或默认插画。
   if (!loaded || (instances.length > 0 && (recent === null || recentServers === null))) {
@@ -130,6 +237,10 @@ export function HomePage() {
         servers={servers}
         instances={instances}
         onPick={handlePick}
+        coverCount={coverPool.length}
+        dynamicCover={dynamicCover}
+        onToggleDynamicCover={toggleDynamicCover}
+        onNextCover={nextCover}
       />
     );
   }

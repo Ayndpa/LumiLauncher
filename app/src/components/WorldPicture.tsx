@@ -18,7 +18,11 @@ export function WorldPicture({
   className = "",
   figure = true,
   idleSampling = false,
+  isVideo = false,
+  playVideo = false,
+  priority = false,
   onLoad,
+  onError,
 }: {
   url: string;
   kind: ImageKind | null;
@@ -33,12 +37,33 @@ export function WorldPicture({
    */
   figure?: boolean;
   idleSampling?: boolean;
+  isVideo?: boolean;
+  playVideo?: boolean;
+  priority?: boolean;
   onLoad?: () => void;
+  onError?: () => void;
 }) {
   const icon = kind === "icon";
-  const contain = kind === "custom" && fit === "contain";
-  const transparent = useCoverTransparent(url, contain, idleSampling);
-  const soft = useSoftCover(url, icon || contain, idleSampling);
+  const contain = !isVideo && kind === "custom" && fit === "contain";
+  const transparent = useCoverTransparent(isVideo ? null : url, contain, idleSampling);
+  const soft = useSoftCover(isVideo ? null : url, !isVideo && (icon || contain), idleSampling);
+
+  if (isVideo) {
+    return (
+      <video
+        src={url}
+        muted
+        playsInline
+        loop={playVideo}
+        autoPlay={playVideo}
+        preload={priority ? "auto" : "metadata"}
+        onLoadedData={onLoad}
+        onError={onError}
+        className={`absolute inset-0 size-full object-cover ${className}`}
+      />
+    );
+  }
+
   return (
     <>
       {contain && transparent ? (
@@ -53,9 +78,18 @@ export function WorldPicture({
           src={imageAt(url, width)}
           alt=""
           aria-hidden
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
           decoding="async"
-          onLoad={onLoad}
+          onLoad={(event) => {
+            if (!priority) {
+              onLoad?.();
+              return;
+            }
+            const img = event.currentTarget;
+            (img.decode?.() ?? Promise.resolve()).catch(() => undefined).finally(() => onLoad?.());
+          }}
+          onError={onError}
           className={`absolute inset-0 size-full ${contain ? "object-contain object-right" : "object-cover"} ${className}`}
         />
       )}

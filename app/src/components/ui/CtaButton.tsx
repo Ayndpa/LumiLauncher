@@ -81,16 +81,6 @@ export function CtaButton({
         onClick?.(event);
       }}
     >
-      {/* 25° 光学折射扫光层 */}
-      {variant === "accent" && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-cta"
-        >
-          <span className="absolute inset-y-0 -left-1/2 w-1/2 -translate-x-full skew-x-[-25deg] bg-linear-to-r from-transparent via-(--specular-top) to-transparent transition-transform duration-(--motion-ritual) ease-out group-hover/cta:translate-x-[360%]" />
-        </span>
-      )}
-
       {press.count > 0 && (
         <span
           key={press.count}
@@ -111,17 +101,25 @@ export function CtaButton({
         </span>
       )}
 
-      <span className={`relative grid shrink-0 place-items-center rounded-cta ${s.icon} ${v.icon}`}>
+      <span
+        className={`lumi-cta-core relative grid shrink-0 place-items-center rounded-cta ${s.icon} ${v.icon}`}
+      >
         {variant === "accent" && (
-          <span
-            aria-hidden
-            className="lumi-cta-breath absolute inset-0 rounded-cta bg-on-accent/15"
-          />
+          <>
+            <span
+              aria-hidden
+              className="lumi-cta-breath absolute inset-0 rounded-cta bg-on-accent/15"
+            />
+            <span
+              aria-hidden
+              className="lumi-cta-orbit pointer-events-none absolute -inset-1 rounded-cta border border-dashed border-on-accent/35 opacity-0"
+            />
+          </>
         )}
         {icon ?? (
           <LumiIcon
             name="play"
-            className="lumi-cta-icon relative size-[54%] transition-transform duration-(--motion-press) group-hover/cta:translate-x-0.5"
+            className="lumi-cta-play-svg lumi-kinetic-play relative size-[54%]"
           />
         )}
       </span>

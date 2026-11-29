@@ -20,7 +20,7 @@ export function Group({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex min-w-0 flex-col gap-2">
       {(title || action) && (
         <div className="flex min-h-7 items-center justify-between gap-3 px-1">
           {title && (
@@ -32,7 +32,7 @@ export function Group({
           {action && <div className="flex items-center gap-2">{action}</div>}
         </div>
       )}
-      <div className="divide-y divide-line-hairline rounded-panel border border-line-hairline bg-surface shadow-raised">
+      <div className="min-w-0 divide-y divide-line-hairline rounded-panel border border-line-hairline bg-surface shadow-raised">
         {children}
       </div>
     </section>

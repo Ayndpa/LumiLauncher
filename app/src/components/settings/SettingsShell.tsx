@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { duration, ease, spring } from "@/lib/motion";
+import { LumiIcon } from "../art/LumiIcon";
 import { Dialog } from "../ui/Dialog";
 import { Truncated } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
@@ -83,7 +84,7 @@ export function SettingsShell<T extends string>({
 
   return (
     <Dialog open={open} onClose={onClose} title={title} bare className="h-[640px] max-w-[940px]">
-      <div className="grid h-full min-h-0 grid-cols-[224px_1fr]">
+      <div className="grid h-full min-h-0 grid-cols-[224px_minmax(0,1fr)]">
         <nav className="flex min-h-0 min-w-0 flex-col border-line-hairline border-r bg-surface-2/85 px-3 pt-5 pb-3.5">
           <div className="px-2.5 pb-3">
             <h2 className="font-semibold text-lg tracking-tight text-fg">{title}</h2>
@@ -129,7 +130,7 @@ export function SettingsShell<T extends string>({
                       }
                       setQuery("");
                     }}
-                    className="flex flex-col items-start gap-0.5 rounded-row px-3 py-2 text-left transition-colors duration-(--motion-press) hover:bg-surface-hover"
+                    className="flex flex-col items-start gap-0.5 rounded-row px-3 py-2 text-left transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-[0.985]"
                   >
                     <span className="w-full truncate font-medium text-fg text-xs">
                       {item.label}
@@ -154,9 +155,9 @@ export function SettingsShell<T extends string>({
                     aria-current={active ? "page" : undefined}
                     data-autofocus={active ? true : undefined}
                     onClick={() => onSection(id)}
-                    className={`relative flex h-9 shrink-0 items-center gap-2.5 rounded-row px-3 text-left text-sm transition-colors duration-(--motion-press) ${
+                    className={`group/nav relative flex h-9 shrink-0 items-center gap-2.5 rounded-row px-3 text-left text-sm transition-[background-color,color,box-shadow,scale] duration-(--motion-press) active:scale-[0.985] ${
                       active
-                        ? "bg-accent-soft font-medium text-accent-text shadow-raised"
+                        ? "bg-accent-soft font-medium text-accent-text shadow-raised ring-1 ring-line-accent/25 ring-inset"
                         : "text-fg-muted hover:bg-surface-hover hover:text-fg"
                     }`}
                   >
@@ -168,12 +169,22 @@ export function SettingsShell<T extends string>({
                         transition={spring.snap}
                       />
                     )}
-                    <Icon
-                      className={`size-4 shrink-0 transition-colors duration-(--motion-press) ${
-                        active ? "text-accent" : "text-fg-muted"
-                      }`}
-                      aria-hidden
-                    />
+                    {id === "java" ? (
+                      <LumiIcon
+                        name="coffee"
+                        active={active}
+                        className={`lumi-kinetic-coffee size-4 shrink-0 transition-colors duration-(--motion-press) ${
+                          active ? "text-accent-text" : "text-fg-muted"
+                        }`}
+                      />
+                    ) : (
+                      <Icon
+                        className={`size-4 shrink-0 transition-colors duration-(--motion-press) ${
+                          active ? "text-accent-text" : "text-fg-muted"
+                        }`}
+                        aria-hidden
+                      />
+                    )}
                     <span className="truncate">{sectionLabel}</span>
                   </button>
                 );
@@ -189,16 +200,24 @@ export function SettingsShell<T extends string>({
           )}
         </nav>
         {/* 粘性顶栏：当前分栏图标 + 标题与关闭「×」始终贴顶，不随右侧设置长内容滚走 */}
-        <div className="relative flex min-h-0 flex-col bg-overlay">
-          <div className="sticky top-0 z-(--z-sticky) flex min-h-14 shrink-0 items-center justify-between gap-4 border-line-hairline border-b bg-overlay/92 px-7 pr-14">
+        <div className="relative flex min-h-0 min-w-0 flex-col bg-overlay">
+          <div className="sticky top-0 z-(--z-sticky) flex min-h-14 shrink-0 items-center justify-between gap-4 border-line-hairline border-b bg-overlay px-7 pr-14">
             <div className="flex min-w-0 items-center gap-2.5">
               {ActiveIcon && (
-                <span
+                <motion.span
+                  key={current}
                   aria-hidden
-                  className="grid size-7 shrink-0 place-items-center rounded-row border border-line-hairline bg-accent-soft text-accent"
+                  initial={{ scale: 0.82, rotate: -10, opacity: 0.6 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  transition={spring.snap}
+                  className="lumi-settings-badge grid size-7 shrink-0 place-items-center rounded-row border border-line-hairline bg-accent-soft text-accent-text"
                 >
-                  <ActiveIcon className="size-4" />
-                </span>
+                  {activeSection?.id === "java" ? (
+                    <LumiIcon name="coffee" active className="lumi-kinetic-coffee size-4" />
+                  ) : (
+                    <ActiveIcon className="size-4" />
+                  )}
+                </motion.span>
               )}
               <h2 className="truncate font-semibold text-lg tracking-tight text-fg">{label}</h2>
             </div>
@@ -206,16 +225,16 @@ export function SettingsShell<T extends string>({
             <IconButton
               label={t("settings.close")}
               onClick={onClose}
-              className="absolute top-3 right-3"
+              className="group/close absolute top-3 right-3"
               data-dialog-close
             >
-              <X className="size-4" aria-hidden />
+              <X className="lumi-icon-close size-4" aria-hidden />
             </IconButton>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
             <motion.div
               key={current}
-              className="flex flex-col gap-6 px-7 pt-6 pb-8"
+              className="flex min-w-0 flex-col gap-6 px-7 pt-6 pb-8"
               initial={{ opacity: 0, y: 4 }}
               animate={{
                 opacity: 1,

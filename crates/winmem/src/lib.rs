@@ -48,7 +48,14 @@ pub fn join_args(args: &[&str]) -> String {
 }
 
 #[cfg(windows)]
+mod window_fx;
+
+#[cfg(windows)]
 pub use imp::{maximize_process_window, run_elevated, set_process_window_title, trim};
+#[cfg(windows)]
+pub use window_fx::{
+    install_smooth_window_transitions, is_window_minimized, minimize_window_immediate,
+};
 
 #[cfg(not(windows))]
 pub fn trim() -> Result<(), TrimError> {
@@ -62,6 +69,25 @@ pub fn set_process_window_title(_pid: u32, _title: &str) -> bool {
 
 #[cfg(not(windows))]
 pub fn maximize_process_window(_pid: u32) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn install_smooth_window_transitions(
+    _hwnd: isize,
+    _on_minimize_request: std::sync::Arc<dyn Fn() + Send + Sync>,
+    _on_restore: std::sync::Arc<dyn Fn() + Send + Sync>,
+) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn minimize_window_immediate(_hwnd: isize) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn is_window_minimized(_hwnd: isize) -> bool {
     false
 }
 
@@ -345,5 +371,11 @@ mod tests {
         assert_eq!(join_args(&["--a", "b c"]), "--a \"b c\"");
         assert_eq!(join_args(&[""]), "\"\"");
         assert_eq!(join_args(&[]), "");
+    }
+
+    #[test]
+    fn zero_hwnd_window_fx_guards_safely() {
+        assert!(!minimize_window_immediate(0));
+        assert!(!is_window_minimized(0));
     }
 }

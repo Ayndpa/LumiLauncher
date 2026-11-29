@@ -195,6 +195,7 @@ const world = (
   imageUrl: image,
   imageKind: kind,
   imageFit: fit,
+  isVideo: false,
   seed: "-4172144997902289642",
   note: null as { kind: "todo" | "text"; text: string } | null,
 });
@@ -2582,6 +2583,37 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     worldBackups.clear();
     return all.reduce((sum, b) => sum + b.size, 0);
   },
+  news_feed: () => [
+    {
+      id: "demo-news-1",
+      title: "Minecraft 1.21.11 Spring Drop: Vibrant Gardens & Firefly Lanterns",
+      summary:
+        "Explore new luminous flora, crafted campfire ambiance, and smoother Vibrant Visuals defaults.",
+      date: "2026-11-24",
+      category: "Minecraft: Java Edition",
+      imageUrl: worldShot,
+      link: "https://www.minecraft.net/en-us/article",
+    },
+    {
+      id: "demo-news-2",
+      title: "Java Edition Release Notes · Graphics & World Streaming",
+      summary:
+        "Faster chunk meshing, sharper mipmaps, and lower memory spikes during modpack launches.",
+      date: "2026-11-20",
+      category: "Java Patch Notes",
+      imageUrl: standinArt,
+      link: "https://www.minecraft.net/en-us/article",
+    },
+    {
+      id: "demo-news-3",
+      title: "Builder Showcase: Cozy Redstone & Copper Clocktowers",
+      summary: "Community builds pairing oxidized copper domes with hidden honeycomb doors.",
+      date: "2026-11-16",
+      category: "Community",
+      imageUrl: worldShot,
+      link: "https://www.minecraft.net/en-us/article",
+    },
+  ],
   worlds_background_pick: (args) => {
     backgrounds.set(backgroundKey(args), { url: standinArt, fit: "contain" });
     return true;

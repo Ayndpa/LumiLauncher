@@ -129,6 +129,7 @@ export function SkinPreview({
   height = 300,
   className = "bg-surface-2",
   showWorkshopControls = false,
+  transparentStage = false,
 }: {
   account: AccountView;
   width?: number;
@@ -136,6 +137,8 @@ export function SkinPreview({
   /** 底色：引导页里是透明舞台，工坊里由灯光氛围接管 */
   className?: string;
   showWorkshopControls?: boolean;
+  /** 4B 全窗融化圣殿模式下关闭外框与不透明影棚底，使角色直接立于世界背景前 */
+  transparentStage?: boolean;
 }) {
   const { t } = useTranslation();
   const skin = useSkin(account);
@@ -222,10 +225,14 @@ export function SkinPreview({
   const dockReserve = effects === "lite" ? 0 : 76;
   const canvasHeight = stageHeight - dockReserve;
 
+  const stageShellClass = transparentStage
+    ? "border-0 bg-transparent shadow-none"
+    : `border border-line-hairline shadow-raised ${LIGHTING_BACKDROP[lighting]}`;
+
   if (!account.hasSkin || !skin) {
     return (
       <div
-        className={`relative flex shrink-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-panel border border-line-hairline p-4 text-center shadow-raised ${LIGHTING_BACKDROP[lighting]}`}
+        className={`relative flex shrink-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-panel p-4 text-center ${stageShellClass}`}
         style={{ width: stageWidth, height: stageHeight }}
       >
         <PlayerHead name={account.name} className="size-16" />
@@ -236,23 +243,25 @@ export function SkinPreview({
 
   return (
     <div
-      className={`relative flex shrink-0 flex-col overflow-hidden rounded-panel border border-line-hairline shadow-raised ${LIGHTING_BACKDROP[lighting]}`}
+      className={`relative flex shrink-0 flex-col overflow-hidden rounded-panel ${stageShellClass}`}
       style={{ width: stageWidth, height: stageHeight }}
     >
       {/* 顶部柔和影棚主光晕 */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-44 opacity-80"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 65% at 50% 10%, color-mix(in oklch, var(--accent) 18%, transparent) 0%, transparent 74%)",
-        }}
-      />
+      {!transparentStage && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 opacity-80"
+          style={{
+            background:
+              "radial-gradient(ellipse 80% 65% at 50% 10%, color-mix(in oklch, var(--accent) 18%, transparent) 0%, transparent 74%)",
+          }}
+        />
+      )}
 
       {/* 顶部极轻操控提示 */}
       {effects !== "lite" && (
         <div className="pointer-events-none absolute inset-x-2.5 top-2 z-10 flex items-center justify-center">
-          <span className="rounded-control bg-surface-hud/75 px-2.5 py-0.5 text-2xs text-fg-muted ring-1 ring-line-hairline ring-inset">
+          <span className="rounded-control border border-line/75 bg-overlay/92 px-2.5 py-0.5 text-2xs text-fg-muted shadow-raised">
             {t("skin.dragHint")}
           </span>
         </div>
@@ -300,7 +309,7 @@ export function SkinPreview({
 
       {/* 底部悬浮液态光学玻璃工坊控制坞 */}
       {effects !== "lite" && (
-        <div className="lumi-glass-hud absolute inset-x-2 bottom-2 z-10 flex flex-col gap-1.5 rounded-panel border border-line-subtle p-1.5">
+        <div className="lumi-spatial-slab absolute inset-x-2 bottom-2 z-10 flex flex-col gap-1.5 rounded-panel border border-line p-1.5 shadow-raised">
           {/* 行 1：动作姿态胶囊 */}
           <div role="group" aria-label={t("skin.poseLabel")} className="grid grid-cols-4 gap-1">
             {POSES.map((p) => {

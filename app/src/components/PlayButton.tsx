@@ -102,7 +102,7 @@ export function PlayButton({
         {pending ? (
           <LightSpinner className="size-4" />
         ) : (
-          <LumiIcon name="play" className="size-4" />
+          <LumiIcon name="play" className="lumi-card-play lumi-kinetic-play size-4" />
         )}
       </IconButton>
     );

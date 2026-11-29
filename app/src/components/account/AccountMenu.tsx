@@ -1,4 +1,13 @@
-import { Check, LogIn, LogOut, Plus, ShieldCheck, Shirt } from "lucide-react";
+import {
+  Check,
+  LogIn,
+  LogOut,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Shirt,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +18,7 @@ import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Tag } from "../ui/Tag";
+import { Tooltip } from "../ui/Tooltip";
 
 const SkinFigure = lazy(async () => ({
   default: (await import("./SkinFigure")).SkinFigure,
@@ -32,15 +42,40 @@ function healthDotClass(status: AccountHealthStatus | undefined): string {
  * 右上角的账号胶囊（像素头像 + 名字 + 账号类型）和点开的账号弹层：
  * 上面是 2D 人物、名字、会话健康、皮肤与安全中心入口；下面是切换账号、二次确认退出和添加账号。
  */
-export function AccountMenu({ immersive = false }: { immersive?: boolean }) {
+export function AccountMenu({
+  immersive = false,
+  iconOnly = false,
+}: {
+  immersive?: boolean;
+  iconOnly?: boolean;
+}) {
   const { t } = useTranslation();
   const current = useCurrentAccount();
   const skin = useSkin(current);
   const open = useAccountStore((s) => s.menuOpen);
   const setOpen = useAccountStore((s) => s.setMenuOpen);
   const setAddOpen = useAccountStore((s) => s.setAddOpen);
+  const prewarm = useAccountStore((s) => s.prewarm);
   const healthStatus = useAccountStore((s) => (current ? s.health[current.id]?.status : undefined));
+  const needsAttention = Boolean(
+    current && (healthStatus === "needsRelogin" || healthStatus === "networkError"),
+  );
+  const [refreshing, setRefreshing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  const handleRefreshSession = async () => {
+    if (!current || refreshing) return;
+    setRefreshing(true);
+    try {
+      const next = await prewarm(current.id);
+      if (!next || next.status === "needsRelogin") {
+        setOpen(false);
+        setAddOpen(true);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -59,50 +94,111 @@ export function AccountMenu({ immersive = false }: { immersive?: boolean }) {
   }, [open, setOpen]);
 
   const name = current?.name ?? t("account.signInShort");
+  const triggerAriaLabel = current
+    ? needsAttention
+      ? `${name} · ${t("home.dock.needsAuth")}`
+      : `${name} · ${t("account.microsoft.label")}`
+    : t("account.signInShort");
+  const tooltipLabel = current
+    ? needsAttention
+      ? `${name} · ${t("home.dock.needsAuth")}`
+      : `${name} · ${t("account.menu")}`
+    : t("account.signInShort");
+
+  const triggerButton = iconOnly ? (
+    <button
+      type="button"
+      aria-label={triggerAriaLabel}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
+      className={`lumi-melted-icon group/avatar relative grid size-9 place-items-center rounded-icon ${
+        open ? "is-active" : ""
+      } ${
+        current
+          ? ""
+          : immersive
+            ? "text-on-hero-muted hover:text-on-hero"
+            : "text-accent hover:text-accent-hover"
+      }`}
+    >
+      {current ? (
+        <span className="lumi-avatar-tilt relative inline-flex shrink-0">
+          <span
+            className={`block size-[30px] overflow-hidden rounded-full ring-1 ${
+              needsAttention
+                ? "ring-warning"
+                : immersive
+                  ? "ring-hero-chip-line/80"
+                  : "ring-line-strong"
+            }`}
+          >
+            <PlayerHead name={current.name} skin={skin} className="size-full rounded-none" />
+          </span>
+          <span
+            aria-hidden
+            className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ${
+              immersive ? "ring-hero-scrim/90" : "ring-surface"
+            } ${healthDotClass(healthStatus)}`}
+          />
+        </span>
+      ) : (
+        <LogIn className="size-[18px]" aria-hidden />
+      )}
+    </button>
+  ) : (
+    <button
+      type="button"
+      aria-label={triggerAriaLabel}
+      title={current && needsAttention ? t("home.dock.needsAuth") : undefined}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
+      className={`relative flex h-9 items-center rounded-control transition-[background-color,border-color,color,box-shadow] duration-(--motion-press) ${
+        current
+          ? immersive
+            ? `lumi-glass-subtle gap-2 border pr-3 pl-1 text-on-hero text-sm hover:border-line-accent ${
+                needsAttention ? "border-warning/75" : "border-hero-chip-line/70"
+              } ${open ? "border-line-accent bg-hero-chip-hover" : "hover:bg-hero-chip-hover"}`
+            : `gap-2 border pr-3 pl-1 text-fg text-sm shadow-raised hover:bg-surface-hover ${
+                needsAttention ? "border-warning/70" : "border-line"
+              } ${open ? "bg-surface-hover" : "bg-surface"}`
+          : immersive
+            ? "lumi-glass-subtle gap-1.5 border border-line-accent bg-accent/20 px-3 font-medium text-on-hero text-xs shadow-raised hover:bg-accent/30"
+            : "gap-1.5 border border-line-accent bg-accent-soft px-3 font-medium text-accent-text text-xs shadow-raised hover:bg-accent/22"
+      }`}
+    >
+      {current ? (
+        <>
+          <span className="relative inline-flex shrink-0">
+            <PlayerHead name={current.name} skin={skin} className="size-[30px] rounded-icon" />
+            <span
+              aria-hidden
+              className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ${
+                immersive ? "ring-hero-scrim/90" : "ring-surface"
+              } ${healthDotClass(healthStatus)}`}
+            />
+          </span>
+          <span className="max-w-28 truncate font-medium">{name}</span>
+        </>
+      ) : (
+        <>
+          <LogIn className="size-3.5 shrink-0 text-accent" aria-hidden />
+          <span className="whitespace-nowrap">{name}</span>
+        </>
+      )}
+    </button>
+  );
+
   return (
     <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        aria-label={
-          current ? `${name} · ${t("account.microsoft.label")}` : t("account.signInShort")
-        }
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
-        className={`relative flex h-9 items-center rounded-control transition-[background-color,border-color,color,box-shadow] duration-(--motion-press) ${
-          current
-            ? immersive
-              ? `lumi-glass-subtle gap-2 border border-hero-chip-line/70 pr-3 pl-1 text-on-hero text-sm hover:border-line-accent ${
-                  open ? "border-line-accent bg-hero-chip-hover" : "hover:bg-hero-chip-hover"
-                }`
-              : `gap-2 border border-line pr-3 pl-1 text-fg text-sm shadow-raised hover:bg-surface-hover ${
-                  open ? "bg-surface-hover" : "bg-surface"
-                }`
-            : immersive
-              ? "lumi-glass-subtle gap-1.5 border border-line-accent bg-accent/20 px-3 font-medium text-on-hero text-xs shadow-raised hover:bg-accent/30"
-              : "gap-1.5 border border-line-accent bg-accent-soft px-3 font-medium text-accent-text text-xs shadow-raised hover:bg-accent/22"
-        }`}
-      >
-        {current ? (
-          <>
-            <span className="relative inline-flex shrink-0">
-              <PlayerHead name={current.name} skin={skin} className="size-[30px] rounded-icon" />
-              <span
-                aria-hidden
-                className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ${
-                  immersive ? "ring-hero-scrim/90" : "ring-surface"
-                } ${healthDotClass(healthStatus)}`}
-              />
-            </span>
-            <span className="max-w-28 truncate font-medium">{name}</span>
-          </>
-        ) : (
-          <>
-            <LogIn className="size-3.5 shrink-0 text-accent" aria-hidden />
-            <span className="whitespace-nowrap">{name}</span>
-          </>
-        )}
-      </button>
+      {iconOnly ? (
+        <Tooltip label={tooltipLabel} side="bottom">
+          {triggerButton}
+        </Tooltip>
+      ) : (
+        triggerButton
+      )}
       <AnimatePresence>
         {open && current && (
           <motion.div
@@ -118,6 +214,23 @@ export function AccountMenu({ immersive = false }: { immersive?: boolean }) {
             }}
           >
             <CurrentCard key={current.id} account={current} skin={skin} />
+            {needsAttention && (
+              <div className="flex items-center justify-between gap-2 border-warning/30 border-t bg-warning-soft px-4 py-2 text-xs">
+                <span className="flex min-w-0 items-center gap-1.5 text-fg">
+                  <ShieldAlert className="size-3.5 shrink-0 text-warning" aria-hidden />
+                  <span className="truncate">{t("home.dock.needsAuth")}</span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={refreshing}
+                  onClick={() => void handleRefreshSession()}
+                >
+                  <RefreshCw className={`size-3 ${refreshing ? "animate-spin" : ""}`} aria-hidden />
+                  {t("account.refreshSession")}
+                </Button>
+              </div>
+            )}
             <AccountList currentId={current.id} />
             <div className="border-line border-t p-2">
               <Button

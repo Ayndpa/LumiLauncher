@@ -77,6 +77,7 @@ import {
 } from "@/lib/discover";
 import { instanceSubtitle } from "@/lib/format";
 import { PAGE_CONTENT_MAX, PAGE_X } from "@/lib/layout";
+import { LOADER_LABELS } from "@/lib/loaders";
 import { duration, ease, spring } from "@/lib/motion";
 import { logError, reportError, userMessage } from "@/lib/report";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
@@ -652,7 +653,7 @@ export function DiscoverPage() {
                     cat: null,
                   })
                 }
-                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-3.5 text-sm transition-colors duration-(--motion-press) ${
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-3.5 text-sm transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
                   kind === "favorites"
                     ? "bg-accent-soft font-medium text-accent-text"
                     : "text-fg-muted hover:bg-surface-hover hover:text-fg"
@@ -759,12 +760,12 @@ export function DiscoverPage() {
                 <button
                   type="button"
                   onClick={() => setParam("unlock", unlocked ? null : "1")}
-                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-badge border border-line bg-surface px-2 text-xs text-fg-muted transition-colors duration-(--motion-press) hover:border-line-accent hover:text-fg"
+                  className="group/lock inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg active:scale-97"
                 >
                   {unlocked ? (
-                    <LockOpen className="size-3 text-warning" aria-hidden />
+                    <LockOpen className="lumi-hover-jiggle size-3.5 text-warning" aria-hidden />
                   ) : (
-                    <Lock className="size-3 text-accent" aria-hidden />
+                    <Lock className="lumi-hover-jiggle size-3.5 text-accent" aria-hidden />
                   )}
                   <span className="truncate">
                     {unlocked
@@ -783,19 +784,14 @@ export function DiscoverPage() {
               )}
               {category && (
                 <ActionChip
-                  label={t(
-                    category.key.startsWith("discover.")
-                      ? category.key
-                      : `discover.tag.modrinth.${category.key}`,
-                    { defaultValue: category.key },
-                  )}
+                  label={t(`discover.category.${category.key}`, { defaultValue: category.key })}
                   trailing="clear"
                   onClick={() => setParam("cat", null)}
                 />
               )}
               {sort !== "relevance" && (
                 <ActionChip
-                  label={t(`discover.sort.${sort}`, { defaultValue: sort })}
+                  label={t(`discover.filter.sortName.${sort}`)}
                   trailing="clear"
                   onClick={() => setParam("sort", null)}
                 />
@@ -809,7 +805,9 @@ export function DiscoverPage() {
               )}
               {effectiveLoader && (
                 <ActionChip
-                  label={effectiveLoader}
+                  label={t(`discover.loader.${effectiveLoader}`, {
+                    defaultValue: LOADER_LABELS[effectiveLoader],
+                  })}
                   trailing="clear"
                   onClick={() => setParam("loader", null)}
                 />
@@ -841,7 +839,7 @@ export function DiscoverPage() {
           ) : null}
 
           {cfNotice && kind !== "favorites" && (
-            <div className="flex items-start gap-2 rounded-panel border border-line bg-surface p-3 text-sm">
+            <div className="flex items-start gap-2 rounded-panel border border-warning/35 bg-warning-soft p-3 text-sm">
               <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
               <p className="min-w-0 flex-1">{cfNotice}</p>
             </div>
@@ -913,7 +911,7 @@ export function DiscoverPage() {
             className="min-h-0 flex-1 pt-4"
             items={grid}
             estimate={kind === "mod" || kind === "datapack" ? 214 : 368}
-            overscan={1}
+            overscan={2}
             getKey={(row) => row.map((r) => entryKey(r.entry)).join("|")}
             initialOffset={scrollTop.current}
             scrollRef={(el) => {
@@ -995,9 +993,12 @@ export function DiscoverPage() {
                   const instant = root.fx === "lite" || root.reduceMotion === "true";
                   scroller.current?.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
                 }}
-                className="grid size-11 place-items-center rounded-icon border border-line bg-overlay text-fg shadow-overlay transition-colors duration-(--motion-press) hover:text-accent"
+                className="group grid size-11 place-items-center rounded-icon border border-line bg-overlay text-fg shadow-overlay transition-[color,scale] duration-(--motion-press) hover:text-accent active:scale-95"
               >
-                <ArrowUp className="size-5" aria-hidden />
+                <ArrowUp
+                  className="size-5 transition-transform duration-(--motion-press) group-hover:-translate-y-0.5"
+                  aria-hidden
+                />
               </button>
             </Tooltip>
           </motion.div>
@@ -1097,8 +1098,8 @@ function NameChoices({
 }) {
   const { t } = useTranslation();
   const chip = (selected: boolean) =>
-    `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control px-3 text-xs transition-colors duration-(--motion-press) ${
-      selected ? "bg-accent-soft text-accent" : "border border-line hover:bg-surface-hover"
+    `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control px-3 text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
+      selected ? "bg-accent-soft text-accent-text" : "border border-line hover:bg-surface-hover"
     }`;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">

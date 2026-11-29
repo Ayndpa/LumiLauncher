@@ -10,10 +10,14 @@ export const commands = {
 	appInfo: () => __TAURI_INVOKE<AppInfo>("app_info"),
 	/**  前端第一帧画好后调用：显示主窗口（只生效一次）。 */
 	appReady: () => __TAURI_INVOKE<void>("app_ready"),
-	/**  前端界面语言变更时同步给后端（供「默认游戏语言：跟随启动器」使用）。 */
+	/**  前端界面语言变更时同步给后端（供「默认游戏语言：跟随启动器」与系统托盘菜单使用）。 */
 	appSetUiLanguage: (language: string) => __TAURI_INVOKE<void>("app_set_ui_language", { language }),
 	/**  使用原生 WebView 整页等比缩放（85%–125%），避免高缩放倍率下固定 px 与 vw 控件重叠。 */
 	appSetUiScale: (percent: number) => typedError<null, AppError>(__TAURI_INVOKE("app_set_ui_scale", { percent })),
+	/**  前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化。 */
+	windowFinishMinimize: () => __TAURI_INVOKE<void>("window_finish_minimize"),
+	/**  获取 Mojang 官方启动器资讯与 Java 版更新公告（带 6 小时内存/磁盘缓存）。 */
+	newsFeed: () => typedError<NewsEntry[], AppError>(__TAURI_INVOKE("news_feed")),
 	dropsShellReady: () => __TAURI_INVOKE<void>("drops_shell_ready"),
 	/**  前端把需要留档的信息（尤其是未捕获的错误）写进启动器日志。 */
 	appLog: (level: FrontendLogLevel, message: string) => __TAURI_INVOKE<void>("app_log", { level, message }),
@@ -494,6 +498,8 @@ export const events = {
 	shortcutPlay: makeEvent<ShortcutPlay, ShortcutPlay>("shortcut-play"),
 	transferMetricsUpdated: makeEvent<TransferMetricsUpdated, TransferMetricsUpdated>("transfer-metrics-updated"),
 	updateProgress: makeEvent<UpdateProgress, UpdateProgress>("update-progress"),
+	windowMinimizeRequested: makeEvent<WindowMinimizeRequested, WindowMinimizeRequested>("window-minimize-requested"),
+	windowRestored: makeEvent<WindowRestored, WindowRestored>("window-restored"),
 };
 
 /* Types */
@@ -625,7 +631,7 @@ export type AutoCoverView = {
 };
 
 export type Backdrop = 
-/**  Windows 11 云母，界面用半透明表面 */
+/**  Windows 11 云母（1A R28 透明大圆角下停用，保留联合类型以兼容前端检测） */
 "mica" | 
 /**  实心背景 */
 "solid";
@@ -1778,6 +1784,16 @@ export type NeoForgeVersion = {
 	stable: boolean,
 };
 
+export type NewsEntry = {
+	id: string,
+	title: string,
+	summary: string,
+	date: string,
+	category: string,
+	imageUrl: string | null,
+	link: string | null,
+};
+
 /**  首页世界名下面那一行 */
 export type NoteLine = 
 /**  第一条没做完的待办 */
@@ -2708,6 +2724,9 @@ export type WeeklyReport = {
 	topWorlds: PlayEntityStat[],
 };
 
+/**  Windows 任务栏图标或系统菜单请求最小化时触发，交由前端先播渐变虚化淡出再实际最小化。 */
+export type WindowMinimizeRequested = null;
+
 /**  游戏窗口一开始多大。 */
 export type WindowMode = 
 /**  不管，游戏自己定（854 × 480，或者上次在游戏里设的全屏） */
@@ -2718,6 +2737,9 @@ export type WindowMode =
 "maximized" | 
 /**  全屏启动（加 `--fullscreen`） */
 "fullscreen";
+
+/**  主窗口从最小化或系统托盘恢复显示时触发（驱动前端鹰角风格柔和渐清晰展开）。 */
+export type WindowRestored = null;
 
 export type WindowSettings = {
 	mode: WindowMode,
@@ -2773,6 +2795,8 @@ export type WorldView = {
 	imageKind: ImageKind | null,
 	/**  铺满还是完整显示（只有自己选的图可能是完整显示） */
 	imageFit: ImageFit,
+	/**  当前背景是否为动态视频封面（`.mp4` / `.webm`） */
+	isVideo: boolean,
 	/**  世界种子（文字：64 位整数界面放不下） */
 	seed: string | null,
 	/**  世界笔记在首页显示的那一行 */

@@ -4,11 +4,28 @@
 //! 网页内核的渲染进程和显卡进程都要各存一份；缩到窗口大小能省下一大半，2K、4K 屏省得更多（实测）。
 //! 缓存键包含文件大小和修改时间，截图被替换后自然换一张新的缩略图。
 
+use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
+
+static THUMB_LOCKS: OnceLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
+
+fn lock_for(stem: &str) -> Arc<Mutex<()>> {
+    let map = THUMB_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() > 256 {
+        guard.clear();
+    }
+    Arc::clone(
+        guard
+            .entry(stem.to_owned())
+            .or_insert_with(|| Arc::new(Mutex::new(()))),
+    )
+}
 
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
@@ -57,13 +74,28 @@ pub fn thumbnail(source: &Path, max_width: u32, cache_dir: &Path) -> Result<Path
         }
     }
 
+    // 同键并发去重（singleflight）：防止首页图 / 主色采样 / 亮暗探针同时解码同一张 4K 封面
+    let key_lock = lock_for(&stem);
+    let _flight = key_lock.lock().unwrap_or_else(|e| e.into_inner());
+    for ext in ["jpg", "png"] {
+        let cached = cache_dir.join(format!("{stem}.{ext}"));
+        if cached.is_file() {
+            return Ok(cached);
+        }
+    }
+
     let mut reader = ImageReader::open(source)?.with_guessed_format()?;
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(MAX_ALLOC);
     reader.limits(limits);
     let picture = reader.decode()?;
-    // Triangle（双线性）缩小截图足够清楚，比 Lanczos 快好几倍
-    let small = picture.resize(max_width, u32::MAX, FilterType::Triangle);
+    // 128px 以下采样图走 Nearest 微秒完成；其余用 Triangle，既清晰又快
+    let filter = if max_width <= 128 {
+        FilterType::Nearest
+    } else {
+        FilterType::Triangle
+    };
+    let small = picture.resize(max_width, u32::MAX, filter);
     let mut bytes = Vec::new();
     // 透明底的图（立绘之类）存成 PNG 保留透明，转 JPEG 透明的地方会变黑
     let cached = if has_transparency(&small) {

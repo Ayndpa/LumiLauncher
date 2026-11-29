@@ -2,7 +2,7 @@ import { AlertTriangle, CircleCheck, ScrollText, Square, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { jobProgressLabel } from "@/lib/jobLabels";
 import { duration, ease, spring } from "@/lib/motion";
@@ -22,6 +22,7 @@ export function LaunchCapsule() {
   const instances = useGameStore((s) => s.instances);
   const openLog = useGameStore((s) => s.openLog);
   const navigate = useNavigate();
+  const onHome = useLocation().pathname === "/";
   const requestStop = useGameStore((s) => s.requestStop);
   // 游戏就绪后自动收起。之后发生崩溃时仍显示这一次的故障入口。
   const [hidden, setHidden] = useState<Record<string, { at: number | null; failed: boolean }>>({});
@@ -77,7 +78,9 @@ export function LaunchCapsule() {
       {session && (
         <motion.div
           key={`${session.instanceId}-${session.startedAt}`}
-          className="-translate-x-1/2 fixed top-13 left-[calc(50%+36px)] z-(--z-dock) w-[min(520px,calc(100%-6rem))]"
+          className={`-translate-x-1/2 fixed top-13 z-(--z-dock) w-[min(520px,calc(100%-6rem))] ${
+            onHome ? "left-1/2" : "left-[calc(50%+24px)]"
+          }`}
           initial={{ opacity: 0, y: -14, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1, transition: spring.float }}
           exit={{

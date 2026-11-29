@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { duration, ease, spring } from "@/lib/motion";
+import { useGameStore } from "@/stores/game";
 import { LumiIcon } from "../art/LumiIcon";
 import type { InstallKind, InstallState } from "./useInstall";
 
@@ -35,6 +36,13 @@ export function InstallButton({
   onClick: () => void;
 }) {
   const { t } = useTranslation();
+  const liveProgress = useGameStore((s) => {
+    if (state.kind !== "running" || !state.jobId) return undefined;
+    const progress = s.jobs[state.jobId]?.progress;
+    return progress?.total ? (progress.done ?? 0) / progress.total : null;
+  });
+  const runningProgress =
+    state.kind === "running" ? (liveProgress !== undefined ? liveProgress : state.progress) : null;
   // 「去下载」和「安装」长得一样（都是能点的、反复出现的操作），只是字和图标不同
   const idle = state.kind === "idle" || state.kind === "manual";
   const clickable = idle || state.kind === "joined";
@@ -86,11 +94,11 @@ export function InstallButton({
             : "bg-accent-soft text-accent-text"
       }`}
     >
-      {state.kind === "running" && state.progress !== null && (
+      {runningProgress !== null && (
         <span
           aria-hidden
           className="lumi-install-fill absolute inset-0 origin-left bg-linear-to-r from-accent/15 to-accent/40"
-          style={{ transform: `scaleX(${state.progress})` }}
+          style={{ transform: `scaleX(${runningProgress})` }}
         />
       )}
       <AnimatePresence mode="popLayout" initial={false}>

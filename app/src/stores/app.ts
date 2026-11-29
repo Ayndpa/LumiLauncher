@@ -19,6 +19,8 @@ export interface Backdrop {
   kind: ImageKind | null;
   /** 自己选的图可能是「完整显示」（立绘靠右） */
   fit: ImageFit;
+  /** 是否为动态视频封面（`.mp4` / `.webm`） */
+  isVideo?: boolean;
 }
 
 /** 设置弹窗的分类 */
@@ -88,7 +90,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (
       current?.url === backdrop?.url &&
       current?.kind === backdrop?.kind &&
-      current?.fit === backdrop?.fit
+      current?.fit === backdrop?.fit &&
+      Boolean(current?.isVideo) === Boolean(backdrop?.isVideo)
     ) {
       return;
     }

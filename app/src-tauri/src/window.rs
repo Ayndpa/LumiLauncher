@@ -2,11 +2,13 @@
 //! 窗口一开始是隐藏的，等前端第一帧画好调用 `app_ready` 再显示，避免白屏；
 //! 如果前端迟迟没报告（比如脚本加载失败），超时后强制显示，并记一条警告方便排查。
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use serde::Serialize;
+use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
@@ -15,8 +17,9 @@ use crate::state::AppState;
 use crate::window_lifecycle::{Lifecycle, OpenAction};
 
 pub const MAIN_WINDOW: &str = "main";
-const PLAYING_TRAY: &str = "playing";
+const MAIN_TRAY: &str = "lumi-tray";
 const SHOW_FALLBACK: Duration = Duration::from_secs(5);
+static FORCE_EXIT: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
 pub struct MainWindow(Mutex<Lifecycle>);
@@ -41,30 +44,74 @@ pub fn next_release_id() -> u64 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum Backdrop {
-    /// Windows 11 云母，界面用半透明表面
+    /// Windows 11 云母（1A R28 透明大圆角下停用，保留联合类型以兼容前端检测）
+    #[expect(dead_code, reason = "保留给前端 Backdrop 类型与兼容判断")]
     Mica,
     /// 实心背景
     Solid,
 }
 
-pub fn apply_backdrop(window: &WebviewWindow) -> Backdrop {
+pub fn apply_backdrop(_window: &WebviewWindow) -> Backdrop {
+    // 1A R28 外窗口圆角方案：由透明无边框 WebView2 容器承担 28px 抗锯齿圆角与光学边缘，
+    // 不启用会画出 8px 系统方框的 Win11 DWM Mica 材质。
+    Backdrop::Solid
+}
+
+/// 关闭系统默认最小化/放大动画，并接管任务栏图标点击与还原通知。
+pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
     #[cfg(windows)]
     {
-        use tauri::window::{Effect, EffectsBuilder};
-
-        let build = windows_version::OsVersion::current().build;
-        if build >= 22_000 {
-            match window.set_effects(EffectsBuilder::new().effect(Effect::Mica).build()) {
-                Ok(()) => return Backdrop::Mica,
-                Err(error) => tracing::warn!(%error, build, "云母效果设置失败，改用实心背景"),
-            }
-        } else {
-            tracing::info!(build, "系统不支持云母效果，使用实心背景");
+        let Ok(hwnd) = window.hwnd() else {
+            return;
+        };
+        let raw = hwnd.0 as isize;
+        let min_handle = handle.clone();
+        let on_minimize_request = Arc::new(move || {
+            crate::events::emit(&min_handle, crate::events::WindowMinimizeRequested);
+            let fallback_handle = min_handle.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(600)).await;
+                on_main_thread(&fallback_handle, move |app| {
+                    if let Some(win) = app.get_webview_window(MAIN_WINDOW)
+                        && let Ok(current) = win.hwnd()
+                    {
+                        let current_raw = current.0 as isize;
+                        if !winmem::is_window_minimized(current_raw) {
+                            winmem::minimize_window_immediate(current_raw);
+                        }
+                    }
+                });
+            });
+        });
+        let restore_handle = handle.clone();
+        let on_restore = Arc::new(move || {
+            crate::events::emit(&restore_handle, crate::events::WindowRestored);
+        });
+        if !winmem::install_smooth_window_transitions(raw, on_minimize_request, on_restore) {
+            tracing::warn!("挂载窗口平滑过渡子类化失败");
         }
     }
     #[cfg(not(windows))]
-    let _ = window;
-    Backdrop::Solid
+    {
+        let _ = (handle, window);
+    }
+}
+
+/// 前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化。
+pub fn finish_minimize(handle: &AppHandle) {
+    let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
+        return;
+    };
+    #[cfg(windows)]
+    if let Ok(hwnd) = window.hwnd() {
+        let raw = hwnd.0 as isize;
+        if winmem::minimize_window_immediate(raw) {
+            return;
+        }
+    }
+    if let Err(error) = window.minimize() {
+        tracing::warn!(%error, "最终最小化主窗口失败");
+    }
 }
 
 pub fn show_main(handle: &AppHandle) {
@@ -81,6 +128,7 @@ pub fn show_main(handle: &AppHandle) {
             tracing::warn!(%error, action, "主窗口操作失败");
         }
     }
+    crate::events::emit(handle, crate::events::WindowRestored);
 }
 
 /// 启动游戏后最小化主窗口。
@@ -132,7 +180,7 @@ pub fn release_main(handle: &AppHandle, game: u64) {
         {
             return;
         }
-        if let Err(error) = show_playing_tray(handle) {
+        if let Err(error) = init_tray(handle) {
             tracing::warn!(%error, "托盘图标无法显示，保留启动器界面");
             return;
         }
@@ -146,7 +194,6 @@ pub fn release_main(handle: &AppHandle, game: u64) {
         crate::backups::pause_prompts(handle);
         if let Err(error) = window.destroy() {
             main.lock().finish_rebuild(true);
-            hide_playing_tray(handle);
             crate::shortcuts::resume_requests(handle);
             crate::backups::resume_prompts(handle);
             tracing::warn!(%error, "释放启动器界面失败");
@@ -154,16 +201,46 @@ pub fn release_main(handle: &AppHandle, game: u64) {
     });
 }
 
-fn show_playing_tray(handle: &AppHandle) -> tauri::Result<()> {
-    if let Some(tray) = handle.tray_by_id(PLAYING_TRAY) {
+fn build_tray_menu(handle: &AppHandle, english: bool) -> tauri::Result<Menu<tauri::Wry>> {
+    let (show_text, quit_text) = if english {
+        ("Show Lumi", "Quit Lumi")
+    } else {
+        ("显示 Lumi", "退出 Lumi")
+    };
+    let show = MenuItemBuilder::with_id("tray_show", show_text).build(handle)?;
+    let quit = MenuItemBuilder::with_id("tray_quit", quit_text).build(handle)?;
+    MenuBuilder::new(handle).items(&[&show, &quit]).build()
+}
+
+/// 初始化并常驻 Windows 右下角系统托盘图标（左键唤起窗口，右键原生菜单）。
+pub fn init_tray(handle: &AppHandle) -> tauri::Result<()> {
+    if !cfg!(windows) {
+        return Ok(());
+    }
+    if let Some(tray) = handle.tray_by_id(MAIN_TRAY) {
         return tray.set_visible(true);
     }
     let icon = handle
         .default_window_icon()
         .ok_or(tauri::Error::AssetNotFound("Lumi".to_owned()))?;
-    TrayIconBuilder::with_id(PLAYING_TRAY)
+    let english = handle.try_state::<AppState>().is_some_and(|state| {
+        state
+            .ui_language
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .starts_with("en")
+    });
+    let menu = build_tray_menu(handle, english)?;
+    TrayIconBuilder::with_id(MAIN_TRAY)
         .icon(icon.clone())
         .tooltip(handle.package_info().name.clone())
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "tray_show" => open_main(app),
+            "tray_quit" => exit_app(app),
+            _ => {}
+        })
         .on_tray_icon_event(|tray, event| {
             if matches!(
                 event,
@@ -180,12 +257,24 @@ fn show_playing_tray(handle: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn hide_playing_tray(handle: &AppHandle) {
-    if let Some(tray) = handle.tray_by_id(PLAYING_TRAY)
-        && let Err(error) = tray.set_visible(false)
-    {
-        tracing::warn!(%error, "隐藏托盘图标失败");
+/// 语言切换后刷新系统托盘右键菜单文案。
+pub fn update_tray_language(handle: &AppHandle, language: &str) {
+    let Some(tray) = handle.tray_by_id(MAIN_TRAY) else {
+        return;
+    };
+    match build_tray_menu(handle, language.starts_with("en")) {
+        Ok(menu) => {
+            if let Err(error) = tray.set_menu(Some(menu)) {
+                tracing::warn!(%error, "更新系统托盘菜单失败");
+            }
+        }
+        Err(error) => tracing::warn!(%error, "构建系统托盘菜单失败"),
     }
+}
+
+pub fn exit_app(handle: &AppHandle) {
+    FORCE_EXIT.store(true, Ordering::SeqCst);
+    handle.exit(0);
 }
 
 pub fn is_released(handle: &AppHandle) -> bool {
@@ -215,7 +304,7 @@ pub fn on_event(handle: &AppHandle, event: RunEvent) {
     match event {
         RunEvent::ExitRequested {
             code: None, api, ..
-        } if is_released(handle) => {
+        } if is_released(handle) && !FORCE_EXIT.load(Ordering::SeqCst) => {
             // 销毁最后一个窗口会触发隐式退出，托盘模式中保留任务和游戏会话。
             api.prevent_exit();
         }
@@ -250,7 +339,6 @@ fn apply_open(handle: &AppHandle, action: OpenAction) {
                     main.lock().finish_rebuild(result.is_ok());
                     match result {
                         Ok(()) => {
-                            hide_playing_tray(handle);
                             spawn_show_fallback(handle);
                             tracing::info!("启动器界面已重建");
                         }
@@ -272,6 +360,7 @@ fn rebuild_main(handle: &AppHandle) -> tauri::Result<()> {
         .ok_or_else(|| tauri::Error::WindowNotFound)?;
     let window = WebviewWindowBuilder::from_config(handle, config)?.build()?;
     let backdrop = apply_backdrop(&window);
+    install_smooth_transitions(handle, &window);
     *handle
         .state::<AppState>()
         .backdrop

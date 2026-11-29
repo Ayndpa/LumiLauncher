@@ -4,6 +4,7 @@
   },
   "common": {
     "cancel": "取消",
+    "close": "关闭",
     "loading": "加载中……"
   },
   "titlebar": {
@@ -35,6 +36,7 @@
     "addTitle": "登录 Minecraft",
     "signOut": "退出此账号",
     "confirmSignOut": "确认退出",
+    "refreshSession": "刷新会话",
     "reopenBrowser": "重新打开浏览器",
     "copyUrl": "复制登录链接",
     "copiedUrl": "已复制链接",
@@ -341,7 +343,9 @@
       "needsAuth": "正版令牌需要刷新或重新登录",
       "noAccount": "尚未登录正版 Microsoft 账号",
       "directMode": "直达世界/服务器",
-      "titleMode": "停在主菜单"
+      "titleMode": "停在主菜单",
+      "switchToTitleMode": "默认启动：改为停在主菜单",
+      "switchToDirectMode": "默认启动：改为直达世界"
     },
     "quickStrip": {
       "allCount": "全部 {{count}} 个",
@@ -360,6 +364,37 @@
     "portal": {
       "preparing": "正在校验凭据与资源 · 准备进入「{{name}}」",
       "entering": "正在唤醒「{{name}}」…"
+    },
+    "deck": {
+      "label": "今日情报与灵感看板",
+      "expand": "资讯与灵感",
+      "collapse": "收起看板",
+      "tabs": {
+        "news": "资讯",
+        "spark": "日历·洞察",
+        "memo": "手账"
+      },
+      "newsEmpty": "暂无官方资讯，请稍后刷新查看",
+      "newsSlide": "切换第 {{n}} 条官方资讯",
+      "addTodo": "加入世界待办",
+      "todoAdded": "已加入世界待办",
+      "dayBadge": "第 {{day}} 天",
+      "memoEmpty": "这个世界还没有手账，点右侧写下第一条冒险记录吧。",
+      "openNotes": "世界手账",
+      "challenges": {
+        "0": "修缮一处通往矿洞入口的石砖拱门",
+        "1": "收集两组蜂蜜瓶，给牧场围一圈萤石灯笼",
+        "2": "为常用附魔台旁建一座迷你读书角",
+        "3": "在海边插几根避雷针与灯塔，守望夜航船只",
+        "4": "把箱子区重新分类并贴上显眼的物品展示框",
+        "5": "铺一条通往下界传送门的安全铁轨短线",
+        "6": "尝试用苔藓块与杜鹃花装点主屋屋檐",
+        "7": "为经常陪伴的宠物搭一间温暖的小木屋",
+        "8": "补充一组夜视或缓降药水，以备深邃洞穴探险",
+        "9": "打造一枚带有纪念坐标的磁石指南针",
+        "10": "开辟一小块紫水晶芽养殖区并留出采集通道",
+        "11": "种下一圈风铃状甘蔗与睡莲池，给世界添点水声"
+      }
     }
   },
   "play": {
@@ -2185,11 +2220,14 @@
     "close": "关闭"
   },
   "background": {
-    "pick": "换背景图…",
-    "change": "换一张背景图…",
+    "pick": "换背景图/动态封面…",
+    "change": "换一张背景图/动态封面…",
     "contain": "背景图完整显示",
     "cover": "背景图铺满",
     "reset": "恢复默认背景",
+    "nextSlide": "切换下一张动态封面",
+    "dynamicPlay": "开启多图动态轮播",
+    "dynamicPause": "暂停多图动态轮播",
     "autoMenu": "精选自动封面…",
     "autoTitle": "自动封面 · {{name}}",
     "autoHint": "Lumi 在你游玩时会自动保留最近 5 张画面。点选一张可锁定为固定封面，之后游玩不再被新画面覆盖。",
@@ -2201,7 +2239,9 @@
     "autoUse": "锁定为封面",
     "autoUnlock": "恢复自动更新",
     "autoLocked": "已锁定这张自动封面",
-    "autoUnlocked": "已恢复自动封面更新"
+    "autoUnlocked": "已恢复自动封面更新",
+    "loading": "正在处理并优化封面…",
+    "saved": "封面已更换"
   },
   "preflight": {
     "title": "启动「{{name}}」前发现问题",
@@ -2451,14 +2491,26 @@
       "frost": "霜雪银"
     },
     "coverEmblems": {
-      "lantern": "微光灯笼",
+      "coffee": "热咖啡杯",
+      "potion": "治疗药水",
+      "honey": "蜂蜜瓶",
+      "disc": "音乐唱片",
       "grass": "草方块",
+      "campfire": "营火",
+      "chest": "宝箱",
+      "lantern": "微光灯笼",
       "compass": "星海指南针",
       "crystal": "星辰晶体",
       "anvil": "锻造铁砧",
       "scroll": "织卷",
       "book": "附魔书",
-      "portal": "星门"
+      "portal": "星门",
+      "sword": "钻石剑",
+      "ender": "末影之眼",
+      "redstone": "红石火花",
+      "cake": "草莓蛋糕",
+      "clock": "怀表时钟",
+      "axolotl": "美西螈"
     },
     "version": "游戏与加载器版本",
     "versionLinkedHint": "{{version}} · 外部关联实例将复制为独立 Lumi 实例后升级，不改动原启动器文件。",

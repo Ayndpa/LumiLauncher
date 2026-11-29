@@ -35,6 +35,7 @@ import { ScreenshotsTab } from "@/components/instance/ScreenshotsTab";
 import { WorldsTab } from "@/components/instance/WorldsTab";
 import { PlayButton } from "@/components/PlayButton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { HoverHint } from "@/components/ui/HoverCard";
 import { IconButton } from "@/components/ui/IconButton";
 import { Menu } from "@/components/ui/Menu";
 import { Tabs } from "@/components/ui/Tabs";
@@ -208,13 +209,19 @@ export function InstanceDetailPage() {
             </div>
           )}
           <div className="min-w-0 flex-1 select-text">
-            <h1 className="truncate font-semibold text-3xl leading-tight">{instance.name}</h1>
-            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5 text-on-hero-muted text-sm tabular-nums">
-              <LoaderBadgeIcon
-                loader={instance.loader}
-                title={instance.loader ?? t("create.vanilla")}
-                className="size-4 shrink-0"
-              />
+            <div className="flex min-w-0 items-center gap-2.5">
+              <h1 className="truncate font-semibold text-3xl leading-tight">{instance.name}</h1>
+              <HoverHint
+                hint={instance.loader ?? t("create.vanilla")}
+                className="inline-flex shrink-0"
+              >
+                <LoaderBadgeIcon
+                  loader={instance.loader}
+                  className="size-6 shrink-0 transition-transform duration-(--motion-toggle) ease-out hover:scale-110 hover:-rotate-6"
+                />
+              </HoverHint>
+            </div>
+            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-on-hero-muted text-sm tabular-nums">
               <span className="truncate">
                 {[
                   instance.gameVersion,
@@ -230,7 +237,7 @@ export function InstanceDetailPage() {
                 <button
                   type="button"
                   onClick={() => setAction("packUpdate")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-badge bg-hero-chip px-2 py-0.5 font-medium text-on-hero text-xs ring-1 ring-hero-chip-line ring-inset transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-control bg-hero-chip px-2 py-0.5 font-medium text-on-hero text-xs ring-1 ring-hero-chip-line ring-inset transition-[background-color,scale] duration-(--motion-press) hover:bg-hero-chip-hover active:scale-97"
                 >
                   <ArrowUpCircle className="size-3.5 text-accent" aria-hidden />
                   <span>{t("packUpdate.updatePill", { version: packUpdateVersion })}</span>
@@ -245,8 +252,9 @@ export function InstanceDetailPage() {
               size="cta"
               pressed={settingsSection !== null}
               onClick={() => setSettingsSection("general")}
+              className="group/btn"
             >
-              <LumiIcon name="settings" className="size-[18px]" />
+              <LumiIcon name="settings" className="lumi-icon-gear size-[18px]" />
             </IconButton>
             <Menu
               label={t("detail.more")}

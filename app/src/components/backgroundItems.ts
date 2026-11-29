@@ -1,5 +1,6 @@
 import { Expand, ImagePlus, Images, RotateCcw, Shrink } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { unwrap } from "@/lib/api";
 import { commands, type WorldView } from "@/lib/bindings";
 import { reportError } from "@/lib/report";
@@ -24,26 +25,41 @@ export function useBackgroundItems(
   const contain = world.imageFit === "contain";
 
   const pick = () => {
+    const toastId = toast.loading(t("background.loading"));
     commands
       .worldsBackgroundPick(instanceId, world.folder)
       .then(unwrap)
       .then((picked) => {
-        if (picked) void refresh();
+        if (picked) {
+          void refresh();
+          toast.success(t("background.saved"), { id: toastId });
+        } else {
+          toast.dismiss(toastId);
+        }
       })
-      .catch((error: unknown) => reportError(error, "换背景图"));
+      .catch((error: unknown) => {
+        toast.dismiss(toastId);
+        reportError(error, "换背景图");
+      });
   };
   const fit = () => {
     commands
       .worldsBackgroundFit(instanceId, world.folder, contain ? "cover" : "contain")
       .then(unwrap)
-      .then(() => refresh())
+      .then(() => {
+        void refresh();
+        toast.success(t("background.saved"));
+      })
       .catch((error: unknown) => reportError(error, "改背景图的显示方式"));
   };
   const reset = () => {
     commands
       .worldsBackgroundClear(instanceId, world.folder)
       .then(unwrap)
-      .then(() => refresh())
+      .then(() => {
+        void refresh();
+        toast.success(t("background.saved"));
+      })
       .catch((error: unknown) => reportError(error, "恢复默认背景"));
   };
 

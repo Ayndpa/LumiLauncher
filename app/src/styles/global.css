@@ -112,7 +112,7 @@
   body {
     margin: 0;
     overflow: hidden;
-    background: var(--bg);
+    background: transparent;
     color: var(--fg);
     font-family: var(--font-ui);
     font-size: 14px;
@@ -208,10 +208,80 @@
     backdrop-filter: blur(14px) saturate(1.32);
   }
 
+  /* 1C / 2B 融景裸图标：静息全透明无底框，悬停或激活时漫出同源星晕并微浮 */
+  .lumi-melted-icon {
+    position: relative;
+    isolation: isolate;
+    transition:
+      color var(--motion-press) var(--motion-ease-out),
+      transform var(--motion-press) var(--motion-ease-out),
+      opacity var(--motion-press) var(--motion-ease-out);
+  }
+  .lumi-melted-icon::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    z-index: -1;
+    border-radius: var(--r-icon);
+    background: radial-gradient(circle, var(--glow) 0%, transparent 72%);
+    opacity: 0;
+    transform: scale(0.75);
+    pointer-events: none;
+    transition:
+      opacity var(--motion-toggle) var(--motion-ease-out),
+      transform var(--motion-toggle) var(--motion-ease-out);
+  }
+  .lumi-melted-icon:hover::before,
+  .lumi-melted-icon:focus-visible::before,
+  .lumi-melted-icon.is-active::before {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  :root[data-fx="rich"]:not([data-reduce-motion="true"]) .lumi-melted-icon:hover {
+    transform: translateY(-1px);
+  }
+
+  /* 5B / 4B 大 R 角透景空间浮板：分级液态光学磨砂，柔和透出底层世界主光 */
+  .lumi-spatial-slab {
+    background: var(--surface-2);
+    box-shadow:
+      inset 0 1px 0 var(--specular-top),
+      var(--shadow-dialog);
+  }
+  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-paused="true"])
+    .lumi-spatial-slab {
+    background: color-mix(in oklch, var(--surface-2) 82%, transparent);
+    backdrop-filter: blur(12px) saturate(1.25);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"]) .lumi-spatial-slab {
+    background: color-mix(in oklch, var(--surface-2) 66%, transparent);
+    backdrop-filter: blur(26px) saturate(1.45);
+    box-shadow:
+      inset 0 1px 0 var(--specular-top-strong),
+      var(--shadow-dialog);
+  }
+  [data-theme="light"]:root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-paused="true"])
+    .lumi-spatial-slab {
+    background: color-mix(in oklch, var(--surface-2) 90%, transparent);
+  }
+  [data-theme="light"]:root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"])
+    .lumi-spatial-slab {
+    background: color-mix(in oklch, var(--surface-2) 84%, transparent);
+  }
+
   /* 游戏运行或窗口失焦时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */
   :root[data-lumi-paused="true"] .mote,
   :root[data-lumi-paused="true"] .lumi-hero-breathe,
   :root[data-lumi-paused="true"] .lumi-cta-breath,
+  :root[data-lumi-paused="true"] .lumi-cta-orbit,
+  :root[data-lumi-paused="true"] .lumi-cta-play-svg .lumi-icon-dot,
+  :root[data-lumi-paused="true"] .lumi-kinetic-coffee .lumi-part-steam-1,
+  :root[data-lumi-paused="true"] .lumi-kinetic-coffee .lumi-part-steam-2,
+  :root[data-lumi-paused="true"] .lumi-kinetic-coffee .lumi-part-steam-3,
+  :root[data-lumi-paused="true"] .lumi-character-float,
+  :root[data-lumi-paused="true"] .lumi-character-shadow,
+  :root[data-lumi-paused="true"] .lumi-character-sparkle,
+  :root[data-lumi-paused="true"] .lumi-invite-sparkle,
   :root[data-lumi-paused="true"] .lumi-progress-shimmer,
   :root[data-lumi-paused="true"] .lumi-skeleton,
   :root[data-lumi-paused="true"] .animate-ping,
@@ -428,12 +498,342 @@
         animation: lumi-breathe 3s var(--motion-ease-in-out) infinite;
       }
 
-      & .lumi-cta-icon {
-        transition: transform var(--motion-press) var(--motion-ease-out);
+      & .lumi-cta-core {
+        transition: transform 280ms var(--motion-spring-snap);
       }
 
-      & .lumi-cta:hover .lumi-cta-icon {
+      & .lumi-cta:hover .lumi-cta-core {
+        transform: scale(1.07);
+      }
+
+      & .lumi-cta-orbit {
+        transition:
+          transform 420ms var(--motion-spring-silky),
+          opacity var(--motion-press) var(--motion-ease-out);
+      }
+
+      & .lumi-cta:hover .lumi-cta-orbit {
+        opacity: 0.95;
+        animation: lumi-orbit 8s linear infinite;
+      }
+
+      /* 120fps 多层解构动态图标（仅动 transform + opacity，绝不触碰布局） */
+      & .lumi-kinetic-play .lumi-part-primary,
+      & .lumi-kinetic-play .lumi-part-echo,
+      & .lumi-kinetic-home .lumi-part-roof,
+      & .lumi-kinetic-home .lumi-part-base,
+      & .lumi-kinetic-home .lumi-icon-dot,
+      & .lumi-kinetic-library .lumi-part-back,
+      & .lumi-kinetic-library .lumi-part-front,
+      & .lumi-kinetic-discover .lumi-part-star,
+      & .lumi-kinetic-discover .lumi-part-companion,
+      & .lumi-kinetic-add .lumi-part-cross,
+      & .lumi-kinetic-search .lumi-part-lens,
+      & .lumi-kinetic-search .lumi-part-glint,
+      & .lumi-kinetic-download .lumi-part-arrow,
+      & .lumi-kinetic-download .lumi-part-tray,
+      & .lumi-kinetic-sun .lumi-part-core,
+      & .lumi-kinetic-sun .lumi-part-rays,
+      & .lumi-kinetic-moon .lumi-part-crescent,
+      & .lumi-kinetic-moon .lumi-part-companion,
+      & .lumi-kinetic-settings .lumi-part-gear,
+      & .lumi-kinetic-coffee .lumi-part-cup,
+      & .lumi-kinetic-coffee .lumi-part-steam-1,
+      & .lumi-kinetic-coffee .lumi-part-steam-2,
+      & .lumi-kinetic-coffee .lumi-part-steam-3 {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+
+      & .lumi-kinetic-play .lumi-part-echo {
+        opacity: 0;
+        transform: translateX(-3px) scale(0.9);
+        transition:
+          transform 280ms var(--motion-spring-snap),
+          opacity 220ms var(--motion-ease-out);
+      }
+
+      & .lumi-kinetic-play .lumi-part-primary {
+        transition: transform 260ms var(--motion-spring-snap);
+      }
+
+      & .lumi-cta:hover .lumi-kinetic-play .lumi-part-echo,
+      & .group:hover .lumi-kinetic-play .lumi-part-echo {
+        opacity: 0.72;
+        transform: translateX(2.2px) scale(1.04);
+      }
+
+      & .lumi-cta:hover .lumi-kinetic-play .lumi-part-primary,
+      & .group:hover .lumi-kinetic-play .lumi-part-primary {
+        transform: translateX(2px) scale(1.07);
+      }
+
+      & .lumi-cta-play-svg .lumi-icon-dot {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: lumi-play-dot-idle 3.2s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-cta:hover .lumi-cta-play-svg .lumi-icon-dot {
+        animation: lumi-play-dot-hover 900ms var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-card-play {
+        transform-box: fill-box;
+        transform-origin: center;
+        transition: transform 240ms var(--motion-spring-snap);
+      }
+
+      & .group:hover .lumi-card-play {
+        transform: translateX(1px) scale(1.04);
+      }
+
+      & .lumi-character-float {
+        animation: lumi-character-float 4.4s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-character-shadow {
+        animation: lumi-character-shadow 4.4s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-character-hop {
+        transform-origin: center bottom;
+        animation: lumi-character-hop 560ms var(--motion-spring-ritual) both;
+      }
+
+      & .lumi-character-sparkle {
+        animation: lumi-character-sparkle 2.4s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-invite-sparkle {
+        animation: lumi-invite-sparkle 3.2s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-character-hop-dot {
+        animation: lumi-character-hop-dot 560ms var(--motion-ease-out) both;
+      }
+
+      & .lumi-avatar-tilt {
+        transform-origin: center 75%;
+      }
+
+      & .group\/avatar:hover .lumi-avatar-tilt {
+        animation: lumi-avatar-tilt 480ms var(--motion-spring-snap) both;
+      }
+
+      & .lumi-orb-ripple {
+        animation: lumi-orb-ripple 520ms var(--motion-ease-out) both;
+      }
+
+      & .lumi-orb-bounce {
+        animation: lumi-orb-bounce 420ms var(--motion-spring-snap) both;
+      }
+
+      & .lumi-orb-burst-dot {
+        animation: lumi-orb-burst-dot 620ms var(--motion-ease-out) both;
+      }
+
+      & .lumi-icon-back,
+      & .lumi-icon-forward,
+      & .lumi-icon-min,
+      & .lumi-icon-max,
+      & .lumi-icon-close {
+        transition: transform 220ms var(--motion-spring-snap);
+      }
+
+      & .group\/btn:hover .lumi-icon-back {
+        transform: translateX(-2px);
+      }
+
+      & .group\/btn:hover .lumi-icon-forward {
         transform: translateX(2px);
+      }
+
+      & .group\/win:hover .lumi-icon-min {
+        transform: translateY(1px);
+      }
+
+      & .group\/win:hover .lumi-icon-max {
+        transform: scale(1.08);
+      }
+
+      & .group\/win:hover .lumi-icon-close,
+      & .group\/close:hover .lumi-icon-close {
+        transform: rotate(90deg);
+      }
+
+      & .lumi-kinetic-search .lumi-part-lens {
+        transition: transform 260ms var(--motion-spring-snap);
+      }
+
+      & .lumi-kinetic-search .lumi-part-glint {
+        opacity: 0.55;
+        transition:
+          transform 280ms var(--motion-spring-silky),
+          opacity 220ms var(--motion-ease-out);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-search .lumi-part-lens {
+        transform: rotate(-12deg) scale(1.08);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-search .lumi-part-glint {
+        opacity: 1;
+        transform: translate(1px, -1px) rotate(12deg);
+      }
+
+      & .lumi-kinetic-sun .lumi-part-core {
+        transition: transform 320ms var(--motion-spring-silky);
+      }
+
+      & .lumi-kinetic-sun .lumi-part-rays {
+        transition: transform 420ms var(--motion-spring-silky);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-sun .lumi-part-core {
+        transform: scale(0.92);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-sun .lumi-part-rays {
+        transform: rotate(45deg) scale(1.1);
+      }
+
+      & .lumi-kinetic-moon .lumi-part-crescent {
+        transition: transform 320ms var(--motion-spring-snap);
+      }
+
+      & .lumi-kinetic-moon .lumi-part-companion {
+        opacity: 0.78;
+        transition:
+          transform 320ms var(--motion-spring-snap),
+          opacity 220ms var(--motion-ease-out);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-moon .lumi-part-crescent {
+        transform: rotate(-14deg) scale(1.05);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-moon .lumi-part-companion {
+        opacity: 1;
+        transform: translate(1.2px, -1.2px) scale(1.22) rotate(24deg);
+      }
+
+      & .lumi-kinetic-settings .lumi-part-gear,
+      & .lumi-icon-gear {
+        transition: transform 360ms var(--motion-spring-silky);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-settings .lumi-part-gear,
+      & .group\/btn:hover .lumi-icon-gear {
+        transform: rotate(60deg);
+      }
+
+      & .lumi-kinetic-download .lumi-part-arrow,
+      & .lumi-kinetic-download .lumi-part-tray {
+        transform-origin: center bottom;
+        transition: transform 240ms var(--motion-spring-snap);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-download .lumi-part-arrow {
+        animation: lumi-download-arrow 420ms var(--motion-spring-snap);
+      }
+
+      & .group\/btn:hover .lumi-kinetic-download .lumi-part-tray {
+        transform: scaleX(1.06) translateY(0.6px);
+      }
+
+      & .group\/lock:hover .lumi-hover-jiggle {
+        animation: lumi-lock-jiggle 360ms var(--motion-ease-out);
+      }
+
+      & .lumi-kinetic-discover .lumi-part-star {
+        transition: transform 340ms var(--motion-spring-silky);
+      }
+
+      & .lumi-kinetic-discover .lumi-part-companion {
+        opacity: 0.72;
+        transition:
+          transform 320ms var(--motion-spring-snap),
+          opacity 220ms var(--motion-ease-out);
+      }
+
+      & .lumi-nav-link:hover .lumi-kinetic-discover .lumi-part-star {
+        transform: rotate(45deg) scale(1.06);
+      }
+
+      & .lumi-nav-link:hover .lumi-kinetic-discover .lumi-part-companion {
+        opacity: 1;
+        transform: translate(1.2px, -1.2px) scale(1.2) rotate(-18deg);
+      }
+
+      & .lumi-kinetic-add .lumi-part-cross {
+        transition: transform 280ms var(--motion-spring-snap);
+      }
+
+      & .group\/plus:hover .lumi-kinetic-add .lumi-part-cross {
+        transform: rotate(90deg) scale(1.06);
+      }
+
+      & .lumi-kinetic-home .lumi-part-roof {
+        transform-origin: center bottom;
+        transition: transform 280ms var(--motion-spring-snap);
+      }
+
+      & .lumi-kinetic-home .lumi-part-base {
+        transition: transform 240ms var(--motion-spring-snap);
+      }
+
+      & .lumi-nav-link:hover .lumi-kinetic-home .lumi-part-roof {
+        transform: translateY(-1.8px) scale(1.03);
+      }
+
+      & .lumi-nav-link:hover .lumi-kinetic-home .lumi-part-base {
+        transform: translateY(0.6px);
+      }
+
+      & .lumi-nav-link:hover .lumi-kinetic-home .lumi-icon-dot {
+        animation: lumi-hearth-glow 1.2s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-kinetic-library .lumi-part-back,
+      & .lumi-kinetic-library .lumi-part-front {
+        transform-origin: center bottom;
+        transition: transform 300ms var(--motion-spring-silky);
+      }
+
+      & .lumi-nav-link:hover .lumi-kinetic-library .lumi-part-back {
+        transform: translate(-1.5px, 0.8px) rotate(-6deg);
+      }
+
+      & .lumi-nav-link:hover .lumi-kinetic-library .lumi-part-front {
+        transform: translate(1px, -1.2px) rotate(3deg);
+      }
+
+      & .lumi-kinetic-coffee .lumi-part-steam-1,
+      & .lumi-kinetic-coffee .lumi-part-steam-2,
+      & .lumi-kinetic-coffee .lumi-part-steam-3 {
+        opacity: 0.72;
+        transition:
+          transform 260ms var(--motion-ease-out),
+          opacity 220ms var(--motion-ease-out);
+      }
+
+      & .group\/nav:hover .lumi-kinetic-coffee .lumi-part-steam-1,
+      & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-1,
+      & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-1 {
+        animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) infinite;
+      }
+
+      & .group\/nav:hover .lumi-kinetic-coffee .lumi-part-steam-2,
+      & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-2,
+      & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-2 {
+        animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) 260ms infinite;
+      }
+
+      & .group\/nav:hover .lumi-kinetic-coffee .lumi-part-steam-3,
+      & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-3,
+      & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-3 {
+        animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) 520ms infinite;
       }
 
       & .lumi-cta:hover .lumi-cta-breath {
@@ -649,6 +1049,264 @@
   }
 }
 
+/* 鹰角风格窗口淡出 / 唤起：自然柔雾渐变虚化（零向任务栏缩小） */
+@keyframes lumi-window-minimize {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.972);
+    filter: blur(5.5px);
+  }
+}
+
+@keyframes lumi-window-close {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.976);
+    filter: blur(4.5px);
+  }
+}
+
+@keyframes lumi-window-restore {
+  0% {
+    opacity: 0;
+    transform: scale(0.972);
+    filter: blur(5.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes lumi-window-minimize-lite {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.982);
+  }
+}
+
+@keyframes lumi-window-restore-lite {
+  0% {
+    opacity: 0;
+    transform: scale(0.982);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.lumi-window-minimize {
+  transform-origin: center center;
+  animation: lumi-window-minimize 280ms cubic-bezier(0.32, 0, 0.2, 1) both;
+}
+
+.lumi-window-close {
+  transform-origin: center center;
+  animation: lumi-window-close 240ms cubic-bezier(0.32, 0, 0.2, 1) both;
+}
+
+.lumi-window-restore {
+  transform-origin: center center;
+  animation: lumi-window-restore 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+:root[data-gpu-tier="lite"] .lumi-window-minimize,
+:root[data-gpu-tier="lite"] .lumi-window-close {
+  animation-name: lumi-window-minimize-lite;
+}
+
+:root[data-gpu-tier="lite"] .lumi-window-restore {
+  animation-name: lumi-window-restore-lite;
+}
+
+@keyframes lumi-character-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes lumi-character-shadow {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(0.93);
+  }
+}
+
+@keyframes lumi-character-hop {
+  0% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+  20% {
+    transform: translateY(2px) scale(1.06, 0.94) rotate(-3deg);
+  }
+  48% {
+    transform: translateY(-13px) scale(0.97, 1.04) rotate(5deg);
+  }
+  74% {
+    transform: translateY(1px) scale(1.02, 0.98) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes lumi-character-sparkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.85) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(22deg);
+  }
+}
+
+@keyframes lumi-invite-sparkle {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.94) rotate(-6deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12) rotate(12deg);
+  }
+}
+
+@keyframes lumi-character-hop-dot {
+  0% {
+    opacity: 0.95;
+    transform: translateY(0) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(1.15);
+  }
+}
+
+@keyframes lumi-orb-burst-dot {
+  0% {
+    opacity: 0.95;
+    transform: translateY(-4px) scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.35);
+  }
+}
+
+@keyframes lumi-play-dot-idle {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: translateX(0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(1.3px) scale(1.22);
+  }
+}
+
+@keyframes lumi-play-dot-hover {
+  0%,
+  100% {
+    transform: translateX(1px) scale(1.08);
+  }
+  50% {
+    transform: translateX(2.4px) scale(1.3);
+  }
+}
+
+@keyframes lumi-avatar-tilt {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  35% {
+    transform: rotate(-7deg) scale(1.06);
+  }
+  70% {
+    transform: rotate(3deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(0deg) scale(1.03);
+  }
+}
+
+@keyframes lumi-orb-ripple {
+  from {
+    opacity: 0.75;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+@keyframes lumi-orb-bounce {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.2);
+  }
+  75% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes lumi-download-dip {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(2.5px);
+  }
+}
+
+@keyframes lumi-lock-jiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-12deg);
+  }
+  65% {
+    transform: rotate(9deg);
+  }
+}
+
 /* 光点：从下面淡入、往上飘一小段、再淡掉（docs/DESIGN.md 第 6 节「环境光效」） */
 @keyframes mote-drift {
   0% {
@@ -704,5 +1362,39 @@
   }
   50% {
     opacity: 0.8;
+  }
+}
+
+@keyframes lumi-hearth-glow {
+  0%,
+  100% {
+    opacity: 0.82;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.28);
+  }
+}
+
+@keyframes lumi-download-arrow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(2.6px);
+  }
+}
+
+@keyframes lumi-coffee-steam {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0.6px) scaleY(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-1.8px) scaleY(1.08);
   }
 }

@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { HoverHint } from "@/components/ui/HoverCard";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -46,7 +48,6 @@ import { SettingsShell } from "../settings/SettingsShell";
 import { WindowPicker } from "../settings/WindowPicker";
 import { Button } from "../ui/Button";
 import { TextInput } from "../ui/Field";
-import { HoverHint } from "../ui/HoverCard";
 import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
 import { JavaField, JavaPickerDialog } from "./JavaPicker";
@@ -266,16 +267,24 @@ export function InstanceSettingsDialog({
                   }
                 };
                 const pickImage = async () => {
+                  const id = toast.loading(t("background.loading"));
                   try {
                     const picked = unwrap(await commands.instancesCoverPick(instance.id));
-                    if (picked) void refreshInstances();
+                    if (picked) {
+                      toast.success(t("background.saved"), { id });
+                      void refreshInstances();
+                    } else {
+                      toast.dismiss(id);
+                    }
                   } catch (error) {
+                    toast.dismiss(id);
                     reportError(error, "上传实例封面");
                   }
                 };
                 const resetCover = async () => {
                   try {
                     unwrap(await commands.instancesCoverClear(instance.id));
+                    toast.success(t("background.saved"));
                     void refreshInstances();
                   } catch (error) {
                     reportError(error, "恢复默认封面");
@@ -303,20 +312,21 @@ export function InstanceSettingsDialog({
                     <div className="flex flex-wrap gap-2">
                       {COVER_PALETTES.map((pal) => {
                         const selected = !instance.coverUrl && activePalette.id === pal.id;
+                        const label = t(`instanceSettings.coverPalettes.${pal.id}`);
                         return (
-                          <button
-                            key={pal.id}
-                            type="button"
-                            aria-label={t(`instanceSettings.coverPalettes.${pal.id}`)}
-                            title={t(`instanceSettings.coverPalettes.${pal.id}`)}
-                            onClick={() => void applyPreset(activeEmblem, pal.id)}
-                            style={{
-                              background: `linear-gradient(135deg, ${pal.deep} 0%, ${pal.mid} 55%, ${pal.glow} 100%)`,
-                            }}
-                            className={`size-7 rounded-control border transition-transform duration-(--motion-press) hover:scale-105 ${
-                              selected ? "border-accent ring-2 ring-accent/40" : "border-line/70"
-                            }`}
-                          />
+                          <HoverHint key={pal.id} hint={label}>
+                            <button
+                              type="button"
+                              aria-label={label}
+                              onClick={() => void applyPreset(activeEmblem, pal.id)}
+                              style={{
+                                background: `linear-gradient(135deg, ${pal.deep} 0%, ${pal.mid} 55%, ${pal.glow} 100%)`,
+                              }}
+                              className={`size-7 rounded-control border transition-transform duration-(--motion-press) hover:scale-105 ${
+                                selected ? "border-accent ring-2 ring-accent/40" : "border-line/70"
+                              }`}
+                            />
+                          </HoverHint>
                         );
                       })}
                     </div>
@@ -324,29 +334,30 @@ export function InstanceSettingsDialog({
                       <span className="text-fg-muted text-xs">
                         {t("instanceSettings.coverEmblem")}
                       </span>
-                      <div className="grid grid-cols-8 gap-1.5">
+                      <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
                         {COVER_EMBLEMS.map((emb) => {
                           const selected = !instance.coverUrl && activeEmblem === emb;
+                          const label = t(`instanceSettings.coverEmblems.${emb}`);
                           return (
-                            <button
-                              key={emb}
-                              type="button"
-                              aria-label={t(`instanceSettings.coverEmblems.${emb}`)}
-                              title={t(`instanceSettings.coverEmblems.${emb}`)}
-                              onClick={() => void applyPreset(emb, activePalette.id)}
-                              className={`grid aspect-square place-items-center rounded-inner border bg-bg transition-colors duration-(--motion-press) hover:border-accent/50 ${
-                                selected
-                                  ? "border-accent bg-accent-soft/60 ring-1 ring-accent/35"
-                                  : "border-line"
-                              }`}
-                            >
-                              <CoverEmblem
-                                emblem={emb}
-                                accent={activePalette.accent}
-                                glow={activePalette.glow}
-                                className="size-6"
-                              />
-                            </button>
+                            <HoverHint key={emb} hint={label}>
+                              <button
+                                type="button"
+                                aria-label={label}
+                                onClick={() => void applyPreset(emb, activePalette.id)}
+                                className={`grid aspect-square place-items-center rounded-inner border bg-bg transition-colors duration-(--motion-press) hover:border-accent/50 ${
+                                  selected
+                                    ? "border-accent bg-accent-soft/60 ring-1 ring-accent/35"
+                                    : "border-line"
+                                }`}
+                              >
+                                <CoverEmblem
+                                  emblem={emb}
+                                  accent={activePalette.accent}
+                                  glow={activePalette.glow}
+                                  className="size-6"
+                                />
+                              </button>
+                            </HoverHint>
                           );
                         })}
                       </div>

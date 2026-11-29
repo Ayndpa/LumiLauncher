@@ -39,6 +39,7 @@ export function useMagnetic(maxPx = 4): {
   x: MotionValue<number>;
   y: MotionValue<number>;
   handlers: {
+    onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => void;
     onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
     onPointerLeave: () => void;
   };
@@ -47,49 +48,90 @@ export function useMagnetic(maxPx = 4): {
   const rawY = useMotionValue(0);
   const x = useSpring(rawX, spring.magnetic);
   const y = useSpring(rawY, spring.magnetic);
+  const rectRef = useRef<DOMRect | null>(null);
+  const rafRef = useRef<number>(0);
+  const coordsRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const onPointerEnter = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (!isHighTierMotion()) return;
+    rectRef.current = event.currentTarget.getBoundingClientRect();
+  }, []);
 
   const onPointerMove = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
       if (!isHighTierMotion()) return;
-      const rect = event.currentTarget.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const nx = (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
-      const ny = (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
-      rawX.set(Math.max(-1, Math.min(1, nx)) * maxPx);
-      rawY.set(Math.max(-1, Math.min(1, ny)) * maxPx);
+      if (!rectRef.current) {
+        rectRef.current = event.currentTarget.getBoundingClientRect();
+      }
+      coordsRef.current = { x: event.clientX, y: event.clientY };
+      if (rafRef.current) return;
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0;
+        const rect = rectRef.current;
+        if (!rect?.width || !rect.height) return;
+        const nx = (coordsRef.current.x - (rect.left + rect.width / 2)) / (rect.width / 2);
+        const ny = (coordsRef.current.y - (rect.top + rect.height / 2)) / (rect.height / 2);
+        rawX.set(Math.max(-1, Math.min(1, nx)) * maxPx);
+        rawY.set(Math.max(-1, Math.min(1, ny)) * maxPx);
+      });
     },
     [maxPx, rawX, rawY],
   );
 
   const onPointerLeave = useCallback(() => {
+    rectRef.current = null;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
     rawX.set(0);
     rawY.set(0);
   }, [rawX, rawY]);
 
-  return { x, y, handlers: { onPointerMove, onPointerLeave } };
+  return { x, y, handlers: { onPointerEnter, onPointerMove, onPointerLeave } };
 }
 
 /**
- * 容器级单 pointermove + rAF 节流，更新局部 --mx / --my 供 .lumi-specular-card 1px 液态高光边框使用。
+ * 容器级单 pointermove + rAF 合并与 DOMRect 缓存，更新局部 --mx / --my 供 .lumi-specular-card 使用。
  * 严禁用于虚拟滚动长列表行。
  */
 export function useSpecularBorder<T extends HTMLElement>(ref: RefObject<T | null>) {
   const rafRef = useRef<number>(0);
+  const rectRef = useRef<DOMRect | null>(null);
+  const coordsRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const onPointerEnter = useCallback(() => {
+    if (!isHighTierMotion() || !ref.current) return;
+    rectRef.current = ref.current.getBoundingClientRect();
+  }, [ref]);
 
   const onPointerMove = useCallback(
     (event: ReactPointerEvent<T>) => {
       if (!isHighTierMotion() || !ref.current) return;
-      const clientX = event.clientX;
-      const clientY = event.clientY;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (!rectRef.current) {
+        rectRef.current = ref.current.getBoundingClientRect();
+      }
+      coordsRef.current = { x: event.clientX, y: event.clientY };
+      if (rafRef.current) return;
       rafRef.current = requestAnimationFrame(() => {
         rafRef.current = 0;
         const el = ref.current;
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const px = (((clientX - rect.left) / rect.width) * 100).toFixed(1);
-        const py = (((clientY - rect.top) / rect.height) * 100).toFixed(1);
+        const rect = rectRef.current;
+        if (!el || !rect?.width || !rect.height) return;
+        const px = (((coordsRef.current.x - rect.left) / rect.width) * 100).toFixed(1);
+        const py = (((coordsRef.current.y - rect.top) / rect.height) * 100).toFixed(1);
         el.style.setProperty("--mx", `${px}%`);
         el.style.setProperty("--my", `${py}%`);
       });
@@ -98,13 +140,14 @@ export function useSpecularBorder<T extends HTMLElement>(ref: RefObject<T | null
   );
 
   const onPointerLeave = useCallback(() => {
+    rectRef.current = null;
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
     }
   }, []);
 
-  return { onPointerMove, onPointerLeave };
+  return { onPointerEnter, onPointerMove, onPointerLeave };
 }
 
 /**
@@ -171,40 +214,65 @@ export function useCinemaParallax(enabled: boolean): void {
     let raf = 0;
     let targetX = 0;
     let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let viewW = window.innerWidth || 1;
+    let viewH = window.innerHeight || 1;
 
-    const flush = () => {
+    const tick = () => {
       raf = 0;
       if (!isHighTierMotion() || root.dataset.lumiPaused === "true") {
+        curX = 0;
+        curY = 0;
         root.style.setProperty("--cam-x", "0");
         root.style.setProperty("--cam-y", "0");
         return;
       }
-      root.style.setProperty("--cam-x", targetX.toFixed(3));
-      root.style.setProperty("--cam-y", targetY.toFixed(3));
+      curX += (targetX - curX) * 0.14;
+      curY += (targetY - curY) * 0.14;
+      const dx = Math.abs(targetX - curX);
+      const dy = Math.abs(targetY - curY);
+      if (dx < 0.001 && dy < 0.001) {
+        curX = targetX;
+        curY = targetY;
+      } else {
+        raf = requestAnimationFrame(tick);
+      }
+      root.style.setProperty("--cam-x", curX.toFixed(3));
+      root.style.setProperty("--cam-y", curY.toFixed(3));
+    };
+
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+
+    const onResize = () => {
+      viewW = window.innerWidth || 1;
+      viewH = window.innerHeight || 1;
     };
 
     const onMove = (event: PointerEvent) => {
       if (!isHighTierMotion() || root.dataset.lumiPaused === "true") return;
-      const w = window.innerWidth || 1;
-      const h = window.innerHeight || 1;
       // 中心 10% 微死区（借鉴 GTA 6 视角稳定感），边缘平滑收敛至 ±1
-      const rawX = (event.clientX / w - 0.5) * 2;
-      const rawY = (event.clientY / h - 0.5) * 2;
+      const rawX = (event.clientX / viewW - 0.5) * 2;
+      const rawY = (event.clientY / viewH - 0.5) * 2;
       targetX = Math.abs(rawX) < 0.08 ? 0 : Math.max(-1, Math.min(1, rawX));
       targetY = Math.abs(rawY) < 0.08 ? 0 : Math.max(-1, Math.min(1, rawY));
-      if (!raf) raf = requestAnimationFrame(flush);
+      schedule();
     };
 
     const onLeave = () => {
       targetX = 0;
       targetY = 0;
-      if (!raf) raf = requestAnimationFrame(flush);
+      schedule();
     };
 
+    window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
       root.style.setProperty("--cam-x", "0");

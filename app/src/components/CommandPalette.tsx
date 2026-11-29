@@ -13,17 +13,15 @@ import {
   Package,
   Palette,
   Play,
-  Plus,
   RefreshCw,
   Search,
-  Settings,
   Sun,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { LumiIcon } from "@/components/art/LumiIcon";
+import { LumiIcon, type LumiIconName } from "@/components/art/LumiIcon";
 import { InstanceThumb } from "@/components/discover/TargetPicker";
 import type { InstanceSummary, ThemeMode, WorldView } from "@/lib/bindings";
 import { instanceSubtitle } from "@/lib/format";
@@ -51,7 +49,12 @@ interface Command {
 }
 
 const PER_GROUP = 6;
-const iconOf = (Icon: LucideIcon) => <Icon className="size-4" aria-hidden />;
+const iconOf = (Icon: LucideIcon | LumiIconName) =>
+  typeof Icon === "string" ? (
+    <LumiIcon name={Icon} className="size-4" />
+  ) : (
+    <Icon className="size-4" aria-hidden />
+  );
 
 /**
  * 命令面板 2.0（680px 双栏：左作用域筛选与列表 + 右实时预览舱，Ctrl + K 或标题栏搜索胶囊触发）。
@@ -182,7 +185,7 @@ export function CommandPalette() {
         title: t("palette.settings", { section: t("settings.game") }),
         keywords:
           "settings memory ram gpu maximized shezhi youxi 内存 整理内存 内存优化 显卡 窗口 最大化 游戏语言 最小化 释放界面 聚焦 关联目录 高级 钩子 启动前 退出后 标题 discord",
-        icon: iconOf(Settings),
+        icon: iconOf("settings"),
         run: goSettings("game"),
       },
       {
@@ -242,7 +245,7 @@ export function CommandPalette() {
         group: "actions",
         title: t("nav.newInstance"),
         keywords: "new create xinjian",
-        icon: iconOf(Plus),
+        icon: iconOf("add"),
         run: go("/instances?new=1"),
       },
       {
@@ -407,7 +410,7 @@ export function CommandPalette() {
                 className="lumi-bare-input min-w-0 flex-1 bg-transparent text-base text-fg leading-normal outline-none placeholder:text-fg-muted/75 focus-visible:shadow-none focus-visible:outline-none"
               />
             </div>
-            <div className="flex items-center gap-1.5 border-line-subtle border-b bg-surface-2/45 px-5 pt-2.5 pb-2">
+            <div className="flex items-center gap-1.5 border-line-subtle border-b bg-surface-2/85 px-5 pt-2.5 pb-2">
               {SCOPES.map((s) => (
                 <button
                   key={s}
@@ -416,7 +419,7 @@ export function CommandPalette() {
                     setScope(s);
                     setActive(0);
                   }}
-                  className={`cursor-pointer rounded-control px-2.5 py-1 font-medium text-xs transition-colors duration-(--motion-press) ${
+                  className={`cursor-pointer rounded-control px-2.5 py-1 font-medium text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
                     scope === s
                       ? "bg-accent-soft text-accent-text"
                       : "text-fg-muted hover:bg-surface-hover hover:text-fg"
@@ -451,7 +454,7 @@ export function CommandPalette() {
                         data-index={index}
                         onMouseMove={() => setActive(index)}
                         onClick={() => runAt(index)}
-                        className={`relative flex w-full cursor-pointer items-center gap-3 rounded-item py-2 pr-3 pl-3.5 text-left text-fg text-sm transition-colors duration-(--motion-press) ${
+                        className={`relative flex w-full cursor-pointer items-center gap-3 rounded-item py-2 pr-3 pl-3.5 text-left text-fg text-sm transition-[background-color,scale] duration-(--motion-press) active:scale-[0.99] ${
                           isActive ? "bg-surface-hover" : ""
                         }`}
                       >
@@ -464,7 +467,7 @@ export function CommandPalette() {
                           />
                         )}
                         <span
-                          className={`grid w-9 shrink-0 place-items-center ${isActive ? "text-accent" : "text-fg-muted"}`}
+                          className={`grid w-9 shrink-0 place-items-center ${isActive ? "text-accent-text" : "text-fg-muted"}`}
                         >
                           {command.icon}
                         </span>
@@ -475,14 +478,17 @@ export function CommandPalette() {
                           </span>
                         )}
                         {isActive && (
-                          <CornerDownLeft className="size-3.5 shrink-0 text-accent" aria-hidden />
+                          <CornerDownLeft
+                            className="size-3.5 shrink-0 text-accent-text"
+                            aria-hidden
+                          />
                         )}
                       </button>
                     </div>
                   );
                 })}
               </div>
-              <aside className="hidden w-56 shrink-0 flex-col justify-between border-line-subtle border-l bg-surface-2/45 p-4 sm:flex">
+              <aside className="hidden w-56 shrink-0 flex-col justify-between border-line-subtle border-l bg-surface-2/85 p-4 sm:flex">
                 {currentCmd ? (
                   <div className="flex flex-col gap-3">
                     {currentCmd.preview?.kind === "instance" ? (
@@ -499,7 +505,7 @@ export function CommandPalette() {
                         }}
                       />
                     ) : (
-                      <div className="grid h-20 w-full place-items-center rounded-row border border-line-subtle bg-surface text-accent">
+                      <div className="grid h-20 w-full place-items-center rounded-row border border-line-subtle bg-surface text-accent-text">
                         {currentCmd.icon}
                       </div>
                     )}

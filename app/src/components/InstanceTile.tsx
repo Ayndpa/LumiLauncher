@@ -1,6 +1,6 @@
 import { FolderOpen, Pin, Trash2, Unlink } from "lucide-react";
 import { motion } from "motion/react";
-import { useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { InstanceSummary, WorldView } from "@/lib/bindings";
@@ -18,7 +18,7 @@ import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
 import { openInstanceFolder } from "./HomeHero";
 import { instanceMenuItems } from "./instanceMenu";
 import { PlayButton } from "./PlayButton";
-import { HoverHint, Truncated } from "./ui/HoverCard";
+import { Truncated } from "./ui/HoverCard";
 import { Menu } from "./ui/Menu";
 import { Tag } from "./ui/Tag";
 import { WorldPicture } from "./WorldPicture";
@@ -85,6 +85,7 @@ export function InstanceCover({
           width={width}
           figure={!bare}
           idleSampling={!bare}
+          isVideo={world.isVideo}
         />
       ) : (
         <InstanceDefaultCover
@@ -101,7 +102,7 @@ export function InstanceCover({
 export type InstanceViewMode = "grid" | "list";
 
 /** 3.0 杂志级满出血实例卡（画廊）与对齐横向列表项。 */
-export function InstanceTile({
+export const InstanceTile = memo(function InstanceTile({
   instance,
   world,
   view,
@@ -125,6 +126,10 @@ export function InstanceTile({
   const sampled = useCoverAccent(isLocalCover ? instance.coverUrl : world?.imageUrl, true);
   // 统一走 resolveInstanceAccent 与实例详情页同源取色
   const accent = resolveInstanceAccent(instance, sampled);
+  const scopedStyle = useMemo(
+    () => accentStyle(accent.hue, accent.chroma),
+    [accent.hue, accent.chroma],
+  );
   const cardRef = useRef<HTMLDivElement>(null);
   const specular = useSpecularBorder(cardRef);
   const open = () => navigate(`/instances/${encodeURIComponent(instance.id)}`);
@@ -143,9 +148,11 @@ export function InstanceTile({
       onKeyDown={(event) => {
         if (event.key === "Enter") open();
       }}
-      style={accentStyle(accent.hue, accent.chroma)}
-      className={`accent-scope ${!virtualized && isCard ? "lumi-specular-card" : ""} group cursor-pointer overflow-hidden rounded-panel border border-line-hairline bg-surface shadow-raised transition-[background-color,border-color,transform] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated ${
-        isCard ? "flex h-full flex-col" : "flex items-center gap-3.5 p-2.5"
+      style={scopedStyle}
+      className={`accent-scope ${!virtualized && isCard ? "lumi-specular-card" : ""} group cursor-pointer overflow-hidden rounded-panel border border-line/75 bg-surface shadow-raised transition-[background-color,border-color,transform,box-shadow] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated ${
+        isCard
+          ? "flex h-full flex-col hover:-translate-y-0.5 hover:shadow-card-hover"
+          : "flex items-center gap-3.5 p-2.5"
       }`}
     >
       <div
@@ -161,22 +168,15 @@ export function InstanceTile({
           width={isCard ? 400 : 120}
           className="relative size-full transition-transform duration-(--motion-enter) ease-out group-hover:scale-[1.025]"
         />
-        {isCard && (
-          <HoverHint
-            hint={instance.loader ?? t("create.vanilla")}
-            className="absolute bottom-2.5 left-2.5 z-10"
-          >
-            <div className="lumi-glass-subtle grid size-7 place-items-center rounded-row border border-hero-chip-line/70">
-              <LoaderBadgeIcon
-                loader={instance.loader}
-                title={instance.loader ?? t("create.vanilla")}
-                className="size-4.5"
-              />
-            </div>
-          </HoverHint>
-        )}
       </div>
-      <div className={`flex min-w-0 flex-1 items-center ${isCard ? "gap-2 px-3.5 py-3" : "gap-3"}`}>
+      <div className={`flex min-w-0 flex-1 items-center ${isCard ? "gap-3 px-3.5 py-3" : "gap-3"}`}>
+        {isCard && (
+          <LoaderBadgeIcon
+            loader={instance.loader}
+            title={instance.loader ?? t("create.vanilla")}
+            className="size-8 shrink-0 transition-transform duration-(--motion-toggle) ease-out group-hover:scale-110 group-hover:-rotate-6"
+          />
+        )}
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             {instance.pinnedAt !== null && (
@@ -193,11 +193,11 @@ export function InstanceTile({
             {instance.linked && <Tag>{t(`launchers.${instance.linked}`)}</Tag>}
           </div>
           {!isCard ? (
-            <p className="flex min-w-0 items-center gap-1.5 text-fg-muted text-xs leading-tight tabular-nums">
+            <p className="flex min-w-0 items-center gap-1.5 text-fg-muted text-xs leading-snug tabular-nums">
               <LoaderBadgeIcon
                 loader={instance.loader}
                 title={instance.loader ?? t("create.vanilla")}
-                className="size-3.5 shrink-0"
+                className="size-[18px] shrink-0 transition-transform duration-(--motion-toggle) ease-out group-hover:scale-105"
               />
               <span className="truncate">{instanceSubtitle(instance)}</span>
               <span aria-hidden className="opacity-45">
@@ -207,10 +207,10 @@ export function InstanceTile({
             </p>
           ) : (
             <>
-              <p className="truncate text-fg-muted text-xs leading-tight tabular-nums">
+              <p className="truncate text-fg-muted text-xs leading-snug tabular-nums">
                 {instanceSubtitle(instance)}
               </p>
-              <p className="truncate text-fg-muted/80 text-xs leading-tight">
+              <p className="truncate text-fg-muted/80 text-xs leading-snug">
                 {world ? `${world.name} · ${played}` : played}
               </p>
             </>
@@ -258,4 +258,4 @@ export function InstanceTile({
       </div>
     </div>
   );
-}
+});

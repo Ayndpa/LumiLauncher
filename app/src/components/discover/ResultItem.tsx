@@ -11,7 +11,7 @@ import {
   Server as ServerIcon,
   UserRound,
 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ServerStatusLine, useServerStatus } from "@/components/ServerStatus";
@@ -280,7 +280,7 @@ function Sources({ entry }: { entry: Entry }) {
  * - 强视觉频道（整合包/光影/资源包/地图/服务器）：满出血双模 CardCoverStage，平台徽记落位封面右上，100% 释放标题宽度；
  * - 图标密集频道（模组/数据包）：默认紧凑编辑卡，免去多余空白 16:9 顶图，同行等高、扫描效率翻倍。
  */
-export function ResultCard({
+export const ResultCard = memo(function ResultCard({
   entry,
   kind,
   state,
@@ -399,10 +399,10 @@ export function ResultCard({
       </div>
     </article>
   );
-}
+});
 
 /** 列表模式（单行扫描）：去多余边框、清朗排版 */
-export function ResultRow({
+export const ResultRow = memo(function ResultRow({
   entry,
   kind,
   state,
@@ -457,4 +457,4 @@ export function ResultRow({
       <InstallButton state={state} kind={kind} disabled={disabled} onClick={onInstall} />
     </article>
   );
-}
+});

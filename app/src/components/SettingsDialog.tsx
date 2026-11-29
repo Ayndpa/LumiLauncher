@@ -1,7 +1,6 @@
 import {
   Check,
   ChevronDown,
-  ChevronUp,
   Coffee,
   Download,
   Gamepad2,
@@ -587,11 +586,12 @@ export function SettingsDialog() {
                     aria-expanded={advancedOpen}
                     onClick={() => setAdvancedOpen((open) => !open)}
                   >
-                    {advancedOpen ? (
-                      <ChevronUp className="size-3.5" aria-hidden />
-                    ) : (
-                      <ChevronDown className="size-3.5" aria-hidden />
-                    )}
+                    <ChevronDown
+                      className={`size-4 transition-transform duration-(--motion-toggle) ${
+                        advancedOpen ? "rotate-180" : ""
+                      }`}
+                      aria-hidden
+                    />
                     {advancedOpen ? t("settings.advanced.collapse") : t("settings.advanced.expand")}
                   </Button>
                 }
@@ -715,20 +715,20 @@ function MiniWindowMockup({ mode }: { mode: "light" | "dark" }) {
     <div data-theme={mode} aria-hidden className="flex h-full w-full flex-col bg-bg text-fg">
       <div className="flex h-3.5 shrink-0 items-center justify-between border-line-hairline border-b px-2">
         <div className="flex items-center gap-1">
-          <span className="size-1.5 rounded-full bg-accent" />
+          <span className="size-1.5 rounded-icon bg-accent" />
           <span className="h-1 w-6 rounded-control bg-fg-muted/35" />
         </div>
         <div className="flex items-center gap-1">
-          <span className="size-1 rounded-full bg-fg-muted/30" />
-          <span className="size-1 rounded-full bg-fg-muted/30" />
-          <span className="size-1 rounded-full bg-fg-muted/30" />
+          <span className="size-1 rounded-icon bg-fg-muted/30" />
+          <span className="size-1 rounded-icon bg-fg-muted/30" />
+          <span className="size-1 rounded-icon bg-fg-muted/30" />
         </div>
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="flex w-4 shrink-0 flex-col items-center gap-1.5 py-1.5">
           <span className="h-2.5 w-1.5 rounded-control bg-accent" />
-          <span className="size-1.5 rounded-full bg-fg-muted/25" />
-          <span className="size-1.5 rounded-full bg-fg-muted/25" />
+          <span className="size-1.5 rounded-icon bg-fg-muted/25" />
+          <span className="size-1.5 rounded-icon bg-fg-muted/25" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col rounded-tl-badge bg-surface-2 p-1.5">
           <div className="flex flex-1 flex-col justify-between rounded-badge border border-line-hairline bg-surface p-1.5 shadow-raised">
@@ -770,7 +770,7 @@ function ThemePreviewCards({
               if (!active) playLumiSound("tick");
               onChange(mode);
             }}
-            className={`group flex flex-col gap-2 rounded-row border p-2 text-left transition-[border-color,box-shadow,background-color] duration-(--motion-press) ${
+            className={`group flex flex-col gap-2 rounded-row border p-2 text-left transition-[border-color,box-shadow,background-color,scale] duration-(--motion-press) active:scale-[0.98] ${
               active
                 ? "border-accent bg-accent-soft/45 shadow-raised ring-2 ring-accent"
                 : "border-line-hairline bg-surface-2/70 hover:border-line-strong hover:bg-surface-hover/50"
@@ -799,14 +799,14 @@ function ThemePreviewCards({
                 }`}
               >
                 <Icon
-                  className={`size-3.5 shrink-0 ${active ? "text-accent" : "text-fg-muted"}`}
+                  className={`size-3.5 shrink-0 ${active ? "text-accent-text" : "text-fg-muted"}`}
                   aria-hidden
                 />
                 <span className="truncate">{t(labelKey)}</span>
               </span>
               <span
                 aria-hidden
-                className={`grid size-4 shrink-0 place-items-center rounded-full transition-colors duration-(--motion-press) ${
+                className={`grid size-4 shrink-0 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
                   active ? "bg-accent text-on-accent" : "border border-line bg-surface/60"
                 }`}
               >

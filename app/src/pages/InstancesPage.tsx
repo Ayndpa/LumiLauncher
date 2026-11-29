@@ -134,12 +134,12 @@ const TileList = memo(function TileList({
       : "grid grid-cols-[repeat(auto-fill,minmax(264px,1fr))] gap-4";
 
   return (
-    <motion.ul layout layoutDependency={layoutKey} className={listClass}>
+    <ul className={listClass}>
       <AnimatePresence mode="popLayout" initial={false}>
         {items.map((instance) => (
           <motion.li
             key={instance.id}
-            layout
+            layout="position"
             layoutDependency={layoutKey}
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1, transition: spring.gentle }}
@@ -159,7 +159,7 @@ const TileList = memo(function TileList({
           </motion.li>
         ))}
       </AnimatePresence>
-    </motion.ul>
+    </ul>
   );
 });
 
@@ -247,24 +247,50 @@ function GroupActions({
   );
 }
 
+function ImportingList() {
+  const jobs = useGameStore((s) => s.jobs);
+  const importing = Object.values(jobs).filter(
+    (j) => j.key.startsWith("modpack-import:") && j.state === "running",
+  );
+  if (importing.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2">
+      {importing.map((job) => (
+        <ImportingCard key={job.id} job={job} />
+      ))}
+    </ul>
+  );
+}
+
 /** 实例库：网格或列表，每张卡片是那个实例最近世界的截图；输入即筛选，卡片平滑挪位置。 */
 export function InstancesPage() {
   const { t } = useTranslation();
   const instances = useGameStore((s) => s.instances);
   const loaded = useGameStore((s) => s.instancesLoaded);
-  const jobs = useGameStore((s) => s.jobs);
+  const importingCount = useGameStore(
+    (s) =>
+      Object.values(s.jobs).filter(
+        (j) => j.key.startsWith("modpack-import:") && j.state === "running",
+      ).length,
+  );
   const recent = useGameStore((s) => s.recentWorlds);
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(() => params.get("new") === "1");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    if (!query) {
+      setDebouncedQuery("");
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 90);
+    return () => window.clearTimeout(timer);
+  }, [query]);
   const [groupFilter, setGroupFilter] = useState<string>("__all__");
   const [view, setView] = useState<View>(savedView);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dissolving, setDissolving] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<InstanceSummary | null>(null);
-  const importing = Object.values(jobs).filter(
-    (j) => j.key.startsWith("modpack-import:") && j.state === "running",
-  );
   const worldOf = useMemo(
     () => new Map((recent ?? []).map((r) => [r.instanceId, r.world])),
     [recent],
@@ -291,7 +317,7 @@ export function InstancesPage() {
     }
     return opts;
   }, [groups, hasLoose, instances, t]);
-  const q = query.trim().toLowerCase();
+  const q = debouncedQuery.trim().toLowerCase();
   const shown = useMemo(
     () =>
       instances.filter((i) => {
@@ -317,7 +343,6 @@ export function InstancesPage() {
     [instances, shown, t],
   );
   // 导入进度和封面颜色会刷新，只有列表结构改变时才需要重新测量位移。
-  const importingCount = importing.length;
   const layoutKey = useMemo(
     () =>
       JSON.stringify([
@@ -402,14 +427,8 @@ export function InstancesPage() {
           </div>
         </div>
       </div>
-      {importing.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {importing.map((job) => (
-            <ImportingCard key={job.id} job={job} />
-          ))}
-        </ul>
-      )}
-      {loaded && instances.length === 0 && importing.length === 0 ? (
+      <ImportingList />
+      {loaded && instances.length === 0 && importingCount === 0 ? (
         <EmptyState
           icon={Boxes}
           illustration="empty-library"

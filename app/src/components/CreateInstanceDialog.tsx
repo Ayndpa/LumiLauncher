@@ -16,6 +16,7 @@ import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { Field, TextInput } from "./ui/Field";
+import { HoverHint } from "./ui/HoverCard";
 import { Select } from "./ui/Select";
 
 type LoaderChoice = "vanilla" | LoaderKind;
@@ -161,6 +162,7 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
     setLoader("vanilla");
     setPickedGameVersion(null);
     setPicked(null);
+    setCustomName(null);
     onClose();
   };
 
@@ -252,9 +254,9 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
                   role="tab"
                   aria-selected={active}
                   onClick={() => selectCategory(item.id)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-sm transition-colors duration-(--motion-press) ${
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
                     active
-                      ? "border-accent/45 bg-accent-soft font-medium text-accent"
+                      ? "border-line-accent bg-accent-soft font-medium text-accent-text"
                       : "border-line bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg"
                   }`}
                 >
@@ -299,36 +301,39 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
               const label =
                 choice.id === "vanilla" ? t("create.vanilla") : LOADER_LABELS[choice.id];
               return (
-                <button
+                <HoverHint
                   key={choice.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  disabled={!compatible}
-                  title={compatible ? label : t("create.loaderIncompatibleHint")}
-                  onClick={() => {
-                    setPicked(null);
-                    setCatalog(null);
-                    setLoader(choice.id);
-                  }}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-sm transition-colors duration-(--motion-press) ${
-                    selected
-                      ? "border-accent/45 bg-accent-soft font-medium text-accent"
-                      : compatible
-                        ? "border-line bg-surface text-fg hover:bg-surface-hover"
-                        : "cursor-not-allowed border-line/60 bg-surface/50 text-fg-muted opacity-45"
-                  }`}
+                  hint={compatible ? label : t("create.loaderIncompatibleHint")}
                 >
-                  {selected ? (
-                    <Check className="size-3.5 shrink-0" aria-hidden />
-                  ) : (
-                    <LoaderBadgeIcon
-                      loader={choice.id === "vanilla" ? null : choice.id}
-                      className="size-3.5 shrink-0"
-                    />
-                  )}
-                  <span>{label}</span>
-                </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={!compatible}
+                    onClick={() => {
+                      setPicked(null);
+                      setCatalog(null);
+                      setLoader(choice.id);
+                    }}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) ${
+                      selected
+                        ? "border-line-accent bg-accent-soft font-medium text-accent-text active:scale-97"
+                        : compatible
+                          ? "border-line bg-surface text-fg hover:bg-surface-hover active:scale-97"
+                          : "cursor-not-allowed border-line-hairline bg-surface-2 text-fg-muted opacity-45"
+                    }`}
+                  >
+                    {selected ? (
+                      <Check className="size-3.5 shrink-0" aria-hidden />
+                    ) : (
+                      <LoaderBadgeIcon
+                        loader={choice.id === "vanilla" ? null : choice.id}
+                        className="size-3.5 shrink-0"
+                      />
+                    )}
+                    <span>{label}</span>
+                  </button>
+                </HoverHint>
               );
             })}
           </div>

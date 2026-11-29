@@ -16,6 +16,7 @@ mod installer;
 mod instances;
 mod linked;
 mod logging;
+mod news;
 mod pack_update;
 mod portable;
 mod records;
@@ -70,6 +71,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_ready,
             commands::app_set_ui_language,
             commands::app_set_ui_scale,
+            commands::window_finish_minimize,
+            news::news_feed,
             drops::drops_shell_ready,
             commands::app_log,
             updates::updates_mode,
@@ -307,6 +310,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::AccountHealthUpdated,
             events::InstancesChanged,
             events::DeepLinkReceived,
+            events::WindowRestored,
+            events::WindowMinimizeRequested,
             updates::UpdateProgress,
             backups::BackupAsk,
             shortcuts::ShortcutPlay
@@ -422,6 +427,7 @@ pub fn run() {
                 .get_webview_window(window::MAIN_WINDOW)
                 .ok_or("找不到主窗口")?;
             let backdrop = window::apply_backdrop(&main_window);
+            window::install_smooth_transitions(app.handle(), &main_window);
 
             let data_dir = match &isolated_data {
                 Some(directory) => directory.clone(),
@@ -649,6 +655,9 @@ pub fn run() {
                 }
             });
 
+            if let Err(error) = window::init_tray(app.handle()) {
+                tracing::warn!(%error, "初始化系统托盘图标失败");
+            }
             window::spawn_show_fallback(app.handle());
             Ok(())
         });

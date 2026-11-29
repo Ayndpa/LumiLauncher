@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LightField } from "@/components/art/LightField";
 import type { HeroTone } from "@/lib/cover";
 import { duration, ease } from "@/lib/motion";
@@ -9,6 +9,90 @@ import { WorldPicture } from "./WorldPicture";
 const SceneBackground = lazy(async () => ({
   default: (await import("@/components/art/SceneBackground")).SceneBackground,
 }));
+
+function sameBackdrop(a: Backdrop | null, b: Backdrop | null): boolean {
+  return (
+    a?.url === b?.url &&
+    a?.kind === b?.kind &&
+    a?.fit === b?.fit &&
+    Boolean(a?.isVideo) === Boolean(b?.isVideo)
+  );
+}
+
+function useSystemPaused(): boolean {
+  const [paused, setPaused] = useState(() => {
+    if (typeof document === "undefined") return false;
+    return (
+      document.hidden ||
+      document.documentElement.dataset.lumiPaused === "true" ||
+      !document.hasFocus()
+    );
+  });
+
+  useEffect(() => {
+    const sync = () => {
+      setPaused(
+        document.hidden ||
+          document.documentElement.dataset.lumiPaused === "true" ||
+          !document.hasFocus(),
+      );
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("blur", sync);
+    window.addEventListener("focus", sync);
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-lumi-paused"],
+    });
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("blur", sync);
+      window.removeEventListener("focus", sync);
+      observer.disconnect();
+    };
+  }, []);
+
+  return paused;
+}
+
+function BackdropVideoLayer({
+  url,
+  paused,
+  onReady,
+  onError,
+}: {
+  url: string;
+  paused: boolean;
+  onReady: () => void;
+  onError?: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (paused) {
+      el.pause();
+    } else {
+      void el.play().catch(() => undefined);
+    }
+  }, [paused, url]);
+
+  return (
+    <video
+      ref={videoRef}
+      src={url}
+      autoPlay={!paused}
+      loop
+      muted
+      playsInline
+      onLoadedData={onReady}
+      onError={onError}
+      className="absolute inset-0 size-full object-cover"
+    />
+  );
+}
 
 /** 窗口变宽时才换一张更大的图（缩小不换，免得拖动窗口时一直重新取图） */
 function useWindowWidth(): number {
@@ -39,22 +123,68 @@ export function HomeBackdrop({
   ready,
   heroTone = "bright-photo",
   launching = false,
+  receded = false,
 }: {
   backdrop: Backdrop | null;
   ready: boolean;
   heroTone?: HeroTone;
   launching?: boolean;
+  receded?: boolean;
 }) {
   const animated = useEffectsLevel() === "rich";
+  const systemPaused = useSystemPaused();
   const width = useWindowWidth();
-  const [loaded, setLoaded] = useState(false);
-  const hasPhoto = Boolean(backdrop && backdrop.kind !== "icon");
+
+  const [activeLayer, setActiveLayer] = useState<Backdrop | null>(backdrop);
+  const [activeLoaded, setActiveLoaded] = useState(false);
+  const [incomingLayer, setIncomingLayer] = useState<Backdrop | null>(null);
+  const [incomingReady, setIncomingReady] = useState(false);
+  const currentShownRef = useRef<Backdrop | null>(backdrop);
+  currentShownRef.current = incomingLayer ?? activeLayer;
+
+  // 零黑帧双层溶图：新图后台解码完成再叠加淡入并推镜，完成后再接管底层
+  useEffect(() => {
+    const shown = currentShownRef.current;
+    if (sameBackdrop(backdrop, shown)) return;
+    if (!backdrop || backdrop.kind === "icon" || !shown || shown.kind === "icon") {
+      setIncomingLayer(null);
+      setIncomingReady(false);
+      setActiveLoaded(false);
+      setActiveLayer(backdrop);
+      return;
+    }
+    setIncomingLayer(backdrop);
+    setIncomingReady(false);
+  }, [backdrop]);
+
+  useEffect(() => {
+    if (!incomingLayer || !incomingReady) return;
+    const ms = animated ? 360 : 40;
+    const timer = window.setTimeout(() => {
+      setActiveLayer(incomingLayer);
+      setActiveLoaded(true);
+      setIncomingLayer(null);
+      setIncomingReady(false);
+    }, ms);
+    return () => window.clearTimeout(timer);
+  }, [incomingLayer, incomingReady, animated]);
+
+  // 兜底：避免极端情况下浏览器缓存图片未触发 onLoad 导致覆盖层长期停滞
+  useEffect(() => {
+    if (!incomingLayer || incomingReady) return;
+    const fallback = window.setTimeout(() => setIncomingReady(true), 2400);
+    return () => window.clearTimeout(fallback);
+  }, [incomingLayer, incomingReady]);
+
+  const effectiveBackdrop = incomingLayer && incomingReady ? incomingLayer : activeLayer;
+  const hasPhoto = Boolean(effectiveBackdrop && effectiveBackdrop.kind !== "icon");
+  const videoPaused = receded || systemPaused;
 
   return (
     <motion.div
       aria-hidden
       className="pointer-events-none absolute inset-0 overflow-hidden"
-      data-home-backdrop={backdrop?.kind ?? "default"}
+      data-home-backdrop={effectiveBackdrop?.kind ?? "default"}
       data-hero-tone={hasPhoto ? heroTone : "bright-photo"}
       initial={animated ? { opacity: 0 } : false}
       animate={{
@@ -67,35 +197,79 @@ export function HomeBackdrop({
       }}
     >
       <div
-        className={`absolute inset-0 transition-transform duration-(--motion-ritual) ease-out ${
-          animated && launching ? "scale-[1.045]" : "scale-100"
+        className={`absolute inset-0 transition-[transform,filter] duration-(--motion-page) ease-out ${
+          receded
+            ? animated
+              ? "scale-[0.97] brightness-[0.68] blur-[10px]"
+              : "scale-[0.985] brightness-[0.7]"
+            : animated && launching
+              ? "scale-[1.045]"
+              : "scale-100"
         }`}
       >
-        {hasPhoto && backdrop ? (
+        {activeLayer && activeLayer.kind !== "icon" ? (
           <>
-            {/* 中景实景画幅：预缩放 1.045 防视差露边，驱动 0.55x 相机微位移 */}
+            {/* 中景实景画幅：预缩放 1.045 防视差露边，直接由 rAF lerp 驱动 0.55x 相机微位移，不触发 CSS 过渡重启 */}
             <div
-              className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+              className="absolute inset-0"
               style={{
                 transform:
                   "scale(1.045) translate3d(calc(var(--cam-x, 0) * -12px), calc(var(--cam-y, 0) * -8px), 0)",
               }}
             >
-              <WorldPicture
-                url={backdrop.url}
-                kind={backdrop.kind}
-                fit={backdrop.fit}
-                width={width}
-                onLoad={() => setLoaded(true)}
-                className={`transition-opacity duration-(--motion-page) ease-out ${
-                  backdrop.fit !== "contain" ? "lumi-hero-breathe" : ""
-                } ${loaded ? "opacity-100" : "opacity-0"}`}
-              />
+              {activeLayer.isVideo ? (
+                <BackdropVideoLayer
+                  url={activeLayer.url}
+                  paused={videoPaused}
+                  onReady={() => setActiveLoaded(true)}
+                  onError={() => setActiveLoaded(true)}
+                />
+              ) : (
+                <WorldPicture
+                  url={activeLayer.url}
+                  kind={activeLayer.kind}
+                  fit={activeLayer.fit}
+                  width={width}
+                  priority
+                  onLoad={() => setActiveLoaded(true)}
+                  onError={() => setActiveLoaded(true)}
+                  className={`transition-opacity duration-(--motion-page) ease-out ${
+                    activeLayer.fit !== "contain" ? "lumi-hero-breathe" : ""
+                  } ${activeLoaded ? "opacity-100" : "opacity-0"}`}
+                />
+              )}
+              {incomingLayer && incomingLayer.kind !== "icon" && (
+                <div
+                  className={`absolute inset-0 transition-[opacity,transform] duration-(--motion-page) ease-out ${
+                    incomingReady ? "scale-100 opacity-100" : "scale-[1.03] opacity-0"
+                  }`}
+                >
+                  {incomingLayer.isVideo ? (
+                    <BackdropVideoLayer
+                      url={incomingLayer.url}
+                      paused={videoPaused}
+                      onReady={() => setIncomingReady(true)}
+                      onError={() => setIncomingReady(true)}
+                    />
+                  ) : (
+                    <WorldPicture
+                      url={incomingLayer.url}
+                      kind={incomingLayer.kind}
+                      fit={incomingLayer.fit}
+                      width={width}
+                      priority
+                      onLoad={() => setIncomingReady(true)}
+                      onError={() => setIncomingReady(true)}
+                      className={incomingLayer.fit !== "contain" ? "lumi-hero-breathe" : ""}
+                    />
+                  )}
+                </div>
+              )}
             </div>
             <div className="absolute inset-0 bg-hero-tint" />
             {ready && animated && (
               <div
-                className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+                className="absolute inset-0"
                 style={{
                   transform:
                     "translate3d(calc(var(--cam-x, 0) * 20px), calc(var(--cam-y, 0) * 14px), 0)",
@@ -114,7 +288,7 @@ export function HomeBackdrop({
           <div className="absolute inset-0 bg-linear-to-b from-sky-top to-sky-bottom">
             {/* 远景氛围微光层：0.25x 缓动视差 */}
             <div
-              className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+              className="absolute inset-0"
               style={{
                 background:
                   "radial-gradient(ellipse 75% 58% at 72% 38%, var(--glow) 0%, transparent 72%)",
@@ -124,7 +298,7 @@ export function HomeBackdrop({
             />
             {ready && (
               <div
-                className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+                className="absolute inset-0"
                 style={{
                   transform:
                     "scale(1.04) translate3d(calc(var(--cam-x, 0) * -12px), calc(var(--cam-y, 0) * -7px), 0)",
@@ -137,7 +311,7 @@ export function HomeBackdrop({
             )}
             {ready && animated && (
               <div
-                className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+                className="absolute inset-0"
                 style={{
                   transform:
                     "translate3d(calc(var(--cam-x, 0) * 22px), calc(var(--cam-y, 0) * 14px), 0)",

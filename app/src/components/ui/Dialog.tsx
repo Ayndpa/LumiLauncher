@@ -158,10 +158,10 @@ export function Dialog({
                 <IconButton
                   label={t("dialog.close")}
                   onClick={onClose}
-                  className="absolute top-3 right-3 z-10"
+                  className="group/close absolute top-3 right-3 z-10"
                   data-dialog-close
                 >
-                  <X className="size-4" aria-hidden />
+                  <X className="lumi-icon-close size-4" aria-hidden />
                 </IconButton>
                 <h2 className="shrink-0 truncate pt-5 pr-14 pl-6 font-semibold text-lg leading-snug">
                   {title}

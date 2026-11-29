@@ -64,13 +64,18 @@ export function Tabs<T extends string>({
               if (!active) playLumiSound("tab");
               onChange(v);
             }}
-            className={`relative inline-flex h-10 items-center gap-2 rounded-row px-3.5 text-sm transition-colors duration-(--motion-toggle) ${
+            className={`group/tab relative inline-flex h-10 items-center gap-2 rounded-row px-3.5 text-sm transition-colors duration-(--motion-toggle) ${
               active
                 ? "font-medium text-accent-text"
                 : "text-fg-muted hover:bg-surface-hover/65 hover:text-fg"
             }`}
           >
-            <Icon className="relative size-4 shrink-0" aria-hidden />
+            <Icon
+              className={`relative size-4 shrink-0 transition-transform duration-(--motion-toggle) ${
+                active ? "scale-105 text-accent" : "group-hover/tab:scale-110"
+              }`}
+              aria-hidden
+            />
             <span className="relative">{text}</span>
             {count !== undefined && (
               <span

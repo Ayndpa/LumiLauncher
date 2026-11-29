@@ -159,7 +159,7 @@ function DiagnosisCard({
   };
 
   return (
-    <div className="mx-3 mt-2 rounded-panel border border-warning/40 bg-warning/10 p-3 text-xs">
+    <div className="mx-3 mt-2 rounded-panel border border-warning/40 bg-warning-soft p-3 text-xs">
       <div className="flex items-start gap-2">
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
         <div className="min-w-0 flex-1">
@@ -401,7 +401,7 @@ export default function TaskCenterCockpit({
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between gap-2 border-line border-b px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-line-hairline border-b px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span className="font-medium text-sm">{t("tasks.cockpitTitle")}</span>
           {(runningCount > 0 || pausedCount > 0) && (
@@ -439,7 +439,7 @@ export default function TaskCenterCockpit({
       </div>
 
       {metrics?.metered && settings?.download.meteredPolicy === "warn" && (
-        <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-panel border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
+        <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-panel border border-warning/40 bg-warning-soft px-3 py-2 text-xs">
           <span className="flex min-w-0 items-center gap-1.5 text-fg">
             <Wifi className="size-3.5 shrink-0 text-warning" aria-hidden />
             <span className="truncate">{t("tasks.meteredBanner")}</span>
@@ -451,7 +451,7 @@ export default function TaskCenterCockpit({
       )}
 
       {showMetricsBlock && metrics && (
-        <div className="flex flex-col gap-2 border-line border-b px-4 py-2.5">
+        <div className="flex flex-col gap-2 border-line-hairline border-b px-4 py-2.5">
           <div className="flex items-baseline justify-between gap-2 text-xs">
             <div className="lumi-num flex items-baseline gap-2">
               <span className="font-semibold text-base text-fg">
@@ -494,7 +494,7 @@ export default function TaskCenterCockpit({
           </div>
 
           {(metrics.reusedBytes ?? 0) > 0 && (
-            <div className="flex items-center gap-1.5 rounded-panel bg-accent-soft px-2.5 py-1 text-2xs text-accent tabular-nums">
+            <div className="flex items-center gap-1.5 rounded-panel bg-accent-soft px-2.5 py-1 text-2xs text-accent-text tabular-nums">
               <Sparkles className="size-3.5 shrink-0" aria-hidden />
               <span>
                 {t("tasks.reusedBanner", {
@@ -510,16 +510,16 @@ export default function TaskCenterCockpit({
               <button
                 type="button"
                 onClick={() => setEventsOpen((v) => !v)}
-                className="flex w-full items-center justify-between gap-2 rounded-tag py-0.5 text-left hover:text-fg"
+                className="flex w-full items-center justify-between gap-2 rounded-badge py-0.5 text-left hover:text-fg"
               >
                 <span className="truncate">{latestEvent.message}</span>
                 <ChevronDown
-                  className={`size-3 shrink-0 transition-transform ${eventsOpen ? "rotate-180" : ""}`}
+                  className={`size-3 shrink-0 transition-transform duration-(--motion-toggle) ${eventsOpen ? "rotate-180" : ""}`}
                   aria-hidden
                 />
               </button>
               {eventsOpen && (
-                <ul className="mt-1 max-h-28 space-y-1 overflow-y-auto border-line border-t pt-1.5">
+                <ul className="mt-1 max-h-28 space-y-1 overflow-y-auto border-line-hairline border-t pt-1.5">
                   {[...recentEvents].reverse().map((ev, i) => (
                     <li
                       key={`${ev.atMs}-${i}`}
@@ -549,14 +549,14 @@ export default function TaskCenterCockpit({
           <p className="text-fg-muted text-xs">{t("tasks.emptyHint")}</p>
         </div>
       ) : (
-        <ul className="max-h-[24rem] divide-y divide-line overflow-y-auto">
+        <ul className="max-h-[24rem] divide-y divide-line-hairline overflow-y-auto">
           {list.map((job) => (
             <JobCard key={job.id} job={job} />
           ))}
         </ul>
       )}
 
-      <div className="flex justify-end border-line border-t px-4 py-2.5">
+      <div className="flex justify-end border-line-hairline border-t px-4 py-2.5">
         <Button variant="secondary" size="sm" onClick={() => openHistory(true)}>
           <History className="size-3.5" aria-hidden />
           {t("tasks.history")}

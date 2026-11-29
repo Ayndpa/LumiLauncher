@@ -22,6 +22,7 @@ const world: RecentWorld["world"] = {
   imageUrl: null,
   imageKind: null,
   imageFit: "cover",
+  isVideo: false,
   seed: null,
   note: null,
 };

@@ -4,6 +4,7 @@
   },
   "common": {
     "cancel": "Cancel",
+    "close": "Close",
     "loading": "Loading…"
   },
   "titlebar": {
@@ -35,6 +36,7 @@
     "addTitle": "Sign in to Minecraft",
     "signOut": "Sign out",
     "confirmSignOut": "Confirm",
+    "refreshSession": "Refresh",
     "reopenBrowser": "Reopen browser",
     "copyUrl": "Copy sign-in link",
     "copiedUrl": "Link copied",
@@ -341,7 +343,9 @@
       "needsAuth": "Session needs refresh or sign-in",
       "noAccount": "Sign in with Microsoft to launch",
       "directMode": "Direct join",
-      "titleMode": "Title screen"
+      "titleMode": "Title screen",
+      "switchToTitleMode": "Default launch: title screen",
+      "switchToDirectMode": "Default launch: direct join"
     },
     "quickStrip": {
       "allCount": "All {{count}}",
@@ -360,6 +364,37 @@
     "portal": {
       "preparing": "Verifying session & assets · Preparing “{{name}}”",
       "entering": "Entering “{{name}}”…"
+    },
+    "deck": {
+      "label": "News & inspiration deck",
+      "expand": "News & sparks",
+      "collapse": "Collapse deck",
+      "tabs": {
+        "news": "News",
+        "spark": "Calendar · Insights",
+        "memo": "Journal"
+      },
+      "newsEmpty": "No official news right now — check back later.",
+      "newsSlide": "Show news item {{n}}",
+      "addTodo": "Add to world to-do",
+      "todoAdded": "Added to world to-dos",
+      "dayBadge": "Day {{day}}",
+      "memoEmpty": "No notes for this world yet. Write your first adventure log on the right.",
+      "openNotes": "World journal",
+      "challenges": {
+        "0": "Build a tidy stone-brick archway framing your main mine entrance",
+        "1": "Collect two stacks of honey bottles and ring the pasture with lanterns",
+        "2": "Craft a cozy bookshelf reading nook beside your enchanting table",
+        "3": "Place lightning rods and a coastal beacon tower to watch over the bay",
+        "4": "Re-sort your storage chest wall with clear item-frame labels",
+        "5": "Lay a protected rail shuttle linking your base to the Nether portal",
+        "6": "Tuck moss blocks and flowering azaleas along the eaves of your house",
+        "7": "Build a warm timber shelter for the pets guarding your camp",
+        "8": "Brew a fresh batch of Night Vision or Slow Falling potions for caving",
+        "9": "Forge a lodestone compass bound to a scenic landmark",
+        "10": "Plant a neat amethyst bud grove with clear harvesting paths",
+        "11": "Edge a pond with sugar cane and lily pads for a calm campfire view"
+      }
     }
   },
   "play": {
@@ -2427,11 +2462,14 @@
     "close": "Close"
   },
   "background": {
-    "pick": "Change background…",
-    "change": "Choose a background image…",
+    "pick": "Change background / live cover…",
+    "change": "Choose another background / live cover…",
     "contain": "Fit background image",
     "cover": "Fill with background image",
     "reset": "Reset background",
+    "nextSlide": "Next dynamic cover",
+    "dynamicPlay": "Resume live cover slideshow",
+    "dynamicPause": "Pause live cover slideshow",
     "autoMenu": "Pick auto cover…",
     "autoTitle": "Auto covers · {{name}}",
     "autoHint": "Lumi keeps up to 5 recent auto-captured covers while you play. Click one to pin it so future sessions won't overwrite it.",
@@ -2443,7 +2481,9 @@
     "autoUse": "Pin as cover",
     "autoUnlock": "Resume auto-update",
     "autoLocked": "Auto cover pinned",
-    "autoUnlocked": "Auto cover updates resumed"
+    "autoUnlocked": "Auto cover updates resumed",
+    "loading": "Processing & optimizing cover…",
+    "saved": "Cover updated"
   },
   "preflight": {
     "title": "Issues found before launching “{{name}}”",
@@ -2693,14 +2733,26 @@
       "frost": "Glacier Frost"
     },
     "coverEmblems": {
-      "lantern": "Lumi Lantern",
+      "coffee": "Coffee Mug",
+      "potion": "Healing Potion",
+      "honey": "Honey Bottle",
+      "disc": "Music Disc",
       "grass": "Grass Block",
+      "campfire": "Campfire",
+      "chest": "Treasure Chest",
+      "lantern": "Lumi Lantern",
       "compass": "Compass",
       "crystal": "Starlight Crystal",
       "anvil": "Forge Anvil",
       "scroll": "Fabric Scroll",
       "book": "Enchanted Tome",
-      "portal": "Nether Portal"
+      "portal": "Nether Portal",
+      "sword": "Diamond Sword",
+      "ender": "Eye of Ender",
+      "redstone": "Redstone Spark",
+      "cake": "Strawberry Cake",
+      "clock": "Pocket Clock",
+      "axolotl": "Axolotl"
     },
     "version": "Game & loader version",
     "versionLinkedHint": "{{version}} · Linked instances are copied into a standalone Lumi instance before upgrading without touching the original launcher.",

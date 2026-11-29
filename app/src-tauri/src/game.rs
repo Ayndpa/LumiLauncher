@@ -2185,8 +2185,11 @@ pub(crate) async fn pick(
                 )
                 .blocking_pick_file(),
             Pick::Image => dialog
-                .set_title("选一张图当这个世界的背景")
-                .add_filter("图片（PNG、JPG）", &["png", "jpg", "jpeg"])
+                .set_title("选择世界的背景图或动态视频")
+                .add_filter(
+                    "图片与动态视频（PNG、JPG、WebP、GIF、MP4、WebM）",
+                    &["png", "jpg", "jpeg", "webp", "gif", "mp4", "webm"],
+                )
                 .blocking_pick_file(),
             Pick::Java => dialog
                 .set_title("选择 Java（Java 文件夹里 bin 下面的 java.exe）")

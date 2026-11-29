@@ -1,13 +1,22 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotionConfig } from "motion/react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate, useOutlet } from "react-router";
 import { LightField } from "@/components/art/LightField";
 import { DropOverlay } from "@/components/DropOverlay";
 import { HomeBackdrop } from "@/components/HomeBackdrop";
 import { LaunchCapsule } from "@/components/LaunchCapsule";
+import { SideRail } from "@/components/Rail";
 import { TitleBar } from "@/components/TitleBar";
+import { events } from "@/lib/bindings";
 import { useHeroTone } from "@/lib/cover";
 import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
+import {
+  getWindowMotion,
+  minimizeWindowWithMotion,
+  subscribeWindowMotion,
+  triggerWindowRestore,
+} from "@/lib/windowMotion";
 import { useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useClaimStore } from "@/stores/claims";
@@ -239,19 +248,77 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate, onboarding, openSettings, setPaletteOpen]);
 
+  const appWindow = getCurrentWindow();
+  const [maximized, setMaximized] = useState(false);
+  const windowMotion = useSyncExternalStore(subscribeWindowMotion, getWindowMotion);
+
+  useEffect(() => {
+    let active = true;
+    const sync = () => {
+      appWindow
+        .isMaximized()
+        .then((val) => {
+          if (active) setMaximized(val);
+        })
+        .catch(() => undefined);
+      if (getWindowMotion() === "minimized") {
+        appWindow
+          .isMinimized()
+          .then((minimized) => {
+            if (active && !minimized) triggerWindowRestore(true);
+          })
+          .catch(() => undefined);
+      }
+    };
+    sync();
+    const unlistenResize = appWindow.onResized(sync).catch(() => undefined);
+    const unlistenFocus = appWindow
+      .onFocusChanged(({ payload: focused }) => {
+        if (focused) triggerWindowRestore(false);
+      })
+      .catch(() => undefined);
+    const unlistenMinimize = events.windowMinimizeRequested
+      .listen(() => void minimizeWindowWithMotion())
+      .catch(() => undefined);
+    const unlistenRestore = events.windowRestored
+      .listen(() => triggerWindowRestore(true))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      void unlistenResize.then((unlisten) => unlisten?.());
+      void unlistenFocus.then((unlisten) => unlisten?.());
+      void unlistenMinimize.then((unlisten) => unlisten?.());
+      void unlistenRestore.then((unlisten) => unlisten?.());
+    };
+  }, [appWindow]);
+
+  const windowShellClass = maximized
+    ? "rounded-none border-0 transition-[border-radius] duration-(--motion-toggle) ease-out"
+    : "rounded-dialog border border-line-strong/75 shadow-[inset_0_1px_0_var(--specular-top)] transition-[border-radius] duration-(--motion-toggle) ease-out";
+  const windowMotionClass =
+    windowMotion === "minimizing"
+      ? "lumi-window-minimize pointer-events-none"
+      : windowMotion === "minimized"
+        ? "opacity-0 pointer-events-none"
+        : windowMotion === "closing"
+          ? "lumi-window-close pointer-events-none"
+          : windowMotion === "restoring"
+            ? "lumi-window-restore"
+            : "opacity-100";
+
   return (
     <div
-      className="relative flex h-full flex-col"
+      className={`relative flex size-full flex-col overflow-hidden bg-bg ${windowShellClass} ${windowMotionClass}`}
       data-hero-tone={immersive && backdrop && backdrop.kind !== "icon" ? heroTone : undefined}
     >
       <AnimatePresence>
-        {immersive && (
+        {!onboarding && (
           <HomeBackdrop
-            key={backdrop?.url ?? "home-default"}
             backdrop={backdrop}
             ready={homeReady}
             heroTone={heroTone}
             launching={launching}
+            receded={!immersive}
           />
         )}
         {onboarding && (
@@ -268,43 +335,54 @@ export function AppShell() {
           </motion.div>
         )}
       </AnimatePresence>
-      <TitleBar launching={launching} />
       {onboarding ? (
-        <div className="relative flex min-h-0 flex-1">
-          <Suspense fallback={null}>
-            <Onboarding />
-          </Suspense>
-        </div>
+        <>
+          <TitleBar launching={launching} />
+          <div className="relative flex min-h-0 flex-1">
+            <Suspense fallback={null}>
+              <Onboarding />
+            </Suspense>
+          </div>
+        </>
       ) : (
-        <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-          {/* 内容面板：全宽 100vw 无左侧栏割裂；到首页时下沉淡出，离开首页浮起承载页面 */}
-          <div
-            aria-hidden
-            className={`absolute inset-0 bg-surface-2 transition-[opacity,translate] duration-(--motion-page) ease-in-out ${
-              immersive ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100"
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+          <TitleBar launching={launching} />
+          <SideRail immersive={immersive} launching={launching} />
+          <main
+            className={`relative min-h-0 min-w-0 flex-1 overflow-hidden transition-[padding] duration-(--motion-page) ${
+              immersive ? "" : "pt-14 pr-5 pb-5 pl-[68px]"
             }`}
-          />
-          {/*
-            使用 LayoutGroup + 无阻断 AnimatePresence：
-            新旧页面在同一帧并存（绝对定位叠放），使实例卡片 → 实例详情的 layoutId 共享封面变形真正衔接，
-            且平级切页 / 下钻 / 返回各自具备空间方向反馈。
-          */}
-          <LayoutGroup id="app-pages">
-            <AnimatePresence initial={false} custom={direction}>
-              <motion.div
-                key={location.pathname}
-                custom={direction}
-                variants={variants}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                className="absolute inset-0 overflow-y-auto"
-              >
-                {outlet}
-              </motion.div>
-            </AnimatePresence>
-          </LayoutGroup>
-        </main>
+          >
+            <div
+              className={
+                immersive
+                  ? "relative size-full"
+                  : "lumi-spatial-slab relative size-full overflow-hidden rounded-dialog border border-line shadow-raised"
+              }
+            >
+              {/*
+                使用 LayoutGroup + 无阻断 AnimatePresence：
+                新旧页面在同一帧并存（绝对定位叠放），使实例卡片 → 实例详情的 layoutId 共享封面变形真正衔接，
+                且平级切页 / 下钻 / 返回各自具备空间方向反馈。
+              */}
+              <LayoutGroup id="app-pages">
+                <AnimatePresence initial={false} custom={direction}>
+                  <motion.div
+                    key={location.pathname}
+                    custom={direction}
+                    variants={variants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="absolute inset-0 overflow-y-auto"
+                  >
+                    {outlet}
+                  </motion.div>
+                </AnimatePresence>
+              </LayoutGroup>
+            </div>
+          </main>
+        </div>
       )}
       {/* 引导最后点了「新建实例」：常驻在这里，弹窗里接着打开的导入、新建窗口不会跟着引导一起消失 */}
       {startNewLoaded && (

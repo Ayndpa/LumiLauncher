@@ -1,4 +1,4 @@
-import { Download, Pause } from "lucide-react";
+import { Pause } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { overallFraction, recentDownloadJobs } from "@/lib/jobs";
 import { duration, ease, spring } from "@/lib/motion";
 import { useDownloadMetricsStore } from "@/stores/downloadMetrics";
 import { useGameStore } from "@/stores/game";
+import { LumiIcon } from "./art/LumiIcon";
 import { Tooltip } from "./ui/Tooltip";
 
 const TaskCenterCockpit = lazy(() => import("./downloads/TaskCenterCockpit"));
@@ -21,7 +22,13 @@ const AUTO_CLOSE_MS = 5000;
  * 标题栏极轻下载触发器（常驻首屏，零图表与重图标开销）；
  * 展开时通过 `React.lazy` 按需加载 420px 下载驾驶舱。
  */
-export function TaskCenter({ immersive = false }: { immersive?: boolean }) {
+export function TaskCenter({
+  immersive = false,
+  melted = false,
+}: {
+  immersive?: boolean;
+  melted?: boolean;
+}) {
   const { t } = useTranslation();
   const jobs = useGameStore((s) => s.jobs);
   const open = useGameStore((s) => s.tasksOpen);
@@ -98,14 +105,24 @@ export function TaskCenter({ immersive = false }: { immersive?: boolean }) {
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           onClick={() => setOpen(!open)}
-          className={`relative h-8 overflow-hidden rounded-icon transition-colors duration-(--motion-press) ${
+          className={`group/btn relative overflow-hidden rounded-icon transition-colors duration-(--motion-press) active:scale-95 ${
             lead
               ? immersive
-                ? "lumi-glass-hud flex max-w-60 min-w-0 items-center gap-1.5 border border-line-accent px-2.5 font-medium text-on-hero text-xs"
-                : "flex max-w-64 min-w-0 items-center gap-1.5 border border-line-accent bg-surface px-2.5 font-medium text-fg text-xs"
-              : immersive
-                ? `grid size-8 place-items-center hover:bg-hero-chip/75 hover:text-on-hero ${open ? "bg-hero-chip/75 text-on-hero" : "text-on-hero-muted"}`
-                : `grid size-8 place-items-center hover:bg-surface-hover hover:text-fg ${open ? "bg-surface-hover text-fg" : "text-fg-muted"}`
+                ? "lumi-glass-hud flex h-9 max-w-60 min-w-0 items-center gap-1.5 border border-line-accent px-2.5 font-medium text-on-hero text-xs"
+                : "flex h-8 max-w-64 min-w-0 items-center gap-1.5 border border-line-accent bg-surface px-2.5 font-medium text-fg text-xs"
+              : melted
+                ? `lumi-melted-icon grid size-8 place-items-center ${
+                    open
+                      ? immersive
+                        ? "is-active text-on-hero"
+                        : "is-active text-fg"
+                      : immersive
+                        ? "text-on-hero-muted hover:text-on-hero"
+                        : "text-fg-muted hover:text-fg"
+                  }`
+                : immersive
+                  ? `lumi-glass-subtle grid size-9 place-items-center border border-hero-chip-line/65 hover:border-line-accent hover:bg-hero-chip-hover hover:text-on-hero ${open ? "border-line-accent bg-hero-chip/80 text-on-hero" : "text-on-hero-muted"}`
+                  : `grid size-8 place-items-center hover:bg-surface-hover hover:text-fg ${open ? "bg-surface-hover text-fg" : "text-fg-muted"}`
           }`}
         >
           {lead && overall !== null && (
@@ -118,9 +135,9 @@ export function TaskCenter({ immersive = false }: { immersive?: boolean }) {
           {lead?.state === "paused" ? (
             <Pause className="relative size-3.5 shrink-0 text-warning" aria-hidden />
           ) : (
-            <Download
-              className={`relative size-4 shrink-0 ${lead ? "text-accent" : ""}`}
-              aria-hidden
+            <LumiIcon
+              name="download"
+              className={`lumi-kinetic-download relative size-4 shrink-0 ${lead ? "text-accent" : ""}`}
             />
           )}
           <AnimatePresence initial={false} mode="popLayout">
@@ -143,7 +160,11 @@ export function TaskCenter({ immersive = false }: { immersive?: boolean }) {
             )}
           </AnimatePresence>
           {runningCount > 0 && speedBps > 0 && (
-            <span className="relative shrink-0 text-fg-muted text-2xs tabular-nums">
+            <span
+              className={`relative shrink-0 text-2xs tabular-nums ${
+                immersive ? "text-on-hero-muted" : "text-fg-muted"
+              }`}
+            >
               {formatSize(speedBps)}/s
             </span>
           )}
@@ -155,7 +176,7 @@ export function TaskCenter({ immersive = false }: { immersive?: boolean }) {
             hasFailed && (
               <span
                 aria-hidden
-                className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-danger"
+                className="absolute top-1.5 right-1.5 size-1.5 rounded-icon bg-danger"
               />
             )
           )}

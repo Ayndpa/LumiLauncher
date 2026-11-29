@@ -1,9 +1,11 @@
 import { Check, Download, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { motion } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { type CommandResult, unwrap } from "@/lib/api";
 import { commands, type JavaEntry, type JavaOverview, type Settings } from "@/lib/bindings";
+import { spring } from "@/lib/motion";
 import { reportError } from "@/lib/report";
 import { useGameStore } from "@/stores/game";
 import { Button } from "../ui/Button";
@@ -141,10 +143,12 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
           const downloading = installing[major] !== undefined;
           const pct = percent(major);
           return (
-            <section key={major} className="flex flex-col gap-1 px-2 pt-3 pb-2">
-              <div className="flex min-h-8 items-center gap-2 px-2 pb-1">
-                <h4 className="flex min-w-0 flex-1 items-baseline gap-2">
-                  <span className="font-medium">{t("java.list.major", { major })}</span>
+            <section key={major} className="flex min-w-0 flex-col gap-3 px-5 py-4">
+              <div className="flex min-h-8 items-center justify-between gap-3">
+                <h4 className="flex min-w-0 flex-1 items-baseline gap-2.5">
+                  <span className="font-semibold text-fg text-sm">
+                    {t("java.list.major", { major })}
+                  </span>
                   {KNOWN_MAJORS.has(major) && (
                     <span className="truncate text-fg-muted text-xs">
                       {t(`java.uses.${major}`)}
@@ -168,9 +172,13 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
                 )}
               </div>
               {entries.length === 0 ? (
-                <p className="px-2 pb-1 text-fg-muted text-xs">{t("java.list.none", { major })}</p>
+                <p className="text-fg-muted text-xs">{t("java.list.none", { major })}</p>
               ) : (
-                <div role="radiogroup" aria-label={t("java.list.major", { major })}>
+                <div
+                  role="radiogroup"
+                  aria-label={t("java.list.major", { major })}
+                  className="flex min-w-0 flex-col gap-1.5"
+                >
                   <Choice
                     selected={!chosen}
                     disabled={busy}
@@ -289,7 +297,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
   );
 }
 
-/** 列表里的一项：整行能点（选它），选中的是主色浅底 + 主色字 + 勾；右边可以有自己的按钮（实例的「选择 Java」也用） */
+/** 列表里的一项：与其余设置项一致的轻盈呼吸卡片与单选圆环（实例的「选择 Java」也共用）。 */
 export function Choice({
   selected,
   disabled,
@@ -310,7 +318,7 @@ export function Choice({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <button
         type="button"
         role="radio"
@@ -319,24 +327,39 @@ export function Choice({
         onClick={() => {
           if (!selected) onSelect();
         }}
-        className={`flex min-w-0 flex-1 items-center gap-3 rounded-row px-2 py-2 text-left transition-colors duration-(--motion-press) ${
-          selected ? "bg-accent-soft text-accent" : "hover:bg-surface-hover"
+        className={`flex min-w-0 flex-1 items-center gap-3 rounded-row px-3.5 py-2.5 text-left transition-[background-color,box-shadow,color] duration-(--motion-press) ${
+          selected
+            ? "bg-accent-soft/45 ring-1 ring-line-accent/55 ring-inset"
+            : "hover:bg-surface-hover/80"
         }`}
       >
-        <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
-          {selected && <Check className="size-4" />}
+        <span
+          aria-hidden
+          className={`grid size-4 shrink-0 place-items-center rounded-full border transition-colors duration-(--motion-press) ${
+            selected ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface"
+          }`}
+        >
+          {selected && (
+            <motion.span
+              key="checked"
+              initial={{ scale: 0.45, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={spring.snap}
+              className="grid place-items-center"
+            >
+              <Check className="size-2.5 stroke-[3]" />
+            </motion.span>
+          )}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="font-medium text-sm tabular-nums">{title}</span>
-            {vendor && (
-              <span className={`text-xs ${selected ? "" : "text-fg-muted"}`}>{vendor}</span>
-            )}
+        <span className="min-w-0 flex-1 overflow-hidden">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-fg text-sm tabular-nums">{title}</span>
+            {vendor && <span className="text-fg-muted text-xs">{vendor}</span>}
             {tags}
           </span>
           {detail && (
             <Truncated
-              className={`mt-0.5 block truncate text-xs ${selected ? "" : "text-fg-muted"}`}
+              className="mt-0.5 block truncate font-mono text-2xs text-fg-muted"
               text={detail}
             />
           )}
