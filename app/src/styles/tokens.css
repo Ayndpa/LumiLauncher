@@ -144,6 +144,18 @@
   --export-chip: rgb(14 17 22 / 0.78);
   --export-chip-soft: rgb(14 17 22 / 0.74);
 
+  /* 首页人物的像素小精灵与世界光（压在世界截图上，两种主题同一套） */
+  --sprite-wood: oklch(0.5 0.07 60);
+  --sprite-flame: oklch(0.82 0.17 68);
+  --sprite-flame-core: oklch(0.96 0.09 95);
+  --sprite-paper: oklch(0.94 0.03 85);
+  --sprite-ink: oklch(0.36 0.05 60);
+  --sprite-rain: oklch(0.88 0.04 240);
+  --sprite-flash: oklch(0.99 0 0);
+  --light-torch: oklch(0.8 0.16 65);
+  --light-dusk: oklch(0.72 0.16 45);
+  --light-dawn: oklch(0.84 0.09 350);
+
   /* 深色主题的底色色相：夜空蓝，秩序恒定，不随世界变色 */
   --night-h: 268;
 }

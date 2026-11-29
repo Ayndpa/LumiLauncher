@@ -39,6 +39,42 @@ const TICKS_PER_DAY: i64 = 24_000;
 const SESSION_BEFORE: Duration = Duration::from_secs(12 * 3600);
 const SESSION_AFTER: Duration = Duration::from_secs(5 * 60);
 
+/// 世界里现在是什么时候（看 `DayTime % 24000`）：首页人物据此换姿态和打光
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum TimeOfDay {
+    /// 黎明（22200–24000、0–1000 刻）
+    Dawn,
+    /// 白天（1000–12000 刻）
+    Day,
+    /// 黄昏（12000–13800 刻）
+    Dusk,
+    /// 夜晚（13800–22200 刻）
+    Night,
+}
+
+impl TimeOfDay {
+    pub fn from_day_time(ticks: i64) -> Self {
+        match ticks.rem_euclid(TICKS_PER_DAY) {
+            0..1_000 | 22_200.. => Self::Dawn,
+            1_000..12_000 => Self::Day,
+            12_000..13_800 => Self::Dusk,
+            _ => Self::Night,
+        }
+    }
+}
+
+/// 世界里上次存档时的天气（`raining` / `thundering`）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum Weather {
+    Clear,
+    Rain,
+    Thunder,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
@@ -72,6 +108,10 @@ pub struct World {
     pub last_played: f64,
     /// 游戏里第几天（从 1 开始数，和玩家口头说的「第几天」一致）
     pub day: f64,
+    /// 上次存档时世界里是什么时候
+    pub time_of_day: TimeOfDay,
+    /// 上次存档时的天气
+    pub weather: Weather,
     pub game_mode: Option<GameMode>,
     pub hardcore: bool,
     /// 存档用的游戏版本（例如 1.21.1）
@@ -240,6 +280,18 @@ fn read_world(dir: &Path, folder: &str) -> Result<World, String> {
         .and_then(Value::as_i64)
         .unwrap_or(0)
         .max(0);
+    let flag = |key: &str| {
+        data.get(key)
+            .and_then(Value::as_i64)
+            .is_some_and(|v| v != 0)
+    };
+    let weather = if flag("thundering") && flag("raining") {
+        Weather::Thunder
+    } else if flag("raining") {
+        Weather::Rain
+    } else {
+        Weather::Clear
+    };
     Ok(World {
         folder: folder.to_owned(),
         name: data
@@ -251,6 +303,8 @@ fn read_world(dir: &Path, folder: &str) -> Result<World, String> {
             .to_owned(),
         last_played,
         day: (ticks / TICKS_PER_DAY + 1) as f64,
+        time_of_day: TimeOfDay::from_day_time(ticks),
+        weather,
         game_mode: data
             .get("GameType")
             .and_then(Value::as_i64)
@@ -450,6 +504,20 @@ mod tests {
     }
 
     #[test]
+    fn time_of_day_follows_the_day_cycle() {
+        assert_eq!(TimeOfDay::from_day_time(0), TimeOfDay::Dawn);
+        assert_eq!(TimeOfDay::from_day_time(6_000), TimeOfDay::Day);
+        assert_eq!(TimeOfDay::from_day_time(12_500), TimeOfDay::Dusk);
+        assert_eq!(TimeOfDay::from_day_time(18_000), TimeOfDay::Night);
+        assert_eq!(TimeOfDay::from_day_time(23_000), TimeOfDay::Dawn);
+        // 睡过很多天以后也按一天里的时刻算
+        assert_eq!(
+            TimeOfDay::from_day_time(24_000 * 100 + 18_000),
+            TimeOfDay::Night
+        );
+    }
+
+    #[test]
     fn lists_worlds_newest_first_with_their_details() {
         let dir = tempfile::tempdir().unwrap();
         let saves = dir.path().join("saves");
@@ -460,6 +528,8 @@ mod tests {
                 .long("seed", -4_172_144_997_902_289_642)
                 .end()
                 .long("DayTime", 24_000 * 41 + 6_000)
+                .byte("raining", 1)
+                .byte("thundering", 1)
                 .int("GameType", 0)
                 .byte("hardcore", 1)
                 .begin("Version")
@@ -488,6 +558,9 @@ mod tests {
         assert_eq!(w.folder, "New World");
         assert_eq!(w.name, "新的世界");
         assert_eq!(w.day, 42.0, "过了 41 天多一点，就是第 42 天");
+        assert_eq!(w.time_of_day, TimeOfDay::Day, "6000 刻是正午");
+        assert_eq!(w.weather, Weather::Thunder);
+        assert_eq!(worlds[1].weather, Weather::Clear, "没写天气就是晴天");
         assert_eq!(w.game_mode, Some(GameMode::Survival));
         assert!(w.hardcore);
         assert_eq!(w.version.as_deref(), Some("1.21.1"));

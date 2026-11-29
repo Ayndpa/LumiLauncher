@@ -1,0 +1,194 @@
+// 首页人物的驱动：持有唯一一个大脑，每帧算一次，2D 木偶和 3D 预览各自订阅、照着画。
+// 游戏运行或窗口失焦（data-lumi-paused）、页面隐藏时整条循环停住；减少动效 / 流畅模式时不跑循环，只算静态姿态。
+
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import {
+  CharacterBrain,
+  type CharacterOutput,
+  type CharacterPose,
+  type CharacterWorld,
+  type LauncherActivity,
+} from "./brain";
+
+type FrameListener = (out: CharacterOutput, live: boolean) => void;
+
+export interface CharacterDriver {
+  /** 最新一帧 */
+  current(): CharacterOutput;
+  /**
+   * 每帧回调；返回取消订阅。`live = false` 表示循环停着（游戏中、失焦、减少动效），
+   * 这一帧是静态姿态，渲染端应直接摆到位、不做过渡。
+   */
+  onFrame(listener: FrameListener): () => void;
+  /** 点了人物（`hop = false` 只加能量） */
+  click(hop?: boolean): void;
+}
+
+/** 低频变化的部分（给 React 画火把、雨、Zzz 这类小精灵用；每帧变的不放这里） */
+export interface CharacterScene {
+  pose: CharacterPose;
+  item: CharacterOutput["item"];
+  particles: CharacterOutput["particles"];
+  light: CharacterOutput["light"];
+  lightning: boolean;
+}
+
+function motionReduced(): boolean {
+  const { fx, reduceMotion } = document.documentElement.dataset;
+  return (
+    fx === "lite" ||
+    reduceMotion === "true" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function loopPaused(): boolean {
+  return document.hidden || document.documentElement.dataset.lumiPaused === "true";
+}
+
+const POINTER_RANGE_X = 420;
+const POINTER_RANGE_Y = 320;
+
+export function useCharacter({
+  anchor,
+  hovered,
+  activity,
+  world,
+}: {
+  /** 人物所在的元素：鼠标位置相对它的中心算 */
+  anchor: RefObject<HTMLElement | null>;
+  hovered: boolean;
+  activity: LauncherActivity;
+  world: CharacterWorld | null;
+}): { driver: CharacterDriver; scene: CharacterScene } {
+  const brainRef = useRef<CharacterBrain | null>(null);
+  if (!brainRef.current) brainRef.current = new CharacterBrain(Math.random, performance.now());
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
+  const inputRef = useRef({ hovered, activity, world });
+  inputRef.current = { hovered, activity, world };
+  const listeners = useRef(new Set<FrameListener>());
+  const liveRef = useRef(false);
+  const outRef = useRef<CharacterOutput | null>(null);
+  const [scene, setScene] = useState<CharacterScene>({
+    pose: "idle",
+    item: null,
+    particles: null,
+    light: "day",
+    lightning: false,
+  });
+  const sceneRef = useRef(scene);
+  const tickRef = useRef<() => void>(() => {});
+
+  // 算一帧：广播给渲染端，低频部分变了才更新 React
+  tickRef.current = () => {
+    const brain = brainRef.current;
+    if (!brain) return;
+    const { hovered: h, activity: a, world: w } = inputRef.current;
+    const out = brain.update({
+      now: performance.now(),
+      pointer: pointerRef.current,
+      hovered: h,
+      activity: a,
+      world: w,
+      reduced: motionReduced(),
+    });
+    outRef.current = out;
+    for (const listener of listeners.current) listener(out, liveRef.current);
+    const prev = sceneRef.current;
+    if (
+      prev.pose !== out.pose ||
+      prev.item !== out.item ||
+      prev.particles !== out.particles ||
+      prev.light !== out.light ||
+      prev.lightning !== out.lightning
+    ) {
+      const next = {
+        pose: out.pose,
+        item: out.item,
+        particles: out.particles,
+        light: out.light,
+        lightning: out.lightning,
+      };
+      sceneRef.current = next;
+      setScene(next);
+    }
+  };
+
+  // 鼠标位置（只记数，不触发渲染）
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      const rect = anchor.current?.getBoundingClientRect();
+      if (!rect) return;
+      pointerRef.current = {
+        x: (event.clientX - (rect.left + rect.width / 2)) / POINTER_RANGE_X,
+        y: (event.clientY - (rect.top + rect.height * 0.3)) / POINTER_RANGE_Y,
+      };
+    };
+    const onLeave = () => {
+      pointerRef.current = null;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+    };
+  }, [anchor]);
+
+  // 主循环：暂停 / 减少动效时停住
+  useEffect(() => {
+    let raf = 0;
+    const frame = () => {
+      tickRef.current();
+      raf = window.requestAnimationFrame(frame);
+    };
+    const sync = () => {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+      liveRef.current = !loopPaused() && !motionReduced();
+      // 停住前也算一帧，让静态姿态（坐下打盹、站好）对得上现在的状态
+      tickRef.current();
+      if (liveRef.current) raf = window.requestAnimationFrame(frame);
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-lumi-paused", "data-fx", "data-reduce-motion"],
+    });
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+
+  // 状态、世界变了：循环停着时也立刻算一帧
+  useEffect(() => {
+    tickRef.current();
+  }, [activity, world?.timeOfDay, world?.weather, hovered]);
+
+  const driver = useMemo<CharacterDriver>(
+    () => ({
+      current: () => {
+        if (!outRef.current) tickRef.current();
+        return outRef.current as CharacterOutput;
+      },
+      onFrame: (listener) => {
+        listeners.current.add(listener);
+        if (outRef.current) listener(outRef.current, false);
+        return () => {
+          listeners.current.delete(listener);
+        };
+      },
+      click: (hop = true) => {
+        brainRef.current?.click(performance.now(), hop);
+        tickRef.current();
+      },
+    }),
+    [],
+  );
+
+  return { driver, scene };
+}

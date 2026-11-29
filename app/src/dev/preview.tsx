@@ -198,6 +198,19 @@ const world = (
   isVideo: false,
   seed: "-4172144997902289642",
   note: null as { kind: "todo" | "text"; text: string } | null,
+  // 首页人物跟着世界变：星光山谷是夜景截图（夜晚，人物拿火把），齿轮之城下雨、牧场世界雷雨，其余按名字轮换时刻
+  timeOfDay: (folder === DEMO_WORLD_FOLDER
+    ? "night"
+    : (["day", "dusk", "dawn", "night"] as const)[name.length % 4]) as
+    | "dawn"
+    | "day"
+    | "dusk"
+    | "night",
+  weather: (folder === "Clockwork City"
+    ? "rain"
+    : folder === "Pasture World"
+      ? "thunder"
+      : "clear") as "clear" | "rain" | "thunder",
 });
 
 // 世界笔记：实例 ID + 存档文件夹 → 笔记

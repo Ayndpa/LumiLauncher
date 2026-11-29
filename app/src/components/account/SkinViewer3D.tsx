@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { SkinModel } from "@/lib/bindings";
+import type { CharacterDriver } from "@/lib/character/useCharacter";
 import { logError } from "@/lib/report";
 import { useGameStore } from "@/stores/game";
+import { createLumiRig, type LumiRig } from "./lumiRig";
 import { SkinFigure } from "./SkinFigure";
 
 export type SkinPose = "walk" | "idle" | "wave" | "run";
@@ -120,6 +122,7 @@ export default function SkinViewer3D({
   outerLayer = true,
   resetSignal = 0,
   onCaptureReady,
+  driver,
 }: {
   skin: string;
   cape?: string | null;
@@ -138,12 +141,15 @@ export default function SkinViewer3D({
   resetSignal?: number;
   /** 注册透明高清 PNG 捕获回调，供工坊导出 3D 渲染图 */
   onCaptureReady?: (capture: (() => string | null) | null) => void;
+  /** 首页人物：交给人物大脑驱动（眼神、眨眼、互动、状态、世界光），这时 `pose` 不起作用 */
+  driver?: CharacterDriver;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewerRef = useRef<SkinViewerInstance | null>(null);
   const modRef = useRef<SkinViewModule | null>(null);
   const resetRafRef = useRef<number | null>(null);
   const lastResetRef = useRef(resetSignal);
+  const rigRef = useRef<LumiRig | null>(null);
   const [contextLost, setContextLost] = useState(false);
 
   const hasRunningGame = useGameStore((s) =>
@@ -164,6 +170,7 @@ export default function SkinViewer3D({
     outerLayer,
     hasRunningGame,
     onCaptureReady,
+    driver,
   });
   latestRef.current = {
     skin,
@@ -178,7 +185,14 @@ export default function SkinViewer3D({
     outerLayer,
     hasRunningGame,
     onCaptureReady,
+    driver,
   };
+
+  /** 有大脑时播大脑的动画，否则按 `pose` 播固定动作 */
+  const makeAnimation = (mod: SkinViewModule) =>
+    rigRef.current?.animation ?? createPoseAnimation(mod, latestRef.current.pose);
+  const makeAnimationRef = useRef(makeAnimation);
+  makeAnimationRef.current = makeAnimation;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -211,7 +225,7 @@ export default function SkinViewer3D({
         }
       } else {
         if (!viewer.animation) {
-          viewer.animation = createPoseAnimation(mod, cur.pose);
+          viewer.animation = makeAnimationRef.current(mod);
         }
         viewer.animation.paused = false;
         viewer.controls.autoRotate = false;
@@ -309,8 +323,11 @@ export default function SkinViewer3D({
         applyOuterLayer(viewer, cur.outerLayer);
         snapToHeroicStance(viewer);
 
+        if (cur.driver) {
+          rigRef.current = createLumiRig(skinview3d, viewer, cur.driver, cur.skin);
+        }
         if (!cur.still) {
-          viewer.animation = createPoseAnimation(skinview3d, cur.pose);
+          viewer.animation = makeAnimationRef.current(skinview3d);
         }
         syncRuntimeState();
         cur.onCaptureReady?.(capturePng);
@@ -326,6 +343,8 @@ export default function SkinViewer3D({
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
       canvas.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("visibilitychange", syncRuntimeState);
+      rigRef.current?.dispose();
+      rigRef.current = null;
       viewerRef.current?.dispose();
       viewerRef.current = null;
       modRef.current = null;
@@ -334,7 +353,16 @@ export default function SkinViewer3D({
 
   useEffect(() => {
     const viewer = viewerRef.current;
+    const mod = modRef.current;
     if (!viewer) return;
+    // 换了皮肤：大脑动画要换一套眨眼贴图
+    const nextDriver = latestRef.current.driver;
+    if (mod && nextDriver && rigRef.current) {
+      const wasPlaying = viewer.animation === rigRef.current.animation;
+      rigRef.current.dispose();
+      rigRef.current = createLumiRig(mod, viewer, nextDriver, skin);
+      if (wasPlaying) viewer.animation = rigRef.current.animation;
+    }
     Promise.resolve(viewer.loadSkin(skin, { model: model === "slim" ? "slim" : "default" }))
       .then(() => {
         if (viewerRef.current === viewer) {
@@ -374,7 +402,7 @@ export default function SkinViewer3D({
       }
       if (!gpuPaused) viewer.render();
     } else {
-      viewer.animation = createPoseAnimation(mod, pose);
+      viewer.animation = makeAnimationRef.current(mod);
       viewer.animation.paused = false;
       viewer.autoRotate = latestRef.current.autoRotate;
     }

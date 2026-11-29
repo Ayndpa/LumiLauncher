@@ -6,7 +6,7 @@ use launcher_core::saves::album;
 use launcher_core::saves::cover::{self, CoverError, ImageFit};
 use launcher_core::saves::datapacks::{self, DatapackEntry};
 use launcher_core::saves::notes::{self, NoteLine, WorldNotes};
-use launcher_core::saves::{self, GameMode, ImageKind, World};
+use launcher_core::saves::{self, GameMode, ImageKind, TimeOfDay, Weather, World};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -24,6 +24,10 @@ pub struct WorldView {
     pub last_played: f64,
     /// 游戏里第几天（从 1 开始）
     pub day: f64,
+    /// 上次存档时世界里是什么时候（首页人物据此换姿态和打光）
+    pub time_of_day: TimeOfDay,
+    /// 上次存档时的天气
+    pub weather: Weather,
     pub game_mode: Option<GameMode>,
     pub hardcore: bool,
     pub version: Option<String>,
@@ -107,6 +111,8 @@ fn view(state: &AppState, world: World) -> WorldView {
         name: world.name,
         last_played: world.last_played,
         day: world.day,
+        time_of_day: world.time_of_day,
+        weather: world.weather,
         game_mode: world.game_mode,
         hardcore: world.hardcore,
         version: world.version,

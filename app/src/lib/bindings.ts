@@ -2479,6 +2479,17 @@ export type SyncStrategy =
 
 export type ThemeMode = "system" | "light" | "dark";
 
+/**  世界里现在是什么时候（看 `DayTime % 24000`）：首页人物据此换姿态和打光 */
+export type TimeOfDay = 
+/**  黎明（22200–24000、0–1000 刻） */
+"dawn" | 
+/**  白天（1000–12000 刻） */
+"day" | 
+/**  黄昏（12000–13800 刻） */
+"dusk" | 
+/**  夜晚（13800–22200 刻） */
+"night";
+
 export type TimelineEntry = { kind: "snapshot"; id: string; at: number | null; trigger: TimelineTrigger; summary: string; 
 /**  该状态经过进世界正常退出验证 */
 verified: boolean; 
@@ -2715,6 +2726,9 @@ export type UpgradeStarted = {
 
 export type VaultKind = "windowsCredentialManager" | "memoryOnly";
 
+/**  世界里上次存档时的天气（`raining` / `thundering`） */
+export type Weather = "clear" | "rain" | "thunder";
+
 export type WeeklyReport = {
 	totalSeconds: number | null,
 	sessionCount: number,
@@ -2786,6 +2800,10 @@ export type WorldView = {
 	lastPlayed: number | null,
 	/**  游戏里第几天（从 1 开始） */
 	day: number | null,
+	/**  上次存档时世界里是什么时候（首页人物据此换姿态和打光） */
+	timeOfDay: TimeOfDay,
+	/**  上次存档时的天气 */
+	weather: Weather,
 	gameMode: GameMode | null,
 	hardcore: boolean,
 	version: string | null,

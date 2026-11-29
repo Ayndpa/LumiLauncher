@@ -351,6 +351,11 @@
   :root[data-lumi-paused="true"] .lumi-character-shadow,
   :root[data-lumi-paused="true"] .lumi-character-sparkle,
   :root[data-lumi-paused="true"] .lumi-invite-sparkle,
+  :root[data-lumi-paused="true"] .lumi-torch-flame,
+  :root[data-lumi-paused="true"] .lumi-torch-glow,
+  :root[data-lumi-paused="true"] .lumi-rain-drop,
+  :root[data-lumi-paused="true"] .lumi-zzz,
+  :root[data-lumi-paused="true"] .lumi-sign-bob,
   :root[data-lumi-paused="true"] .lumi-progress-shimmer,
   :root[data-lumi-paused="true"] .lumi-skeleton,
   :root[data-lumi-paused="true"] .animate-ping,
@@ -685,6 +690,27 @@
 
       & .lumi-character-hop-dot {
         animation: lumi-character-hop-dot 560ms var(--motion-ease-out) both;
+      }
+
+      /* 首页人物的环境小精灵（docs/DESIGN.md 第 6 节「环境光效」：只动 transform / opacity，游戏中停住） */
+      & .lumi-torch-flame {
+        animation: lumi-torch-flame 900ms steps(3, jump-none) infinite;
+      }
+
+      & .lumi-torch-glow {
+        animation: lumi-torch-glow 2.6s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-rain-drop {
+        animation: lumi-rain-drop var(--rain-dur, 900ms) linear var(--rain-delay, 0ms) infinite;
+      }
+
+      & .lumi-zzz {
+        animation: lumi-zzz 2.4s var(--motion-ease-out) var(--zzz-delay, 0ms) infinite;
+      }
+
+      & .lumi-sign-bob {
+        animation: lumi-sign-bob 1.6s var(--motion-ease-in-out) infinite;
       }
 
       & .lumi-avatar-tilt {
@@ -1185,6 +1211,68 @@
   50% {
     opacity: 1;
     transform: scale(1.12) rotate(12deg);
+  }
+}
+
+@keyframes lumi-torch-flame {
+  0%,
+  100% {
+    transform: scale(1, 1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.85, 1.18);
+    opacity: 0.88;
+  }
+}
+
+@keyframes lumi-torch-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes lumi-rain-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-30%);
+  }
+  12% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--rain-fall, 220px));
+  }
+}
+
+@keyframes lumi-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.7);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -26px) scale(1.15);
+  }
+}
+
+@keyframes lumi-sign-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(2deg);
   }
 }
 

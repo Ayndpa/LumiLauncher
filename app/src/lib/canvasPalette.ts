@@ -37,3 +37,22 @@ export function readCanvasColors<K extends string>(
     host.remove();
   }
 }
+
+let colorProbe: CanvasRenderingContext2D | null | undefined;
+
+/** 把任意 CSS 颜色（含 oklch、color-mix 算出来的值）换成 sRGB 的 0…1 三元组（给 3D 灯光用）；算不出来时为 null */
+export function cssColorToRgb(color: string): [number, number, number] | null {
+  if (colorProbe === undefined) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    colorProbe = canvas.getContext("2d", { willReadFrequently: true });
+  }
+  if (!colorProbe) return null;
+  colorProbe.clearRect(0, 0, 1, 1);
+  colorProbe.fillStyle = color;
+  colorProbe.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0, a = 0] = colorProbe.getImageData(0, 0, 1, 1).data;
+  if (a === 0) return null;
+  return [r / 255, g / 255, b / 255];
+}

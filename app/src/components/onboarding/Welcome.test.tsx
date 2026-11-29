@@ -24,6 +24,8 @@ const world: RecentWorld["world"] = {
   imageFit: "cover",
   isVideo: false,
   seed: null,
+  timeOfDay: "day",
+  weather: "clear",
   note: null,
 };
 
