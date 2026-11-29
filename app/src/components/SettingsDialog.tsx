@@ -730,8 +730,8 @@ function MiniWindowMockup({ mode }: { mode: "light" | "dark" }) {
           <span className="size-1.5 rounded-icon bg-fg-muted/25" />
           <span className="size-1.5 rounded-icon bg-fg-muted/25" />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col rounded-tl-badge bg-surface-2 p-1.5">
-          <div className="flex flex-1 flex-col justify-between rounded-badge border border-line-hairline bg-surface p-1.5 shadow-raised">
+        <div className="flex min-w-0 flex-1 flex-col rounded-tl-badge bg-placeholder p-1.5">
+          <div className="flex flex-1 flex-col justify-between rounded-badge lumi-mat-card p-1.5">
             <div className="flex flex-col gap-1">
               <span className="h-1.5 w-3/5 rounded-control bg-fg/75" />
               <span className="h-1 w-2/5 rounded-control bg-fg-muted/35" />
@@ -771,12 +771,10 @@ function ThemePreviewCards({
               onChange(mode);
             }}
             className={`group flex flex-col gap-2 rounded-row border p-2 text-left transition-[border-color,box-shadow,background-color,scale] duration-(--motion-press) active:scale-[0.98] ${
-              active
-                ? "border-accent bg-accent-soft/45 shadow-raised ring-2 ring-accent"
-                : "border-line-hairline bg-surface-2/70 hover:border-line-strong hover:bg-surface-hover/50"
+              active ? "border-accent bg-accent-soft/45 ring-2 ring-accent" : "lumi-mat-card"
             }`}
           >
-            <div className="relative h-[78px] w-full overflow-hidden rounded-badge border border-line-subtle shadow-raised">
+            <div className="relative h-[78px] w-full overflow-hidden rounded-badge lumi-image-lift">
               {mode === "system" ? (
                 <>
                   <MiniWindowMockup mode="light" />
@@ -807,7 +805,7 @@ function ThemePreviewCards({
               <span
                 aria-hidden
                 className={`grid size-4 shrink-0 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
-                  active ? "bg-accent text-on-accent" : "border border-line bg-surface/60"
+                  active ? "bg-accent text-on-accent" : " lumi-mat-card"
                 }`}
               >
                 {active && <Check className="size-2.5 stroke-[3]" />}

@@ -31,7 +31,7 @@ export function InstanceThumb({
   const iconTone = useCoverAccent(iconToneUrl);
 
   return (
-    <span className={`relative block shrink-0 overflow-hidden bg-surface-2 ${className}`}>
+    <span className={`relative block shrink-0 overflow-hidden bg-placeholder ${className}`}>
       {customUrl ? (
         <img
           src={customUrl.startsWith("http") ? customUrl : imageAt(customUrl, 128)}
@@ -106,7 +106,7 @@ export function TargetPicker({
         aria-expanded={open}
         aria-label={t("discover.target")}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-9 max-w-80 items-center gap-2.5 rounded-control border bg-surface pr-3 pl-1 text-sm shadow-raised transition-colors duration-(--motion-press) hover:bg-surface-hover ${
+        className={`flex h-9 max-w-80 items-center gap-2.5 rounded-control lumi-mat-card pr-3 pl-1 text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
           open ? "border-accent" : "border-line"
         }`}
       >
@@ -127,7 +127,7 @@ export function TargetPicker({
           <motion.div
             role="listbox"
             aria-label={t("discover.target")}
-            className="absolute top-full right-0 z-(--z-popover) mt-2 max-h-96 w-96 origin-top-right overflow-y-auto rounded-panel border border-line bg-overlay p-1.5 shadow-overlay"
+            className="absolute top-full right-0 z-(--z-popover) mt-2 max-h-96 w-96 origin-top-right overflow-y-auto rounded-panel lumi-mat-float p-1.5"
             initial={{ opacity: 0, scale: 0.97, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
             exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}

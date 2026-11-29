@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getUiLanguage } from "@/lib/i18n";
+import { type MatTone, matToneOf } from "@/lib/matTone";
 import { duration, ease } from "@/lib/motion";
 import { Tag } from "./Tag";
 
@@ -14,6 +15,28 @@ const ROOM = 180;
 /** 离窗口边缘至少留这么多 */
 const EDGE = 8;
 
+/** 浮层贴着谁放：位置，加上触发元素所在区域的材质色调（截图上弹出的用黑曜石） */
+export interface HoverAnchor {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width: number;
+  tone: MatTone | undefined;
+}
+
+function anchorOf(el: Element): HoverAnchor {
+  const r = el.getBoundingClientRect();
+  return {
+    left: r.left,
+    right: r.right,
+    top: r.top,
+    bottom: r.bottom,
+    width: r.width,
+    tone: matToneOf(el),
+  };
+}
+
 /** 文字真的被截断了（一行放不下，或者超过了限定的行数） */
 export const isTruncated = (el: HTMLElement) =>
   el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
@@ -25,13 +48,13 @@ export const isTruncated = (el: HTMLElement) =>
 export function useHover<T extends HTMLElement>(when?: (el: T) => boolean) {
   const ref = useRef<T>(null);
   const timer = useRef<number | undefined>(undefined);
-  const [anchor, setAnchor] = useState<DOMRect | null>();
+  const [anchor, setAnchor] = useState<HoverAnchor | null>();
 
   const show = () => {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       const el = ref.current;
-      if (el && (!when || when(el))) setAnchor(el.getBoundingClientRect());
+      if (el && (!when || when(el))) setAnchor(anchorOf(el));
     }, DELAY);
   };
   const hide = () => {
@@ -73,7 +96,7 @@ function Floating({
   anchor,
   children,
 }: {
-  anchor: DOMRect | null | undefined;
+  anchor: HoverAnchor | null | undefined;
   children: ReactNode;
 }) {
   // 首次触发之前，列表里每段文字都无需挂载浮层和退场动画。
@@ -99,7 +122,8 @@ function Floating({
       {anchor && (
         <motion.div
           role="tooltip"
-          className="pointer-events-none fixed z-(--z-toast) w-max rounded-panel border border-line bg-overlay p-2 text-fg shadow-overlay"
+          data-mat={anchor.tone}
+          className="lumi-mat-float pointer-events-none fixed z-(--z-toast) w-max rounded-panel p-2"
           style={style}
           initial={{ opacity: 0, y: upward ? 4 : -4 }}
           animate={{ opacity: 1, y: 0, transition: { duration: duration.overlay, ease: ease.out } }}
@@ -118,7 +142,7 @@ export function FloatingTooltip({
   anchor,
   label,
 }: {
-  anchor: DOMRect | null | undefined;
+  anchor: HoverAnchor | null | undefined;
   label: string;
 }) {
   return (

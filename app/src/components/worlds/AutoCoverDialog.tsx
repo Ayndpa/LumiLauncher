@@ -129,10 +129,10 @@ export function AutoCoverDialog({
                 className={`group relative flex flex-col overflow-hidden rounded-panel border text-left transition-colors duration-(--motion-press) ${
                   item.locked || item.active
                     ? "border-accent bg-accent-soft/40"
-                    : "border-line bg-surface hover:border-accent/55 hover:bg-surface-hover"
+                    : "lumi-mat-card hover:border-accent/55"
                 }`}
               >
-                <div className="relative aspect-video w-full overflow-hidden bg-surface-2">
+                <div className="relative aspect-video w-full overflow-hidden bg-placeholder">
                   <img
                     src={imageAt(item.url, 480)}
                     alt=""

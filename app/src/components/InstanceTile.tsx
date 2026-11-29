@@ -149,7 +149,7 @@ export const InstanceTile = memo(function InstanceTile({
         if (event.key === "Enter") open();
       }}
       style={scopedStyle}
-      className={`accent-scope ${!virtualized && isCard ? "lumi-specular-card" : ""} group cursor-pointer overflow-hidden rounded-panel border border-line/75 bg-surface shadow-raised transition-[background-color,border-color,transform,box-shadow] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated ${
+      className={`accent-scope ${!virtualized && isCard ? "lumi-specular-card" : ""} group cursor-pointer overflow-hidden rounded-panel lumi-mat-card transition-[background-color,border-color,transform,box-shadow] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated ${
         isCard
           ? "flex h-full flex-col hover:-translate-y-0.5 hover:shadow-card-hover"
           : "flex items-center gap-3.5 p-2.5"

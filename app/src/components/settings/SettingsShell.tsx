@@ -85,7 +85,7 @@ export function SettingsShell<T extends string>({
   return (
     <Dialog open={open} onClose={onClose} title={title} bare className="h-[640px] max-w-[940px]">
       <div className="grid h-full min-h-0 grid-cols-[224px_minmax(0,1fr)]">
-        <nav className="flex min-h-0 min-w-0 flex-col border-line-hairline border-r bg-surface-2/85 px-3 pt-5 pb-3.5">
+        <nav className="flex min-h-0 min-w-0 flex-col border-line-hairline border-r bg-mat-well px-3 pt-5 pb-3.5">
           <div className="px-2.5 pb-3">
             <h2 className="font-semibold text-lg tracking-tight text-fg">{title}</h2>
             {subtitle && (
@@ -93,7 +93,7 @@ export function SettingsShell<T extends string>({
             )}
           </div>
           {searchItems && searchItems.length > 0 && (
-            <div className="mb-3 flex h-8 items-center gap-2 rounded-control border border-line-hairline bg-surface px-3 shadow-recessed transition-colors duration-(--motion-press) focus-within:border-line-accent focus-within:bg-overlay-card">
+            <div className="mb-3 flex h-8 items-center gap-2 rounded-control lumi-mat-well px-3 transition-colors duration-(--motion-press) focus-within:border-line-accent focus-within:bg-overlay-card">
               <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
               <input
                 type="text"
@@ -157,7 +157,7 @@ export function SettingsShell<T extends string>({
                     onClick={() => onSection(id)}
                     className={`group/nav relative flex h-9 shrink-0 items-center gap-2.5 rounded-row px-3 text-left text-sm transition-[background-color,color,box-shadow,scale] duration-(--motion-press) active:scale-[0.985] ${
                       active
-                        ? "bg-accent-soft font-medium text-accent-text shadow-raised ring-1 ring-line-accent/25 ring-inset"
+                        ? "bg-accent-soft font-medium text-accent-text lumi-image-lift ring-line-accent/25"
                         : "text-fg-muted hover:bg-surface-hover hover:text-fg"
                     }`}
                   >
@@ -193,15 +193,15 @@ export function SettingsShell<T extends string>({
           </div>
           {footer && (
             <div className="mt-3 shrink-0 border-line-hairline border-t px-1 pt-3">
-              <p className="lumi-num inline-flex items-center rounded-badge border border-line-hairline bg-surface/75 px-2.5 py-1 text-2xs text-fg-muted">
+              <p className="lumi-num inline-flex items-center rounded-badge lumi-mat-card px-2.5 py-1 text-2xs text-fg-muted">
                 {footer}
               </p>
             </div>
           )}
         </nav>
         {/* 粘性顶栏：当前分栏图标 + 标题与关闭「×」始终贴顶，不随右侧设置长内容滚走 */}
-        <div className="relative flex min-h-0 min-w-0 flex-col bg-overlay">
-          <div className="sticky top-0 z-(--z-sticky) flex min-h-14 shrink-0 items-center justify-between gap-4 border-line-hairline border-b bg-overlay px-7 pr-14">
+        <div className="relative flex min-h-0 min-w-0 flex-col lumi-mat-float">
+          <div className="sticky top-0 z-(--z-sticky) flex min-h-14 shrink-0 items-center justify-between gap-4 border-line-hairline border-b bg-mat-panel px-7 pr-14">
             <div className="flex min-w-0 items-center gap-2.5">
               {ActiveIcon && (
                 <motion.span

@@ -567,7 +567,7 @@ export function WorldSettings({
               size: formatSize(unusedTotalBytes),
             })}
           </p>
-          <div className="max-h-64 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+          <div className="max-h-64 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
             {(unusedList ?? []).map((item) => {
               const checked = selectedUnused.has(item.id);
               return (
@@ -588,9 +588,7 @@ export function WorldSettings({
                 >
                   <span
                     className={`grid size-4 shrink-0 place-items-center rounded-tag border transition-colors duration-(--motion-press) ${
-                      checked
-                        ? "border-accent bg-accent text-on-accent"
-                        : "border-line bg-surface-2"
+                      checked ? "border-accent bg-accent text-on-accent" : "lumi-mat-card"
                     }`}
                     aria-hidden
                   >

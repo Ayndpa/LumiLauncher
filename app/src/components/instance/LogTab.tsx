@@ -109,7 +109,7 @@ export function LogTab({
 
   return (
     <div className="flex h-full min-h-0 gap-4">
-      <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+      <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-panel lumi-mat-card">
         <SectionTitle
           title={t("detail.logTab.recent")}
           count={records.length}
@@ -453,7 +453,7 @@ function RecordDetail({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t("detail.logTab.search")}
                 aria-label={t("detail.logTab.search")}
-                className="h-9 w-full rounded-control border border-line bg-surface pr-4 pl-10 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent"
+                className="h-9 w-full rounded-control lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
               />
             </div>
             <LevelChips value={levels} counts={counts} onChange={setLevels} />
@@ -471,7 +471,7 @@ function RecordDetail({
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel lumi-mat-card">
         {view === "output" && (
           <>
             {!live && (saved?.skipped ?? 0) > 0 && (
@@ -618,10 +618,10 @@ function LevelChips({
             type="button"
             aria-pressed={active}
             onClick={() => toggle(group)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-control border px-3.5 text-sm shadow-raised transition-colors duration-(--motion-press) ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-control border px-3.5 text-sm transition-colors duration-(--motion-press) ${
               active
                 ? "border-transparent bg-accent-soft font-medium text-accent"
-                : "border-line bg-surface text-fg hover:bg-surface-hover"
+                : "lumi-mat-card text-fg"
             }`}
           >
             {active && <Check className="size-3.5" aria-hidden />}
@@ -657,7 +657,7 @@ function LiveOnly({ instance }: { instance: InstanceSummary }) {
     );
   }
   return (
-    <div className="h-full min-h-0 overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+    <div className="h-full min-h-0 overflow-hidden rounded-panel lumi-mat-card">
       <LogLines lines={lines} className="h-full px-4 py-2" />
     </div>
   );

@@ -361,7 +361,7 @@ function ContentRow({
           loading="lazy"
         />
       ) : (
-        <div className="grid size-9 shrink-0 place-items-center rounded-row bg-surface-2 text-fg-muted">
+        <div className="grid size-9 shrink-0 place-items-center rounded-row bg-placeholder text-fg-muted">
           <PackageOpen className="size-4" aria-hidden />
         </div>
       )}
@@ -410,7 +410,7 @@ function ContentRow({
               <span className="max-w-40 shrink-0 truncate">{author}</span>
             ))}
           {author && <span aria-hidden>·</span>}
-          <span className="inline-flex min-w-0 max-w-44 items-center rounded-badge bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
+          <span className="inline-flex min-w-0 max-w-44 items-center rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
             <Truncated className="truncate" text={item.versionNumber ?? item.fileName} />
           </span>
           {item.locked && (
@@ -442,7 +442,7 @@ function ContentRow({
                   event.stopPropagation();
                   onInspectDeps();
                 }}
-                className="inline-flex items-center gap-1 rounded-tag bg-surface-2 px-1.5 py-0.5 text-2xs text-fg-muted transition-colors hover:bg-accent-soft hover:text-accent"
+                className="inline-flex items-center gap-1 rounded-tag bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted transition-colors hover:bg-accent-soft hover:text-accent"
               >
                 <Link2 className="size-2.5 shrink-0" aria-hidden />
                 {depInfo.requiredBy.length === 1
@@ -469,7 +469,7 @@ function ContentRow({
           {update && !item.locked && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent-text">
               <span
-                className="size-1.5 rounded-full bg-accent animate-pulse motion-reduce:animate-none"
+                className="size-1.5 rounded-full bg-accent lumi-skeleton motion-reduce:animate-none"
                 aria-hidden
               />
               {t("content.updateTo", { version: update.versionNumber })}
@@ -1098,7 +1098,7 @@ export function ContentTab({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("content.search")}
               aria-label={t("content.search")}
-              className="h-9 w-full rounded-control border border-line bg-surface pr-4 pl-10 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent"
+              className="h-9 w-full rounded-control lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
             />
           </div>
           <Segmented
@@ -1164,7 +1164,7 @@ export function ContentTab({
             }
           />
         ) : (
-          <div className="flex h-full flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+          <div className="flex h-full flex-col overflow-hidden rounded-panel lumi-mat-card">
             {/* 表头：勾选框和每一行的勾选框对齐 */}
             <div className="flex h-12 shrink-0 items-center gap-2 border-line border-b px-3.5">
               <Checkbox

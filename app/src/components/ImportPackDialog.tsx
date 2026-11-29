@@ -445,7 +445,7 @@ export function ImportPackDialog({
                     className={`rounded-control border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
                       releaseOnly
                         ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                        : "border-line bg-surface text-fg-muted hover:text-fg"
+                        : "lumi-mat-card text-fg-muted hover:text-fg"
                     }`}
                   >
                     {t("packUpdate.releaseOnly")}
@@ -473,7 +473,7 @@ export function ImportPackDialog({
                   }))}
                 />
               ) : (
-                <p className="rounded-row border border-line bg-surface/50 px-3 py-2 text-fg-muted text-sm">
+                <p className="rounded-row lumi-mat-card px-3 py-2 text-fg-muted text-sm">
                   {t("packUpdate.noFilterMatch")}
                 </p>
               )}
@@ -493,7 +493,7 @@ export function ImportPackDialog({
                   <dt className="text-fg-muted">{t("import.packFile")}</dt>
                   <dd>{t("import.packFileValue", { size: formatMb(version.size ?? 0) })}</dd>
                 </dl>
-                <div className="rounded-row border border-line bg-surface/50">
+                <div className="rounded-row lumi-mat-card">
                   <button
                     type="button"
                     onClick={() => void toggleChangelog()}
@@ -601,7 +601,7 @@ export function ImportPackDialog({
               </dd>
             </dl>
             {p.securityWarnings.length > 0 && (
-              <div className="flex items-start gap-3 rounded-panel border border-line bg-surface-2 p-3">
+              <div className="flex items-start gap-3 rounded-panel lumi-mat-well p-3">
                 <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="font-medium text-warning">{t("import.safetyWarnTitle")}</p>

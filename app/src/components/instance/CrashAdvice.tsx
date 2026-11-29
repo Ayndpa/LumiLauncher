@@ -52,7 +52,7 @@ export function CrashAdvice({
     unknown: undefined,
   }[kind];
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-panel border border-line bg-surface p-3">
+    <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-panel lumi-mat-card p-3">
       <CircleAlert className="size-4 shrink-0 self-start text-danger" aria-hidden />
       <div role="status" className="min-w-40 flex-1 select-text">
         <p className="font-medium text-sm">{t(`diagnostics.${kind}.title`)}</p>

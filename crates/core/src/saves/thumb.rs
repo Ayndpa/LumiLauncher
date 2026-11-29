@@ -49,12 +49,8 @@ pub enum ThumbError {
     Write(#[from] crate::fs::AtomicWriteError),
 }
 
-/// 返回不超过 `max_width` 宽的版本：原图本来就不宽于它时返回原图路径，否则返回（必要时生成的）缓存文件。
-pub fn thumbnail(source: &Path, max_width: u32, cache_dir: &Path) -> Result<PathBuf, ThumbError> {
-    let (width, _) = image::image_dimensions(source)?;
-    if width <= max_width {
-        return Ok(source.to_path_buf());
-    }
+/// 缓存键：路径 + 大小 + 修改时间，截图被替换后自然换一张新的
+fn source_key(source: &Path) -> Result<String, ThumbError> {
     let meta = std::fs::metadata(source)?;
     let modified = meta
         .modified()
@@ -65,7 +61,52 @@ pub fn thumbnail(source: &Path, max_width: u32, cache_dir: &Path) -> Result<Path
     source.hash(&mut hasher);
     meta.len().hash(&mut hasher);
     modified.hash(&mut hasher);
-    let stem = format!("{:016x}-{max_width}", hasher.finish());
+    Ok(format!("{:016x}", hasher.finish()))
+}
+
+/// 预模糊背景图的宽度：界面把它铺满整窗，浏览器放大时自然柔化
+pub const BLUR_WIDTH: u32 = 128;
+/// 在 128 宽的小图上做的高斯模糊半径；铺满 1440 宽的窗口时观感约等于原来的 `blur(10px)`
+const BLUR_SIGMA: f32 = 2.2;
+
+/// 非首页铺在内容浮板后面的世界背景：缩到 [`BLUR_WIDTH`] 宽再做一次高斯模糊，存成 JPEG 缓存。
+/// 界面直接铺这张小图，运行时不再叠加 CSS 模糊（docs/DESIGN.md 第 5 节「模糊只许出现在材质类里」）。
+pub fn blurred_backdrop(source: &Path, cache_dir: &Path) -> Result<PathBuf, ThumbError> {
+    let stem = format!("{}-blur{BLUR_WIDTH}", source_key(source)?);
+    let cached = cache_dir.join(format!("{stem}.jpg"));
+    if cached.is_file() {
+        return Ok(cached);
+    }
+    let key_lock = lock_for(&stem);
+    let _flight = key_lock.lock().unwrap_or_else(|e| e.into_inner());
+    if cached.is_file() {
+        return Ok(cached);
+    }
+    let mut reader = ImageReader::open(source)?.with_guessed_format()?;
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(MAX_ALLOC);
+    reader.limits(limits);
+    let picture = reader.decode()?;
+    let small = picture
+        .resize(BLUR_WIDTH, u32::MAX, FilterType::Triangle)
+        .into_rgb8();
+    let soft = image::imageops::blur(&small, BLUR_SIGMA);
+    let mut bytes = Vec::new();
+    soft.write_with_encoder(JpegEncoder::new_with_quality(
+        &mut Cursor::new(&mut bytes),
+        QUALITY,
+    ))?;
+    write_atomic(&cached, &bytes)?;
+    Ok(cached)
+}
+
+/// 返回不超过 `max_width` 宽的版本：原图本来就不宽于它时返回原图路径，否则返回（必要时生成的）缓存文件。
+pub fn thumbnail(source: &Path, max_width: u32, cache_dir: &Path) -> Result<PathBuf, ThumbError> {
+    let (width, _) = image::image_dimensions(source)?;
+    if width <= max_width {
+        return Ok(source.to_path_buf());
+    }
+    let stem = format!("{}-{max_width}", source_key(source)?);
     // 透明底的图存成 PNG，其余 JPEG：解码前不知道是哪种，两个都看一眼
     for ext in ["jpg", "png"] {
         let cached = cache_dir.join(format!("{stem}.{ext}"));
@@ -131,6 +172,36 @@ pub fn has_transparency(picture: &DynamicImage) -> bool {
 mod tests {
     use super::*;
     use image::{Rgb, RgbImage};
+
+    #[test]
+    fn blurred_backdrop_is_small_soft_and_cached() {
+        let dir = tempfile::tempdir().unwrap();
+        let shot = dir.path().join("shot.png");
+        // 黑白相间的硬边条纹：模糊后相邻像素的差应明显变小
+        let img = RgbImage::from_fn(640, 360, |x, _| {
+            if (x / 20) % 2 == 0 {
+                Rgb([0, 0, 0])
+            } else {
+                Rgb([255, 255, 255])
+            }
+        });
+        img.save(&shot).unwrap();
+        let cache = dir.path().join("thumbs");
+        let first = blurred_backdrop(&shot, &cache).unwrap();
+        let (w, _) = image::image_dimensions(&first).unwrap();
+        assert_eq!(w, BLUR_WIDTH);
+        let soft = image::open(&first).unwrap().into_rgb8();
+        let max_step = (1..soft.width())
+            .map(|x| {
+                (i32::from(soft.get_pixel(x, 20)[0]) - i32::from(soft.get_pixel(x - 1, 20)[0]))
+                    .abs()
+            })
+            .max()
+            .unwrap();
+        assert!(max_step < 120, "应该被柔化，最大相邻差 {max_step}");
+        // 第二次直接用缓存
+        assert_eq!(blurred_backdrop(&shot, &cache).unwrap(), first);
+    }
 
     fn screenshot(path: &Path, width: u32, height: u32) {
         let img = RgbImage::from_fn(width, height, |x, y| {

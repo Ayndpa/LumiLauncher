@@ -9,6 +9,7 @@ import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
 import { type AlbumEntryView, commands } from "@/lib/bindings";
+import { documentTheme, readCanvasColors } from "@/lib/canvasPalette";
 import { imageAt } from "@/lib/cover";
 import { reportError } from "@/lib/report";
 
@@ -41,20 +42,20 @@ function pickGrowthSamples(entries: AlbumEntryView[], maxCount = 6): AlbumEntryV
   return picked;
 }
 
+/** 成长相册导出图跟着当前界面的深浅走，颜色全部从令牌算出来 */
 function readCanvasTheme() {
-  const style = getComputedStyle(document.documentElement);
-  const pick = (token: string, fallback: string) =>
-    style.getPropertyValue(token).trim() || fallback;
-  return {
-    bg: pick("--bg", "#0f131a"),
-    surface: pick("--surface", "#181e28"),
-    line: pick("--line", "rgba(255,255,255,0.12)"),
-    fg: pick("--fg", "#f4f6fa"),
-    muted: pick("--fg-muted", "#9aa4b5"),
-    accent: pick("--accent", "#4f7cff"),
-    heroScrim: pick("--hero-scrim", "#0b0e14"),
-    onHero: pick("--on-hero", "#ffffff"),
-  };
+  return readCanvasColors(documentTheme(), {
+    bg: "var(--bg)",
+    surface: "var(--surface)",
+    line: "var(--line)",
+    fg: "var(--fg)",
+    muted: "var(--fg-muted)",
+    accent: "var(--accent)",
+    heroScrim: "var(--hero-scrim)",
+    onHero: "var(--on-hero)",
+    chip: "var(--export-chip)",
+    chipSoft: "var(--export-chip-soft)",
+  });
 }
 
 function drawCoverRounded(
@@ -169,7 +170,7 @@ export function WorldAlbumDialog({
       ctx.fillStyle = palette.accent;
       ctx.fillRect(splitX - 1, 0, 2, canvas.height);
 
-      ctx.fillStyle = "rgba(14,17,22,0.74)";
+      ctx.fillStyle = palette.chipSoft;
       ctx.beginPath();
       ctx.roundRect(24, 24, 340, 52, 12);
       ctx.fill();
@@ -178,7 +179,7 @@ export function WorldAlbumDialog({
       ctx.fillText(world.name, 42, 57, 304);
 
       const badge = (text: string, x: number) => {
-        ctx.fillStyle = "rgba(14,17,22,0.78)";
+        ctx.fillStyle = palette.chip;
         ctx.beginPath();
         ctx.roundRect(x, canvas.height - 64, 150, 40, 10);
         ctx.fill();
@@ -264,7 +265,7 @@ export function WorldAlbumDialog({
         ctx.roundRect(x, y, cellW, cellH, 16);
         ctx.stroke();
 
-        ctx.fillStyle = "rgba(14,17,22,0.78)";
+        ctx.fillStyle = palette.chip;
         ctx.beginPath();
         ctx.roundRect(x + 14, y + cellH - 48, 128, 34, 999);
         ctx.fill();
@@ -333,7 +334,7 @@ export function WorldAlbumDialog({
         <div className="flex flex-col gap-4">
           {before && after && (
             <>
-              <div className="relative aspect-video overflow-hidden rounded-panel border border-line bg-surface-recessed shadow-raised">
+              <div className="relative aspect-video overflow-hidden rounded-panel lumi-mat-well">
                 <img
                   src={imageAt(after.url, 1280)}
                   alt={t("album.day", { n: after.day })}
@@ -348,7 +349,7 @@ export function WorldAlbumDialog({
                 <div
                   aria-hidden
                   style={{ left: `${split}%` }}
-                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-on-hero shadow-overlay"
+                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-on-hero lumi-image-lift"
                 />
                 <Tag tone="hero" className="absolute bottom-3 left-3">
                   {t("album.beforeDay", { n: before.day })}
@@ -398,7 +399,7 @@ export function WorldAlbumDialog({
                       className="aspect-video w-full object-cover"
                       loading="lazy"
                     />
-                    <div className="flex items-center justify-between gap-1 bg-surface px-2 py-1 text-2xs">
+                    <div className="flex items-center justify-between gap-1 bg-mat-card px-2 py-1 text-2xs">
                       <span className="font-medium tabular-nums">
                         {t("album.day", { n: entry.day })}
                       </span>

@@ -91,7 +91,7 @@ export function LaunchCapsule() {
             transition: { duration: duration.overlay, ease: ease.in },
           }}
         >
-          <div className="relative flex flex-col gap-2 overflow-hidden rounded-panel border border-line bg-overlay px-4 py-2.5 shadow-floating-glow">
+          <div className="relative flex flex-col gap-2 overflow-hidden rounded-panel lumi-mat-float px-4 py-2.5">
             {kind === "inWorld" && (
               <span aria-hidden className="lumi-launch-light pointer-events-none absolute inset-0">
                 <span className="absolute inset-y-0 right-1/2 w-32 bg-linear-to-r from-transparent to-accent/20" />

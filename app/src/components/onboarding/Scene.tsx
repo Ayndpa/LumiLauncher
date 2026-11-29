@@ -65,7 +65,7 @@ export function Scene({
           {step === "language" && (
             <div aria-hidden className="relative grid place-items-center">
               <GlowOrb className="size-56" />
-              <span className="absolute grid size-20 place-items-center rounded-panel border border-line bg-overlay text-accent shadow-overlay">
+              <span className="absolute grid size-20 place-items-center rounded-panel lumi-mat-float text-accent">
                 <Languages className="size-9" />
               </span>
             </div>
@@ -144,7 +144,7 @@ function FoundStack({ found }: { found: Found }) {
       {shown.map((card, i) => (
         <div
           key={card.key}
-          className={`relative -mt-3 first:mt-0 rounded-panel border border-line bg-overlay p-4 shadow-overlay ${tilt[i] ?? ""}`}
+          className={`relative -mt-3 first:mt-0 rounded-panel lumi-mat-float p-4 ${tilt[i] ?? ""}`}
           style={{ zIndex: shown.length - i }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -207,7 +207,7 @@ function ReadyPicture({
         <img
           src={url}
           alt=""
-          className="absolute size-20 rounded-row shadow-overlay [image-rendering:pixelated]"
+          className="absolute size-20 rounded-row lumi-image-lift [image-rendering:pixelated]"
         />
       </div>
     );
@@ -218,7 +218,7 @@ function ReadyPicture({
         aria-hidden
         className="-inset-10 absolute rounded-icon bg-radial from-glow to-transparent to-70%"
       />
-      <div className="relative aspect-video overflow-hidden rounded-panel border border-line shadow-dialog">
+      <div className="relative aspect-video overflow-hidden rounded-panel lumi-image-lift">
         <img src={imageAt(url, 640)} alt="" className="size-full object-cover" />
       </div>
     </div>

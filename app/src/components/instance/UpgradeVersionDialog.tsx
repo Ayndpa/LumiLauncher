@@ -206,17 +206,14 @@ function ModCompatibilityList({
 
   if (mods.length === 0) {
     return (
-      <div className="rounded-panel border border-line bg-surface px-4 py-6 text-center text-fg-muted text-sm">
+      <div className="rounded-panel lumi-mat-card px-4 py-6 text-center text-fg-muted text-sm">
         {t("upgrade.filter.empty")}
       </div>
     );
   }
 
   return (
-    <div
-      ref={scrollRef}
-      className="max-h-60 overflow-y-auto rounded-panel border border-line bg-surface"
-    >
+    <div ref={scrollRef} className="max-h-60 overflow-y-auto rounded-panel lumi-mat-card">
       <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
         {virtualizer.getVirtualItems().map((row) => {
           const item = mods[row.index];
@@ -700,7 +697,7 @@ export default function UpgradeVersionDialog({
     >
       {!p ? (
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-3 rounded-panel border border-line bg-surface px-3.5 py-2.5 text-sm">
+          <div className="flex items-center justify-between gap-3 rounded-panel lumi-mat-card px-3.5 py-2.5 text-sm">
             <span className="text-fg-muted">{t("upgrade.current")}</span>
             <span className="font-medium tabular-nums">
               Minecraft {instance.gameVersion} · {formatLoader(currentLoader, t("create.vanilla"))}
@@ -711,7 +708,7 @@ export default function UpgradeVersionDialog({
             <span className="font-medium text-sm">{t("create.gameVersion")}</span>
             <div
               className="flex flex-wrap gap-1.5"
-              role="tablist"
+              role="group"
               aria-label={t("create.gameVersion")}
             >
               {UPGRADE_CATEGORIES.map((item) => {
@@ -720,8 +717,7 @@ export default function UpgradeVersionDialog({
                   <button
                     key={item.id}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
+                    aria-pressed={active}
                     disabled={checking}
                     onClick={() => {
                       setCategory(item.id);
@@ -733,10 +729,10 @@ export default function UpgradeVersionDialog({
                         setLoader((prev) => fallbackLoaderChoice(prev, first));
                       }
                     }}
-                    className={`inline-flex h-7 items-center gap-1 rounded-control border px-2.5 text-xs transition-colors duration-(--motion-press) ${
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
                       active
-                        ? "border-accent/45 bg-accent-soft font-medium text-accent"
-                        : "border-line bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg"
+                        ? "border border-line-accent bg-accent-soft font-medium text-accent-text"
+                        : "lumi-mat-card text-fg-muted hover:text-fg"
                     }`}
                   >
                     {active && <Check className="size-3 shrink-0" aria-hidden />}
@@ -792,8 +788,8 @@ export default function UpgradeVersionDialog({
                       selected
                         ? "border-accent/45 bg-accent-soft font-medium text-accent"
                         : compatible
-                          ? "border-line bg-surface text-fg hover:bg-surface-hover"
-                          : "cursor-not-allowed border-line/60 bg-surface/50 text-fg-muted opacity-45"
+                          ? "lumi-mat-card text-fg"
+                          : "cursor-not-allowed lumi-mat-card text-fg-muted opacity-45"
                     }`}
                   >
                     {selected && <Check className="size-3 shrink-0" aria-hidden />}
@@ -840,7 +836,7 @@ export default function UpgradeVersionDialog({
         </div>
       ) : (
         <div className="flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-center gap-2 rounded-panel border border-line bg-surface px-3.5 py-2.5 text-sm">
+          <div className="flex flex-wrap items-center gap-2 rounded-panel lumi-mat-card px-3.5 py-2.5 text-sm">
             <span className="text-fg-muted tabular-nums">
               {p.currentGameVersion} · {formatLoader(p.currentLoader, t("create.vanilla"))}
             </span>
@@ -858,14 +854,14 @@ export default function UpgradeVersionDialog({
           )}
 
           {!p.sameGameVersion && !p.isDowngrade && p.hasWorlds && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
+            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
               <p className="text-fg-muted">{t("upgrade.risk.worldMigration")}</p>
             </div>
           )}
 
           {p.hasPatches && (!p.sameGameVersion || !p.sameLoaderKind) && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
+            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
               <p className="text-fg-muted">
                 {t("upgrade.risk.patches", { names: p.patchNames.join("、") })}
@@ -874,14 +870,14 @@ export default function UpgradeVersionDialog({
           )}
 
           {p.hasCustomJava && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
+            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
               <CircleAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
               <p className="text-fg-muted">{t("upgrade.risk.customJava")}</p>
             </div>
           )}
 
           {p.managedPackName && (!p.sameGameVersion || !p.sameLoaderKind) && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
+            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
               <CircleAlert className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />
               <p className="text-fg-muted">
                 {t("upgrade.risk.managedPack", { name: p.managedPackName })}
@@ -897,7 +893,7 @@ export default function UpgradeVersionDialog({
           )}
 
           {p.manualCount > 0 && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
+            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
               <CircleAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
               <p className="text-fg-muted">{t("upgrade.manualHint", { n: p.manualCount })}</p>
             </div>
@@ -917,8 +913,8 @@ export default function UpgradeVersionDialog({
                         active
                           ? "border-accent/40 bg-accent-soft font-medium text-accent"
                           : chip.danger
-                            ? "border-line bg-surface text-danger hover:border-danger/40"
-                            : "border-line bg-surface text-fg-muted hover:text-fg"
+                            ? "lumi-mat-card text-danger hover:border-danger/40"
+                            : "lumi-mat-card text-fg-muted hover:text-fg"
                       }`}
                     >
                       {chip.label}
@@ -938,7 +934,7 @@ export default function UpgradeVersionDialog({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t("upgrade.filter.searchPlaceholder")}
-                    className="h-8 w-full rounded-control border border-line bg-surface pr-3 pl-8 text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
+                    className="h-8 w-full rounded-control lumi-mat-well pr-3 pl-8 text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
                   />
                 </div>
                 {hasFilteredEditable && (

@@ -32,8 +32,8 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
         playLumiSound(checked ? "toggleOff" : "toggleOn");
         onChange(!checked);
       }}
-      className={`relative h-6 w-10 shrink-0 rounded-full border transition-[background-color,border-color,opacity] duration-(--motion-toggle) disabled:opacity-45 ${
-        checked ? "border-accent bg-accent" : "border-line-strong bg-surface-recessed"
+      className={`relative h-6 w-10 shrink-0 rounded-full transition-[background-color,border-color,opacity] duration-(--motion-toggle) disabled:opacity-45 ${
+        checked ? "border border-accent bg-accent" : "lumi-mat-well"
       }`}
     >
       <motion.span

@@ -198,7 +198,7 @@ function DownloadRow({
           (job.steps.length === 0 ? (
             <p className="text-fg-muted text-xs">{t("downloads.noSteps")}</p>
           ) : (
-            <ol className="mt-1 flex flex-col gap-1 rounded-row bg-surface-2 px-3 py-2 text-xs">
+            <ol className="mt-1 flex flex-col gap-1 rounded-row bg-placeholder px-3 py-2 text-xs">
               {job.steps.map((step, index) => (
                 <li key={`${step.at}-${index}`} className="flex gap-3">
                   <span className="shrink-0 text-fg-muted tabular-nums">
@@ -382,7 +382,7 @@ export function DownloadHistory() {
               onChange={(event) => setFilter((f) => ({ ...f, query: event.target.value }))}
               placeholder={t("downloads.search")}
               aria-label={t("downloads.search")}
-              className="h-9 w-full rounded-control border border-line bg-surface pr-4 pl-10 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent"
+              className="h-9 w-full rounded-control lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
             />
           </div>
           <div className="w-36 shrink-0">

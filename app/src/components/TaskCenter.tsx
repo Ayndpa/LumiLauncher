@@ -108,8 +108,8 @@ export function TaskCenter({
           className={`group/btn relative overflow-hidden rounded-icon transition-colors duration-(--motion-press) active:scale-95 ${
             lead
               ? immersive
-                ? "lumi-glass-hud flex h-9 max-w-60 min-w-0 items-center gap-1.5 border border-line-accent px-2.5 font-medium text-on-hero text-xs"
-                : "flex h-8 max-w-64 min-w-0 items-center gap-1.5 border border-line-accent bg-surface px-2.5 font-medium text-fg text-xs"
+                ? "lumi-mat-float flex h-9 max-w-60 min-w-0 items-center gap-1.5 px-2.5 font-medium text-on-hero text-xs"
+                : "lumi-mat-card flex h-8 max-w-64 min-w-0 items-center gap-1.5 px-2.5 font-medium text-xs"
               : melted
                 ? `lumi-melted-icon grid size-8 place-items-center ${
                     open
@@ -121,7 +121,7 @@ export function TaskCenter({
                         : "text-fg-muted hover:text-fg"
                   }`
                 : immersive
-                  ? `lumi-glass-subtle grid size-9 place-items-center border border-hero-chip-line/65 hover:border-line-accent hover:bg-hero-chip-hover hover:text-on-hero ${open ? "border-line-accent bg-hero-chip/80 text-on-hero" : "text-on-hero-muted"}`
+                  ? `lumi-mat-float grid size-9 place-items-center hover:text-on-hero ${open ? "text-on-hero" : "text-on-hero-muted"}`
                   : `grid size-8 place-items-center hover:bg-surface-hover hover:text-fg ${open ? "bg-surface-hover text-fg" : "text-fg-muted"}`
           }`}
         >
@@ -189,7 +189,7 @@ export function TaskCenter({
         {open && (
           <motion.div
             id={panelId}
-            className="absolute top-full right-0 z-(--z-popover) mt-2 w-[27rem] origin-top-right overflow-hidden rounded-panel border border-line bg-overlay shadow-overlay"
+            className="absolute top-full right-0 z-(--z-popover) mt-2 w-[27rem] origin-top-right overflow-hidden rounded-panel lumi-mat-float"
             initial={{ opacity: 0, scale: 0.98, y: -5 }}
             animate={{
               opacity: 1,

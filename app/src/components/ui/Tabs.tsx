@@ -7,7 +7,7 @@ import { playLumiSound } from "@/lib/sound";
 export interface TabOption<T extends string> {
   value: T;
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   count?: number;
 }
 
@@ -21,12 +21,16 @@ export function Tabs<T extends string>({
   options,
   onChange,
   label,
+  size = "md",
 }: {
   value: T;
   options: TabOption<T>[];
   onChange: (value: T) => void;
   label: string;
+  /** `sm`：卡片、浮层里的小页签（首页资讯面板），字 12 号、高 28 */
+  size?: "md" | "sm";
 }) {
+  const small = size === "sm";
   const id = useId();
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -64,18 +68,22 @@ export function Tabs<T extends string>({
               if (!active) playLumiSound("tab");
               onChange(v);
             }}
-            className={`group/tab relative inline-flex h-10 items-center gap-2 rounded-row px-3.5 text-sm transition-colors duration-(--motion-toggle) ${
+            className={`group/tab relative inline-flex items-center rounded-row transition-colors duration-(--motion-toggle) ${
+              small ? "h-7 gap-1.5 px-1.5 text-xs" : "h-10 gap-2 px-3.5 text-sm"
+            } ${
               active
                 ? "font-medium text-accent-text"
                 : "text-fg-muted hover:bg-surface-hover/65 hover:text-fg"
             }`}
           >
-            <Icon
-              className={`relative size-4 shrink-0 transition-transform duration-(--motion-toggle) ${
-                active ? "scale-105 text-accent" : "group-hover/tab:scale-110"
-              }`}
-              aria-hidden
-            />
+            {Icon && (
+              <Icon
+                className={`relative size-4 shrink-0 transition-transform duration-(--motion-toggle) ${
+                  active ? "scale-105 text-accent" : "group-hover/tab:scale-110"
+                }`}
+                aria-hidden
+              />
+            )}
             <span className="relative">{text}</span>
             {count !== undefined && (
               <span
@@ -90,7 +98,9 @@ export function Tabs<T extends string>({
               <motion.span
                 layoutId={`tabs-${id}`}
                 aria-hidden
-                className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2.5px] rounded-full bg-accent"
+                className={`pointer-events-none absolute bottom-0 h-[2.5px] rounded-full bg-accent ${
+                  small ? "right-1.5 left-1.5" : "right-2 left-2"
+                }`}
                 style={{
                   boxShadow: "0 -2px 8px var(--accent-soft)",
                 }}

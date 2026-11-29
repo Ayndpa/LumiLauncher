@@ -67,7 +67,7 @@ export function ServerStatusLine({
     return (
       <span className={`inline-flex items-center gap-1.5 ${textTone} ${className}`}>
         <span
-          className={`size-2 shrink-0 animate-pulse rounded-full ${pulseTone} motion-reduce:animate-none`}
+          className={`size-2 shrink-0 lumi-skeleton rounded-full ${pulseTone} motion-reduce:animate-none`}
         />
         {t("server.checking")}
       </span>

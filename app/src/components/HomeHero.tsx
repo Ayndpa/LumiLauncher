@@ -275,7 +275,7 @@ export function HomeHero({
       : t("home.portal.preparing", { name: targetTitle });
 
   return (
-    <section className={`relative ${HOME_STAGE}`}>
+    <section data-mat="obsidian" className={`relative ${HOME_STAGE}`}>
       <Suspense fallback={null}>
         <HomeCharacterStage dimmed={launching} />
       </Suspense>
@@ -297,13 +297,13 @@ export function HomeHero({
                 <img
                   src={world.imageUrl}
                   alt=""
-                  className="size-10 shrink-0 rounded-row shadow-raised ring-1 ring-hero-chip-line/70 [image-rendering:pixelated]"
+                  className="size-10 shrink-0 rounded-row lumi-image-lift [image-rendering:pixelated]"
                 />
               )}
               {server && (
                 <ServerIcon
                   status={serverStatus}
-                  className="size-10 shrink-0 rounded-row shadow-raised ring-1 ring-hero-chip-line/70"
+                  className="size-10 shrink-0 rounded-row lumi-image-lift"
                 />
               )}
               <Truncated
@@ -337,6 +337,7 @@ export function HomeHero({
             {world?.note && (
               <StaggerItem className="mt-2.5 flex min-w-0">
                 <ActionChip
+                  floating
                   icon={
                     world.note.kind === "todo" ? (
                       <ListTodo className="size-3.5" aria-hidden />

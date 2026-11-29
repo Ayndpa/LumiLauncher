@@ -11,11 +11,7 @@ export function MiniHome({ small = false }: { small?: boolean }) {
     >
       <div className={`flex items-center justify-between ${small ? "h-4 px-1.5" : "h-7 px-2.5"}`}>
         <span className={`rounded-icon bg-accent ${small ? "size-1.5" : "size-2.5"}`} />
-        <span
-          className={`rounded-control border border-line-subtle bg-surface ${
-            small ? "h-1.5 w-10" : "h-3 w-28"
-          }`}
-        />
+        <span className={`rounded-control lumi-mat-card ${small ? "h-1.5 w-10" : "h-3 w-28"}`} />
         <span className="flex items-center gap-1">
           {[0, 1, 2].map((i) => (
             <span key={i} className={`rounded-icon bg-line ${small ? "size-1" : "size-1.5"}`} />
@@ -29,7 +25,7 @@ export function MiniHome({ small = false }: { small?: boolean }) {
           }`}
         >
           <div
-            className={`flex flex-col items-center rounded-control border border-line-subtle bg-surface ${
+            className={`flex flex-col items-center rounded-control lumi-mat-card ${
               small ? "gap-0.5 p-0.5" : "gap-1.5 p-1"
             }`}
           >
@@ -74,9 +70,7 @@ export function MiniHome({ small = false }: { small?: boolean }) {
                 <span
                   key={i}
                   className={`h-5 rounded-row border ${
-                    i === 0
-                      ? "border-line-accent bg-surface/85"
-                      : "border-hero-chip-line bg-hero-chip/70"
+                    i === 0 ? "border-line-accent bg-surface/85" : " lumi-mat-float"
                   }`}
                 />
               ))}

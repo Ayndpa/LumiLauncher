@@ -63,7 +63,7 @@ function PickRow({
   return (
     <li>
       <label
-        className={`flex items-center gap-3 rounded-panel border border-line bg-surface px-4 py-3 shadow-raised transition-colors duration-(--motion-press) ${
+        className={`flex items-center gap-3 rounded-panel lumi-mat-card px-4 py-3 transition-colors duration-(--motion-press) ${
           disabled ? "opacity-60" : done ? "" : "cursor-pointer hover:bg-surface-hover"
         }`}
       >
@@ -340,7 +340,7 @@ export function FindStep({
         )}
         <section>
           <Caption>{t("onboarding.find.own")}</Caption>
-          <div className="flex items-center gap-3 rounded-panel border border-line bg-surface px-4 py-3 shadow-raised">
+          <div className="flex items-center gap-3 rounded-panel lumi-mat-card px-4 py-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-row bg-accent-soft text-accent">
               <FolderOpen className="size-4" aria-hidden />
             </span>
@@ -408,7 +408,7 @@ export function AccountStep({ onNext, onBack }: { onNext: () => void; onBack: ()
       ) : (
         current && (
           <div className="flex flex-col gap-6">
-            <div className="flex items-center gap-4 rounded-panel border border-line bg-surface p-4 shadow-raised">
+            <div className="flex items-center gap-4 rounded-panel lumi-mat-card p-4">
               <PlayerHead name={current.name} skin={skin} className="size-10" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{current.name}</p>
@@ -447,7 +447,7 @@ function ThemeTile({
       aria-checked={selected}
       onClick={onPick}
       className={`flex flex-col gap-2 rounded-panel border p-2 text-left transition-colors duration-(--motion-press) ${
-        selected ? "border-accent bg-accent-soft" : "border-line bg-surface hover:bg-surface-hover"
+        selected ? "border-accent bg-accent-soft" : "lumi-mat-card"
       }`}
     >
       <div className="relative">
@@ -568,9 +568,7 @@ function ChoiceCard({
       aria-checked={selected}
       onClick={onSelect}
       className={`flex items-center gap-4 rounded-panel border p-4 text-left transition-colors duration-(--motion-press) ${
-        selected
-          ? "border-accent bg-accent-soft"
-          : "border-line bg-surface shadow-raised hover:bg-surface-hover"
+        selected ? "border-accent bg-accent-soft" : " lumi-mat-card hover:bg-surface-hover"
       }`}
     >
       <span

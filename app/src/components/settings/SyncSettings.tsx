@@ -490,9 +490,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                       aria-checked={selected}
                       onClick={() => setStrategy(item.id)}
                       className={`flex flex-col items-start gap-0.5 rounded-row border px-3.5 py-2.5 text-left transition-colors duration-(--motion-press) ${
-                        selected
-                          ? "border-accent bg-accent-soft"
-                          : "border-line bg-surface hover:bg-surface-hover"
+                        selected ? "border-accent bg-accent-soft" : "lumi-mat-card"
                       }`}
                     >
                       <span
@@ -526,7 +524,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
             </div>
 
             {preview && (
-              <div className="max-h-56 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+              <div className="max-h-56 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
                 {preview.instances.map((inst) => {
                   const parts: string[] = [];
                   if (inst.optionsConflicts > 0) {

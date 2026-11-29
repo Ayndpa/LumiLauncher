@@ -239,11 +239,7 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
 
         <div className="flex flex-col gap-2">
           <span className="font-medium text-sm">{t("create.gameVersion")}</span>
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="tablist"
-            aria-label={t("create.gameVersion")}
-          >
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("create.gameVersion")}>
             {CATEGORIES.map((item) => {
               const active = item.id === category;
               const count = categoryCounts[item.id];
@@ -251,13 +247,12 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
                 <button
                   key={item.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => selectCategory(item.id)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
                     active
-                      ? "border-line-accent bg-accent-soft font-medium text-accent-text"
-                      : "border-line bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg"
+                      ? "border border-line-accent bg-accent-soft font-medium text-accent-text"
+                      : "lumi-mat-card text-fg-muted hover:text-fg"
                   }`}
                 >
                   {active && <Check className="size-3.5 shrink-0" aria-hidden />}
@@ -319,8 +314,8 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
                       selected
                         ? "border-line-accent bg-accent-soft font-medium text-accent-text active:scale-97"
                         : compatible
-                          ? "border-line bg-surface text-fg hover:bg-surface-hover active:scale-97"
-                          : "cursor-not-allowed border-line-hairline bg-surface-2 text-fg-muted opacity-45"
+                          ? "lumi-mat-card text-fg active:scale-97"
+                          : "cursor-not-allowed lumi-mat-card text-fg-muted opacity-45"
                     }`}
                   >
                     {selected ? (

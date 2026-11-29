@@ -246,7 +246,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
 
   if (!loaded) {
     return (
-      <div className="flex h-full items-center justify-center rounded-panel border border-line bg-surface shadow-raised">
+      <div className="flex h-full items-center justify-center rounded-panel lumi-mat-card">
         <LightSpinner className="size-5 text-accent" />
       </div>
     );
@@ -268,7 +268,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
         />
 
         {showEditor && (
-          <div className="flex items-center gap-1 rounded-control border border-line bg-surface p-0.5 shadow-raised">
+          <div className="flex items-center gap-1 rounded-control lumi-mat-card p-0.5">
             {formatButtons.map(({ key, label, icon: Icon, onClick }) => (
               <HoverHint key={key} hint={label}>
                 <IconButton label={label} size="sm" onClick={onClick}>
@@ -319,7 +319,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
       {/* 主体：预览 / 编辑 / 分栏 */}
       <div className="flex min-h-0 flex-1 gap-3">
         {showEditor && (
-          <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel lumi-mat-card">
             <div className="flex shrink-0 items-center justify-between gap-2 border-line border-b px-4 py-2 text-fg-muted text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-fg">
                 <PencilLine className="size-3.5 text-accent" aria-hidden />
@@ -335,14 +335,14 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
             </div>
 
             {draft.length === 0 && (
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-line border-b bg-surface-2 px-4 py-2 text-xs">
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-line border-b bg-mat-well px-4 py-2 text-xs">
                 <span className="text-fg-muted">{t("instanceNotes.templateLabel")}</span>
                 {(["guide", "server", "config"] as const).map((key) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => applyTemplate(key)}
-                    className="rounded-tag border border-line bg-surface px-2 py-0.5 text-fg transition-colors duration-(--motion-press) hover:border-accent hover:text-accent"
+                    className="rounded-tag lumi-mat-card px-2 py-0.5 text-fg transition-colors duration-(--motion-press) hover:border-accent hover:text-accent"
                   >
                     {t(`instanceNotes.templateNames.${key}`)}
                   </button>
@@ -363,7 +363,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
         )}
 
         {showPreview && (
-          <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel lumi-mat-card">
             {mode === "split" && (
               <div className="flex shrink-0 items-center justify-between gap-2 border-line border-b px-4 py-2 text-fg-muted text-xs">
                 <span className="inline-flex items-center gap-1.5 font-medium text-fg">

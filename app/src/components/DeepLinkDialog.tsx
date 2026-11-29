@@ -43,7 +43,7 @@ export function DeepLinkDialog() {
     >
       {deepLink && (
         <div className="flex flex-col gap-3 text-sm">
-          <div className="flex items-start gap-3 rounded-panel border border-line bg-surface-2 p-3">
+          <div className="flex items-start gap-3 rounded-panel lumi-mat-well p-3">
             <Link2 className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="font-medium text-fg">

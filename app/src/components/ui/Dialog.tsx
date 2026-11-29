@@ -142,7 +142,7 @@ export function Dialog({
             aria-modal="true"
             aria-label={title}
             tabIndex={-1}
-            className={`relative flex max-h-full w-full flex-col overflow-hidden rounded-dialog border border-line bg-overlay shadow-dialog outline-none ${size} ${className}`}
+            className={`lumi-mat-panel relative flex max-h-full w-full flex-col overflow-hidden rounded-dialog outline-none ${size} ${className}`}
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
             exit={{

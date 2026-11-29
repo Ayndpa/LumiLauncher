@@ -8,7 +8,7 @@ const tones: Record<Tone, string> = {
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
-  hero: "bg-hero-chip text-on-hero ring-1 ring-hero-chip-line ring-inset",
+  hero: "lumi-mat-float",
 };
 
 /** 2.0 静态只读微章（Tier 5 形态语义：rounded-badge 6px、无 hover、无手型光标），与可点 ActionChip 彻底分离。 */

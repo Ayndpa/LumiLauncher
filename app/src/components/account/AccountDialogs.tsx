@@ -163,7 +163,7 @@ function SkinDialog() {
           onClick={(e) => {
             if (e.target === e.currentTarget) openSkin(null);
           }}
-          className="fixed inset-0 z-(--z-dialog) flex flex-col overflow-hidden bg-bg/72 outline-none backdrop-blur-2xl"
+          className="fixed inset-0 z-(--z-dialog) flex flex-col overflow-hidden bg-bg/94 outline-none"
         >
           {/* 顶部轻量标题与关闭按钮 */}
           <div className="mx-auto flex w-full max-w-[1220px] shrink-0 items-center justify-between gap-4 px-8 pt-6 pb-3">
@@ -194,7 +194,7 @@ function SkinDialog() {
             className="mx-auto grid min-h-0 w-full max-w-[1220px] flex-1 grid-cols-1 items-center gap-6 overflow-y-auto px-8 pb-8 lg:grid-cols-[296px_minmax(0,1fr)_360px]"
           >
             {/* 左侧浮板：当前账号、会话健康度、快捷切换与安全中心 */}
-            <aside className="lumi-spatial-slab flex flex-col gap-4 rounded-dialog border border-line p-5">
+            <aside className="lumi-mat-card flex flex-col gap-4 rounded-dialog p-5">
               <div className="flex items-center gap-3">
                 <PlayerHead
                   name={account.name}
@@ -206,7 +206,7 @@ function SkinDialog() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 rounded-row border border-line-hairline bg-control-track px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-row lumi-mat-well px-3 py-2">
                 <span className="flex min-w-0 items-center gap-2 text-xs">
                   <span aria-hidden className={`size-2 shrink-0 rounded-full ${healthTone}`} />
                   <span className="truncate text-fg">{healthLabel}</span>
@@ -283,7 +283,7 @@ function SkinDialog() {
             </div>
 
             {/* 右侧浮板：皮肤、披风与影棚灯光控制 */}
-            <section className="lumi-spatial-slab max-h-full overflow-y-auto rounded-dialog border border-line p-5">
+            <section className="lumi-mat-card max-h-full overflow-y-auto rounded-dialog p-5">
               <SkinControls account={account} />
             </section>
           </div>

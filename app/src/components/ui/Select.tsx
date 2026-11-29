@@ -2,6 +2,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { matToneOf } from "@/lib/matTone";
 import { duration, ease } from "@/lib/motion";
 import { VirtualList } from "../VirtualList";
 
@@ -205,9 +206,7 @@ export function Select({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className={`flex h-9 w-full items-center justify-between gap-2 rounded-control border bg-surface pr-3 pl-4 text-left text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus-visible:border-accent disabled:opacity-45 ${
-          open ? "border-accent" : "border-line"
-        } ${className}`}
+        className={`lumi-mat-card flex h-9 w-full items-center justify-between gap-2 rounded-control pr-3 pl-4 text-left text-sm outline-none disabled:opacity-45 ${className}`}
       >
         <span className="truncate">{selected?.label ?? placeholder}</span>
         <ChevronDown
@@ -223,7 +222,8 @@ export function Select({
                 ref={listRef}
                 role="listbox"
                 aria-label={label}
-                className="fixed z-(--z-portal-menu) overflow-hidden rounded-panel border border-line bg-overlay p-1.5 shadow-overlay"
+                data-mat={matToneOf(buttonRef.current)}
+                className="lumi-mat-float fixed z-(--z-portal-menu) overflow-hidden rounded-panel p-1.5"
                 style={{
                   left: placement.left,
                   width: placement.width,
@@ -241,7 +241,7 @@ export function Select({
                 exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
               >
                 {searchable && (
-                  <div className="mb-1 flex items-center gap-2 rounded-item border border-line bg-surface px-2.5 py-1.5">
+                  <div className="lumi-mat-well mb-1 flex items-center gap-2 rounded-item px-2.5 py-1.5">
                     <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
                     <input
                       ref={searchInputRef}

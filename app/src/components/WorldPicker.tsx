@@ -83,7 +83,7 @@ export function WorldPicker({
           <motion.div
             role="listbox"
             aria-label={t("home.world.pickTitle")}
-            className="absolute bottom-full left-0 z-(--z-popover) mb-3 w-[min(560px,calc(100vw-6rem))] origin-bottom-left rounded-panel border border-line bg-overlay p-2 text-fg shadow-overlay"
+            className="absolute bottom-full left-0 z-(--z-popover) mb-3 w-[min(560px,calc(100vw-6rem))] origin-bottom-left rounded-panel lumi-mat-float p-2 text-fg"
             initial={{ opacity: 0, scale: 0.97, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
             exit={{

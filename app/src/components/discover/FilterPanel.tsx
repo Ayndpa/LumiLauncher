@@ -159,7 +159,7 @@ export function FilterPanel({
         className={`inline-flex h-7 items-center gap-1 rounded-control border px-2.5 text-xs transition-colors duration-(--motion-press) ${
           active
             ? "border-transparent bg-accent-soft font-medium text-accent"
-            : "border-line bg-surface text-fg hover:bg-surface-hover"
+            : "lumi-mat-card text-fg"
         }`}
       >
         {active && <Check className="size-3" aria-hidden />}
@@ -181,10 +181,8 @@ export function FilterPanel({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={(event) => setAnchor(open ? null : event.currentTarget.getBoundingClientRect())}
-        className={`inline-flex h-9 items-center gap-2 rounded-control border px-4 font-medium text-sm shadow-raised transition-colors duration-(--motion-press) ${
-          count > 0
-            ? "border-transparent bg-accent-soft text-accent"
-            : "border-line bg-surface text-fg hover:bg-surface-hover"
+        className={`inline-flex h-9 items-center gap-2 rounded-control border px-4 font-medium text-sm transition-colors duration-(--motion-press) ${
+          count > 0 ? "border-transparent bg-accent-soft text-accent" : "lumi-mat-card text-fg"
         }`}
       >
         <SlidersHorizontal className="size-4" aria-hidden />
@@ -202,7 +200,7 @@ export function FilterPanel({
               ref={panelRef}
               role="dialog"
               aria-label={t("discover.filter.title")}
-              className="fixed z-(--z-lightbox) flex w-[min(436px,calc(100vw-32px))] origin-top-right flex-col overflow-hidden rounded-panel border border-line bg-overlay text-fg shadow-overlay"
+              className="fixed z-(--z-lightbox) flex w-[min(436px,calc(100vw-32px))] origin-top-right flex-col overflow-hidden rounded-panel lumi-mat-float text-fg"
               style={{
                 right: window.innerWidth - anchor.right,
                 top: panelTop,
@@ -248,7 +246,7 @@ export function FilterPanel({
                 </section>
 
                 {supportsVersion && lockedInstance && (
-                  <div className="flex items-center justify-between gap-2 rounded-control border border-line bg-surface-2 px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 rounded-control lumi-mat-well px-3 py-2 text-xs">
                     <span className="flex min-w-0 items-center gap-1.5 text-fg-muted">
                       <Lock className="size-3.5 shrink-0" aria-hidden />
                       <span className="truncate">
@@ -307,7 +305,7 @@ export function FilterPanel({
                             className={`inline-flex h-7 items-center gap-1 rounded-control border px-2.5 text-xs transition-colors duration-(--motion-press) ${
                               value.loader === null
                                 ? "border-transparent bg-accent-soft font-medium text-accent"
-                                : "border-line bg-surface text-fg hover:bg-surface-hover"
+                                : "lumi-mat-card text-fg"
                             }`}
                           >
                             {value.loader === null && <Check className="size-3" aria-hidden />}
@@ -324,7 +322,7 @@ export function FilterPanel({
                                 className={`inline-flex h-7 items-center gap-1 rounded-control border px-2.5 text-xs transition-colors duration-(--motion-press) ${
                                   active
                                     ? "border-transparent bg-accent-soft font-medium text-accent"
-                                    : "border-line bg-surface text-fg hover:bg-surface-hover"
+                                    : "lumi-mat-card text-fg"
                                 }`}
                               >
                                 <LoaderBadgeIcon loader={opt.label} className="size-3.5 shrink-0" />

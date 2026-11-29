@@ -21,8 +21,9 @@ const variants: Record<Variant, { button: string; icon: string }> = {
     button: "bg-accent text-on-accent hover:bg-accent-hover shadow-cta",
     icon: "bg-on-accent/18 text-on-accent ring-1 ring-on-accent/35 ring-inset",
   },
+  /** 次要的大按钮（游戏运行中的「结束游戏」）：浮层材质，压在截图上自动是黑曜石，不再是一块实心白板 */
   neutral: {
-    button: "bg-surface text-fg border border-line hover:bg-surface-hover shadow-raised",
+    button: "lumi-mat-float",
     icon: "bg-surface-hover text-fg",
   },
 };

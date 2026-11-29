@@ -220,10 +220,8 @@ export function ProjectVersionsTab({
     return (
       <div
         key={v.id}
-        className={`flex flex-col rounded-panel border shadow-raised transition-colors duration-(--motion-press) ${
-          current
-            ? "border-line-accent bg-accent-soft/30"
-            : "border-line bg-surface hover:bg-surface-hover/50"
+        className={`flex flex-col rounded-panel border transition-colors duration-(--motion-press) ${
+          current ? "border-line-accent bg-accent-soft/30" : "lumi-mat-card"
         }`}
       >
         <div className="flex items-center gap-3 px-4 py-3">
@@ -316,7 +314,7 @@ export function ProjectVersionsTab({
           )}
         </div>
         {isOpen && (
-          <div className="border-line border-t bg-surface-2/40 px-5 py-3.5 text-sm">
+          <div className="border-line border-t bg-mat-well px-5 py-3.5 text-sm">
             {loadingLog === v.id ? (
               <LightSpinner className="size-4 text-accent" />
             ) : logText.trim() ? (
@@ -356,7 +354,7 @@ export function ProjectVersionsTab({
       </div>
 
       {versions === null ? (
-        <div className="grid h-48 place-items-center rounded-panel border border-line bg-surface shadow-raised">
+        <div className="grid h-48 place-items-center rounded-panel lumi-mat-card">
           <LightSpinner className="size-6 text-accent" />
         </div>
       ) : versions.length === 0 ? (

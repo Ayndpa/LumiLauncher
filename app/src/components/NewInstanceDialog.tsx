@@ -28,7 +28,7 @@ function Choice({
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-start gap-3 rounded-panel border border-line bg-surface p-4 text-left shadow-raised transition-[background-color,border-color,scale] duration-(--motion-press) hover:border-accent hover:bg-surface-hover focus-visible:border-accent active:scale-[0.985]"
+      className="group flex items-start gap-3 rounded-panel lumi-mat-card p-4 text-left transition-[background-color,border-color,scale] duration-(--motion-press) hover:border-accent hover:bg-surface-hover focus-visible:border-accent active:scale-[0.985]"
     >
       <span className="grid size-10 shrink-0 place-items-center rounded-row bg-accent-soft text-accent-text transition-transform duration-(--motion-press) group-hover:scale-105">
         <Icon className="size-5" aria-hidden />

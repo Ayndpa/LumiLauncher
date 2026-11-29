@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Entry } from "@/lib/discover";
 
@@ -39,20 +39,13 @@ export function CardCoverStage({
 
   return (
     <div
-      className="relative aspect-[16/9] w-full overflow-hidden"
-      style={{
-        background: `linear-gradient(142deg, oklch(0.2 0.032 ${hue}) 0%, oklch(0.28 0.052 ${hue}) 100%)`,
-      }}
+      data-mat="obsidian"
+      data-mat-flat
+      className="lumi-cover-stage relative aspect-[16/9] w-full overflow-hidden"
+      style={{ "--cover-h": String(hue) } as CSSProperties}
     >
       {/* 细腻底纹与中心柔光（仅作摄影加载底衬与模式 B 编辑舞台背景，零糊图拉伸） */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage: `radial-gradient(circle at 50% 48%, oklch(0.72 0.11 ${hue} / 0.24) 0%, transparent 66%), radial-gradient(oklch(0.95 0.02 ${hue} / 0.12) 1px, transparent 1px)`,
-          backgroundSize: "100% 100%, 18px 18px",
-        }}
-      />
+      <div aria-hidden className="lumi-cover-stage-grain pointer-events-none absolute inset-0" />
 
       {hasPhoto && hit.galleryUrl && (
         <img
@@ -77,22 +70,17 @@ export function CardCoverStage({
       {/* 模式 B：无画廊图时的居中高清图标陈列舞台 */}
       {showIconStage && (
         <div className="relative grid size-full place-items-center">
-          <div
-            className="grid place-items-center rounded-panel p-2 transition-transform duration-(--motion-enter) ease-out group-hover:scale-105"
-            style={{
-              background: `radial-gradient(circle, oklch(0.76 0.12 ${hue} / 0.22) 0%, transparent 72%)`,
-            }}
-          >
+          <div className="lumi-cover-stage-halo grid place-items-center rounded-panel p-2 transition-transform duration-(--motion-enter) ease-out group-hover:scale-105">
             {hit.iconUrl ? (
               <img
                 src={hit.iconUrl}
                 alt=""
                 loading="lazy"
                 decoding="async"
-                className="size-16 rounded-panel object-cover shadow-overlay ring-1 ring-hero-chip-line/70"
+                className="size-16 rounded-panel object-cover lumi-image-lift"
               />
             ) : (
-              <div className="grid size-16 place-items-center rounded-panel bg-accent-soft font-semibold text-2xl text-accent shadow-overlay ring-1 ring-hero-chip-line/70">
+              <div className="grid size-16 place-items-center rounded-panel bg-accent-soft font-semibold text-2xl text-accent lumi-image-lift">
                 {Array.from(hit.title.trim())[0]?.toUpperCase() ?? "?"}
               </div>
             )}
@@ -122,7 +110,7 @@ export function CardCoverStage({
         {entry.sources.map((s) => (
           <span
             key={s}
-            className="lumi-glass-subtle rounded-badge border border-hero-chip-line/60 px-1.5 py-0.5 text-2xs font-medium text-on-hero leading-none"
+            className="lumi-mat-card rounded-badge px-1.5 py-0.5 text-2xs font-medium leading-none"
           >
             {t(`discover.sourceName.${s}`)}
           </span>

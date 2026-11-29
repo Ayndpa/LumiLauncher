@@ -428,6 +428,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
   return (
     <header
       data-tauri-drag-region
+      data-mat={immersive ? "obsidian" : undefined}
       className="absolute inset-x-0 top-0 z-(--z-chrome) flex h-14 items-center gap-3 px-6"
     >
       <div

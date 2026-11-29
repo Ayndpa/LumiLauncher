@@ -31,7 +31,7 @@ export function MemoryBar({ totalMb, availableMb, gameMb, gameIsMax = false }: M
           free: gb(parts.freeMb),
           total: gb(totalMb),
         })}
-        className="relative h-3 overflow-hidden rounded-control border border-line-subtle bg-surface-recessed"
+        className="relative h-3 overflow-hidden rounded-control lumi-mat-well"
       >
         <motion.div
           className={`absolute inset-0 origin-left ${parts.over ? "bg-warning" : "bg-accent"}`}

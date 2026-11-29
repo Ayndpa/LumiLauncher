@@ -79,7 +79,7 @@ function WorldThumb({ world }: { world: WorldView }) {
               src={world.imageUrl}
               alt=""
               loading="lazy"
-              className="-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-1/2 aspect-square h-1/2 rounded-row shadow-overlay ring-1 ring-hero-chip-line [image-rendering:pixelated]"
+              className="-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-1/2 aspect-square h-1/2 rounded-row lumi-image-lift [image-rendering:pixelated]"
             />
           )}
         </>
@@ -148,7 +148,7 @@ function WorldCard({
       })
     : factsLine;
   return (
-    <article className="group flex flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised transition-colors duration-(--motion-press) hover:border-line-accent">
+    <article className="group flex flex-col overflow-hidden rounded-panel lumi-mat-card transition-colors duration-(--motion-press) hover:border-line-accent">
       <div className="relative">
         <WorldThumb world={world} />
         <div className="pointer-events-none absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity duration-(--motion-press) group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
@@ -157,7 +157,7 @@ function WorldCard({
               type="button"
               onClick={onNotes}
               aria-label={t("notes.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-icon border border-hero-chip-line bg-hero-chip/85 text-on-hero shadow-raised transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+              className="grid size-7 cursor-pointer place-items-center rounded-icon lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
               <NotebookPen className="size-3.5" aria-hidden />
             </button>
@@ -167,7 +167,7 @@ function WorldCard({
               type="button"
               onClick={onBackups}
               aria-label={t("backup.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-icon border border-hero-chip-line bg-hero-chip/85 text-on-hero shadow-raised transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+              className="grid size-7 cursor-pointer place-items-center rounded-icon lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
               <Archive className="size-3.5" aria-hidden />
             </button>
@@ -177,7 +177,7 @@ function WorldCard({
               type="button"
               onClick={onShareCard}
               aria-label={t("shareCard.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-icon border border-hero-chip-line bg-hero-chip/85 text-on-hero shadow-raised transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+              className="grid size-7 cursor-pointer place-items-center rounded-icon lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
               <Share2 className="size-3.5" aria-hidden />
             </button>
@@ -380,7 +380,7 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
         )}
       </section>
 
-      <aside className="flex min-h-0 flex-col self-start rounded-panel border border-line bg-surface shadow-raised max-h-full">
+      <aside className="flex min-h-0 flex-col self-start rounded-panel lumi-mat-card max-h-full">
         <header className="flex items-center gap-2 px-4 pt-4 pb-2">
           <SectionTitle
             title={t("detail.servers.title")}

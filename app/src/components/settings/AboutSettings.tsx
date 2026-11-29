@@ -231,7 +231,7 @@ export function AboutSettings({
               key={credit.id}
               type="button"
               onClick={() => openExternal(credit.url, `打开 ${credit.name}`)}
-              className="group flex flex-col gap-1 rounded-row border border-line bg-surface-2/60 p-3 text-left transition-colors duration-(--motion-press) hover:border-accent/45 hover:bg-surface-hover"
+              className="group flex flex-col gap-1 rounded-row lumi-mat-well p-3 text-left transition-colors duration-(--motion-press) hover:border-accent/45 hover:bg-surface-hover"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-fg text-sm">{credit.name}</span>
@@ -313,7 +313,7 @@ export function AboutSettings({
           <p className="text-fg-muted text-xs leading-relaxed">
             {t("settings.aboutPage.licenseSummary")}
           </p>
-          <div className="rounded-panel border border-line bg-surface-2/60 p-3.5">
+          <div className="rounded-panel lumi-mat-well p-3.5">
             <p className="font-medium text-xs">{t("settings.aboutPage.licenseBrandTitle")}</p>
             <p className="mt-1 text-fg-muted text-xs leading-relaxed">
               {t("settings.aboutPage.licenseBrandBody")}
@@ -357,7 +357,7 @@ export function AboutSettings({
               onChange={setCategory}
             />
           </div>
-          <div className="max-h-80 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+          <div className="max-h-80 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
             {visibleEntries.map((entry) => (
               <div
                 key={`${entry.category}:${entry.name}`}

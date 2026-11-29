@@ -10,11 +10,13 @@ interface ActionChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   /** 可选尾部图标：arrow 导航箭头 / clear 清除筛选 × */
   trailing?: "arrow" | "clear" | "none";
   icon?: ReactNode;
+  /** 浮在截图上、和旁边的玻璃胶囊并排时用浮层材质（首页「下一步」），平时是卡片材质 */
+  floating?: boolean;
 }
 
 /**
- * 2.0 可点内联芯片（Tier 4 形态语义：rounded-row 10px + 左侧 3px 主色微光灯条）：
- * 与静态只读 Tag（6px）彻底分权，专用于首页「下一步」待办、可移除筛选芯片与快捷动作入口。
+ * 可点内联芯片（Tier 4：rounded-row + 左侧 3px 主色微光灯条），平时是 lumi-mat-card，选中是主色浅底。
+ * 放在截图上（data-mat="obsidian" 区域）时自动变成黑曜石。用于首页「下一步」、分组筛选、可移除的条件。
  */
 export function ActionChip({
   label,
@@ -22,16 +24,19 @@ export function ActionChip({
   selected = false,
   trailing = "arrow",
   icon,
+  floating = false,
   className = "",
   ...props
 }: ActionChipProps) {
   return (
     <button
       type="button"
-      className={`group/chip relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-row border pr-2.5 pl-3 text-xs font-medium shadow-raised transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${
+      className={`group/chip relative inline-flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-row pr-2.5 pl-3 text-xs font-medium transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${
         selected
-          ? "border-line-accent bg-accent-soft text-accent-text hover:border-line-accent hover:bg-accent-soft"
-          : "border-line bg-surface text-fg hover:border-line-accent hover:bg-surface-hover"
+          ? "border border-line-accent bg-accent-soft text-accent-text"
+          : floating
+            ? "lumi-mat-float"
+            : "lumi-mat-card"
       } ${className}`}
       {...props}
     >

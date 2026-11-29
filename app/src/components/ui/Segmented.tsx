@@ -42,7 +42,7 @@ export function Segmented<T extends string>({
 
   return (
     <fieldset
-      className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} ${trackH} items-center rounded-control border border-line-hairline bg-control-track p-[3px] shadow-recessed`}
+      className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} ${trackH} items-center rounded-control lumi-mat-well p-[3px]`}
     >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => {
@@ -73,7 +73,7 @@ export function Segmented<T extends string>({
             {active && (
               <motion.span
                 layoutId={`segmented-${id}`}
-                className="absolute inset-0 rounded-inner border border-line-accent/65 bg-control-thumb-active shadow-raised"
+                className="absolute inset-0 rounded-inner border border-line-accent/60 bg-accent-soft shadow-raised"
                 transition={spring.snap}
               />
             )}

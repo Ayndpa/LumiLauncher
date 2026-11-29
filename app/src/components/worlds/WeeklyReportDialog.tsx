@@ -10,6 +10,7 @@ import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Segmented } from "@/components/ui/Segmented";
 import { unwrap } from "@/lib/api";
 import { commands, type WeeklyReport } from "@/lib/bindings";
+import { readCanvasColors } from "@/lib/canvasPalette";
 import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 
@@ -73,14 +74,15 @@ export function WeeklyReportDialog() {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const dark = theme === "dark";
-      const bg = dark ? "#0f131a" : "#f7f8fb";
-      const surface = dark ? "#181e28" : "#ffffff";
-      const line = dark ? "rgba(255,255,255,0.1)" : "rgba(21,25,35,0.08)";
-      const fg = dark ? "#f3f5f9" : "#151923";
-      const muted = dark ? "#98a2b3" : "#5e6879";
-      const accent =
-        getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#4f7cff";
+      // 周报卡的配色在 tokens.css（--report-*），按卡片选的深浅算成画布能用的颜色
+      const { bg, surface, line, fg, muted, accent } = readCanvasColors(theme, {
+        bg: "var(--report-bg)",
+        surface: "var(--report-surface)",
+        line: "var(--report-line)",
+        fg: "var(--report-fg)",
+        muted: "var(--report-muted)",
+        accent: "var(--accent)",
+      });
 
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -89,7 +91,7 @@ export function WeeklyReportDialog() {
       glow.addColorStop(0, accent);
       glow.addColorStop(1, "transparent");
       ctx.save();
-      ctx.globalAlpha = dark ? 0.14 : 0.08;
+      ctx.globalAlpha = theme === "dark" ? 0.14 : 0.08;
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.restore();
@@ -232,7 +234,7 @@ export function WeeklyReportDialog() {
       ) : (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-panel border border-line bg-surface-2 p-3">
+            <div className="rounded-panel lumi-mat-well p-3">
               <p className="flex items-center gap-1.5 text-fg-muted text-xs">
                 <Clock className="size-3.5" aria-hidden />
                 {t("weekly.total")}
@@ -241,7 +243,7 @@ export function WeeklyReportDialog() {
                 {formatDuration(report.totalSeconds ?? 0, t)}
               </p>
             </div>
-            <div className="rounded-panel border border-line bg-surface-2 p-3">
+            <div className="rounded-panel lumi-mat-well p-3">
               <p className="flex items-center gap-1.5 text-fg-muted text-xs">
                 <Layers className="size-3.5" aria-hidden />
                 {t("weekly.sessionTitle")}
@@ -250,7 +252,7 @@ export function WeeklyReportDialog() {
                 {t("weekly.sessions", { n: report.sessionCount })}
               </p>
             </div>
-            <div className="rounded-panel border border-line bg-surface-2 p-3">
+            <div className="rounded-panel lumi-mat-well p-3">
               <p className="flex items-center gap-1.5 text-fg-muted text-xs">
                 <Globe className="size-3.5" aria-hidden />
                 {t("weekly.longest")}
@@ -261,7 +263,7 @@ export function WeeklyReportDialog() {
             </div>
           </div>
 
-          <div className="rounded-panel border border-line bg-surface-2 p-4">
+          <div className="rounded-panel lumi-mat-well p-4">
             <div className="grid h-36 grid-cols-7 items-end gap-2">
               {report.daily.map((day) => {
                 const secs = day.seconds ?? 0;
@@ -286,7 +288,7 @@ export function WeeklyReportDialog() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-panel border border-line bg-surface p-3">
+            <div className="rounded-panel lumi-mat-card p-3">
               <p className="mb-2 font-medium text-fg-muted text-xs">{t("weekly.topInstance")}</p>
               {report.topInstances.length === 0 ? (
                 <p className="text-fg-muted text-xs">-</p>
@@ -303,7 +305,7 @@ export function WeeklyReportDialog() {
                 </ul>
               )}
             </div>
-            <div className="rounded-panel border border-line bg-surface p-3">
+            <div className="rounded-panel lumi-mat-card p-3">
               <p className="mb-2 font-medium text-fg-muted text-xs">{t("weekly.topWorld")}</p>
               {report.topWorlds.length === 0 ? (
                 <p className="text-fg-muted text-xs">-</p>

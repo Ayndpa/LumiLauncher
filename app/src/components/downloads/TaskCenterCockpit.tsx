@@ -86,7 +86,7 @@ const SpeedSparkline = memo(function SpeedSparkline({
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="h-16 w-full overflow-hidden rounded-row border border-line-subtle bg-surface-recessed"
+      className="h-16 w-full overflow-hidden rounded-row lumi-mat-well"
       aria-hidden
     >
       <defs>
@@ -473,7 +473,7 @@ export default function TaskCenterCockpit({
           <SpeedSparkline samples={samples} limitBps={limitBps} active={speedBps > 0} />
 
           <div className="lumi-num flex flex-wrap gap-1.5 text-2xs text-fg-muted">
-            <span className="inline-flex items-center gap-1.5 rounded-badge border border-line-subtle bg-surface px-2 py-0.5">
+            <span className="inline-flex items-center gap-1.5 rounded-badge lumi-mat-card px-2 py-0.5">
               <span
                 className={`size-1.5 rounded-full ${speedBps > 0 ? "bg-success" : "bg-accent"}`}
                 aria-hidden
@@ -481,12 +481,12 @@ export default function TaskCenterCockpit({
               <Gauge className="size-3 text-accent" aria-hidden />
               {metrics.routeLabel}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-badge border border-line-subtle bg-surface px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-badge lumi-mat-card px-2 py-0.5">
               <Activity className="size-3 text-accent" aria-hidden />
               {t(`tasks.proto.${metrics.protocol}`)} · {metrics.activeConnections}/
               {metrics.maxConnections}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-badge border border-line-subtle bg-surface px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-badge lumi-mat-card px-2 py-0.5">
               <HardDrive className="size-3 text-accent" aria-hidden />
               {metrics.diskKind.toUpperCase()} · {metrics.diskWritersActive}/
               {metrics.diskWritersLimit} · {Math.round(metrics.diskWriteEwmaMs ?? 0)}ms

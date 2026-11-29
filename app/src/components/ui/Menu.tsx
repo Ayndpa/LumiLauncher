@@ -2,6 +2,7 @@ import { MoreVertical, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ComponentType, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { matToneOf } from "@/lib/matTone";
 import { duration, ease, spring } from "@/lib/motion";
 import { IconButton } from "./IconButton";
 
@@ -49,6 +50,8 @@ export function Menu({
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const open = anchor != null;
+  // 从截图上弹出的菜单（首页「⋯」）浮层也用黑曜石
+  const tone = open ? matToneOf(rootRef.current) : undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -132,7 +135,8 @@ export function Menu({
               <motion.div
                 ref={menuRef}
                 role="menu"
-                className={`fixed z-(--z-portal-menu) min-w-48 overflow-hidden rounded-panel border border-line bg-overlay p-1.5 text-fg shadow-overlay ${
+                data-mat={tone}
+                className={`lumi-mat-float fixed z-(--z-portal-menu) min-w-48 overflow-hidden rounded-panel p-1.5 ${
                   upward
                     ? rightward
                       ? "origin-bottom-left"

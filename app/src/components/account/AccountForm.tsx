@@ -95,7 +95,7 @@ export function AuthProgressPanel({
   const { t } = useTranslation();
   const activeIdx = stageStepIndex(stage);
   return (
-    <div className="w-full rounded-panel border border-line bg-surface-2 p-3">
+    <div className="w-full rounded-panel lumi-mat-well p-3">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-medium">
           {t(

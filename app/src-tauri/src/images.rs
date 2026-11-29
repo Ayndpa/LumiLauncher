@@ -52,6 +52,11 @@ fn requested_width(query: Option<&str>) -> Option<u32> {
     Some(rounded.min(MAX_WIDTH))
 }
 
+/// 查询串里带 `blur=1`：要预模糊的背景小图（非首页铺在内容浮板后面的世界背景）
+fn wants_blur(query: Option<&str>) -> bool {
+    query.is_some_and(|q| q.split('&').any(|pair| pair == "blur=1"))
+}
+
 /// 登记过的图片：编号 ↔ 路径
 #[derive(Default)]
 pub struct Images {
@@ -185,6 +190,7 @@ pub fn handle<R: Runtime>(
     let app = ctx.app_handle().clone();
     let token = request.uri().path().trim_start_matches('/').to_owned();
     let width = requested_width(request.uri().query());
+    let blur = wants_blur(request.uri().query());
     let range_header = request
         .headers()
         .get(RANGE)
@@ -201,7 +207,17 @@ pub fn handle<R: Runtime>(
             return;
         };
         let mut path = path;
-        if let Some(width) = width
+        if blur && !is_animated_or_video(mime) {
+            let cache = state.game().root().join(STORE_DIR).join("thumbs");
+            match thumb::blurred_backdrop(&path, &cache) {
+                Ok(soft) => {
+                    mime = "image/jpeg";
+                    path = soft;
+                }
+                // 模糊不了就给原图（界面那边仍是一层压暗的背景，不影响使用）
+                Err(error) => tracing::warn!(%error, file = %path.display(), "生成预模糊背景失败"),
+            }
+        } else if let Some(width) = width
             && !is_animated_or_video(mime)
         {
             let cache = state.game().root().join(STORE_DIR).join("thumbs");
@@ -338,6 +354,10 @@ mod tests {
         assert_eq!(requested_width(Some("w=99999")), Some(3840));
         assert_eq!(requested_width(Some("w=abc")), None);
         assert_eq!(requested_width(None), None);
+        assert!(wants_blur(Some("blur=1")));
+        assert!(wants_blur(Some("w=128&blur=1")));
+        assert!(!wants_blur(Some("w=1280")));
+        assert!(!wants_blur(None));
     }
 
     #[test]

@@ -86,7 +86,7 @@ function SpecSection({
 }) {
   return (
     <section
-      className={`flex flex-col rounded-panel border border-line-hairline bg-surface shadow-raised ${
+      className={`flex flex-col rounded-panel lumi-mat-card ${
         dense ? "gap-0.5 p-2.5" : "gap-3.5 p-4"
       }`}
     >
@@ -140,7 +140,7 @@ function Fact({ icon: Icon, label, value }: { icon: typeof Clock; label: string;
 
 /**
  * 项目详情 3.0：
- * - 顶部采用满出血沉浸氛围横幅，自然融化进页面底面（告别方框边框墙），右侧为 `.lumi-glass-hud` 悬浮操作组；
+ * - 顶部采用满出血沉浸氛围横幅，自然融化进页面底面（告别方框边框墙），右侧为 `lumi-mat-float` 悬浮操作组；
  * - 主内容区无割裂通栏横线，仅由页签激活主色光轨清晰引导；
  * - 右侧规格栏高亮匹配当前目标实例的游戏版本与加载器，全站统一细脊光学卡片与等宽数字排版。
  */
@@ -262,7 +262,7 @@ export function ProjectPage() {
   return (
     <div className="flex flex-col pb-10">
       {/* 满出血沉浸氛围横幅：无方框硬边界，平滑溶入页面 surface-2 画布 */}
-      <header className="relative isolate w-full overflow-hidden">
+      <header data-mat="obsidian" className="relative isolate w-full overflow-hidden">
         {banner ? (
           <img
             src={banner}
@@ -303,7 +303,7 @@ export function ProjectPage() {
         <div className={`${PAGE_X} flex flex-wrap items-start gap-5 pt-7 pb-7`}>
           <ProjectIcon
             entry={entry}
-            className="size-20 shrink-0 rounded-panel bg-surface shadow-overlay ring-1 ring-line"
+            className="size-20 shrink-0 rounded-panel bg-mat-card lumi-image-lift"
           />
           <div className="min-w-0 flex-1 select-text">
             <h1 className="truncate font-bold text-3xl text-fg tracking-tight leading-tight">
@@ -334,7 +334,7 @@ export function ProjectPage() {
           </div>
 
           {/* 液态光学玻璃悬浮操作集群（收藏 + 更多 + 单页唯一实心主行动） */}
-          <div className="lumi-glass-hud flex shrink-0 items-center gap-1.5 rounded-control border border-line-subtle p-1.5">
+          <div className="lumi-mat-float flex shrink-0 items-center gap-1.5 rounded-control p-1.5">
             <FavoriteButton entry={entry} kind={kind} />
             <Menu label={t("discover.menu")} items={menu} />
             <InstallButton
@@ -374,7 +374,7 @@ export function ProjectPage() {
           />
 
           {tab === "about" ? (
-            <div className="select-text rounded-panel border border-line-hairline bg-surface p-6 shadow-raised">
+            <div className="select-text rounded-panel lumi-mat-card p-6">
               {detail ? (
                 detail.body.trim() ? (
                   <Suspense fallback={<LightSpinner className="size-5 text-accent" />}>
@@ -396,7 +396,7 @@ export function ProjectPage() {
             (source === "modrinth" || source === "curseForge") ? (
             <Suspense
               fallback={
-                <div className="grid h-48 place-items-center rounded-panel border border-line-hairline bg-surface shadow-raised">
+                <div className="grid h-48 place-items-center rounded-panel lumi-mat-card">
                   <LightSpinner className="size-6 text-accent" />
                 </div>
               }
@@ -424,7 +424,7 @@ export function ProjectPage() {
                   key={image.url}
                   type="button"
                   onClick={() => setViewing(i)}
-                  className="group relative aspect-video overflow-hidden rounded-item border border-line-hairline bg-surface-2 shadow-raised transition-[border-color,scale] duration-(--motion-press) hover:border-line-accent active:scale-[0.99]"
+                  className="group relative aspect-video overflow-hidden rounded-item lumi-mat-well transition-[border-color,scale] duration-(--motion-press) hover:border-line-accent active:scale-[0.99]"
                 >
                   <img
                     src={image.thumbUrl}
@@ -615,7 +615,7 @@ export function ProjectPage() {
                       src={member.avatarUrl}
                       alt=""
                       loading="lazy"
-                      className="size-8 shrink-0 rounded-icon bg-surface-2 object-cover"
+                      className="size-8 shrink-0 rounded-icon bg-placeholder object-cover"
                     />
                   ) : (
                     <span className="grid size-8 shrink-0 place-items-center rounded-icon bg-accent-soft font-medium text-accent-text text-xs">

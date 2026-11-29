@@ -109,7 +109,7 @@ function OptionRow({
             className={`grid size-8 shrink-0 place-items-center rounded-control border transition-colors duration-(--motion-press) ${
               synced
                 ? "border-accent bg-accent-soft text-accent"
-                : "border-line bg-surface-2 text-fg-muted hover:bg-surface-hover hover:text-fg"
+                : "lumi-mat-card text-fg-muted hover:text-fg"
             }`}
           >
             {synced ? (
@@ -494,10 +494,10 @@ export function SharedOptionsEditorDialog({
           </div>
         </div>
 
-        <div className="flex h-[460px] max-h-[62vh] overflow-hidden rounded-panel border border-line bg-surface">
+        <div className="flex h-[460px] max-h-[62vh] overflow-hidden rounded-panel lumi-mat-card">
           <nav
             aria-label={t("settings.syncPage.optionsEditor.title")}
-            className="flex w-44 shrink-0 flex-col gap-0.5 overflow-y-auto border-line border-r bg-surface-2/40 p-2"
+            className="flex w-44 shrink-0 flex-col gap-0.5 overflow-y-auto border-line border-r bg-mat-well p-2"
           >
             {TABS.map(({ id, labelKey, icon: Icon }) => {
               const active = tab === id;
@@ -580,7 +580,7 @@ export function SharedOptionsEditorDialog({
                               className={`inline-flex h-8 min-w-28 items-center justify-center rounded-control border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
                                 recording
                                   ? "border-accent bg-accent-soft font-medium text-accent"
-                                  : "border-line bg-surface-2 text-fg hover:bg-surface-hover"
+                                  : "lumi-mat-card text-fg"
                               }`}
                             >
                               {recording
@@ -619,7 +619,7 @@ export function SharedOptionsEditorDialog({
                               className={`inline-flex h-8 min-w-28 items-center justify-center rounded-control border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
                                 recording
                                   ? "border-accent bg-accent-soft font-medium text-accent"
-                                  : "border-line bg-surface-2 text-fg hover:bg-surface-hover"
+                                  : "lumi-mat-card text-fg"
                               }`}
                             >
                               {recording
@@ -881,7 +881,7 @@ export function SharedServersEditorDialog({
           </Button>
         </form>
 
-        <div className="max-h-72 overflow-y-auto rounded-panel border border-line bg-surface">
+        <div className="max-h-72 overflow-y-auto rounded-panel lumi-mat-card">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-fg-muted text-sm">
               <LightSpinner className="size-4" />
@@ -1003,7 +1003,7 @@ export function SharedPacksEditorDialog({
           {t("settings.syncPage.packsEditor.hint")}
         </p>
 
-        <div className="max-h-72 overflow-y-auto rounded-panel border border-line bg-surface">
+        <div className="max-h-72 overflow-y-auto rounded-panel lumi-mat-card">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-fg-muted text-sm">
               <LightSpinner className="size-4" />
@@ -1171,7 +1171,7 @@ export function SharedCommandsEditorDialog({
           </Button>
         </form>
 
-        <div className="max-h-72 overflow-y-auto rounded-panel border border-line bg-surface">
+        <div className="max-h-72 overflow-y-auto rounded-panel lumi-mat-card">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-fg-muted text-sm">
               <LightSpinner className="size-4" />
@@ -1271,7 +1271,7 @@ export function SharedHotbarEditorDialog({
         <p className="text-fg-muted text-xs leading-relaxed">
           {t("settings.syncPage.hotbarEditor.hint")}
         </p>
-        <div className="rounded-panel border border-line bg-surface px-4 py-3 text-sm">
+        <div className="rounded-panel lumi-mat-card px-4 py-3 text-sm">
           {hotbarBytes !== null
             ? t("settings.syncPage.hotbarEditor.statusSaved", { size: formatSize(hotbarBytes) })
             : t("settings.syncPage.hotbarEditor.statusEmpty")}

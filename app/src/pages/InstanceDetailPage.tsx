@@ -163,7 +163,10 @@ export function InstanceDetailPage() {
         只有小图标的世界铺它的颜色，图标放到名字左边当头像；没有存档时头像是名字的第一个字。
         右边三个按钮一样高（48 像素）：实例设置、「⋯」更多操作 + 中号的开始游戏。
       */}
-      <header className="relative flex h-32 shrink-0 items-center overflow-hidden rounded-panel">
+      <header
+        data-mat="obsidian"
+        className="relative flex h-32 shrink-0 items-center overflow-hidden rounded-panel"
+      >
         <InstanceCover
           instance={instance}
           world={world}
@@ -177,7 +180,7 @@ export function InstanceDetailPage() {
         <div className="relative flex w-full items-center gap-4 px-6 text-on-hero">
           {(iconOnly || figure || !onHero) && (
             <div
-              className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-row bg-surface shadow-raised ring-1 ring-hero-chip-line"
+              className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-row lumi-mat-card ring-1 ring-hero-chip-line"
               style={
                 !iconOnly && !figure
                   ? {
@@ -237,7 +240,7 @@ export function InstanceDetailPage() {
                 <button
                   type="button"
                   onClick={() => setAction("packUpdate")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-control bg-hero-chip px-2 py-0.5 font-medium text-on-hero text-xs ring-1 ring-hero-chip-line ring-inset transition-[background-color,scale] duration-(--motion-press) hover:bg-hero-chip-hover active:scale-97"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-control lumi-mat-float px-2 py-0.5 font-medium text-on-hero text-xs transition-[background-color,scale] duration-(--motion-press) active:scale-97"
                 >
                   <ArrowUpCircle className="size-3.5 text-accent" aria-hidden />
                   <span>{t("packUpdate.updatePill", { version: packUpdateVersion })}</span>

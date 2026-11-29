@@ -26,7 +26,7 @@ import { InstanceThumb } from "@/components/discover/TargetPicker";
 import type { InstanceSummary, ThemeMode, WorldView } from "@/lib/bindings";
 import { instanceSubtitle } from "@/lib/format";
 import { duration, ease, spring } from "@/lib/motion";
-import { applyAccent } from "@/lib/themeEngine";
+import { accentStyle, applyAccent } from "@/lib/themeEngine";
 import { type SettingsSection, useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 
@@ -386,7 +386,7 @@ export function CommandPalette() {
             role="dialog"
             aria-modal="true"
             aria-label={t("palette.title")}
-            className="lumi-glass-hud flex h-fit max-h-[72vh] w-[680px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-dialog border border-line"
+            className="lumi-mat-float flex h-fit max-h-[72vh] w-[680px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-dialog"
             initial={{ opacity: 0, scale: 0.98, y: -8 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
             exit={{
@@ -410,7 +410,7 @@ export function CommandPalette() {
                 className="lumi-bare-input min-w-0 flex-1 bg-transparent text-base text-fg leading-normal outline-none placeholder:text-fg-muted/75 focus-visible:shadow-none focus-visible:outline-none"
               />
             </div>
-            <div className="flex items-center gap-1.5 border-line-subtle border-b bg-surface-2/85 px-5 pt-2.5 pb-2">
+            <div className="flex items-center gap-1.5 border-line-subtle border-b bg-mat-well px-5 pt-2.5 pb-2">
               {SCOPES.map((s) => (
                 <button
                   key={s}
@@ -488,24 +488,22 @@ export function CommandPalette() {
                   );
                 })}
               </div>
-              <aside className="hidden w-56 shrink-0 flex-col justify-between border-line-subtle border-l bg-surface-2/85 p-4 sm:flex">
+              <aside className="hidden w-56 shrink-0 flex-col justify-between border-line-subtle border-l bg-mat-well p-4 sm:flex">
                 {currentCmd ? (
                   <div className="flex flex-col gap-3">
                     {currentCmd.preview?.kind === "instance" ? (
                       <InstanceThumb
                         instance={currentCmd.preview.instance}
                         world={currentCmd.preview.world}
-                        className="aspect-video w-full rounded-row shadow-raised"
+                        className="aspect-video w-full rounded-row lumi-image-lift"
                       />
                     ) : currentCmd.preview?.kind === "swatch" ? (
                       <div
-                        className="h-20 w-full rounded-row shadow-raised"
-                        style={{
-                          background: `oklch(0.62 ${currentCmd.preview.chroma} ${currentCmd.preview.hue})`,
-                        }}
+                        className="accent-scope h-20 w-full rounded-row bg-accent lumi-image-lift"
+                        style={accentStyle(currentCmd.preview.hue, currentCmd.preview.chroma)}
                       />
                     ) : (
-                      <div className="grid h-20 w-full place-items-center rounded-row border border-line-subtle bg-surface text-accent-text">
+                      <div className="grid h-20 w-full place-items-center rounded-row lumi-mat-card text-accent-text">
                         {currentCmd.icon}
                       </div>
                     )}

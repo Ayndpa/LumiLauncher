@@ -55,7 +55,7 @@ function durationMinutes(startedAt: number | null, endedAt: number | null): numb
 function ChangeRows({ changes }: { changes: OfferChange[] }) {
   const { t } = useTranslation();
   return (
-    <ul className="divide-y divide-line border-line border-t bg-surface-2/60">
+    <ul className="divide-y divide-line border-line border-t bg-mat-well">
       {changes.map((item) => (
         <li
           key={`${item.kind}-${item.change}-${item.title}-${item.toVersion ?? ""}`}
@@ -235,14 +235,14 @@ export function HistoryDialog({
             )}
 
             {running && (
-              <div className="flex items-center gap-2 rounded-panel border border-line bg-surface-2 px-3.5 py-2 text-fg-muted text-xs">
+              <div className="flex items-center gap-2 rounded-panel lumi-mat-well px-3.5 py-2 text-fg-muted text-xs">
                 <Lock className="size-3.5 shrink-0" aria-hidden />
                 <span>{t("history.runningLocked")}</span>
               </div>
             )}
 
             {view.hasUnsavedChanges && (
-              <div className="flex items-start gap-2 rounded-panel border border-line bg-surface-2 px-3.5 py-2 text-fg-muted text-xs">
+              <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3.5 py-2 text-fg-muted text-xs">
                 <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
                 <span>{t("history.banner.unsavedHint")}</span>
               </div>
@@ -280,7 +280,7 @@ export function HistoryDialog({
                         ? "bg-danger-soft text-danger ring-1 ring-line"
                         : entry.isCurrent
                           ? "bg-accent-soft text-accent ring-1 ring-line"
-                          : "bg-surface-2 text-fg-muted ring-1 ring-line";
+                          : "bg-placeholder text-fg-muted ring-1 ring-line";
                     const DotIcon = entry.verified
                       ? CheckCircle2
                       : entry.crashedAfter
@@ -296,7 +296,7 @@ export function HistoryDialog({
                           <DotIcon className="size-3.5" />
                         </span>
 
-                        <div className="overflow-hidden rounded-panel border border-line bg-surface">
+                        <div className="overflow-hidden rounded-panel lumi-mat-card">
                           <div className="flex items-start justify-between gap-3 px-3.5 py-3">
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -384,7 +384,7 @@ export function HistoryDialog({
                               <button
                                 type="button"
                                 onClick={() => toggleExpand(entry.id)}
-                                className="flex w-full items-center gap-1.5 border-line border-t bg-surface-2/40 px-3.5 py-1.5 text-left text-fg-muted text-xs transition-colors hover:bg-surface-hover hover:text-fg"
+                                className="flex w-full items-center gap-1.5 border-line border-t bg-mat-well px-3.5 py-1.5 text-left text-fg-muted text-xs transition-colors hover:bg-surface-hover hover:text-fg"
                               >
                                 {isOpen ? (
                                   <ChevronDown className="size-3.5 shrink-0" aria-hidden />
@@ -416,7 +416,7 @@ export function HistoryDialog({
                       ? "bg-danger-soft text-danger ring-1 ring-line"
                       : entry.outcome === "running"
                         ? "bg-accent-soft text-accent ring-1 ring-line"
-                        : "bg-surface-2 text-fg-muted ring-1 ring-line";
+                        : "bg-placeholder text-fg-muted ring-1 ring-line";
                   const DotIcon = entry.verifiedPlay
                     ? CheckCircle2
                     : isCrash
@@ -437,8 +437,8 @@ export function HistoryDialog({
                           entry.crashedAfterChange
                             ? "border-danger/35 bg-danger-soft/50"
                             : entry.verifiedPlay
-                              ? "border-line bg-surface-2/70"
-                              : "border-line bg-surface-2/45"
+                              ? "lumi-mat-card"
+                              : "lumi-mat-card"
                         }`}
                       >
                         <div className="min-w-0 flex-1">

@@ -61,7 +61,7 @@ export function DropOverlay() {
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
           exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
         >
-          <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-dialog border-2 border-accent border-dashed bg-overlay px-8 py-10 text-center shadow-overlay">
+          <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-dialog border-2 border-accent border-dashed bg-mat-panel px-8 py-10 text-center">
             <div className="grid size-14 place-items-center rounded-row bg-accent-soft text-accent">
               {waiting ? (
                 <LightSpinner className="size-7" />

@@ -133,7 +133,7 @@ function PresetsDialog({
         <section className="flex flex-col gap-2">
           <h3 className="px-1 font-medium text-fg-muted text-xs">{t("java.presets.gcGroup")}</h3>
           {userGc && <p className="px-1 text-warning text-xs">{t("java.presets.gcUserWrote")}</p>}
-          <div className="divide-y divide-line rounded-panel border border-line bg-surface">
+          <div className="divide-y divide-line rounded-panel lumi-mat-card">
             {GC_OPTIONS.map((gc) => (
               <PresetRow
                 key={gc}
@@ -161,7 +161,7 @@ function PresetsDialog({
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="px-1 font-medium text-fg-muted text-xs">{t("java.presets.argsGroup")}</h3>
-          <div className="divide-y divide-line rounded-panel border border-line bg-surface">
+          <div className="divide-y divide-line rounded-panel lumi-mat-card">
             {ARG_PRESETS.map((preset) => {
               const added = hasArgs(value.jvmArgs, preset.args);
               return (

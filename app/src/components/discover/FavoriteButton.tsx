@@ -37,7 +37,7 @@ export function FavoriteButton({
         {...handlers}
         className={`grid size-9 shrink-0 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
           tone === "hero"
-            ? `bg-hero-chip ring-1 ring-hero-chip-line ring-inset hover:bg-hero-chip-hover ${on ? "text-accent" : "text-on-hero"}`
+            ? `lumi-mat-float ${on ? "text-accent" : "text-on-hero"}`
             : `hover:bg-surface-hover ${on ? "text-accent" : "text-fg-muted hover:text-fg"}`
         }`}
       >

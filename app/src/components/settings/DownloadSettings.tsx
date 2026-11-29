@@ -459,7 +459,7 @@ export function DownloadSettings({
   return (
     <>
       {runtime && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line bg-surface-2 px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel lumi-mat-well px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted tabular-nums">
             <span className="inline-flex items-center gap-1.5 font-medium text-fg">
               <span className="size-2 rounded-full bg-accent" aria-hidden />

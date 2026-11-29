@@ -138,7 +138,7 @@ export function DatapacksDialog({
           }
         />
       ) : (
-        <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+        <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
           {items.map((entry) => (
             <li key={entry.fileName} className="flex items-center gap-3 px-4 py-2.5">
               <div className="min-w-0 flex-1">

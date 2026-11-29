@@ -49,7 +49,7 @@ function ImportingCard({ job }: { job: JobSnapshot }) {
   const done = job.progress.done ?? 0;
   const total = job.progress.total ?? 0;
   return (
-    <li className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-4 shadow-raised">
+    <li className="flex flex-col gap-2 rounded-panel lumi-mat-card p-4">
       <div className="flex items-center gap-2 text-sm">
         <LightSpinner className="size-4 shrink-0 text-accent" />
         <span className="truncate font-medium">{title}</span>

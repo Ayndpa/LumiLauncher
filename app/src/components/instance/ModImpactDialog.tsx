@@ -105,7 +105,7 @@ export function ModDepsDetailDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("content.deps.detailSearch")}
-              className="h-9 w-full rounded-control border border-line bg-surface pr-3 pl-9 text-fg text-sm outline-none placeholder:text-fg-muted focus:border-accent"
+              className="h-9 w-full rounded-control lumi-mat-well pr-3 pl-9 text-fg text-sm outline-none placeholder:text-fg-muted focus:border-accent"
             />
           </div>
 
@@ -125,7 +125,7 @@ export function ModDepsDetailDialog({
               {requiredBy.length === 0 ? (
                 <p className="px-1 py-2 text-fg-muted text-xs">{t("content.deps.detailEmpty")}</p>
               ) : (
-                <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+                <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
                   {requiredBy.map((dep) => (
                     <li
                       key={dep.fileName}
@@ -173,7 +173,7 @@ export function ModDepsDetailDialog({
               {requires.length === 0 ? (
                 <p className="px-1 py-2 text-fg-muted text-xs">{t("content.deps.detailEmpty")}</p>
               ) : (
-                <ul className="max-h-44 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+                <ul className="max-h-44 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
                   {requires.map((dep) => (
                     <li
                       key={dep.fileName}
@@ -368,7 +368,7 @@ export function ModImpactDialog({
                 <h3 className="font-medium text-fg text-sm">{t("content.deps.orphanHeading")}</h3>
               </div>
               <p className="px-1 text-fg-muted text-xs">{t("content.deps.orphanIntro")}</p>
-              <ul className="max-h-52 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+              <ul className="max-h-52 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
                 {orphans.map((orphan) => {
                   const label = depLabel(orphan.fileName, orphan.title, titleByFile);
                   return (

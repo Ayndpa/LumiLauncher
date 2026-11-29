@@ -73,7 +73,7 @@ export function AccentPicker({
               className={`accent-scope relative grid size-9 place-items-center rounded-icon bg-accent text-on-accent transition-[transform,box-shadow] duration-(--motion-press) active:scale-95 ${
                 selected
                   ? "scale-105 shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--accent),0_6px_16px_-3px_var(--glow)]"
-                  : "border border-line-hairline shadow-raised hover:scale-110"
+                  : "lumi-image-lift hover:scale-110"
               }`}
             >
               {selected && <Check className="size-4 stroke-[2.5]" aria-hidden />}
@@ -84,7 +84,7 @@ export function AccentPicker({
 
       <div
         aria-hidden
-        className="flex flex-wrap items-center justify-between gap-3 rounded-row border border-line-hairline bg-surface-2/80 px-3.5 py-2.5 shadow-recessed"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-row lumi-mat-well px-3.5 py-2.5"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="size-2.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_var(--glow)]" />
@@ -92,7 +92,7 @@ export function AccentPicker({
             {t("accent.previewSample")}
           </span>
           {activeSwatch && (
-            <span className="rounded-badge border border-line-hairline bg-surface px-1.5 py-0.5 text-2xs text-fg-muted">
+            <span className="rounded-badge lumi-mat-card px-1.5 py-0.5 text-2xs text-fg-muted">
               {t(`accent.swatch.${activeSwatch.key}`)}
             </span>
           )}

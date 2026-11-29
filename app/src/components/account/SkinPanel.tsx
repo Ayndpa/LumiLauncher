@@ -92,7 +92,7 @@ function CapeThumb({ hash }: { hash: string }) {
       width={10}
       height={16}
       aria-hidden
-      className="h-9 w-6 shrink-0 rounded-badge bg-surface-recessed shadow-raised ring-1 ring-line-hairline [image-rendering:pixelated]"
+      className="h-9 w-6 shrink-0 rounded-badge bg-placeholder lumi-image-lift ring-line-hairline [image-rendering:pixelated]"
     />
   );
 }
@@ -120,14 +120,14 @@ function BodySilhouette({ choice }: { choice: UploadModelChoice }) {
 /**
  * 皮肤与披风工坊 3.0 · 旗舰 3D 角色舞台：
  * - 默认英雄 3/4 侧身自然呼吸姿态（静止，不自动旋转），支持 360° 手动拖拽旋转与滚轮缩放；
- * - 底部悬浮 `.lumi-glass-hud` 工坊控制坞：4 种动作、3 档影棚灯光、外层装饰切换、自动旋转开关、平滑重置视角与透明高清 3D PNG 导出；
+ * - 底部悬浮 `lumi-mat-float` 工坊控制坞：4 种动作、3 档影棚灯光、外层装饰切换、自动旋转开关、平滑重置视角与透明高清 3D PNG 导出；
  * - 流畅模式自动优雅回退 2D 正反面像素立绘。
  */
 export function SkinPreview({
   account,
   width = 200,
   height = 300,
-  className = "bg-surface-2",
+  className = "bg-placeholder",
   showWorkshopControls = false,
   transparentStage = false,
 }: {
@@ -227,7 +227,7 @@ export function SkinPreview({
 
   const stageShellClass = transparentStage
     ? "border-0 bg-transparent shadow-none"
-    : `border border-line-hairline shadow-raised ${LIGHTING_BACKDROP[lighting]}`;
+    : `border border-line-hairline ${LIGHTING_BACKDROP[lighting]}`;
 
   if (!account.hasSkin || !skin) {
     return (
@@ -261,7 +261,7 @@ export function SkinPreview({
       {/* 顶部极轻操控提示 */}
       {effects !== "lite" && (
         <div className="pointer-events-none absolute inset-x-2.5 top-2 z-10 flex items-center justify-center">
-          <span className="rounded-control border border-line/75 bg-overlay/92 px-2.5 py-0.5 text-2xs text-fg-muted shadow-raised">
+          <span className="rounded-control lumi-mat-float px-2.5 py-0.5 text-2xs text-fg-muted">
             {t("skin.dragHint")}
           </span>
         </div>
@@ -309,7 +309,7 @@ export function SkinPreview({
 
       {/* 底部悬浮液态光学玻璃工坊控制坞 */}
       {effects !== "lite" && (
-        <div className="lumi-spatial-slab absolute inset-x-2 bottom-2 z-10 flex flex-col gap-1.5 rounded-panel border border-line p-1.5 shadow-raised">
+        <div className="lumi-mat-float absolute inset-x-2 bottom-2 z-10 flex flex-col gap-1.5 rounded-panel p-1.5">
           {/* 行 1：动作姿态胶囊 */}
           <div role="group" aria-label={t("skin.poseLabel")} className="grid grid-cols-4 gap-1">
             {POSES.map((p) => {
@@ -337,7 +337,7 @@ export function SkinPreview({
             <div
               role="group"
               aria-label={t("skin.lightingLabel")}
-              className="inline-flex items-center gap-0.5 rounded-control bg-control-track/90 p-0.5 shadow-recessed"
+              className="lumi-mat-well inline-flex items-center gap-0.5 rounded-control p-0.5"
             >
               {LIGHTING_OPTIONS.map(({ value, icon: Icon }) => {
                 const active = lighting === value;
@@ -350,9 +350,7 @@ export function SkinPreview({
                       aria-pressed={active}
                       onClick={() => setLighting(value)}
                       className={`grid size-6 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
-                        active
-                          ? "bg-control-thumb-active text-accent-text shadow-raised"
-                          : "text-fg-muted hover:text-fg"
+                        active ? "bg-accent-soft text-accent-text" : "text-fg-muted hover:text-fg"
                       }`}
                     >
                       <Icon className="size-3.5" aria-hidden />
@@ -472,7 +470,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
   return (
     <div className="flex flex-col gap-3.5">
       {/* Microsoft 官方档案同步状态卡 */}
-      <div className="flex items-center gap-2.5 rounded-panel border border-line-hairline bg-surface-2/75 px-3 py-2">
+      <div className="flex items-center gap-2.5 rounded-panel lumi-mat-well px-3 py-2">
         <PlayerHead name={account.name} skin={skin} className="size-8 shrink-0 rounded-row" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
@@ -514,7 +512,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
         className={`group flex w-full flex-col items-center gap-1.5 rounded-panel border border-dashed px-3.5 py-3 text-center transition-[border-color,background-color,transform] duration-(--motion-press) active:scale-[0.99] disabled:pointer-events-none disabled:opacity-45 ${
           dragActive
             ? "border-line-accent bg-accent-soft/30"
-            : "border-line-strong bg-surface-2/45 hover:border-line-accent hover:bg-accent-soft/20"
+            : "lumi-mat-card hover:border-line-accent hover:bg-accent-soft/20"
         }`}
       >
         <span className="grid size-8 place-items-center rounded-row bg-accent-soft text-accent-text transition-transform duration-(--motion-press) group-hover:scale-105">
@@ -539,8 +537,8 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
                 onClick={() => setUploadModel(choice)}
                 className={`relative flex flex-col items-center gap-1 rounded-row border px-2 py-2 text-center transition-colors duration-(--motion-press) disabled:opacity-45 ${
                   active
-                    ? "border-line-accent bg-accent-soft/65 text-accent-text shadow-raised"
-                    : "border-line-hairline bg-surface text-fg hover:border-line hover:bg-surface-hover/70"
+                    ? "border-line-accent bg-accent-soft/65 text-accent-text"
+                    : "lumi-mat-card text-fg"
                 }`}
               >
                 {active && (
@@ -572,7 +570,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
         </div>
 
         {account.capes.length === 0 ? (
-          <p className="rounded-row border border-line-hairline bg-surface-2/50 px-3 py-2 text-fg-muted text-xs">
+          <p className="rounded-row lumi-mat-well px-3 py-2 text-fg-muted text-xs">
             {t("skin.noCapes")}
           </p>
         ) : (
@@ -584,11 +582,11 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
               onClick={() => void setCape(account.id, null)}
               className={`flex items-center gap-2 rounded-row border p-2 text-left transition-colors duration-(--motion-press) disabled:opacity-45 ${
                 !activeCape
-                  ? "border-line-accent bg-accent-soft/55 text-accent-text shadow-raised"
-                  : "border-line-hairline bg-surface text-fg hover:border-line hover:bg-surface-hover/70"
+                  ? "border-line-accent bg-accent-soft/55 text-accent-text"
+                  : "lumi-mat-card text-fg"
               }`}
             >
-              <span className="grid h-9 w-6 shrink-0 place-items-center rounded-badge bg-surface-2 text-fg-muted">
+              <span className="grid h-9 w-6 shrink-0 place-items-center rounded-badge bg-surface-chip text-fg-muted">
                 <Ban className="size-3.5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
@@ -611,8 +609,8 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
                 onClick={() => void setCape(account.id, cape.id)}
                 className={`flex items-center gap-2 rounded-row border p-2 text-left transition-colors duration-(--motion-press) disabled:opacity-45 ${
                   cape.active
-                    ? "border-line-accent bg-accent-soft/55 text-accent-text shadow-raised"
-                    : "border-line-hairline bg-surface text-fg hover:border-line hover:bg-surface-hover/70"
+                    ? "border-line-accent bg-accent-soft/55 text-accent-text"
+                    : "lumi-mat-card text-fg"
                 }`}
               >
                 <CapeThumb hash={cape.hash} />

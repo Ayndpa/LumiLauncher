@@ -8,6 +8,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Switch } from "@/components/ui/Switch";
 import { unwrap } from "@/lib/api";
 import { commands, type InstanceSummary, type WorldView } from "@/lib/bindings";
+import { readCanvasColors } from "@/lib/canvasPalette";
 import { imageAt } from "@/lib/cover";
 import { worldFacts } from "@/lib/format";
 import { reportError } from "@/lib/report";
@@ -21,12 +22,6 @@ type CardTheme = "dark" | "light";
 
 const CARD_W = 1200;
 const CARD_H = 675;
-
-function readCssVar(name: string, fallback: string): string {
-  if (typeof window === "undefined") return fallback;
-  const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return val || fallback;
-}
 
 function loadImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -145,16 +140,24 @@ export function ShareCardDialog({
     if (!ctx) return;
 
     const { instance, world } = target;
-    const accent = readCssVar("--accent", "oklch(0.75 0.14 55)");
     const isDark = theme === "dark";
-
-    const bgBase = isDark ? "oklch(0.16 0.015 260)" : "oklch(0.96 0.008 75)";
-    const bgDeep = isDark ? "oklch(0.11 0.014 260)" : "oklch(0.90 0.014 75)";
-    const textMain = isDark ? "oklch(0.98 0.005 80)" : "oklch(0.19 0.018 260)";
-    const textMuted = isDark ? "oklch(0.84 0.01 80 / 0.85)" : "oklch(0.32 0.018 260 / 0.82)";
-    const pillBg = isDark ? "oklch(0.18 0.012 260 / 0.72)" : "oklch(0.99 0.005 80 / 0.82)";
-    const pillBorder = isDark ? "oklch(0.98 0.005 80 / 0.16)" : "oklch(0.2 0.015 260 / 0.14)";
-    const frameStroke = isDark ? "oklch(0.98 0.005 80 / 0.18)" : "oklch(0.2 0.015 260 / 0.14)";
+    // 分享卡的配色在 tokens.css（--share-*），按卡片选的深浅算成画布能用的颜色
+    const palette = readCanvasColors(isDark ? "dark" : "light", {
+      accent: "var(--accent)",
+      bgBase: "var(--share-bg)",
+      bgDeep: "var(--share-bg-deep)",
+      textMain: "var(--share-fg)",
+      textMuted: "var(--share-muted)",
+      pillBg: "var(--share-pill)",
+      pillBorder: "var(--share-pill-line)",
+      frameStroke: "var(--share-frame)",
+      scrim0: "var(--share-scrim-0)",
+      scrim1: "var(--share-scrim-1)",
+      scrim2: "var(--share-scrim-2)",
+      scrim3: "var(--share-scrim-3)",
+    });
+    const { accent, bgBase, bgDeep, textMain, textMuted, pillBg, pillBorder, frameStroke } =
+      palette;
 
     ctx.clearRect(0, 0, CARD_W, CARD_H);
 
@@ -198,17 +201,12 @@ export function ShareCardDialog({
     ctx.restore();
 
     const scrim = ctx.createLinearGradient(0, 0, 0, CARD_H);
-    if (isDark) {
-      scrim.addColorStop(0, "oklch(0.12 0.012 260 / 0.36)");
-      scrim.addColorStop(0.42, "oklch(0.12 0.012 260 / 0.28)");
-      scrim.addColorStop(0.76, "oklch(0.11 0.014 260 / 0.80)");
-      scrim.addColorStop(1, "oklch(0.10 0.014 260 / 0.94)");
-    } else {
-      scrim.addColorStop(0, "oklch(0.98 0.006 80 / 0.32)");
-      scrim.addColorStop(0.4, "oklch(0.98 0.006 80 / 0.22)");
-      scrim.addColorStop(0.72, "oklch(0.97 0.008 80 / 0.84)");
-      scrim.addColorStop(1, "oklch(0.96 0.008 80 / 0.95)");
-    }
+    // 深浅两套卡片的渐变停靠点位置不同（颜色在令牌里）
+    const stops = isDark ? [0, 0.42, 0.76, 1] : [0, 0.4, 0.72, 1];
+    const scrimColors = [palette.scrim0, palette.scrim1, palette.scrim2, palette.scrim3];
+    stops.forEach((at, i) => {
+      scrim.addColorStop(at, scrimColors[i] ?? palette.scrim3);
+    });
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
 
@@ -385,7 +383,7 @@ export function ShareCardDialog({
     >
       <div className="flex flex-col gap-4">
         <p className="text-fg-muted text-sm">{t("shareCard.subtitle")}</p>
-        <div className="overflow-hidden rounded-panel border border-line bg-surface-2 shadow-raised">
+        <div className="overflow-hidden rounded-panel lumi-mat-well">
           <canvas
             ref={canvasRef}
             width={CARD_W}

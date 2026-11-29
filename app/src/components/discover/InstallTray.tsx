@@ -67,7 +67,7 @@ export function InstallTray({
                   transition: { duration: duration.press, ease: ease.in },
                   pointerEvents: "none",
                 }}
-                className="w-80 max-h-48 space-y-1 overflow-y-auto rounded-panel border border-line bg-overlay p-2 text-fg shadow-overlay"
+                className="w-80 max-h-48 space-y-1 overflow-y-auto rounded-panel lumi-mat-float p-2 text-fg"
               >
                 {mine.map((job) => (
                   <li
@@ -85,7 +85,7 @@ export function InstallTray({
               </motion.ul>
             )}
           </AnimatePresence>
-          <div className="flex items-center gap-3 rounded-cta border border-line bg-overlay py-1.5 pr-1.5 pl-4 shadow-floating-glow">
+          <div className="flex items-center gap-3 rounded-cta lumi-mat-float py-1.5 pr-1.5 pl-4">
             {instanceName && <Tag className="max-w-32 truncate">{instanceName}</Tag>}
             <button
               type="button"

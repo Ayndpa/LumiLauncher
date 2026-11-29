@@ -118,6 +118,11 @@ function useWindowWidth(): number {
  * - 仅有 64×64 原版小图标的世界：不再把马赛克绿雾裸铺全屏，改为以该世界 OKLCH 主色实时染色的昼夜微光天穹画布；
  * - 启动游戏瞬间触发细腻 1.035× 电影推镜入界效果，纯 transform 零模糊。
  */
+/** 同一张图的预模糊小图地址（后端缓存，约 128 像素宽，铺满整窗时自然柔化） */
+function blurredUrl(url: string): string {
+  return `${url}${url.includes("?") ? "&" : "?"}blur=1`;
+}
+
 export function HomeBackdrop({
   backdrop,
   ready,
@@ -178,6 +183,16 @@ export function HomeBackdrop({
 
   const effectiveBackdrop = incomingLayer && incomingReady ? incomingLayer : activeLayer;
   const hasPhoto = Boolean(effectiveBackdrop && effectiveBackdrop.kind !== "icon");
+  // 第一次离开首页才去取预模糊小图，之后一直留着，来回切页直接淡入淡出
+  const [blurMounted, setBlurMounted] = useState(false);
+  const [blurLoaded, setBlurLoaded] = useState(false);
+  useEffect(() => {
+    if (receded) setBlurMounted(true);
+  }, [receded]);
+  const blurSource = activeLayer && !activeLayer.isVideo ? activeLayer.url : null;
+  useEffect(() => {
+    if (blurSource) setBlurLoaded(false);
+  }, [blurSource]);
   const videoPaused = receded || systemPaused;
 
   return (
@@ -200,7 +215,7 @@ export function HomeBackdrop({
         className={`absolute inset-0 transition-[transform,filter] duration-(--motion-page) ease-out ${
           receded
             ? animated
-              ? "scale-[0.97] brightness-[0.68] blur-[10px]"
+              ? "scale-[0.97] brightness-[0.68]"
               : "scale-[0.985] brightness-[0.7]"
             : animated && launching
               ? "scale-[1.045]"
@@ -266,6 +281,20 @@ export function HomeBackdrop({
                 </div>
               )}
             </div>
+            {/*
+              离开首页时内容浮板后面的世界背景：用后端预先模糊好的小图（图片协议 ?blur=1）盖在清晰图上淡入，
+              运行时不再做 CSS 模糊；视频封面没有预模糊版本，只压暗
+            */}
+            {!activeLayer.isVideo && (receded || blurMounted) && (
+              <img
+                alt=""
+                src={blurredUrl(activeLayer.url)}
+                onLoad={() => setBlurLoaded(true)}
+                className={`absolute inset-0 size-full object-cover transition-opacity duration-(--motion-page) ease-out ${
+                  receded && blurLoaded ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            )}
             <div className="absolute inset-0 bg-hero-tint" />
             {ready && animated && (
               <div

@@ -149,6 +149,7 @@ export function SideRail({
     <>
       <aside
         aria-label={t("nav.home")}
+        data-mat={immersive ? "obsidian" : undefined}
         className={`pointer-events-none absolute top-1/2 left-3.5 z-(--z-chrome) flex -translate-y-1/2 flex-col items-center gap-3.5 transition-opacity duration-(--motion-enter) ${
           immersive && launching ? "opacity-0" : "opacity-100"
         }`}

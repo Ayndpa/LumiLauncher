@@ -561,7 +561,7 @@ export default function UpdatePackDialog({
 
         {!preview ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line bg-surface-2 px-3.5 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel lumi-mat-well px-3.5 py-2.5 text-sm">
               <div className="flex flex-wrap items-center gap-2 text-fg-muted">
                 <span>{t("packUpdate.current")}</span>
                 <span className="font-medium text-fg">
@@ -623,7 +623,7 @@ export default function UpdatePackDialog({
                         className={`rounded-control border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
                           releaseOnly
                             ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                            : "border-line bg-surface text-fg-muted hover:text-fg"
+                            : "lumi-mat-card text-fg-muted hover:text-fg"
                         }`}
                       >
                         {t("packUpdate.releaseOnly")}
@@ -641,16 +641,16 @@ export default function UpdatePackDialog({
                     </Button>
                   </div>
                 ) : versions === null ? (
-                  <div className="flex items-center justify-center gap-2 rounded-row border border-line bg-surface/60 py-10 text-fg-muted text-sm">
+                  <div className="flex items-center justify-center gap-2 rounded-row lumi-mat-card py-10 text-fg-muted text-sm">
                     <LightSpinner className="size-4" />
                     <span>{t("packUpdate.loadingVersions")}</span>
                   </div>
                 ) : visibleVersions.length === 0 ? (
-                  <div className="rounded-row border border-line bg-surface/60 px-4 py-6 text-center text-fg-muted text-sm">
+                  <div className="rounded-row lumi-mat-card px-4 py-6 text-center text-fg-muted text-sm">
                     {versions.length === 0 ? t("import.noVersion") : t("packUpdate.noFilterMatch")}
                   </div>
                 ) : (
-                  <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-row border border-line bg-surface/50 p-2">
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-row lumi-mat-card p-2">
                     {visibleVersions.map((v) => {
                       const isCurrent =
                         (instance.packVersionId && v.id === instance.packVersionId) ||
@@ -667,7 +667,7 @@ export default function UpdatePackDialog({
                           className={`rounded-row border transition-colors ${
                             isSelected
                               ? "border-accent/40 bg-accent-soft"
-                              : "border-transparent bg-surface-2/60 hover:border-line hover:bg-surface-hover"
+                              : "border-transparent bg-placeholder hover:border-line hover:bg-surface-hover"
                           }`}
                         >
                           <div className="flex items-center gap-2 px-3 py-2">
@@ -745,7 +745,7 @@ export default function UpdatePackDialog({
                 )}
               </div>
             ) : (
-              <div className="flex flex-col items-start gap-3 rounded-panel border border-line bg-surface-2 p-4 text-sm">
+              <div className="flex flex-col items-start gap-3 rounded-panel lumi-mat-well p-4 text-sm">
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
                   <div className="space-y-1">
@@ -765,7 +765,7 @@ export default function UpdatePackDialog({
         ) : (
           <>
             {/* 三方比对预览头：整合包版本 & MC/加载器变化 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-surface-2 px-3.5 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel lumi-mat-well px-3.5 py-2.5 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-fg">{preview.packName}</span>
                 <span className="text-fg-muted tabular-nums">
@@ -834,14 +834,14 @@ export default function UpdatePackDialog({
               )}
 
               {preview.mcVersionChanged && preview.hasWorlds && !preview.isDowngrade && (
-                <div className="flex items-start gap-2 rounded-panel border border-line bg-surface-2 px-3 py-2 text-fg-muted text-xs">
+                <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3 py-2 text-fg-muted text-xs">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
                   <p>{t("packUpdate.worldVersionHint")}</p>
                 </div>
               )}
 
               {preview.manualFiles.length > 0 && (
-                <div className="flex items-start gap-2 rounded-panel border border-line bg-surface-2 px-3 py-2 text-fg-muted text-xs">
+                <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3 py-2 text-fg-muted text-xs">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
                   <p>{t("packUpdate.manualHint", { n: preview.manualFiles.length })}</p>
                 </div>
@@ -849,7 +849,7 @@ export default function UpdatePackDialog({
             </div>
 
             {preview.changelog && (
-              <div className="rounded-panel border border-line bg-surface/50">
+              <div className="rounded-panel lumi-mat-card">
                 <button
                   type="button"
                   onClick={() => setPreviewChangelogOpen((v) => !v)}
@@ -897,7 +897,7 @@ export default function UpdatePackDialog({
                       className={`inline-flex items-center gap-1 rounded-control border px-2.5 py-1 text-xs tabular-nums transition-colors duration-(--motion-press) ${
                         active
                           ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                          : "border-line bg-surface text-fg-muted hover:text-fg"
+                          : "lumi-mat-card text-fg-muted hover:text-fg"
                       }`}
                     >
                       <span>{t(`packUpdate.filter.${key}`)}</span>
@@ -923,10 +923,7 @@ export default function UpdatePackDialog({
             </div>
 
             {/* 虚拟滚动差异文件列表 */}
-            <div
-              ref={listRef}
-              className="h-52 overflow-y-auto rounded-row border border-line bg-surface/50"
-            >
+            <div ref={listRef} className="h-52 overflow-y-auto rounded-row lumi-mat-card">
               {filteredItems.length === 0 ? (
                 <div className="flex h-full items-center justify-center px-4 text-center text-fg-muted text-sm">
                   {preview.items.length === 0
@@ -979,7 +976,7 @@ export default function UpdatePackDialog({
 
             {/* 可选开关：是否覆盖玩家改过的配置文件（默认关） */}
             {preview.playerModifiedCount > 0 && (
-              <div className="flex items-center justify-between gap-3 rounded-panel border border-line bg-surface-2 px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-panel lumi-mat-well px-3.5 py-2.5">
                 <div className="min-w-0">
                   <p className="font-medium text-fg text-sm">{t("packUpdate.overwriteConfigs")}</p>
                   <p className="text-fg-muted text-xs">{t("packUpdate.overwriteConfigsHint")}</p>

@@ -53,7 +53,7 @@ export function Lightbox({
             key={image.url}
             src={image.url}
             alt={image.title ?? ""}
-            className="max-h-[72vh] max-w-full rounded-panel object-contain shadow-dialog"
+            className="max-h-[72vh] max-w-full rounded-panel object-contain lumi-image-lift"
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1, transition: spring.silky }}
             onClick={(event) => event.stopPropagation()}
@@ -64,14 +64,14 @@ export function Lightbox({
           >
             {image.title && <p className="truncate">{image.title}</p>}
             {images.length > 1 && (
-              <span className="lumi-num rounded-badge bg-hero-chip px-2 py-0.5 text-2xs text-on-hero-muted">
+              <span className="lumi-num rounded-badge lumi-mat-float px-2 py-0.5 text-2xs text-on-hero-muted">
                 {index + 1} / {images.length}
               </span>
             )}
           </div>
           {images.length > 1 && (
             <div
-              className="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-panel border border-hero-chip-line bg-hero-chip/80 p-1.5"
+              className="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-panel lumi-mat-float p-1.5"
               onClick={(event) => event.stopPropagation()}
             >
               {images.slice(0, 24).map((thumb, idx) => (

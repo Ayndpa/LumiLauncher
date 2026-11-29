@@ -32,7 +32,7 @@ export function Group({
           {action && <div className="flex items-center gap-2">{action}</div>}
         </div>
       )}
-      <div className="min-w-0 divide-y divide-line-hairline rounded-panel border border-line-hairline bg-surface shadow-raised">
+      <div className="min-w-0 divide-y divide-line-hairline rounded-panel lumi-mat-card">
         {children}
       </div>
     </section>

@@ -55,7 +55,7 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
           transform: "translate3d(calc(var(--cam-x, 0) * 6px), calc(var(--cam-y, 0) * 4px), 0)",
         }}
       >
-        <div className="lumi-glass-hud relative flex w-[244px] flex-col items-center overflow-hidden rounded-dialog border border-hero-chip-line/65 px-5 py-6 text-center xl:w-[272px]">
+        <div className="lumi-mat-float relative flex w-[244px] flex-col items-center overflow-hidden rounded-dialog px-5 py-6 text-center xl:w-[272px]">
           <div
             aria-hidden
             className="pointer-events-none absolute -top-10 inset-x-4 h-36 rounded-full opacity-80"
@@ -198,7 +198,7 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
               type="button"
               onClick={() => setPreview3d((prev) => !prev)}
               aria-pressed={preview3d}
-              className="group/pill lumi-glass-subtle inline-flex h-6 cursor-pointer items-center gap-1 rounded-control border border-hero-chip-line/70 px-2.5 font-medium text-2xs text-on-hero transition-colors duration-(--motion-press) hover:border-line-accent"
+              className="group/pill lumi-mat-float inline-flex h-6 cursor-pointer items-center gap-1 rounded-control px-2.5 font-medium text-2xs text-on-hero"
             >
               <Box
                 className="size-3 transition-transform duration-(--motion-press) group-hover/pill:scale-110 group-hover/pill:-rotate-6"
@@ -211,7 +211,7 @@ export function HomeCharacterStage({ dimmed = false }: { dimmed?: boolean }) {
         <button
           type="button"
           onClick={() => openSkin(account.id)}
-          className="group/pill lumi-glass-subtle inline-flex h-6 cursor-pointer items-center gap-1 rounded-control border border-hero-chip-line/70 px-2.5 font-medium text-2xs text-on-hero transition-colors duration-(--motion-press) hover:border-line-accent"
+          className="group/pill lumi-mat-float inline-flex h-6 cursor-pointer items-center gap-1 rounded-control px-2.5 font-medium text-2xs text-on-hero"
         >
           <Shirt
             className="size-3 transition-transform duration-(--motion-press) group-hover/pill:scale-110 group-hover/pill:rotate-6"

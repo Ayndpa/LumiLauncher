@@ -140,6 +140,10 @@
 
   /* 浅色主题的底色色相：晴瓷冷白，秩序恒定，不随世界变色 */
   --day-h: 248;
+  /* 导出图片里压在截图上的深色小底牌（成长相册），不跟主题走 */
+  --export-chip: rgb(14 17 22 / 0.78);
+  --export-chip-soft: rgb(14 17 22 / 0.74);
+
   /* 深色主题的底色色相：夜空蓝，秩序恒定，不随世界变色 */
   --night-h: 268;
 }
@@ -228,8 +232,47 @@
   --control-track: oklch(91.2% 0.009 var(--day-h));
   --control-thumb-active: oklch(100% 0 0);
   --shadow-recessed: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.09);
-  --surface-hud: oklch(98.6% 0.003 var(--day-h) / 0.94);
-  --glass-hud: oklch(98.8% 0.004 var(--day-h) / 0.78);
+  --surface-hud: var(--mat-float-bg);
+  --glass-hud: var(--mat-float-glass);
+
+  /*
+   * Lumi Glass 3.3 · 白瓷色调（浅色主题的默认材质）。四层材质 lumi-mat-float / panel / card / well
+   * 只读这些变量；悬停时由材质类自己把变量换成 *-hover，组件里不写底色和阴影。
+   */
+  --mat-float-bg: oklch(99% 0.003 var(--day-h) / 0.97);
+  --mat-float-bg-hover: oklch(97.4% 0.005 var(--day-h) / 0.98);
+  --mat-float-glass: oklch(99.2% 0.004 var(--day-h) / 0.74);
+  --mat-float-glass-hover: oklch(97.6% 0.006 var(--day-h) / 0.84);
+  --mat-float-glass-balanced: oklch(99% 0.003 var(--day-h) / 0.88);
+  --mat-float-edge: oklch(22% 0.012 var(--day-h) / 0.13);
+  --mat-float-edge-hover: oklch(22% 0.012 var(--day-h) / 0.2);
+  --mat-float-sheen: oklch(100% 0 0 / 0.95);
+  --mat-float-shadow:
+    0 14px 36px -12px oklch(18% 0.01 var(--day-h) / 0.2),
+    0 3px 10px -4px oklch(18% 0.01 var(--day-h) / 0.09);
+  --mat-float-glow: 0 16px 40px -16px
+    oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.24);
+  --mat-panel-bg: oklch(97.4% 0.005 var(--day-h) / 0.96);
+  --mat-panel-edge: oklch(22% 0.012 var(--day-h) / 0.12);
+  --mat-panel-sheen: oklch(100% 0 0 / 0.95);
+  --mat-panel-shadow:
+    0 28px 72px -20px oklch(15% 0.01 var(--day-h) / 0.26),
+    0 4px 16px -6px oklch(15% 0.01 var(--day-h) / 0.09);
+  --mat-card-bg: oklch(99.6% 0.002 var(--day-h));
+  --mat-card-bg-hover: oklch(100% 0 0);
+  --mat-card-edge: oklch(22% 0.012 var(--day-h) / 0.11);
+  --mat-card-edge-hover: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.42);
+  --mat-card-sheen: oklch(100% 0 0 / 0.9);
+  --mat-card-shadow:
+    0 1px 2px oklch(20% 0.01 var(--day-h) / 0.08),
+    0 3px 8px -3px oklch(20% 0.01 var(--day-h) / 0.06);
+  --mat-card-shadow-hover:
+    0 10px 24px -8px oklch(20% 0.01 var(--day-h) / 0.16),
+    0 2px 5px oklch(20% 0.01 var(--day-h) / 0.07);
+  --mat-well-bg: oklch(91.6% 0.009 var(--day-h));
+  --mat-well-edge: oklch(22% 0.012 var(--day-h) / 0.08);
+  --mat-well-shadow: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.1);
+  --mat-edge-shade: oklch(22% 0.012 var(--day-h) / 0.05);
 
   --fg: oklch(21% 0.008 var(--day-h));
   --fg-muted: oklch(47% 0.008 var(--day-h));
@@ -300,6 +343,24 @@
   --scene-hill-mid: oklch(94.8% 0.014 var(--day-h) / 0.82);
   --scene-hill-near: oklch(97.6% 0.006 var(--day-h) / 0.95);
   --scene-beacon: oklch(80% 0.15 78);
+
+  /* 导出图片的固定配色（分享卡 --share-*、周报卡 --report-*），画布经 lib/canvasPalette 读取 */
+  --share-bg: oklch(0.96 0.008 75);
+  --share-bg-deep: oklch(0.9 0.014 75);
+  --share-fg: oklch(0.19 0.018 260);
+  --share-muted: oklch(0.32 0.018 260 / 0.82);
+  --share-pill: oklch(0.99 0.005 80 / 0.82);
+  --share-pill-line: oklch(0.2 0.015 260 / 0.14);
+  --share-frame: oklch(0.2 0.015 260 / 0.14);
+  --share-scrim-0: oklch(0.98 0.006 80 / 0.32);
+  --share-scrim-1: oklch(0.98 0.006 80 / 0.22);
+  --share-scrim-2: oklch(0.97 0.008 80 / 0.84);
+  --share-scrim-3: oklch(0.96 0.008 80 / 0.95);
+  --report-bg: #f7f8fb;
+  --report-surface: #ffffff;
+  --report-line: rgb(21 25 35 / 0.08);
+  --report-fg: #151923;
+  --report-muted: #5e6879;
 }
 
 /* 浅色主题配夜景截图（B1 局部自适应去雾）：底部微暗护眼遮罩 + 浅色文字与暗透芯片，不压白雾也不动其余页面 */
@@ -311,12 +372,18 @@
   --hero-chip: oklch(18% 0.024 var(--night-h) / 0.72);
   --hero-chip-hover: oklch(24% 0.028 var(--night-h) / 0.86);
   --hero-chip-line: oklch(100% 0 0 / 0.16);
-  --surface-hud: oklch(16.5% 0.024 var(--night-h) / 0.92);
-  --glass-hud: oklch(17.5% 0.026 var(--night-h) / 0.58);
 }
 
-/* ── 深色模式：Obsidian Starlight 暗夜曜石精密光学 ── */
-[data-theme="dark"] {
+/*
+ * ── 深色模式：Obsidian Starlight 暗夜曜石精密光学 ──
+ * 同一套变量也给「截图区域里的材质」用：容器挂 data-mat="obsidian"（首页舞台、实例横幅、项目横幅、
+ * 从截图上弹出的菜单），里面的 lumi-mat-* 在浅色主题下也整块换成黑曜石（连同里面的字色、线色、主色）。
+ */
+[data-theme="dark"],
+:is(.lumi-mat-float, .lumi-mat-panel, .lumi-mat-card, .lumi-mat-well):is(
+  [data-mat="obsidian"],
+  [data-mat="obsidian"] *
+) {
   color-scheme: dark;
   --bg: oklch(14.5% 0.024 var(--night-h));
   --surface-2: oklch(17.5% 0.026 var(--night-h));
@@ -339,8 +406,36 @@
   --control-track: oklch(11.5% 0.02 var(--night-h));
   --control-thumb-active: color-mix(in oklch, var(--surface-elevated) 80%, var(--accent) 20%);
   --shadow-recessed: inset 0 1px 3px oklch(0% 0 0 / 0.44);
-  --surface-hud: oklch(16.5% 0.026 var(--night-h) / 0.92);
-  --glass-hud: oklch(17.5% 0.028 var(--night-h) / 0.56);
+  --surface-hud: var(--mat-float-bg);
+  --glass-hud: var(--mat-float-glass);
+
+  /* Lumi Glass 3.3 · 黑曜石色调（以首页「资讯与灵感」胶囊为母本：近黑夜空蓝 + 细亮边 + 强顶脊） */
+  --mat-float-bg: oklch(16.5% 0.026 var(--night-h) / 0.95);
+  --mat-float-bg-hover: oklch(21% 0.03 var(--night-h) / 0.96);
+  --mat-float-glass: oklch(16.5% 0.028 var(--night-h) / 0.58);
+  --mat-float-glass-hover: oklch(22% 0.032 var(--night-h) / 0.68);
+  --mat-float-glass-balanced: oklch(16.5% 0.026 var(--night-h) / 0.8);
+  --mat-float-edge: oklch(100% 0 0 / 0.15);
+  --mat-float-edge-hover: oklch(100% 0 0 / 0.24);
+  --mat-float-sheen: oklch(100% 0 0 / 0.2);
+  --mat-float-shadow: 0 18px 44px -14px oklch(0% 0 0 / 0.62), 0 4px 14px -6px oklch(0% 0 0 / 0.42);
+  --mat-float-glow: 0 18px 46px -16px
+    oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.26);
+  --mat-panel-bg: oklch(16.5% 0.026 var(--night-h) / 0.96);
+  --mat-panel-edge: oklch(100% 0 0 / 0.11);
+  --mat-panel-sheen: oklch(100% 0 0 / 0.13);
+  --mat-panel-shadow: 0 32px 84px -20px oklch(0% 0 0 / 0.72), 0 6px 18px -6px oklch(0% 0 0 / 0.4);
+  --mat-card-bg: oklch(20.5% 0.028 var(--night-h));
+  --mat-card-bg-hover: oklch(23.5% 0.031 var(--night-h));
+  --mat-card-edge: oklch(100% 0 0 / 0.075);
+  --mat-card-edge-hover: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.45);
+  --mat-card-sheen: oklch(100% 0 0 / 0.09);
+  --mat-card-shadow: 0 2px 6px oklch(0% 0 0 / 0.3);
+  --mat-card-shadow-hover: 0 12px 28px -10px oklch(0% 0 0 / 0.55), 0 2px 6px oklch(0% 0 0 / 0.3);
+  --mat-well-bg: oklch(12.5% 0.022 var(--night-h));
+  --mat-well-edge: oklch(100% 0 0 / 0.06);
+  --mat-well-shadow: inset 0 1px 3px oklch(0% 0 0 / 0.45);
+  --mat-edge-shade: oklch(0% 0 0 / 0.32);
 
   --fg: oklch(95% 0.008 var(--night-h));
   --fg-muted: oklch(72% 0.02 var(--night-h));
@@ -404,6 +499,23 @@
   --scene-hill-mid: oklch(20% 0.038 var(--night-h) / 0.88);
   --scene-hill-near: oklch(14.5% 0.026 var(--night-h) / 0.96);
   --scene-beacon: oklch(86% 0.14 82);
+
+  --share-bg: oklch(0.16 0.015 260);
+  --share-bg-deep: oklch(0.11 0.014 260);
+  --share-fg: oklch(0.98 0.005 80);
+  --share-muted: oklch(0.84 0.01 80 / 0.85);
+  --share-pill: oklch(0.18 0.012 260 / 0.72);
+  --share-pill-line: oklch(0.98 0.005 80 / 0.16);
+  --share-frame: oklch(0.98 0.005 80 / 0.18);
+  --share-scrim-0: oklch(0.12 0.012 260 / 0.36);
+  --share-scrim-1: oklch(0.12 0.012 260 / 0.28);
+  --share-scrim-2: oklch(0.11 0.014 260 / 0.8);
+  --share-scrim-3: oklch(0.1 0.014 260 / 0.94);
+  --report-bg: #0f131a;
+  --report-surface: #181e28;
+  --report-line: rgb(255 255 255 / 0.1);
+  --report-fg: #f3f5f9;
+  --report-muted: #98a2b3;
 }
 
 /* 彻底治愈深色设置弹窗与对话框内卡片反向下陷（L2+ 清晰抬升 +4.6% L） */
@@ -432,31 +544,4 @@
   --on-accent: oklch(20% 0.03 var(--accent-h));
   --accent-soft: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.16);
   --line-accent: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.48);
-}
-
-/* Windows 11 原生云母背景：保留晴瓷半透明基底与 2.0 表面差 */
-[data-backdrop="mica"][data-theme="light"] {
-  --bg: oklch(97.6% 0.004 var(--day-h) / 0.38);
-  --surface: oklch(100% 0 0 / 0.7);
-  --surface-2: oklch(96.4% 0.005 var(--day-h) / 0.48);
-  --surface-recessed: oklch(93% 0.006 var(--day-h) / 0.55);
-  --surface-hover: oklch(100% 0 0 / 0.82);
-  --surface-chip: oklch(94.4% 0.006 var(--day-h) / 0.85);
-  --control-track: oklch(92.4% 0.007 var(--day-h) / 0.72);
-  --control-thumb-active: oklch(100% 0 0 / 0.96);
-}
-
-[data-backdrop="mica"][data-theme="dark"] {
-  --bg: oklch(14.5% 0.024 var(--night-h) / 0.84);
-  --surface-2: oklch(17.5% 0.026 var(--night-h) / 0.86);
-  --surface-recessed: oklch(13.2% 0.022 var(--night-h) / 0.88);
-  --surface: oklch(21.2% 0.028 var(--night-h) / 0.9);
-  --surface-hover: oklch(26.5% 0.032 var(--night-h) / 0.92);
-  --surface-chip: oklch(28.5% 0.03 var(--night-h) / 0.88);
-  --control-track: oklch(11.5% 0.02 var(--night-h) / 0.9);
-  --control-thumb-active: color-mix(
-    in oklch,
-    oklch(26.5% 0.032 var(--night-h) / 0.95) 80%,
-    var(--accent) 20%
-  );
 }

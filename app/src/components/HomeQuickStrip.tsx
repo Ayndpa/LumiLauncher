@@ -185,7 +185,7 @@ export function HomeWorldSwitcher({
               transition: { duration: duration.press, ease: ease.in },
               pointerEvents: "none",
             }}
-            className="lumi-glass-hud absolute bottom-full left-0 z-(--z-popover) mb-3 w-[min(580px,calc(100vw-4.5rem))] origin-bottom-left overflow-hidden rounded-dialog border border-hero-chip-line/65 text-on-hero"
+            className="lumi-mat-float absolute bottom-full left-0 z-(--z-popover) mb-3 w-[min(580px,calc(100vw-4.5rem))] origin-bottom-left overflow-hidden rounded-dialog text-on-hero"
           >
             <div className="max-h-[340px] space-y-3 overflow-y-auto p-3">
               {worldItems.length > 0 && (
@@ -278,10 +278,10 @@ function SwitcherRow({ item }: { item: SwitcherItem }) {
       className={`group relative flex w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-panel border p-2 text-left transition-[background-color,border-color,transform] duration-(--motion-press) active:scale-[0.99] ${
         item.active
           ? "border-line-accent bg-accent-soft"
-          : "border-hero-chip-line/75 bg-hero-chip/65 hover:border-line-accent/65 hover:bg-hero-chip-hover"
+          : " lumi-mat-float hover:border-line-accent/65"
       }`}
     >
-      <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-row bg-hero-chip ring-1 ring-hero-chip-line/70 ring-inset">
+      <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-row lumi-mat-float">
         {item.imageUrl ? (
           <img
             src={imageAt(item.imageUrl, item.pixelated ? 64 : 240)}

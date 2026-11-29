@@ -1,11 +1,11 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { TFunction } from "i18next";
 import { BarChart3, ChevronDown, ChevronUp, ListTodo, Newspaper, NotebookPen } from "lucide-react";
-import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { HoverHint, Truncated } from "@/components/ui/HoverCard";
+import { Tabs } from "@/components/ui/Tabs";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -17,7 +17,6 @@ import {
 import { imageAt } from "@/lib/cover";
 import { formatDuration } from "@/lib/format";
 import { getUiLanguage } from "@/lib/i18n";
-import { spring } from "@/lib/motion";
 import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
@@ -224,7 +223,7 @@ export function LumiHomeDeck({
         type="button"
         aria-expanded={false}
         onClick={() => toggleCollapsed(false)}
-        className="lumi-glass-hud inline-flex h-7 cursor-pointer items-center gap-2 rounded-control border border-hero-chip-line/65 px-3 font-medium text-on-hero text-xs transition-[background-color,transform] duration-(--motion-press) ease-out hover:bg-hero-chip-hover active:scale-[0.98]"
+        className="lumi-mat-float inline-flex h-7 cursor-pointer items-center gap-2 rounded-control px-3 font-medium text-on-hero text-xs active:scale-[0.98]"
       >
         <span
           aria-hidden
@@ -241,10 +240,10 @@ export function LumiHomeDeck({
       aria-label={t("home.deck.label")}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="lumi-glass-hud relative flex h-[112px] w-[min(440px,100%)] overflow-hidden rounded-panel border border-hero-chip-line/65 text-on-hero shadow-overlay"
+      className="lumi-mat-float relative flex h-[112px] w-[min(440px,100%)] overflow-hidden rounded-panel text-on-hero"
     >
       {/* 左侧视觉区 */}
-      <div className="relative w-[144px] shrink-0 overflow-hidden bg-hero-chip/80">
+      <div className="relative w-[144px] shrink-0 overflow-hidden bg-mat-well">
         {tab === "news" && (
           <>
             {activeNews?.imageUrl && !failedImages[activeNews.imageUrl] ? (
@@ -265,7 +264,7 @@ export function LumiHomeDeck({
               </>
             ) : (
               <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
-                <div className="grid size-10 place-items-center rounded-panel border border-hero-chip-line/60 bg-hero-chip/70">
+                <div className="grid size-10 place-items-center rounded-panel lumi-mat-float">
                   <Newspaper className="size-5 text-accent" aria-hidden />
                 </div>
               </div>
@@ -356,17 +355,17 @@ export function LumiHomeDeck({
                   onError={() => {
                     if (world.imageUrl) markImageFailed(world.imageUrl);
                   }}
-                  className="size-12 rounded-row shadow-raised ring-1 ring-hero-chip-line/70 [image-rendering:pixelated]"
+                  className="size-12 rounded-row lumi-image-lift [image-rendering:pixelated]"
                 />
               </div>
             ) : (
               <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
-                <div className="grid size-10 place-items-center rounded-panel border border-hero-chip-line/60 bg-hero-chip/70">
+                <div className="grid size-10 place-items-center rounded-panel lumi-mat-float">
                   <NotebookPen className="size-5 text-accent" aria-hidden />
                 </div>
               </div>
             )}
-            <span className="lumi-glass-subtle lumi-num absolute bottom-2 left-2 max-w-[128px] truncate rounded-badge border border-hero-chip-line/60 px-2 py-0.5 font-medium text-[11px] text-on-hero">
+            <span className="lumi-mat-card lumi-num absolute bottom-2 left-2 max-w-[128px] truncate rounded-badge px-2 py-0.5 font-medium text-2xs">
               {world
                 ? t("home.deck.dayBadge", { day: Math.max(1, Math.round(world.day || 1)) })
                 : instance.gameVersion}
@@ -377,33 +376,14 @@ export function LumiHomeDeck({
 
       {/* 右侧内容区 */}
       <div className="flex min-w-0 flex-1 flex-col px-3.5 py-2">
-        <div className="flex items-center justify-between gap-2 border-hero-chip-line/40 border-b">
-          <div role="tablist" aria-label={t("home.deck.label")} className="flex items-center gap-3">
-            {TABS.map((item) => {
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(item.id)}
-                  className={`relative cursor-pointer pb-1.5 font-medium text-xs transition-colors duration-(--motion-press) ${
-                    active ? "text-on-hero" : "text-on-hero-muted hover:text-on-hero"
-                  }`}
-                >
-                  {t(item.labelKey)}
-                  {active && (
-                    <motion.span
-                      layoutId="home-deck-tab"
-                      transition={spring.snap}
-                      className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-accent"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex items-center justify-between gap-2 border-line-subtle border-b">
+          <Tabs
+            size="sm"
+            label={t("home.deck.label")}
+            value={tab}
+            onChange={setTab}
+            options={TABS.map((item) => ({ value: item.id, label: t(item.labelKey) }))}
+          />
           <HoverHint hint={t("home.deck.collapse")}>
             <button
               type="button"
@@ -422,9 +402,9 @@ export function LumiHomeDeck({
             <>
               {newsLoading && headlines.length === 0 ? (
                 <div className="flex flex-col gap-1.5 py-0.5">
-                  <span className="h-4 w-full animate-pulse rounded-badge bg-hero-chip/60" />
-                  <span className="h-4 w-5/6 animate-pulse rounded-badge bg-hero-chip/45" />
-                  <span className="h-4 w-2/3 animate-pulse rounded-badge bg-hero-chip/35" />
+                  <span className="h-4 w-full lumi-skeleton rounded-badge bg-placeholder" />
+                  <span className="h-4 w-5/6 lumi-skeleton rounded-badge bg-placeholder" />
+                  <span className="h-4 w-2/3 lumi-skeleton rounded-badge bg-placeholder" />
                 </div>
               ) : headlines.length === 0 ? (
                 <p className="my-auto text-on-hero-muted text-xs">{t("home.deck.newsEmpty")}</p>
@@ -442,8 +422,8 @@ export function LumiHomeDeck({
                           if (safeLink) void openUrl(safeLink);
                         }}
                         className={`flex w-full items-center justify-between gap-2 rounded-badge px-1.5 py-0.5 text-left transition-colors duration-(--motion-press) ${
-                          safeLink ? "cursor-pointer hover:bg-hero-chip-hover/70" : "cursor-default"
-                        } ${active ? "bg-hero-chip/75" : ""}`}
+                          safeLink ? "cursor-pointer hover:bg-surface-hover" : "cursor-default"
+                        } ${active ? "bg-surface-hover" : ""}`}
                       >
                         <Truncated
                           as="span"
@@ -509,7 +489,7 @@ export function LumiHomeDeck({
                   <button
                     type="button"
                     onClick={onOpenNotes}
-                    className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-badge border border-hero-chip-line/65 bg-hero-chip px-2 font-medium text-[11px] text-on-hero transition-[background-color,transform] duration-(--motion-press) hover:bg-hero-chip-hover active:scale-95"
+                    className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-badge lumi-mat-float px-2 font-medium text-[11px] text-on-hero transition-[background-color,transform] duration-(--motion-press) active:scale-95"
                   >
                     <NotebookPen className="size-3" aria-hidden />
                     <span>{t("home.deck.openNotes")}</span>
@@ -518,7 +498,7 @@ export function LumiHomeDeck({
                 <button
                   type="button"
                   onClick={() => useAppStore.getState().setWeeklyReportOpen(true)}
-                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-badge border border-hero-chip-line/50 bg-hero-chip/65 px-2 font-medium text-[11px] text-on-hero-muted transition-[background-color,color,transform] duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero active:scale-95"
+                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-badge lumi-mat-float px-2 font-medium text-[11px] text-on-hero-muted transition-[background-color,color,transform] duration-(--motion-press) hover:text-on-hero active:scale-95"
                 >
                   <BarChart3 className="size-3" aria-hidden />
                   <span>{t("weekly.menu")}</span>

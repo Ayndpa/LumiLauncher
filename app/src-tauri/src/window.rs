@@ -57,6 +57,30 @@ pub fn apply_backdrop(_window: &WebviewWindow) -> Backdrop {
     Backdrop::Solid
 }
 
+/// 任务栏点击触发的「播完淡出再最小化」请求的代号：0 表示没有进行中的请求。
+///
+/// 兜底计时器只处理自己那一次请求。期间用户再点一次任务栏（取消）、前端已经完成最小化、
+/// 或者窗口已经被还原，代号都会变，兜底就什么都不做——不再把刚还原的窗口又缩回去。
+static PENDING_MINIMIZE: AtomicU64 = AtomicU64::new(0);
+static MINIMIZE_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+#[cfg_attr(not(windows), allow(dead_code))]
+/// 任务栏又点了一次：淡出还没播完就是「取消」（前端同时会原路淡回），否则开始一次新的请求。
+/// 返回需要兜底的代号；取消时返回 `None`。
+fn begin_or_cancel_minimize() -> Option<u64> {
+    if PENDING_MINIMIZE.swap(0, Ordering::SeqCst) != 0 {
+        return None;
+    }
+    let generation = MINIMIZE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    PENDING_MINIMIZE.store(generation, Ordering::SeqCst);
+    Some(generation)
+}
+
+/// 最小化已完成或窗口已还原：作废进行中的请求。
+fn settle_minimize() {
+    PENDING_MINIMIZE.store(0, Ordering::SeqCst);
+}
+
 /// 关闭系统默认最小化/放大动画，并接管任务栏图标点击与还原通知。
 pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
     #[cfg(windows)]
@@ -67,16 +91,30 @@ pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
         let raw = hwnd.0 as isize;
         let min_handle = handle.clone();
         let on_minimize_request = Arc::new(move || {
+            // 前端收到后自己判断：淡出途中再收到一次就原路淡回（和这里的「取消」一致）
+            let generation = begin_or_cancel_minimize();
             crate::events::emit(&min_handle, crate::events::WindowMinimizeRequested);
+            let Some(generation) = generation else {
+                return;
+            };
+            // 兜底：界面卡住没回应时，600ms 后直接最小化；只认自己这一次请求
             let fallback_handle = min_handle.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(Duration::from_millis(600)).await;
+                if PENDING_MINIMIZE.load(Ordering::SeqCst) != generation {
+                    return;
+                }
                 on_main_thread(&fallback_handle, move |app| {
+                    if PENDING_MINIMIZE.load(Ordering::SeqCst) != generation {
+                        return;
+                    }
+                    settle_minimize();
                     if let Some(win) = app.get_webview_window(MAIN_WINDOW)
                         && let Ok(current) = win.hwnd()
                     {
                         let current_raw = current.0 as isize;
                         if !winmem::is_window_minimized(current_raw) {
+                            tracing::warn!("界面没有回应最小化请求，直接最小化");
                             winmem::minimize_window_immediate(current_raw);
                         }
                     }
@@ -85,6 +123,7 @@ pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
         });
         let restore_handle = handle.clone();
         let on_restore = Arc::new(move || {
+            settle_minimize();
             crate::events::emit(&restore_handle, crate::events::WindowRestored);
         });
         if !winmem::install_smooth_window_transitions(raw, on_minimize_request, on_restore) {
@@ -99,6 +138,7 @@ pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
 
 /// 前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化。
 pub fn finish_minimize(handle: &AppHandle) {
+    settle_minimize();
     let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
         return;
     };
@@ -367,4 +407,28 @@ fn rebuild_main(handle: &AppHandle) -> tauri::Result<()> {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = backdrop;
     Ok(())
+}
+
+#[cfg(test)]
+mod minimize_tests {
+    use super::{PENDING_MINIMIZE, begin_or_cancel_minimize, settle_minimize};
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn a_second_taskbar_click_cancels_and_the_fallback_ignores_stale_requests() {
+        settle_minimize();
+        // 第一次点：开始一次请求，兜底认这个代号
+        let first = begin_or_cancel_minimize().expect("第一次点击应开始请求");
+        assert_eq!(PENDING_MINIMIZE.load(Ordering::SeqCst), first);
+        // 淡出途中再点：取消，没有新的兜底
+        assert_eq!(begin_or_cancel_minimize(), None);
+        assert_eq!(PENDING_MINIMIZE.load(Ordering::SeqCst), 0);
+        // 第三次点：新的代号；第一次的兜底醒来时代号对不上，不会动窗口
+        let third = begin_or_cancel_minimize().expect("第三次点击应开始新请求");
+        assert_ne!(third, first);
+        assert_ne!(PENDING_MINIMIZE.load(Ordering::SeqCst), first);
+        // 前端完成最小化或窗口被还原：作废
+        settle_minimize();
+        assert_eq!(PENDING_MINIMIZE.load(Ordering::SeqCst), 0);
+    }
 }

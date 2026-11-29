@@ -52,7 +52,7 @@ export function Tooltip({
         {open && (
           <motion.span
             role="tooltip"
-            className={`pointer-events-none absolute z-(--z-toast) whitespace-nowrap rounded-control border border-line bg-overlay px-2.5 py-1 text-fg text-sm shadow-overlay ${className}`}
+            className={`lumi-mat-float pointer-events-none absolute z-(--z-toast) whitespace-nowrap rounded-control px-2.5 py-1 text-sm ${className}`}
             initial={{ opacity: 0, ...from }}
             animate={{
               opacity: 1,

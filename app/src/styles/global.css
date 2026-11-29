@@ -32,6 +32,11 @@
   --color-control-thumb-active: var(--control-thumb-active);
   --color-surface-hud: var(--surface-hud);
   --color-glass-hud: var(--glass-hud);
+  /* 材质派生的纯底色：只有一边有边框的子面板（侧栏、页头、列表脚）、粘性页头用；占位底色给还没加载的图和图标格 */
+  --color-mat-panel: var(--mat-panel-bg);
+  --color-mat-card: var(--mat-card-bg);
+  --color-mat-well: var(--mat-well-bg);
+  --color-placeholder: var(--surface-2);
   --color-line-hairline: var(--line-hairline);
   --color-line: var(--line);
   --color-line-subtle: var(--line-subtle);
@@ -96,6 +101,127 @@
 
 @utility lumi-num {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * ── Lumi Glass 3.3：全站唯一的四层材质 ──
+ * 用 @utility 定义（在工具类层），不会再被组件上的 bg-* / shadow-* 悄悄盖掉；反过来，材质类自己负责
+ * 背景、边框、阴影，同一元素上不许再叠这些类（scripts/check-ui-consistency.mjs 检查）。
+ * 色调由上下文决定（tokens.css）：深色 = 黑曜石、浅色 = 白瓷，data-mat="obsidian" 区域里一律黑曜石。
+ * 能点的材质（按钮、链接、菜单项）悬停时只换变量，不另写底色。
+ */
+@utility lumi-mat-float {
+  color: var(--fg);
+  background-color: var(--mat-float-bg);
+  border: 1px solid var(--mat-float-edge);
+  box-shadow:
+    inset 0 1px 0 var(--mat-float-sheen),
+    inset 0 -1px 0 var(--mat-edge-shade),
+    var(--mat-float-shadow);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out);
+  &:where(button, a[href], [role="button"], [role="menuitem"], [role="option"]):not(
+      :disabled,
+      [aria-disabled="true"]
+    ):hover,
+  &:where([aria-expanded="true"], [aria-pressed="true"]) {
+    --mat-float-bg: var(--mat-float-bg-hover);
+    --mat-float-glass: var(--mat-float-glass-hover);
+    --mat-float-glass-balanced: var(--mat-float-bg-hover);
+    --mat-float-edge: var(--mat-float-edge-hover);
+  }
+  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-paused="true"]) & {
+    background-color: var(--mat-float-glass-balanced);
+    backdrop-filter: blur(10px) saturate(1.22);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"]) & {
+    background-color: var(--mat-float-glass);
+    backdrop-filter: blur(22px) saturate(1.45);
+    box-shadow:
+      inset 0 1px 0 var(--mat-float-sheen),
+      inset 0 -1px 0 var(--mat-edge-shade),
+      var(--mat-float-shadow),
+      var(--mat-float-glow);
+  }
+  /* 虚拟列表的行里（容器挂 data-mat-flat）：不开模糊，退回不透明底（docs/DESIGN.md 第 7 节） */
+  :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-paused="true"]) [data-mat-flat] & {
+    background-color: var(--mat-float-bg);
+    backdrop-filter: none;
+  }
+}
+
+@utility lumi-mat-panel {
+  color: var(--fg);
+  background-color: var(--mat-panel-bg);
+  border: 1px solid var(--mat-panel-edge);
+  box-shadow:
+    inset 0 1px 0 var(--mat-panel-sheen),
+    inset 0 -1px 0 var(--mat-edge-shade),
+    var(--mat-panel-shadow);
+}
+
+@utility lumi-mat-card {
+  color: var(--fg);
+  background-color: var(--mat-card-bg);
+  border: 1px solid var(--mat-card-edge);
+  box-shadow:
+    inset 0 1px 0 var(--mat-card-sheen),
+    var(--mat-card-shadow);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out);
+  &:where(button, a[href], [role="button"], [data-lift]):not(
+      :disabled,
+      [aria-disabled="true"]
+    ):hover,
+  &:where([data-lift]):focus-within,
+  &:where([aria-expanded="true"]) {
+    background-color: var(--mat-card-bg-hover);
+    border-color: var(--mat-card-edge-hover);
+    box-shadow:
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow-hover);
+  }
+}
+
+/* 发现卡没有画廊图时的封面舞台：按项目色相（--cover-h，组件写在 style 上）铺一层夜色渐变、底纹和中心柔光 */
+@utility lumi-cover-stage {
+  background: linear-gradient(
+    142deg,
+    oklch(20% 0.032 var(--cover-h)) 0%,
+    oklch(28% 0.052 var(--cover-h)) 100%
+  );
+}
+@utility lumi-cover-stage-grain {
+  background-image:
+    radial-gradient(circle at 50% 48%, oklch(72% 0.11 var(--cover-h) / 0.24) 0%, transparent 66%),
+    radial-gradient(oklch(95% 0.02 var(--cover-h) / 0.12) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    18px 18px;
+}
+@utility lumi-cover-stage-halo {
+  background: radial-gradient(circle, oklch(76% 0.12 var(--cover-h) / 0.22) 0%, transparent 72%);
+}
+
+/* 浮在截图或面板上的缩略图、图标格：一圈材质细边 + 浮层投影（图片自己不用材质底色） */
+@utility lumi-image-lift {
+  box-shadow:
+    0 0 0 1px var(--mat-float-edge),
+    var(--mat-float-shadow);
+}
+
+@utility lumi-mat-well {
+  color: var(--fg);
+  background-color: var(--mat-well-bg);
+  border: 1px solid var(--mat-well-edge);
+  box-shadow: var(--mat-well-shadow);
+  transition: border-color var(--motion-press) var(--motion-ease-out);
+  &:where(input, textarea):focus,
+  &:where(:not(input, textarea)):focus-within:has(:where(input, textarea):focus) {
+    border-color: var(--accent);
+  }
 }
 
 @layer base {
@@ -179,35 +305,6 @@
     opacity: 0.9;
   }
 
-  /* 3.0 分级液态光学玻璃（Tiered Liquid Optical Glass）：
-   * high 档启用真实 backdrop-filter 折射与强化镜面顶脊；balanced 档轻玻璃；lite 档与游戏运行态自动降级不透明光学层。
-   */
-  .lumi-glass-hud {
-    background: var(--surface-hud);
-    box-shadow:
-      inset 0 1px 0 var(--specular-top-strong),
-      var(--shadow-overlay);
-  }
-  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-paused="true"]) .lumi-glass-hud {
-    background: color-mix(in oklch, var(--surface-hud) 78%, transparent);
-    backdrop-filter: blur(10px) saturate(1.22);
-  }
-  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"]) .lumi-glass-hud {
-    background: var(--glass-hud);
-    backdrop-filter: blur(22px) saturate(1.45);
-    box-shadow:
-      inset 0 1px 0 var(--specular-top-strong),
-      var(--shadow-floating-glow);
-  }
-  .lumi-glass-subtle {
-    background: var(--hero-chip);
-    box-shadow: inset 0 1px 0 var(--specular-top);
-  }
-  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"]) .lumi-glass-subtle {
-    background: color-mix(in oklch, var(--glass-hud) 86%, transparent);
-    backdrop-filter: blur(14px) saturate(1.32);
-  }
-
   /* 1C / 2B 融景裸图标：静息全透明无底框，悬停或激活时漫出同源星晕并微浮 */
   .lumi-melted-icon {
     position: relative;
@@ -241,34 +338,6 @@
     transform: translateY(-1px);
   }
 
-  /* 5B / 4B 大 R 角透景空间浮板：分级液态光学磨砂，柔和透出底层世界主光 */
-  .lumi-spatial-slab {
-    background: var(--surface-2);
-    box-shadow:
-      inset 0 1px 0 var(--specular-top),
-      var(--shadow-dialog);
-  }
-  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-paused="true"])
-    .lumi-spatial-slab {
-    background: color-mix(in oklch, var(--surface-2) 82%, transparent);
-    backdrop-filter: blur(12px) saturate(1.25);
-  }
-  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"]) .lumi-spatial-slab {
-    background: color-mix(in oklch, var(--surface-2) 66%, transparent);
-    backdrop-filter: blur(26px) saturate(1.45);
-    box-shadow:
-      inset 0 1px 0 var(--specular-top-strong),
-      var(--shadow-dialog);
-  }
-  [data-theme="light"]:root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-paused="true"])
-    .lumi-spatial-slab {
-    background: color-mix(in oklch, var(--surface-2) 90%, transparent);
-  }
-  [data-theme="light"]:root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"])
-    .lumi-spatial-slab {
-    background: color-mix(in oklch, var(--surface-2) 84%, transparent);
-  }
-
   /* 游戏运行或窗口失焦时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */
   :root[data-lumi-paused="true"] .mote,
   :root[data-lumi-paused="true"] .lumi-hero-breathe,
@@ -287,6 +356,11 @@
   :root[data-lumi-paused="true"] .animate-ping,
   :root[data-lumi-state="playing"] .animate-ping {
     animation-play-state: paused !important;
+  }
+  /* 唯一允许的 Tailwind 自带循环（运行中的绿点、雷达脉冲）：流畅模式、减少动效下也停住 */
+  :root[data-fx="lite"] .animate-ping,
+  :root[data-reduce-motion="true"] .animate-ping {
+    animation: none !important;
   }
 
   /* 昼夜虹膜与晨昏光束 ViewTransition 原生转场配方 */

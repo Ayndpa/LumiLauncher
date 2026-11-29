@@ -32,7 +32,7 @@ function healthDotClass(status: AccountHealthStatus | undefined): string {
     case "networkError":
       return "bg-warning";
     case "verifying":
-      return "bg-accent animate-pulse";
+      return "bg-accent lumi-skeleton";
     default:
       return "bg-fg-muted/45";
   }
@@ -157,15 +157,15 @@ export function AccountMenu({
       className={`relative flex h-9 items-center rounded-control transition-[background-color,border-color,color,box-shadow] duration-(--motion-press) ${
         current
           ? immersive
-            ? `lumi-glass-subtle gap-2 border pr-3 pl-1 text-on-hero text-sm hover:border-line-accent ${
-                needsAttention ? "border-warning/75" : "border-hero-chip-line/70"
-              } ${open ? "border-line-accent bg-hero-chip-hover" : "hover:bg-hero-chip-hover"}`
-            : `gap-2 border pr-3 pl-1 text-fg text-sm shadow-raised hover:bg-surface-hover ${
-                needsAttention ? "border-warning/70" : "border-line"
-              } ${open ? "bg-surface-hover" : "bg-surface"}`
+            ? `lumi-mat-float gap-2 pr-3 pl-1 text-on-hero text-sm ${
+                needsAttention ? "ring-1 ring-warning/75 ring-inset" : ""
+              }`
+            : `lumi-mat-card gap-2 pr-3 pl-1 text-sm ${
+                needsAttention ? "ring-1 ring-warning/70 ring-inset" : ""
+              }`
           : immersive
-            ? "lumi-glass-subtle gap-1.5 border border-line-accent bg-accent/20 px-3 font-medium text-on-hero text-xs shadow-raised hover:bg-accent/30"
-            : "gap-1.5 border border-line-accent bg-accent-soft px-3 font-medium text-accent-text text-xs shadow-raised hover:bg-accent/22"
+            ? "lumi-mat-float gap-1.5 px-3 font-medium text-accent-text text-xs"
+            : "gap-1.5 border border-line-accent bg-accent-soft px-3 font-medium text-accent-text text-xs hover:bg-accent/22"
       }`}
     >
       {current ? (
@@ -204,7 +204,7 @@ export function AccountMenu({
           <motion.div
             role="dialog"
             aria-label={t("account.menu")}
-            className="absolute top-full right-0 z-(--z-popover) mt-1.5 w-80 origin-top-right overflow-hidden rounded-panel border border-line bg-overlay text-fg shadow-overlay"
+            className="absolute top-full right-0 z-(--z-popover) mt-1.5 w-80 origin-top-right overflow-hidden rounded-panel lumi-mat-float text-fg"
             initial={{ opacity: 0, scale: 0.97, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
             exit={{
@@ -257,7 +257,7 @@ function CurrentCard({ account, skin }: { account: AccountView; skin: string | n
   const healthStatus = useAccountStore((s) => s.health[account.id]?.status);
   return (
     <div className="flex items-center gap-4 p-4">
-      <div className="grid h-36 w-20 shrink-0 place-items-center rounded-panel bg-surface-2">
+      <div className="grid h-36 w-20 shrink-0 place-items-center rounded-panel bg-placeholder">
         {skin ? (
           <Suspense fallback={<PlayerHead name={account.name} className="size-12" />}>
             <SkinFigure skin={skin} model={account.skinModel} className="h-32" />

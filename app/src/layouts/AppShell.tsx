@@ -12,6 +12,7 @@ import { events } from "@/lib/bindings";
 import { useHeroTone } from "@/lib/cover";
 import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
 import {
+  attachWindowShell,
   getWindowMotion,
   minimizeWindowWithMotion,
   subscribeWindowMotion,
@@ -278,7 +279,7 @@ export function AppShell() {
       })
       .catch(() => undefined);
     const unlistenMinimize = events.windowMinimizeRequested
-      .listen(() => void minimizeWindowWithMotion())
+      .listen(() => void minimizeWindowWithMotion(true))
       .catch(() => undefined);
     const unlistenRestore = events.windowRestored
       .listen(() => triggerWindowRestore(true))
@@ -295,19 +296,15 @@ export function AppShell() {
   const windowShellClass = maximized
     ? "rounded-none border-0 transition-[border-radius] duration-(--motion-toggle) ease-out"
     : "rounded-dialog border border-line-strong/75 shadow-[inset_0_1px_0_var(--specular-top)] transition-[border-radius] duration-(--motion-toggle) ease-out";
+  // 淡出、透明、关闭时不接鼠标；动画本身由 lib/windowMotion 从当前样子接着播（不跳帧）
   const windowMotionClass =
-    windowMotion === "minimizing"
-      ? "lumi-window-minimize pointer-events-none"
-      : windowMotion === "minimized"
-        ? "opacity-0 pointer-events-none"
-        : windowMotion === "closing"
-          ? "lumi-window-close pointer-events-none"
-          : windowMotion === "restoring"
-            ? "lumi-window-restore"
-            : "opacity-100";
+    windowMotion === "minimizing" || windowMotion === "minimized" || windowMotion === "closing"
+      ? "pointer-events-none"
+      : "";
 
   return (
     <div
+      ref={attachWindowShell}
       className={`relative flex size-full flex-col overflow-hidden bg-bg ${windowShellClass} ${windowMotionClass}`}
       data-hero-tone={immersive && backdrop && backdrop.kind !== "icon" ? heroTone : undefined}
     >
@@ -357,7 +354,7 @@ export function AppShell() {
               className={
                 immersive
                   ? "relative size-full"
-                  : "lumi-spatial-slab relative size-full overflow-hidden rounded-dialog border border-line shadow-raised"
+                  : "lumi-mat-panel relative size-full overflow-hidden rounded-dialog"
               }
             >
               {/*
