@@ -3,11 +3,15 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import type { HomeTarget } from "@/components/WorldPicker";
 import type { InstanceSummary, RecentServer, RecentWorld } from "@/lib/bindings";
 import { imageAt } from "@/lib/cover";
 import { duration, ease, spring } from "@/lib/motion";
 import { IconButton } from "./ui/IconButton";
+
+/** 首页的主角：某个实例最近玩的单人世界，或某个实例的多人服务器 */
+export type HomeTarget =
+  | { kind: "world"; instanceId: string }
+  | { kind: "server"; instanceId: string; address: string };
 
 interface SwitcherItem {
   key: string;

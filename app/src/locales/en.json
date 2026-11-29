@@ -371,16 +371,12 @@
       "collapse": "Collapse deck",
       "tabs": {
         "news": "News",
-        "spark": "Calendar · Insights",
-        "memo": "Journal"
+        "spark": "Calendar · Insights"
       },
       "newsEmpty": "No official news right now — check back later.",
       "newsSlide": "Show news item {{n}}",
       "addTodo": "Add to world to-do",
       "todoAdded": "Added to world to-dos",
-      "dayBadge": "Day {{day}}",
-      "memoEmpty": "No notes for this world yet. Write your first adventure log on the right.",
-      "openNotes": "World journal",
       "challenges": {
         "0": "Build a tidy stone-brick archway framing your main mine entrance",
         "1": "Collect two stacks of honey bottles and ring the pasture with lanterns",
@@ -1573,10 +1569,10 @@
       "mirrorFirst": "Mirror first"
     },
     "customMirrorLabel": "Custom compatible mirror root (optional)",
-    "customMirrorHint": "Public HTTPS (port 443) URLs only, used strictly for public artifacts with verified official hashes.",
-    "customMirrorPlaceholder": "Leave blank to disable, e.g. https://mirror.example.com",
-    "customMirrorInvalid": "Only valid public HTTPS (port 443) URLs are allowed; HTTP and private/loopback IPs are rejected.",
-    "customMirrorSaved": "Custom mirror root updated",
+    "customMirrorHint": "Leave blank to use official sources directly. When set (format: <root>/<official-host>/<path>, e.g. https://mirror.example.com/libraries.minecraft.net/<path>), every file verifies official SHA-1/size and falls back automatically on mismatch; Microsoft auth and CurseForge keys never traverse it.",
+    "customMirrorPlaceholder": "Leave blank for official sources (https://example.com)",
+    "customMirrorInvalid": "Enter a valid public HTTPS URL without private IPs or custom ports.",
+    "customMirrorSaved": "Custom download endpoint saved",
     "modrinthFallback": "Modrinth emergency fallback on failure",
     "modrinthFallbackHint": "Off by default; only used as fallback when Modrinth CDN fails repeatedly (CurseForge always uses official edges).",
     "game": "Game",
@@ -1935,10 +1931,6 @@
     "claimFolderChange": "Change",
     "claimFolderReset": "Reset to default folder",
     "customMirror": "Custom HTTPS download endpoint",
-    "customMirrorHint": "Leave blank to use official sources directly. When set (format: <root>/<official-host>/<path>, e.g. https://mirror.example.com/libraries.minecraft.net/<path>), every file verifies official SHA-1/size and falls back automatically on mismatch; Microsoft auth and CurseForge keys never traverse it.",
-    "customMirrorPlaceholder": "Leave blank for official sources (https://example.com)",
-    "customMirrorInvalid": "Enter a valid public HTTPS URL without private IPs or custom ports.",
-    "customMirrorSaved": "Custom download endpoint saved",
     "customMirrorCleared": "Restored direct official downloads",
     "customMirrorClear": "Clear",
     "customMirrorActive": "Custom endpoint active",

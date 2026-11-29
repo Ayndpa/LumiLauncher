@@ -371,16 +371,12 @@
       "collapse": "收起看板",
       "tabs": {
         "news": "资讯",
-        "spark": "日历·洞察",
-        "memo": "手账"
+        "spark": "日历·洞察"
       },
       "newsEmpty": "暂无官方资讯，请稍后刷新查看",
       "newsSlide": "切换第 {{n}} 条官方资讯",
       "addTodo": "加入世界待办",
       "todoAdded": "已加入世界待办",
-      "dayBadge": "第 {{day}} 天",
-      "memoEmpty": "这个世界还没有手账，点右侧写下第一条冒险记录吧。",
-      "openNotes": "世界手账",
       "challenges": {
         "0": "修缮一处通往矿洞入口的石砖拱门",
         "1": "收集两组蜂蜜瓶，给牧场围一圈萤石灯笼",
@@ -1571,10 +1567,10 @@
       "mirrorFirst": "加速源优先"
     },
     "customMirrorLabel": "自定义兼容下载镜像根（可选）",
-    "customMirrorHint": "仅支持公网 HTTPS (443) 地址，且仅针对带官方强哈希的公开文件启用。",
-    "customMirrorPlaceholder": "留空不使用；例如 https://mirror.example.com",
-    "customMirrorInvalid": "仅允许合法的公网 HTTPS 443 地址，拒绝 HTTP / 内网 IP / 回环地址",
-    "customMirrorSaved": "自定义下载镜像根已更新并生效",
+    "customMirrorHint": "默认留空，100% 直连官方源。如填写自定义端点（格式：https://镜像域名/官方域名/原路径，例如 https://mirror.example.com/libraries.minecraft.net/<原路径>），所有文件仍强制校验官方 SHA-1/大小并在失配时自动退回官方源；Microsoft 凭据与 CurseForge Key 绝不经过该端点。",
+    "customMirrorPlaceholder": "留空默认直连官方源（https://example.com）",
+    "customMirrorInvalid": "请输入合法的公网 HTTPS 地址（禁止私网 IP 与非 443 端口）",
+    "customMirrorSaved": "自定义下载端点已保存",
     "modrinthFallback": "Modrinth 官方连败应急回退",
     "modrinthFallbackHint": "默认关闭；仅当直连 Modrinth CDN 连续失败时启用加速应急（CurseForge 永远直连官方）。",
     "game": "游戏",
@@ -1933,10 +1929,6 @@
     "claimFolderChange": "更换",
     "claimFolderReset": "恢复默认目录",
     "customMirror": "自定义 HTTPS 下载端点",
-    "customMirrorHint": "默认留空，100% 直连官方源。如填写自定义端点（格式：https://镜像域名/官方域名/原路径，例如 https://mirror.example.com/libraries.minecraft.net/<原路径>），所有文件仍强制校验官方 SHA-1/大小并在失配时自动退回官方源；Microsoft 凭据与 CurseForge Key 绝不经过该端点。",
-    "customMirrorPlaceholder": "留空默认直连官方源（https://example.com）",
-    "customMirrorInvalid": "请输入合法的公网 HTTPS 地址（禁止私网 IP 与非 443 端口）",
-    "customMirrorSaved": "自定义下载端点已保存",
     "customMirrorCleared": "已恢复仅直连官方源",
     "customMirrorClear": "清空",
     "customMirrorActive": "已启用自定义端点",

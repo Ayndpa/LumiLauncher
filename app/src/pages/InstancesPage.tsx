@@ -11,12 +11,11 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TextInput } from "@/components/ui/Field";
-import { FilterPillBar, type FilterPillOption } from "@/components/ui/FilterPillBar";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Menu } from "@/components/ui/Menu";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { Segmented } from "@/components/ui/Segmented";
+import { Segmented, type SegmentedOption } from "@/components/ui/Segmented";
 import { VirtualGrid } from "@/components/VirtualGrid";
 import type { InstanceSummary, JobSnapshot, WorldView } from "@/lib/bindings";
 import { jobProgressLabel, jobTitle } from "@/lib/jobLabels";
@@ -297,7 +296,7 @@ export function InstancesPage() {
   );
   const groups = useMemo(() => groupNames(instances), [instances]);
   const hasLoose = useMemo(() => instances.some((i) => i.group === null), [instances]);
-  const groupFilterOptions = useMemo<FilterPillOption[]>(() => {
+  const groupFilterOptions = useMemo<SegmentedOption<string>[]>(() => {
     if (groups.length === 0) return [];
     const counts = new Map<string, number>();
     let looseCount = 0;
@@ -308,7 +307,7 @@ export function InstancesPage() {
         counts.set(item.group, (counts.get(item.group) ?? 0) + 1);
       }
     }
-    const opts: FilterPillOption[] = [
+    const opts: SegmentedOption<string>[] = [
       { value: "__all__", label: t("instances.filterAll"), count: instances.length },
       ...groups.map((g) => ({ value: g, label: g, count: counts.get(g) ?? 0 })),
     ];
@@ -397,7 +396,8 @@ export function InstancesPage() {
             />
           </div>
           {groupFilterOptions.length > 0 && (
-            <FilterPillBar
+            <Segmented<string>
+              variant="chips"
               label={t("instances.filterAll")}
               value={groupFilter}
               options={groupFilterOptions}

@@ -1,6 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { TFunction } from "i18next";
-import { BarChart3, ChevronDown, ChevronUp, ListTodo, Newspaper, NotebookPen } from "lucide-react";
+import { BarChart3, ChevronDown, ChevronUp, Newspaper } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -14,14 +14,13 @@ import {
   type WeeklyReport,
   type WorldView,
 } from "@/lib/bindings";
-import { imageAt } from "@/lib/cover";
 import { formatDuration } from "@/lib/format";
 import { getUiLanguage } from "@/lib/i18n";
 import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 
-type DeckTab = "news" | "spark" | "memo";
+type DeckTab = "news" | "spark";
 
 const COLLAPSE_STORAGE_KEY = "mcl.homeDeckCollapsed";
 const CHALLENGE_COUNT = 12;
@@ -38,7 +37,6 @@ const EMPTY_WEEKLY_REPORT: WeeklyReport = {
 const TABS: readonly { id: DeckTab; labelKey: string }[] = [
   { id: "news", labelKey: "home.deck.tabs.news" },
   { id: "spark", labelKey: "home.deck.tabs.spark" },
-  { id: "memo", labelKey: "home.deck.tabs.memo" },
 ];
 
 const COSMIC_BG_STYLE = {
@@ -78,16 +76,14 @@ function formatWeeklyTotal(totalSeconds: number, t: TFunction): string {
 
 /**
  * 首页左下角 · Endfield 风格统一信息胶囊（LumiHomeDeck）：
- * 集成官方资讯轮播（news）、7 日游玩微图与每日小目标（spark）、当前世界备忘（memo）。
+ * 集成官方资讯轮播（news）、7 日游玩微图与每日小目标（spark）。
  */
 export function LumiHomeDeck({
   instance,
   world,
-  onOpenNotes,
 }: {
   instance: InstanceSummary;
   world: WorldView | null;
-  onOpenNotes?: () => void;
 }) {
   const { t } = useTranslation();
   const refreshRecentWorlds = useGameStore((s) => s.refreshRecentWorlds);
@@ -319,58 +315,11 @@ export function LumiHomeDeck({
                   );
                 })}
               </div>
-              <span className="lumi-num truncate font-medium text-[11px] text-on-hero-muted">
+              <span className="lumi-num truncate font-medium text-2xs text-on-hero-muted">
                 {formatWeeklyTotal(weekly?.totalSeconds ?? 0, t)}
               </span>
             </button>
           </HoverHint>
-        )}
-
-        {tab === "memo" && (
-          <>
-            {world?.imageUrl &&
-            !world.isVideo &&
-            world.imageKind !== "icon" &&
-            !failedImages[world.imageUrl] ? (
-              <>
-                <img
-                  src={imageAt(world.imageUrl, 160)}
-                  alt=""
-                  onError={() => {
-                    if (world.imageUrl) markImageFailed(world.imageUrl);
-                  }}
-                  className="size-full object-cover"
-                />
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0"
-                  style={SCRIM_BG_STYLE}
-                />
-              </>
-            ) : world?.imageKind === "icon" && world.imageUrl && !failedImages[world.imageUrl] ? (
-              <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
-                <img
-                  src={world.imageUrl}
-                  alt=""
-                  onError={() => {
-                    if (world.imageUrl) markImageFailed(world.imageUrl);
-                  }}
-                  className="size-12 rounded-row lumi-image-lift [image-rendering:pixelated]"
-                />
-              </div>
-            ) : (
-              <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
-                <div className="grid size-10 place-items-center rounded-panel lumi-mat-float">
-                  <NotebookPen className="size-5 text-accent" aria-hidden />
-                </div>
-              </div>
-            )}
-            <span className="lumi-mat-card lumi-num absolute bottom-2 left-2 max-w-[128px] truncate rounded-badge px-2 py-0.5 font-medium text-2xs">
-              {world
-                ? t("home.deck.dayBadge", { day: Math.max(1, Math.round(world.day || 1)) })
-                : instance.gameVersion}
-            </span>
-          </>
         )}
       </div>
 
@@ -430,7 +379,7 @@ export function LumiHomeDeck({
                           text={entry.title}
                           className="min-w-0 flex-1 truncate font-medium text-on-hero text-xs"
                         />
-                        <span className="lumi-num shrink-0 text-[11px] text-on-hero-muted">
+                        <span className="lumi-num shrink-0 text-2xs text-on-hero-muted">
                           {formatShortDate(entry.date)}
                         </span>
                       </button>
@@ -449,7 +398,7 @@ export function LumiHomeDeck({
                 className="line-clamp-2 font-medium text-on-hero text-xs leading-snug"
               />
               <div className="flex items-center justify-between gap-2">
-                <span className="lumi-num min-w-0 truncate text-[11px] text-on-hero-muted">
+                <span className="lumi-num min-w-0 truncate text-2xs text-on-hero-muted">
                   {instanceInsight}
                 </span>
                 {world && (
@@ -457,52 +406,11 @@ export function LumiHomeDeck({
                     type="button"
                     disabled={addingTodo}
                     onClick={() => void handleAddTodo()}
-                    className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-badge border border-line-accent/60 bg-accent-soft px-2 font-medium text-[11px] text-on-hero transition-[background-color,transform,opacity] duration-(--motion-press) hover:bg-accent/35 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                    className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-badge border border-line-accent/60 bg-accent-soft px-2 font-medium text-2xs text-on-hero transition-[background-color,transform,opacity] duration-(--motion-press) hover:bg-accent/35 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
                   >
                     {t("home.deck.addTodo")}
                   </button>
                 )}
-              </div>
-            </>
-          )}
-
-          {tab === "memo" && (
-            <>
-              {world?.note?.text ? (
-                <div className="flex items-start gap-1.5">
-                  {world.note.kind === "todo" && (
-                    <ListTodo className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
-                  )}
-                  <Truncated
-                    as="p"
-                    text={world.note.text}
-                    className="line-clamp-2 text-on-hero text-xs leading-snug"
-                  />
-                </div>
-              ) : (
-                <p className="line-clamp-2 text-on-hero-muted text-xs leading-snug">
-                  {t("home.deck.memoEmpty")}
-                </p>
-              )}
-              <div className="flex items-center gap-1.5">
-                {world && onOpenNotes && (
-                  <button
-                    type="button"
-                    onClick={onOpenNotes}
-                    className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-badge lumi-mat-float px-2 font-medium text-[11px] text-on-hero transition-[background-color,transform] duration-(--motion-press) active:scale-95"
-                  >
-                    <NotebookPen className="size-3" aria-hidden />
-                    <span>{t("home.deck.openNotes")}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => useAppStore.getState().setWeeklyReportOpen(true)}
-                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-badge lumi-mat-float px-2 font-medium text-[11px] text-on-hero-muted transition-[background-color,color,transform] duration-(--motion-press) hover:text-on-hero active:scale-95"
-                >
-                  <BarChart3 className="size-3" aria-hidden />
-                  <span>{t("weekly.menu")}</span>
-                </button>
               </div>
             </>
           )}

@@ -32,6 +32,7 @@ import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { isActive, useGameStore } from "@/stores/game";
 import { useBackgroundItems } from "./backgroundItems";
+import type { HomeTarget } from "./HomeQuickStrip";
 import { HomeWorldSwitcher } from "./HomeQuickStrip";
 import { PortalLaunchBeam } from "./home/PortalLaunchBeam";
 import { PlayButton } from "./PlayButton";
@@ -40,7 +41,6 @@ import { Stagger, StaggerItem } from "./Stagger";
 import { ActionChip } from "./ui/ActionChip";
 import { Truncated } from "./ui/HoverCard";
 import { Menu, type MenuItem } from "./ui/Menu";
-import type { HomeTarget } from "./WorldPicker";
 
 const HomeCharacterStage = lazy(async () => ({
   default: (await import("./HomeCharacterStage")).HomeCharacterStage,
@@ -288,7 +288,7 @@ export function HomeHero({
             }`}
           >
             <Suspense fallback={null}>
-              <LumiHomeDeck instance={instance} world={world} onOpenNotes={openNotes} />
+              <LumiHomeDeck instance={instance} world={world} />
             </Suspense>
           </div>
           <Stagger key={staggerKey} className="min-w-0">
