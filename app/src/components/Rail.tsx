@@ -103,7 +103,7 @@ function RailTab({
         className={({ isActive: active, isPending }) =>
           `lumi-nav-link lumi-melted-icon relative grid size-10 shrink-0 place-items-center rounded-icon active:scale-95 ${
             active
-              ? "is-active text-accent"
+              ? "is-active text-accent-text"
               : isPending
                 ? immersive
                   ? "text-on-hero"
@@ -118,13 +118,8 @@ function RailTab({
           <>
             <span className="lumi-nav-hover relative flex items-center justify-center">
               <span ref={glyph} className="lumi-nav-glyph flex">
-                <LumiIcon
-                  name={icon}
-                  active={active}
-                  className={`lumi-kinetic-${icon} size-[19px] ${active ? "lumi-icon-lit" : ""} ${
-                    icon === "discover" ? "lumi-rail-star" : "lumi-rail-lift"
-                  }`}
-                />
+                {/* 40px 按钮里放 20 网格图标：上下左右各留整 10px，线条落在整像素上 */}
+                <LumiIcon name={icon} active={active} size={20} />
               </span>
             </span>
           </>
@@ -200,7 +195,7 @@ function RailBeam({
   return (
     <motion.span
       aria-hidden
-      className={`pointer-events-none absolute top-0 -left-2.5 h-4 w-[3px] origin-top rounded-control bg-accent shadow-[0_0_10px_var(--accent)] transition-opacity duration-(--motion-toggle) ${
+      className={`pointer-events-none absolute top-0 -left-2.5 h-4 w-[3px] origin-top rounded-control bg-accent-text shadow-[0_0_10px_var(--accent)] transition-opacity duration-(--motion-toggle) ${
         visible ? "opacity-100" : "opacity-0"
       }`}
       style={{ y: top, scaleY }}
@@ -250,14 +245,31 @@ export function SideRail({
   }, [pressed]);
   const beamTarget = pressed ?? railTargetOf(location.pathname);
 
+  // 垂直居中自己算、取整：用 top-1/2 加 -translate-y-1/2 时，侧栏高度是奇数就会整列落在半像素上，图标发虚
+  const asideRef = useRef<HTMLElement>(null);
+  const [top, setTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const aside = asideRef.current;
+    const parent = aside?.offsetParent;
+    if (!aside || !(parent instanceof HTMLElement)) return;
+    const place = () => setTop(Math.round((parent.clientHeight - aside.offsetHeight) / 2));
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(parent);
+    observer.observe(aside);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
       <aside
+        ref={asideRef}
+        style={top === null ? undefined : { top }}
         aria-label={t("nav.home")}
         data-mat={immersive ? "obsidian" : undefined}
-        className={`pointer-events-none absolute top-1/2 left-3.5 z-(--z-chrome) flex -translate-y-1/2 flex-col items-center gap-3.5 transition-opacity duration-(--motion-enter) ${
-          immersive && launching ? "opacity-0" : "opacity-100"
-        }`}
+        className={`pointer-events-none absolute left-3.5 z-(--z-chrome) flex flex-col items-center gap-3.5 transition-opacity duration-(--motion-enter) ${
+          top === null ? "top-1/2 -translate-y-1/2" : ""
+        } ${immersive && launching ? "opacity-0" : "opacity-100"}`}
       >
         <nav
           ref={navRef}
@@ -308,7 +320,7 @@ export function SideRail({
                 immersive ? "text-on-hero-muted hover:text-on-hero" : "text-fg-muted hover:text-fg"
               }`}
             >
-              <LumiIcon name="add" className="lumi-kinetic-add lumi-rail-plus size-[19px]" />
+              <LumiIcon name="add" size={20} />
             </button>
           </Tooltip>
           {runningInstanceId && (

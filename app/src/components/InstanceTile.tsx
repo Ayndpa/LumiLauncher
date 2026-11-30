@@ -197,7 +197,7 @@ export const InstanceTile = memo(function InstanceTile({
               <LoaderBadgeIcon
                 loader={instance.loader}
                 title={instance.loader ?? t("create.vanilla")}
-                className="size-[18px] shrink-0 transition-transform duration-(--motion-toggle) ease-out group-hover:scale-105"
+                className="size-4 shrink-0"
               />
               <span className="truncate">{instanceSubtitle(instance)}</span>
               <span aria-hidden className="opacity-45">

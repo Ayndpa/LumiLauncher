@@ -257,7 +257,7 @@ export function InstanceDetailPage() {
               onClick={() => setSettingsSection("general")}
               className="group/btn"
             >
-              <LumiIcon name="settings" className="lumi-icon-gear size-[18px]" />
+              <LumiIcon name="settings" />
             </IconButton>
             <Menu
               label={t("detail.more")}

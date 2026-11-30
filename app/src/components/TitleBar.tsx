@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Check, ChevronLeft, ChevronRight, Minus, Palette, Square, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
@@ -89,16 +89,55 @@ function WindowButton({
 }
 
 /** 还原窗口双框图标（最大化态实时切换显示） */
-function RestoreWindowIcon() {
+/**
+ * 窗口三键的图标：原生 10×10 矢量（和 Windows 11 自带的一样大），线宽 1 个物理像素、直线落在 .5 坐标上，
+ * 不用 lucide 缩放（24 网格缩到 14、16 像素时线宽成了小数，发糊）。
+ */
+function WindowGlyph({ kind }: { kind: "min" | "max" | "restore" | "close" }) {
   return (
-    <svg viewBox="0 0 16 16" fill="none" className="size-3.5" aria-hidden>
-      <rect x="3" y="5" width="8" height="8" rx="1.2" stroke="currentColor" strokeWidth="1.35" />
-      <path
-        d="M5.5 5V3.8C5.5 3.36 5.86 3 6.3 3H12.2C12.64 3 13 3.36 13 3.8V9.7C13 10.14 12.64 10.5 12.2 10.5H11"
-        stroke="currentColor"
-        strokeWidth="1.35"
-        strokeLinecap="round"
-      />
+    <svg
+      aria-hidden
+      width={10}
+      height={10}
+      viewBox="0 0 10 10"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`overflow-visible ${
+        kind === "min" ? "lumi-icon-min" : kind === "close" ? "lumi-icon-close" : "lumi-icon-max"
+      }`}
+      style={{ strokeWidth: "var(--lumi-stroke-16, 1px)" }}
+    >
+      {kind === "min" && <path d="M0.5 5.5h9" />}
+      {kind === "max" && <rect x="0.5" y="0.5" width="9" height="9" rx="1.5" />}
+      {kind === "restore" && (
+        <>
+          <rect x="0.5" y="2.5" width="7" height="7" rx="1.5" />
+          <path d="M2.5 2.5V2a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 9.5 2v4A1.5 1.5 0 0 1 8 7.5h-.5" />
+        </>
+      )}
+      {kind === "close" && <path d="M0.5 0.5l9 9M9.5 0.5l-9 9" />}
+    </svg>
+  );
+}
+
+/** 标题栏前进 / 后退：16 网格、1 物理像素线宽（和标题栏其他自绘图标同一套线宽） */
+function ChevronGlyph({ dir }: { dir: "back" | "forward" }) {
+  return (
+    <svg
+      aria-hidden
+      width={16}
+      height={16}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={dir === "back" ? "lumi-icon-back" : "lumi-icon-forward"}
+      style={{ strokeWidth: "var(--lumi-stroke-16, 1px)" }}
+    >
+      <path d={dir === "back" ? "M10 3.5 5.5 8l4.5 4.5" : "M6 3.5 10.5 8 6 12.5"} />
     </svg>
   );
 }
@@ -404,22 +443,20 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             label={t("titlebar.minimize")}
             onClick={run(minimizeWindowWithMotion, "最小化窗口")}
           >
-            <Minus className="lumi-icon-min size-4" aria-hidden />
+            <WindowGlyph kind="min" />
           </WindowButton>
           <WindowButton
             label={t("titlebar.maximize")}
             onClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
           >
-            <span className="lumi-icon-max grid place-items-center">
-              {maximized ? <RestoreWindowIcon /> : <Square className="size-3.5" aria-hidden />}
-            </span>
+            <WindowGlyph kind={maximized ? "restore" : "max"} />
           </WindowButton>
           <WindowButton
             danger
             label={t("titlebar.close")}
             onClick={run(closeWindowWithMotion, "关闭窗口")}
           >
-            <X className="lumi-icon-close size-4" aria-hidden />
+            <WindowGlyph kind="close" />
           </WindowButton>
         </div>
       </header>
@@ -436,7 +473,8 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
         data-tauri-drag-region
         className={`flex min-w-0 items-center gap-2 text-sm transition-opacity duration-(--motion-enter) ${chromeRetreat}`}
       >
-        <div className="inline-flex shrink-0 items-center gap-2.5 pr-1">
+        {/* 品牌区给整数宽度：「Lumi」字宽是小数，会把后面的前进后退按钮推到半像素上 */}
+        <div className="inline-flex w-20 shrink-0 items-center gap-2.5">
           <button
             type="button"
             aria-label={t("app.name")}
@@ -501,7 +539,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
               immersive={immersive}
               onClick={() => navigate(-1)}
             >
-              <ChevronLeft className="lumi-icon-back size-[18px]" aria-hidden />
+              <ChevronGlyph dir="back" />
             </HistoryButton>
             <HistoryButton
               label={t("titlebar.forward")}
@@ -509,7 +547,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
               immersive={immersive}
               onClick={() => navigate(1)}
             >
-              <ChevronRight className="lumi-icon-forward size-[18px]" aria-hidden />
+              <ChevronGlyph dir="forward" />
             </HistoryButton>
             {visibleCrumbs.length > 0 && (
               <nav
@@ -584,7 +622,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             immersive={immersive}
             onClick={() => setPaletteOpen(true)}
           >
-            <LumiIcon name="search" className="lumi-kinetic-search size-4" />
+            <LumiIcon name="search" />
           </TitleIconButton>
           <TaskCenter immersive={immersive} melted />
           <TitleIconButton
@@ -592,11 +630,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             immersive={immersive}
             onClick={toggleDayNight}
           >
-            {isDark ? (
-              <LumiIcon name="sun" className="lumi-kinetic-sun size-4" />
-            ) : (
-              <LumiIcon name="moon" className="lumi-kinetic-moon size-4" />
-            )}
+            {isDark ? <LumiIcon name="sun" /> : <LumiIcon name="moon" />}
           </TitleIconButton>
           {import.meta.env.DEV && (
             <TitleIconButton
@@ -604,7 +638,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
               immersive={immersive}
               onClick={() => navigate("/dev/components")}
             >
-              <Palette className="size-4" aria-hidden />
+              <LumiIcon name="palette" />
             </TitleIconButton>
           )}
           <TitleIconButton
@@ -612,7 +646,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             immersive={immersive}
             onClick={() => openSettings(hasUpdate ? "about" : undefined)}
           >
-            <LumiIcon name="settings" className="lumi-kinetic-settings size-4" />
+            <LumiIcon name="settings" />
             {hasUpdate && (
               <span
                 aria-hidden
@@ -636,7 +670,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             melted
             onClick={run(minimizeWindowWithMotion, "最小化窗口")}
           >
-            <Minus className="lumi-icon-min size-4" aria-hidden />
+            <WindowGlyph kind="min" />
           </WindowButton>
           <WindowButton
             label={t("titlebar.maximize")}
@@ -644,9 +678,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             melted
             onClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
           >
-            <span className="lumi-icon-max grid place-items-center">
-              {maximized ? <RestoreWindowIcon /> : <Square className="size-3.5" aria-hidden />}
-            </span>
+            <WindowGlyph kind={maximized ? "restore" : "max"} />
           </WindowButton>
           <WindowButton
             danger
@@ -655,7 +687,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             melted
             onClick={run(closeWindowWithMotion, "关闭窗口")}
           >
-            <X className="lumi-icon-close size-4" aria-hidden />
+            <WindowGlyph kind="close" />
           </WindowButton>
         </div>
       </div>

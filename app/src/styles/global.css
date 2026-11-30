@@ -131,11 +131,15 @@
     --mat-float-glass-balanced: var(--mat-float-bg-hover);
     --mat-float-edge: var(--mat-float-edge-hover);
   }
-  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-paused="true"]) & {
+  /*
+   * 玻璃只在游戏运行时退回不透明（让出 GPU）。窗口失焦只停动画、不撤玻璃：
+   * 背后静止时模糊不会持续重算，失焦也撤的话截图、切到别的窗口时黑曜石会突然变成实心平板。
+   */
+  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-state="playing"]) & {
     background-color: var(--mat-float-glass-balanced);
     backdrop-filter: blur(10px) saturate(1.22);
   }
-  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-paused="true"]) & {
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"]) & {
     background-color: var(--mat-float-glass);
     backdrop-filter: blur(22px) saturate(1.45);
     box-shadow:
@@ -145,20 +149,34 @@
       var(--mat-float-glow);
   }
   /* 虚拟列表的行里（容器挂 data-mat-flat）：不开模糊，退回不透明底（docs/DESIGN.md 第 7 节） */
-  :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-paused="true"]) [data-mat-flat] & {
+  :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-state="playing"]) [data-mat-flat] & {
     background-color: var(--mat-float-bg);
     backdrop-filter: none;
   }
 }
 
+/*
+ * 面板（内容板、弹窗、设置外壳）：一块压在电影画面上的玻璃。
+ * 高配：半透 + 实时模糊 + 提饱和——板外是轻模糊的世界（预模糊图），板后再糊一层，出景深；
+ * 中配：不模糊，靠半透的底和预模糊背景；流畅、游戏运行中：接近不透明（让出 GPU）。
+ * 左上一道斜向镜面高光 + 顶脊光 + 上亮下暗的发丝边，是「玻璃」而不是「蒙板」。
+ */
 @utility lumi-mat-panel {
   color: var(--fg);
-  background-color: var(--mat-panel-bg);
+  background-color: var(--mat-panel-solid);
+  background-image: linear-gradient(145deg, var(--mat-panel-specular) 0%, transparent 42%);
   border: 1px solid var(--mat-panel-edge);
   box-shadow:
     inset 0 1px 0 var(--mat-panel-sheen),
     inset 0 -1px 0 var(--mat-edge-shade),
     var(--mat-panel-shadow);
+  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-state="playing"]) & {
+    background-color: var(--mat-panel-bg);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"]) & {
+    background-color: var(--mat-panel-glass);
+    backdrop-filter: blur(28px) saturate(1.4);
+  }
 }
 
 @utility lumi-mat-card {
@@ -311,7 +329,6 @@
     isolation: isolate;
     transition:
       color var(--motion-press) var(--motion-ease-out),
-      transform var(--motion-press) var(--motion-ease-out),
       opacity var(--motion-press) var(--motion-ease-out);
   }
   .lumi-melted-icon::before {
@@ -334,8 +351,14 @@
     opacity: 0.92;
     transform: scale(1);
   }
-  :root[data-fx="rich"]:not([data-reduce-motion="true"]) .lumi-melted-icon:hover {
-    transform: translateY(-1px);
+  /* 浅色白瓷上 28% 的主色光晕几乎看不见：侧栏选中项换成一圈实在的主色浅底（选中的颜色角色） */
+  [data-theme="light"] .lumi-nav-link.is-active::before {
+    background: radial-gradient(
+      circle,
+      var(--accent-soft) 0%,
+      var(--accent-soft) 56%,
+      transparent 72%
+    );
   }
 
   /* 游戏运行或窗口失焦时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */
@@ -566,8 +589,13 @@
     display: none;
   }
 
-  .lumi-icon-lit {
-    filter: drop-shadow(0 0 2px var(--mote));
+  /* 自绘图标的点击涟漪：平时看不见，每次点击由图标动效导演放一圈出去 */
+  .lumi-icon-ripple {
+    fill: none;
+    opacity: 0;
+    pointer-events: none;
+    transform-box: fill-box;
+    transform-origin: center;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -594,77 +622,6 @@
       & .lumi-cta:hover .lumi-cta-orbit {
         opacity: 0.95;
         animation: lumi-orbit 8s linear infinite;
-      }
-
-      /* 120fps 多层解构动态图标（仅动 transform + opacity，绝不触碰布局） */
-      & .lumi-kinetic-play .lumi-part-primary,
-      & .lumi-kinetic-play .lumi-part-echo,
-      & .lumi-kinetic-home .lumi-part-roof,
-      & .lumi-kinetic-home .lumi-part-base,
-      & .lumi-kinetic-home .lumi-icon-dot,
-      & .lumi-kinetic-library .lumi-part-back,
-      & .lumi-kinetic-library .lumi-part-front,
-      & .lumi-kinetic-discover .lumi-part-star,
-      & .lumi-kinetic-discover .lumi-part-companion,
-      & .lumi-kinetic-add .lumi-part-cross,
-      & .lumi-kinetic-search .lumi-part-lens,
-      & .lumi-kinetic-search .lumi-part-glint,
-      & .lumi-kinetic-download .lumi-part-arrow,
-      & .lumi-kinetic-download .lumi-part-tray,
-      & .lumi-kinetic-sun .lumi-part-core,
-      & .lumi-kinetic-sun .lumi-part-rays,
-      & .lumi-kinetic-moon .lumi-part-crescent,
-      & .lumi-kinetic-moon .lumi-part-companion,
-      & .lumi-kinetic-settings .lumi-part-gear,
-      & .lumi-kinetic-coffee .lumi-part-cup,
-      & .lumi-kinetic-coffee .lumi-part-steam-1,
-      & .lumi-kinetic-coffee .lumi-part-steam-2,
-      & .lumi-kinetic-coffee .lumi-part-steam-3 {
-        transform-box: fill-box;
-        transform-origin: center;
-      }
-
-      & .lumi-kinetic-play .lumi-part-echo {
-        opacity: 0;
-        transform: translateX(-3px) scale(0.9);
-        transition:
-          transform 280ms var(--motion-spring-snap),
-          opacity 220ms var(--motion-ease-out);
-      }
-
-      & .lumi-kinetic-play .lumi-part-primary {
-        transition: transform 260ms var(--motion-spring-snap);
-      }
-
-      & .lumi-cta:hover .lumi-kinetic-play .lumi-part-echo,
-      & .group:hover .lumi-kinetic-play .lumi-part-echo {
-        opacity: 0.72;
-        transform: translateX(2.2px) scale(1.04);
-      }
-
-      & .lumi-cta:hover .lumi-kinetic-play .lumi-part-primary,
-      & .group:hover .lumi-kinetic-play .lumi-part-primary {
-        transform: translateX(2px) scale(1.07);
-      }
-
-      & .lumi-cta-play-svg .lumi-icon-dot {
-        transform-box: fill-box;
-        transform-origin: center;
-        animation: lumi-play-dot-idle 3.2s var(--motion-ease-in-out) infinite;
-      }
-
-      & .lumi-cta:hover .lumi-cta-play-svg .lumi-icon-dot {
-        animation: lumi-play-dot-hover 900ms var(--motion-ease-in-out) infinite;
-      }
-
-      & .lumi-card-play {
-        transform-box: fill-box;
-        transform-origin: center;
-        transition: transform 240ms var(--motion-spring-snap);
-      }
-
-      & .group:hover .lumi-card-play {
-        transform: translateX(1px) scale(1.04);
       }
 
       & .lumi-character-float {
@@ -753,184 +710,25 @@
         transform: translateY(1px);
       }
 
-      & .group\/win:hover .lumi-icon-max {
-        transform: scale(1.08);
-      }
-
       & .group\/win:hover .lumi-icon-close,
       & .group\/close:hover .lumi-icon-close {
         transform: rotate(90deg);
-      }
-
-      & .lumi-kinetic-search .lumi-part-lens {
-        transition: transform 260ms var(--motion-spring-snap);
-      }
-
-      & .lumi-kinetic-search .lumi-part-glint {
-        opacity: 0.55;
-        transition:
-          transform 280ms var(--motion-spring-silky),
-          opacity 220ms var(--motion-ease-out);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-search .lumi-part-lens {
-        transform: rotate(-12deg) scale(1.08);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-search .lumi-part-glint {
-        opacity: 1;
-        transform: translate(1px, -1px) rotate(12deg);
-      }
-
-      & .lumi-kinetic-sun .lumi-part-core {
-        transition: transform 320ms var(--motion-spring-silky);
-      }
-
-      & .lumi-kinetic-sun .lumi-part-rays {
-        transition: transform 420ms var(--motion-spring-silky);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-sun .lumi-part-core {
-        transform: scale(0.92);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-sun .lumi-part-rays {
-        transform: rotate(45deg) scale(1.1);
-      }
-
-      & .lumi-kinetic-moon .lumi-part-crescent {
-        transition: transform 320ms var(--motion-spring-snap);
-      }
-
-      & .lumi-kinetic-moon .lumi-part-companion {
-        opacity: 0.78;
-        transition:
-          transform 320ms var(--motion-spring-snap),
-          opacity 220ms var(--motion-ease-out);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-moon .lumi-part-crescent {
-        transform: rotate(-14deg) scale(1.05);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-moon .lumi-part-companion {
-        opacity: 1;
-        transform: translate(1.2px, -1.2px) scale(1.22) rotate(24deg);
-      }
-
-      & .lumi-kinetic-settings .lumi-part-gear,
-      & .lumi-icon-gear {
-        transition: transform 360ms var(--motion-spring-silky);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-settings .lumi-part-gear,
-      & .group\/btn:hover .lumi-icon-gear {
-        transform: rotate(60deg);
-      }
-
-      & .lumi-kinetic-download .lumi-part-arrow,
-      & .lumi-kinetic-download .lumi-part-tray {
-        transform-origin: center bottom;
-        transition: transform 240ms var(--motion-spring-snap);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-download .lumi-part-arrow {
-        animation: lumi-download-arrow 420ms var(--motion-spring-snap);
-      }
-
-      & .group\/btn:hover .lumi-kinetic-download .lumi-part-tray {
-        transform: scaleX(1.06) translateY(0.6px);
       }
 
       & .group\/lock:hover .lumi-hover-jiggle {
         animation: lumi-lock-jiggle 360ms var(--motion-ease-out);
       }
 
-      & .lumi-kinetic-discover .lumi-part-star {
-        transition: transform 340ms var(--motion-spring-silky);
-      }
-
-      & .lumi-kinetic-discover .lumi-part-companion {
-        opacity: 0.72;
-        transition:
-          transform 320ms var(--motion-spring-snap),
-          opacity 220ms var(--motion-ease-out);
-      }
-
-      & .lumi-nav-link:hover .lumi-kinetic-discover .lumi-part-star {
-        transform: rotate(45deg) scale(1.06);
-      }
-
-      & .lumi-nav-link:hover .lumi-kinetic-discover .lumi-part-companion {
-        opacity: 1;
-        transform: translate(1.2px, -1.2px) scale(1.2) rotate(-18deg);
-      }
-
-      & .lumi-kinetic-add .lumi-part-cross {
-        transition: transform 280ms var(--motion-spring-snap);
-      }
-
-      & .group\/plus:hover .lumi-kinetic-add .lumi-part-cross {
-        transform: rotate(90deg) scale(1.06);
-      }
-
-      & .lumi-kinetic-home .lumi-part-roof {
-        transform-origin: center bottom;
-        transition: transform 280ms var(--motion-spring-snap);
-      }
-
-      & .lumi-kinetic-home .lumi-part-base {
-        transition: transform 240ms var(--motion-spring-snap);
-      }
-
-      & .lumi-nav-link:hover .lumi-kinetic-home .lumi-part-roof {
-        transform: translateY(-1.8px) scale(1.03);
-      }
-
-      & .lumi-nav-link:hover .lumi-kinetic-home .lumi-part-base {
-        transform: translateY(0.6px);
-      }
-
-      & .lumi-nav-link:hover .lumi-kinetic-home .lumi-icon-dot {
-        animation: lumi-hearth-glow 1.2s var(--motion-ease-in-out) infinite;
-      }
-
-      & .lumi-kinetic-library .lumi-part-back,
-      & .lumi-kinetic-library .lumi-part-front {
-        transform-origin: center bottom;
-        transition: transform 300ms var(--motion-spring-silky);
-      }
-
-      & .lumi-nav-link:hover .lumi-kinetic-library .lumi-part-back {
-        transform: translate(-1.5px, 0.8px) rotate(-6deg);
-      }
-
-      & .lumi-nav-link:hover .lumi-kinetic-library .lumi-part-front {
-        transform: translate(1px, -1.2px) rotate(3deg);
-      }
-
-      & .lumi-kinetic-coffee .lumi-part-steam-1,
-      & .lumi-kinetic-coffee .lumi-part-steam-2,
-      & .lumi-kinetic-coffee .lumi-part-steam-3 {
-        opacity: 0.72;
-        transition:
-          transform 260ms var(--motion-ease-out),
-          opacity 220ms var(--motion-ease-out);
-      }
-
-      & .group\/nav:hover .lumi-kinetic-coffee .lumi-part-steam-1,
       & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-1,
       & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-1 {
         animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) infinite;
       }
 
-      & .group\/nav:hover .lumi-kinetic-coffee .lumi-part-steam-2,
       & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-2,
       & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-2 {
         animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) 260ms infinite;
       }
 
-      & .group\/nav:hover .lumi-kinetic-coffee .lumi-part-steam-3,
       & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-3,
       & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-3 {
         animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) 520ms infinite;
@@ -972,14 +770,6 @@
 
       & .lumi-skeleton {
         animation: lumi-skeleton-pulse 1.6s var(--motion-ease-in-out) infinite;
-      }
-
-      & .lumi-nav-hover {
-        transition: transform var(--motion-press) var(--motion-ease-out);
-      }
-
-      & .lumi-nav-link:hover .lumi-nav-hover {
-        transform: translateY(-1px);
       }
 
       & .lumi-rail-active {

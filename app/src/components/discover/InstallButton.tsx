@@ -62,7 +62,7 @@ export function InstallButton({
     state.kind === "done" ? (
       <Check className="size-4" aria-hidden />
     ) : state.kind === "joined" ? (
-      <LumiIcon name="play" className="size-3.5" />
+      <LumiIcon name="play" />
     ) : state.kind === "manual" ? (
       <ExternalLink className="size-4" aria-hidden />
     ) : state.kind === "idle" ? (

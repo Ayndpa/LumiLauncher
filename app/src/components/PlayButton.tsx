@@ -99,11 +99,7 @@ export function PlayButton({
         variant="card"
         onClick={onStart}
       >
-        {pending ? (
-          <LightSpinner className="size-4" />
-        ) : (
-          <LumiIcon name="play" className="lumi-card-play lumi-kinetic-play size-4" />
-        )}
+        {pending ? <LightSpinner className="size-4" /> : <LumiIcon name="play" />}
       </IconButton>
     );
   }
@@ -119,7 +115,7 @@ export function PlayButton({
   // 列表里每一行都有：描边（「反复出现的操作」）
   return (
     <Button variant="outline" disabled={pending} aria-busy={pending} onClick={onStart}>
-      {pending ? <LightSpinner className="size-4" /> : <LumiIcon name="play" className="size-4" />}
+      {pending ? <LightSpinner className="size-4" /> : <LumiIcon name="play" />}
       {startLabel}
     </Button>
   );

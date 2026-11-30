@@ -127,7 +127,7 @@ export function Segmented<T extends string>({
             {active && (
               <motion.span
                 layoutId={`segmented-${id}`}
-                className="absolute inset-0 rounded-inner border border-line-accent/60 bg-accent-soft shadow-raised"
+                className="lumi-mat-card absolute inset-0 rounded-inner"
                 transition={spring.snap}
               />
             )}

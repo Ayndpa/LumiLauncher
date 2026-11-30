@@ -50,11 +50,7 @@ interface Command {
 
 const PER_GROUP = 6;
 const iconOf = (Icon: LucideIcon | LumiIconName) =>
-  typeof Icon === "string" ? (
-    <LumiIcon name={Icon} className="size-4" />
-  ) : (
-    <Icon className="size-4" aria-hidden />
-  );
+  typeof Icon === "string" ? <LumiIcon name={Icon} /> : <Icon className="size-4" aria-hidden />;
 
 /**
  * 命令面板 2.0（680px 双栏：左作用域筛选与列表 + 右实时预览舱，Ctrl + K 或标题栏搜索胶囊触发）。
@@ -143,7 +139,7 @@ export function CommandPalette() {
         group: "pages",
         title: t("nav.home"),
         keywords: "home shouye",
-        icon: <LumiIcon name="home" className="size-4" />,
+        icon: <LumiIcon name="home" />,
         run: go("/"),
       },
       {
@@ -151,7 +147,7 @@ export function CommandPalette() {
         group: "pages",
         title: t("nav.instances"),
         keywords: "instances shili",
-        icon: <LumiIcon name="library" className="size-4" />,
+        icon: <LumiIcon name="library" />,
         run: go("/instances"),
       },
       {
@@ -159,7 +155,7 @@ export function CommandPalette() {
         group: "pages",
         title: t("discover.title"),
         keywords: "discover ziyuan mod",
-        icon: <LumiIcon name="discover" className="size-4" />,
+        icon: <LumiIcon name="discover" />,
         run: go("/discover"),
       },
       {

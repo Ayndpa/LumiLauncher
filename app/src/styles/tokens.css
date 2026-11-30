@@ -264,7 +264,10 @@
     0 3px 10px -4px oklch(18% 0.01 var(--day-h) / 0.09);
   --mat-float-glow: 0 16px 40px -16px
     oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.24);
-  --mat-panel-bg: oklch(99.3% 0.003 var(--day-h) / 0.86);
+  --mat-panel-solid: oklch(99.3% 0.003 var(--day-h) / 0.97);
+  --mat-panel-bg: oklch(99.3% 0.003 var(--day-h) / 0.9);
+  --mat-panel-glass: oklch(99.4% 0.003 var(--day-h) / 0.7);
+  --mat-panel-specular: oklch(100% 0 0 / 0.55);
   --mat-panel-edge: oklch(22% 0.012 var(--day-h) / 0.12);
   --mat-panel-sheen: oklch(100% 0 0 / 0.95);
   --mat-panel-shadow:
@@ -333,7 +336,7 @@
   --hero-scrim: oklch(97.6% 0.004 var(--day-h));
   --hero-tint: oklch(100% 0 0 / 0);
   /* 离开首页时盖在模糊世界上的纱：浅色一层亮白瓷 */
-  --backdrop-veil: oklch(97.8% 0.004 var(--day-h) / 0.62);
+  --backdrop-veil: oklch(97.8% 0.004 var(--day-h) / 0.4);
   --on-hero: var(--fg);
   --on-hero-muted: var(--fg-muted);
   --hero-chip: oklch(93.8% 0.008 var(--day-h) / 0.84);
@@ -438,7 +441,10 @@
   --mat-float-shadow: 0 18px 44px -14px oklch(0% 0 0 / 0.62), 0 4px 14px -6px oklch(0% 0 0 / 0.42);
   --mat-float-glow: 0 18px 46px -16px
     oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.26);
-  --mat-panel-bg: oklch(15.5% 0.026 var(--night-h) / 0.8);
+  --mat-panel-solid: oklch(15.5% 0.026 var(--night-h) / 0.96);
+  --mat-panel-bg: oklch(15.5% 0.026 var(--night-h) / 0.86);
+  --mat-panel-glass: oklch(15% 0.026 var(--night-h) / 0.56);
+  --mat-panel-specular: oklch(100% 0 0 / 0.065);
   --mat-panel-edge: oklch(100% 0 0 / 0.11);
   --mat-panel-sheen: oklch(100% 0 0 / 0.16);
   --mat-panel-shadow: 0 32px 84px -20px oklch(0% 0 0 / 0.72), 0 6px 18px -6px oklch(0% 0 0 / 0.4);
@@ -494,7 +500,7 @@
   --hero-scrim: oklch(14.5% 0.024 var(--night-h));
   --hero-tint: oklch(20% 0.06 var(--night-h) / 0.32);
   /* 离开首页时盖在模糊世界上的纱：深色压暗成夜色 */
-  --backdrop-veil: oklch(10% 0.02 var(--night-h) / 0.36);
+  --backdrop-veil: oklch(10% 0.02 var(--night-h) / 0.3);
   --on-hero: oklch(97% 0.006 var(--night-h));
   --on-hero-muted: oklch(84% 0.015 var(--night-h));
   --hero-chip: oklch(100% 0 0 / 0.12);

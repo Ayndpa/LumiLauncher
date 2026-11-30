@@ -325,7 +325,7 @@ export function FilterPanel({
                                     : "lumi-mat-card text-fg"
                                 }`}
                               >
-                                <LoaderBadgeIcon loader={opt.label} className="size-3.5 shrink-0" />
+                                <LoaderBadgeIcon loader={opt.label} className="size-4 shrink-0" />
                                 {opt.label}
                               </button>
                             );

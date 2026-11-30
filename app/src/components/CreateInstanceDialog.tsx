@@ -323,7 +323,7 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
                     ) : (
                       <LoaderBadgeIcon
                         loader={choice.id === "vanilla" ? null : choice.id}
-                        className="size-3.5 shrink-0"
+                        className="size-4 shrink-0"
                       />
                     )}
                     <span>{label}</span>

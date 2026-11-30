@@ -213,7 +213,7 @@ export function SettingsShell<T extends string>({
                   className="lumi-settings-badge grid size-7 shrink-0 place-items-center rounded-row border border-line-hairline bg-accent-soft text-accent-text"
                 >
                   {activeSection?.id === "java" ? (
-                    <LumiIcon name="coffee" active className="lumi-kinetic-coffee size-4" />
+                    <LumiIcon name="coffee" active />
                   ) : (
                     <ActiveIcon className="size-4" />
                   )}

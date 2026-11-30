@@ -1,10 +1,14 @@
 // 图标动效导演（docs/DESIGN.md 第 6 节）：全局只装一次，用事件委托统一播放所有图标的动作。
 //
-// 鼠标划进一个能点的东西（按钮、链接、页签、菜单项……）：里面的图标先播入场（带过冲），
-// 接着在停留期间播循环；移开时从「当前姿态」弹簧回位（不是从头跳回去）。按下时叠一个压扁回弹。
-// 键盘聚焦（:focus-visible）和悬停一样。组件里不写任何图标 hover 动画，零 React 重渲染。
-// 流畅模式、减少动效下什么都不播（只剩颜色变化）；游戏运行或窗口失焦时不播循环。
-import { DEFAULT_PRESET, type IconClip, type IconPreset, presetFor } from "./presets";
+// 鼠标划进一个能点的东西（按钮、链接、页签、菜单项……）：整个图标先弹一下，各部件播自己的入场，
+// 入场快结束时接上停留循环。移开时不打断：还在播的加速播完（循环把这一圈以至少 2.5 倍速走完，
+// 一次性的动作加速到 0.5 秒内结束），所以鼠标快速扫过一排图标，每个都会完整地动一下。
+// 按下：整个图标被压扁再弹起；点击（含键盘回车）：各部件播点击动作，图标外扩一圈涟漪。
+// 所有动作都从静止开始、回到静止结束，用 composite: add 叠加，随时开始随时停都不跳，
+// 播完就从元素上移除（不留 transform，图标回到普通矢量绘制，不糊）。
+// 流畅模式、减少动效下什么都不播；游戏运行或窗口失焦时循环收尾、不再开新的循环。
+// 思路参考 Axolotl 新版导航图标（GPL，只借思路与参数，代码自己写）。
+import { DEFAULT_MOTION, frames, type IconClip, type IconMotion, motionFor } from "./presets";
 
 /** 能触发图标动作的「宿主」 */
 const HOST =
@@ -14,39 +18,61 @@ const MAX_HOST_WIDTH = 360;
 const MAX_HOST_HEIGHT = 80;
 /** 一个宿主里最多带动几个图标 */
 const MAX_ICONS = 3;
-const BACK_MS = 420;
-const PRESS: IconClip = {
-  keyframes: [
-    { transform: "scale(1)" },
-    { transform: "scale(0.86)" },
-    { transform: "scale(1.05)" },
-    { transform: "scale(1)" },
-  ],
-  duration: 260,
+/** 同一个部件、同一种动作最多叠几层（快速重复划进来、连点都看得到，又不会无限叠） */
+const MAX_OVERLAP = 2;
+/** 离开后：循环至少用几倍速走完这一圈；一次性的动作最晚多久结束 */
+const WIND_DOWN_RATE = 2.5;
+const WIND_DOWN_MAX_MS = 500;
+
+/** 悬停轻：整个图标一碰就弹起来 */
+const POP: IconClip = {
+  duration: 480,
+  keyframes: frames("transform", [
+    [0, "scale(1)"],
+    [0.16, "scale(1.18)"],
+    [0.42, "scale(0.93)"],
+    [0.68, "scale(1.04)"],
+    [1, "scale(1)"],
+  ]),
 };
 
-interface Running {
-  enter?: Animation;
-  loop?: Animation;
-  back?: Animation;
-}
+/** 按下重：先压扁，再狠狠弹回 */
+const PRESS: IconClip = {
+  duration: 520,
+  keyframes: frames("transform", [
+    [0, "scale(1)"],
+    [0.14, "scale(0.72)"],
+    [0.42, "scale(1.2)"],
+    [0.64, "scale(0.95)"],
+    [0.82, "scale(1.03)"],
+    [1, "scale(1)"],
+  ]),
+};
 
-const running = new Map<SVGElement, Running>();
+/** 每次点击外扩一圈涟漪（还在扩时再点就从头来） */
+const RIPPLE: IconClip = {
+  duration: 520,
+  composite: "replace",
+  keyframes: [
+    {
+      offset: 0,
+      opacity: 0.6,
+      transform: "scale(0.55)",
+      easing: "cubic-bezier(0.2, 0.7, 0.3, 1)",
+    },
+    { offset: 1, opacity: 0, transform: "scale(1.5)" },
+  ],
+};
+
+type AccentKind = "enter" | "activate" | "press" | "ripple";
+
+/** 一次性的动作（每个元素按种类记，最多叠 MAX_OVERLAP 层） */
+const accents = new Map<Element, Map<AccentKind, Animation[]>>();
+/** 停留循环（每个元素一个） */
+const loops = new Map<Element, Animation>();
+/** 已经设好转动中心的部件 */
+const primed = new WeakSet<Element>();
 const activeHosts = new Set<Element>();
-let easingCache: { snap: string; silky: string } | null = null;
-
-function easings() {
-  if (!easingCache) {
-    const style = getComputedStyle(document.documentElement);
-    const read = (name: string, fallback: string) =>
-      style.getPropertyValue(name).trim() || fallback;
-    easingCache = {
-      snap: read("--motion-spring-snap", "cubic-bezier(0.22, 1, 0.36, 1)"),
-      silky: read("--motion-spring-silky", "cubic-bezier(0.22, 1, 0.36, 1)"),
-    };
-  }
-  return easingCache;
-}
 
 function motionAllowed(): boolean {
   const ds = document.documentElement.dataset;
@@ -56,6 +82,10 @@ function motionAllowed(): boolean {
 
 function loopsAllowed(): boolean {
   return document.documentElement.dataset.lumiPaused !== "true";
+}
+
+function isLive(animation: Animation | undefined): animation is Animation {
+  return !!animation && (animation.playState === "running" || animation.playState === "paused");
 }
 
 function hostOf(node: EventTarget | null): Element | null {
@@ -73,8 +103,8 @@ function hostOf(node: EventTarget | null): Element | null {
 }
 
 /** 宿主里「属于它自己」的图标（不算嵌在里面另一个可点元素里的） */
-function iconsOf(host: Element): { svg: SVGElement; preset: IconPreset }[] {
-  const out: { svg: SVGElement; preset: IconPreset }[] = [];
+function iconsOf(host: Element): { svg: SVGElement; motion: IconMotion }[] {
+  const out: { svg: SVGElement; motion: IconMotion }[] = [];
   for (const svg of host.querySelectorAll<SVGElement>("svg")) {
     if (out.length >= MAX_ICONS) break;
     if (svg.closest(HOST) !== host || svg.closest("[data-icon-still]")) continue;
@@ -83,100 +113,142 @@ function iconsOf(host: Element): { svg: SVGElement; preset: IconPreset }[] {
     const isIcon =
       classes.contains("lucide") || [...classes].some((c) => c.startsWith("lumi-kinetic-"));
     if (!isIcon) continue;
-    const entry = presetFor(classes);
-    if (entry === "none") continue;
-    out.push({ svg, preset: entry ?? DEFAULT_PRESET });
+    const motion = motionFor(classes);
+    if (motion === "none") continue;
+    out.push({ svg, motion: motion ?? DEFAULT_MOTION });
   }
   return out;
 }
 
-function currentTransform(svg: SVGElement): string {
-  const value = getComputedStyle(svg).transform;
-  return value && value !== "none" ? value : "none";
+/** 图标里每个部件和它的动作（`:scope` 是图标本身） */
+function partsOf(svg: SVGElement, motion: IconMotion) {
+  const out: [Element, IconMotion["parts"][string]][] = [];
+  for (const [selector, part] of Object.entries(motion.parts)) {
+    const elements = selector === ":scope" ? [svg] : [...svg.querySelectorAll(selector)];
+    for (const element of elements) {
+      if (element !== svg && !primed.has(element) && element instanceof SVGElement) {
+        // 部件绕自己的外框转（不写时绕中心）
+        element.style.transformBox = "fill-box";
+        element.style.transformOrigin = motion.origins?.[selector] ?? "50% 50%";
+        primed.add(element);
+      }
+      out.push([element, part]);
+    }
+  }
+  return out;
 }
 
-function stop(svg: SVGElement): Running {
-  const state = running.get(svg) ?? {};
-  state.enter?.cancel();
-  state.loop?.cancel();
-  state.back?.cancel();
-  return {};
-}
-
-function play(svg: SVGElement, preset: IconPreset) {
-  // 从现在的样子起步（还在回位途中又划进来时不跳）
-  const from = currentTransform(svg);
-  stop(svg);
-  const keyframes = preset.enter.keyframes.map((frame, index) =>
-    index === 0 && from !== "none" && "transform" in frame ? { ...frame, transform: from } : frame,
-  );
-  const enter = svg.animate(keyframes, {
-    duration: preset.enter.duration,
-    easing: preset.enter.easing ?? easings().snap,
-    fill: "forwards",
+function start(element: Element, clip: IconClip, iterations = 1): Animation {
+  return element.animate(clip.keyframes, {
+    duration: clip.duration,
+    delay: clip.delay ?? 0,
+    iterations,
+    composite: clip.composite ?? "add",
   });
-  const state: Running = { enter };
-  running.set(svg, state);
-  enter.finished
+}
+
+function accent(element: Element, kind: AccentKind, clip: IconClip, restart = false) {
+  const kinds = accents.get(element) ?? new Map<AccentKind, Animation[]>();
+  accents.set(element, kinds);
+  const live = (kinds.get(kind) ?? []).filter(isLive);
+  if (restart) {
+    for (const animation of live) animation.cancel();
+    kinds.set(kind, [start(element, clip)]);
+    return;
+  }
+  // 叠加的动作可以叠两层；替换类（透明度、虚线）叠了会跳，只留一层
+  const room = (clip.composite ?? "add") === "add" ? MAX_OVERLAP : 1;
+  kinds.set(kind, live.length < room ? [...live, start(element, clip)] : live);
+}
+
+function loop(element: Element, clip: IconClip) {
+  const current = loops.get(element);
+  if (isLive(current)) {
+    // 收尾途中又划回来：接着循环
+    current.effect?.updateTiming({ iterations: Number.POSITIVE_INFINITY });
+    current.updatePlaybackRate(1);
+    return;
+  }
+  const animation = start(element, clip, Number.POSITIVE_INFINITY);
+  loops.set(element, animation);
+  animation.finished
     .then(() => {
-      if (running.get(svg) !== state || !preset.loop || !loopsAllowed()) return;
-      const host = svg.closest(HOST);
-      if (!host || !activeHosts.has(host)) return;
-      state.loop = svg.animate(preset.loop.keyframes, {
-        duration: preset.loop.duration,
-        easing: preset.loop.easing ?? "ease-in-out",
-        iterations: Number.POSITIVE_INFINITY,
-      });
+      if (loops.get(element) === animation) loops.delete(element);
     })
     .catch(() => undefined);
 }
 
-function settle(svg: SVGElement) {
-  const state = running.get(svg);
-  if (!state) return;
-  const from = currentTransform(svg);
-  const fromOpacity = getComputedStyle(svg).opacity;
-  stop(svg);
-  const back = svg.animate(
-    [
-      { transform: from, opacity: fromOpacity },
-      { transform: "none", opacity: 1 },
-    ],
-    { duration: BACK_MS, easing: easings().silky },
-  );
-  const next: Running = { back };
-  running.set(svg, next);
-  back.finished
-    .then(() => {
-      if (running.get(svg) === next) running.delete(svg);
-    })
-    .catch(() => undefined);
+/** 把还在动的加速收尾（不跳）：循环走完这一圈，一次性的在 0.5 秒内结束 */
+function windDown(within: (element: Element) => boolean) {
+  for (const [element, animation] of loops) {
+    if (!within(element)) continue;
+    const timing = animation.effect?.getComputedTiming();
+    const iteration = timing?.currentIteration;
+    if (!timing || iteration === null || iteration === undefined) {
+      // 还在等 delay，画面上还没有它
+      animation.cancel();
+      loops.delete(element);
+      continue;
+    }
+    const duration = Number(timing.duration);
+    const intoCycle = Number(timing.localTime) - Number(timing.delay) - iteration * duration;
+    const remaining = Math.max(0, duration - intoCycle);
+    animation.effect?.updateTiming({ iterations: iteration + 1 });
+    animation.updatePlaybackRate(Math.max(WIND_DOWN_RATE, remaining / WIND_DOWN_MAX_MS));
+  }
+  for (const [element, kinds] of accents) {
+    if (!within(element)) continue;
+    for (const animation of [...kinds.values()].flat().filter(isLive)) {
+      const timing = animation.effect?.getComputedTiming();
+      if (!timing) continue;
+      const remaining = Number(timing.endTime) - Number(timing.localTime);
+      const rate = remaining / WIND_DOWN_MAX_MS;
+      if (rate > animation.playbackRate) animation.updatePlaybackRate(rate);
+    }
+  }
 }
 
 function enterHost(host: Element) {
   if (activeHosts.has(host)) return;
   activeHosts.add(host);
   if (!motionAllowed()) return;
-  for (const { svg, preset } of iconsOf(host)) play(svg, preset);
+  for (const { svg, motion } of iconsOf(host)) {
+    accent(svg, "enter", POP);
+    for (const [element, part] of partsOf(svg, motion)) {
+      if (part.enter) accent(element, "enter", part.enter);
+      if (part.idle && loopsAllowed()) loop(element, part.idle);
+    }
+  }
 }
 
 function leaveHost(host: Element) {
   if (!activeHosts.delete(host)) return;
-  for (const svg of host.querySelectorAll<SVGElement>("svg")) {
-    if (running.has(svg)) settle(svg);
-  }
+  windDown((element) => host.contains(element));
 }
 
 function press(host: Element) {
   if (!motionAllowed()) return;
-  for (const { svg } of iconsOf(host)) {
-    // composite: add —— 叠在入场 / 循环上面，不打断它们
-    svg.animate(PRESS.keyframes, {
-      duration: PRESS.duration,
-      easing: easings().snap,
-      composite: "add",
-    });
+  for (const { svg } of iconsOf(host)) accent(svg, "press", PRESS);
+}
+
+function activate(host: Element) {
+  if (!motionAllowed()) return;
+  for (const { svg, motion } of iconsOf(host)) {
+    const ripple = svg.querySelector(":scope > .lumi-icon-ripple");
+    if (ripple) accent(ripple, "ripple", RIPPLE, true);
+    for (const [element, part] of partsOf(svg, motion)) {
+      if (part.activate) accent(element, "activate", part.activate);
+    }
   }
+}
+
+function stopAll() {
+  for (const animation of loops.values()) animation.cancel();
+  loops.clear();
+  for (const kinds of accents.values()) {
+    for (const animation of [...kinds.values()].flat()) animation.cancel();
+  }
+  accents.clear();
 }
 
 /** 装上导演；返回卸载函数（App 卸载时调用） */
@@ -191,7 +263,7 @@ export function installIconMotion(): () => void {
     const target = event.target instanceof Element ? event.target.closest(HOST) : null;
     if (!target || !activeHosts.has(target)) return;
     if (event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) return;
-    // 键盘焦点还在上面时不回位
+    // 键盘焦点还在上面时不收尾
     if (target.matches(":focus-visible")) return;
     leaveHost(target);
   };
@@ -208,26 +280,32 @@ export function installIconMotion(): () => void {
     const host = hostOf(event.target);
     if (host) press(host);
   };
+  const onClick = (event: MouseEvent) => {
+    const host = hostOf(event.target);
+    if (host) activate(host);
+  };
   // 宿主被拆掉（切页、关弹窗）时 pointerout 不会来：定期清掉已经不在页面上的
   const sweep = window.setInterval(() => {
     for (const host of activeHosts) {
       if (!host.isConnected) activeHosts.delete(host);
     }
-    for (const [svg, state] of running) {
-      if (!svg.isConnected) {
-        state.enter?.cancel();
-        state.loop?.cancel();
-        state.back?.cancel();
-        running.delete(svg);
+    for (const [element, animation] of loops) {
+      if (!element.isConnected) {
+        animation.cancel();
+        loops.delete(element);
+      }
+    }
+    for (const [element, kinds] of accents) {
+      const live = [...kinds.values()].flat().filter(isLive);
+      if (!element.isConnected || live.length === 0) {
+        for (const animation of live) animation.cancel();
+        accents.delete(element);
       }
     }
   }, 2000);
-  // 游戏开始运行 / 窗口失焦：停掉所有循环（回到静止姿态）
+  // 游戏开始运行 / 窗口失焦：循环收尾（回到静止姿态）
   const pauseWatcher = new MutationObserver(() => {
-    if (loopsAllowed()) return;
-    for (const [svg, state] of running) {
-      if (state.loop) settle(svg);
-    }
+    if (!loopsAllowed()) windDown(() => true);
   });
   pauseWatcher.observe(document.documentElement, { attributeFilter: ["data-lumi-paused"] });
 
@@ -236,16 +314,17 @@ export function installIconMotion(): () => void {
   document.addEventListener("focusin", onFocusIn, true);
   document.addEventListener("focusout", onFocusOut, true);
   document.addEventListener("pointerdown", onDown, true);
+  document.addEventListener("click", onClick, true);
   return () => {
     document.removeEventListener("pointerover", onOver, true);
     document.removeEventListener("pointerout", onOut, true);
     document.removeEventListener("focusin", onFocusIn, true);
     document.removeEventListener("focusout", onFocusOut, true);
     document.removeEventListener("pointerdown", onDown, true);
+    document.removeEventListener("click", onClick, true);
     window.clearInterval(sweep);
     pauseWatcher.disconnect();
-    for (const svg of running.keys()) stop(svg);
-    running.clear();
+    stopAll();
     activeHosts.clear();
   };
 }

@@ -15,6 +15,7 @@ import {
   resolveGpuTier,
 } from "./lib/effects";
 import { installIconMotion } from "./lib/iconMotion/director";
+import { installIconStroke } from "./lib/iconStroke";
 import { logError, reportError } from "./lib/report";
 import {
   applyBackdrop,
@@ -148,6 +149,7 @@ export function App() {
 
   // 图标动效导演：全局事件委托，悬停入场 → 停留循环 → 离开弹簧回位（docs/DESIGN.md 第 6 节）
   useEffect(() => installIconMotion(), []);
+  useEffect(() => installIconStroke(), []);
 
   useEffect(() => {
     void commands

@@ -164,7 +164,7 @@ export function TargetPicker({
                       <LoaderBadgeIcon
                         loader={instance.loader}
                         title={instance.loader ?? t("create.vanilla")}
-                        className="size-3.5 shrink-0"
+                        className="size-4 shrink-0"
                       />
                       <span className="truncate">{instanceSubtitle(instance)}</span>
                     </span>

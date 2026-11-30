@@ -11,9 +11,10 @@ const burstAngles = [-165, -140, -115, -90, -65, -40, -15, 10];
 type Size = "md" | "lg";
 type Variant = "accent" | "neutral";
 
-const sizes: Record<Size, { button: string; icon: string; label: string }> = {
-  lg: { button: "h-14 gap-3.5 pr-9 pl-2.5", icon: "size-10", label: "text-xl" },
-  md: { button: "h-11 gap-3 pr-6 pl-2", icon: "size-7", label: "text-base" },
+const sizes: Record<Size, { button: string; icon: string; glyph: 16 | 20; label: string }> = {
+  // 图标框是整数像素，里面的三角按对应网格画（40 → 20、28 → 16），不用百分比算出小数像素
+  lg: { button: "h-14 gap-3.5 pr-9 pl-2.5", icon: "size-10", glyph: 20, label: "text-xl" },
+  md: { button: "h-11 gap-3 pr-6 pl-2", icon: "size-7", glyph: 16, label: "text-base" },
 };
 
 const variants: Record<Variant, { button: string; icon: string }> = {
@@ -117,12 +118,7 @@ export function CtaButton({
             />
           </>
         )}
-        {icon ?? (
-          <LumiIcon
-            name="play"
-            className="lumi-cta-play-svg lumi-kinetic-play relative size-[54%]"
-          />
-        )}
+        {icon ?? <LumiIcon name="play" size={s.glyph} className="lumi-cta-play-svg relative" />}
       </span>
 
       <span className="relative flex flex-col items-start leading-tight">
