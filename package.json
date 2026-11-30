@@ -10,6 +10,7 @@
     "check:ui": "pnpm --dir app typecheck && pnpm --dir app lint && pnpm --dir app test && node scripts/check-ui-consistency.mjs",
     "check": "pnpm check:rust && pnpm check:ui",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "visual": "node scripts/visual/matrix.mjs",
     "test:e2e": "node scripts/e2e/run-e2e.mjs"
   }
 }
