@@ -42,4 +42,15 @@ export const router = createHashRouter([
         : []),
     ],
   },
+  // 设计系统页：开发版专用，不套外壳（标题栏、侧栏、内容板），整页自己滚动，截图矩阵能一次截全
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: "/dev/system",
+          lazy: async () => ({
+            Component: (await import("./dev/DesignSystemPage")).DesignSystemPage,
+          }),
+        },
+      ]
+    : []),
 ]);

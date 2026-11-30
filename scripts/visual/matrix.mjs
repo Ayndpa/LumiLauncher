@@ -53,7 +53,10 @@ const PAGES = [
   { id: "settings", name: "设置 · 外观" },
   { id: "skin", name: "皮肤工坊" },
   { id: "menu", name: "菜单展开" },
+  // 开发版的设计系统页：页里已经左右并排两种主题，所以只按第一个主题截；整页分段截再拼成一张长图
+  { id: "system", name: "设计系统（整页）", wholePage: true },
 ];
+const PAGE_BY_ID = Object.fromEntries(PAGES.map((p) => [p.id, p]));
 const THEMES = ["light", "dark"];
 const TIERS = ["high", "balanced", "lite"];
 const THEME_NAMES = { light: "浅色", dark: "深色" };
@@ -259,12 +262,13 @@ function gitInfo() {
   };
 }
 
-/**
- * 截图里全透明像素的占比（0–1）。窗口最小化或停止绘制时 CDP 照样返回一张图，但整张都是透明的，
- * 要靠这个认出来。只解 8 位、不隔行的 PNG（CDP 截图就是这种）；没有透明通道的图返回 0。
- */
-export function blankRatio(png) {
-  if (png.toString("ascii", 1, 4) !== "PNG") return 0;
+// ---------- PNG ----------
+// CDP 截图是 8 位、不隔行的 PNG（WebView2 给 RGBA，无界面 Edge 给 RGB）。这里只解这两种，
+// 用来认出空白截图、把设计系统页分段截的图拼成一张长图。
+
+/** 解成 RGBA；不是上面两种格式时返回 null */
+export function decodePng(png) {
+  if (png.toString("ascii", 1, 4) !== "PNG") return null;
   let pos = 8;
   let width = 0;
   let height = 0;
@@ -289,20 +293,21 @@ export function blankRatio(png) {
     }
     pos += 12 + length;
   }
-  if (colorType !== 6 || depth !== 8 || interlace !== 0) return 0;
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
+  if (bpp === 0 || depth !== 8 || interlace !== 0) return null;
   const raw = zlib.inflateSync(Buffer.concat(idat));
-  const stride = width * 4;
+  const stride = width * bpp;
+  const rgba = Buffer.alloc(width * height * 4);
   let previous = Buffer.alloc(stride);
   let current = Buffer.alloc(stride);
-  let transparent = 0;
   for (let y = 0; y < height; y++) {
     const rowStart = y * (stride + 1);
     const filter = raw[rowStart];
     for (let x = 0; x < stride; x++) {
       const value = raw[rowStart + 1 + x];
-      const left = x >= 4 ? current[x - 4] : 0;
+      const left = x >= bpp ? current[x - bpp] : 0;
       const up = previous[x];
-      const upLeft = x >= 4 ? previous[x - 4] : 0;
+      const upLeft = x >= bpp ? previous[x - bpp] : 0;
       let predicted = 0;
       if (filter === 1) predicted = left;
       else if (filter === 2) predicted = up;
@@ -316,10 +321,58 @@ export function blankRatio(png) {
       }
       current[x] = (value + predicted) & 255;
     }
-    for (let x = 3; x < stride; x += 4) if (current[x] === 0) transparent++;
+    const out = y * width * 4;
+    if (bpp === 4) {
+      current.copy(rgba, out);
+    } else {
+      for (let x = 0; x < width; x++) {
+        rgba[out + x * 4] = current[x * 3];
+        rgba[out + x * 4 + 1] = current[x * 3 + 1];
+        rgba[out + x * 4 + 2] = current[x * 3 + 2];
+        rgba[out + x * 4 + 3] = 255;
+      }
+    }
     [previous, current] = [current, previous];
   }
-  return transparent / (width * height);
+  return { width, height, rgba };
+}
+
+/** RGBA 编成 PNG（每行不做预测，压缩交给 zlib） */
+export function encodePng(width, height, rgba) {
+  const stride = width * 4;
+  const raw = Buffer.alloc(height * (stride + 1));
+  for (let y = 0; y < height; y++) rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+  const chunk = (type, data) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, "ascii");
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
+    return Buffer.concat([head, data, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", zlib.deflateSync(raw, { level: 6 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/**
+ * 截图里全透明像素的占比（0–1）。窗口最小化或停止绘制时 CDP 照样返回一张图，但整张都是透明的，
+ * 要靠这个认出来。认不出格式、或者没有透明通道的图返回 0。
+ */
+export function blankRatio(png) {
+  const image = decodePng(png);
+  if (!image) return 0;
+  let transparent = 0;
+  for (let i = 3; i < image.rgba.length; i += 4) if (image.rgba[i] === 0) transparent++;
+  return transparent / (image.width * image.height);
 }
 
 // ---------- CDP ----------
@@ -665,6 +718,9 @@ async function stage(cdp, page, context) {
       const opened = await cdp.evaluate("window.__lumiVisual.openSkin()");
       return opened ? null : "没有账号，打不开皮肤工坊";
     }
+    case "system":
+      await goto(cdp, "#/dev/system");
+      return null;
     case "menu": {
       await goto(cdp, "#/instances");
       await cdp.evaluate(settleScript(600, 6000), 20_000);
@@ -693,8 +749,114 @@ async function captureVisible(cdp) {
   }
 }
 
+function setViewport(cdp, width, height, scale) {
+  return cdp.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height,
+    deviceScaleFactor: scale,
+    mobile: false,
+    screenWidth: width,
+    screenHeight: height,
+  });
+}
+
+/** 设计系统页「悬停 / 按下 / 聚焦」三列：按页面打的 data-force-node 标记，用调试协议强制伪类 */
+async function forcePseudoStates(cdp) {
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
+  const { nodeIds } = await cdp.send("DOM.querySelectorAll", {
+    nodeId: root.nodeId,
+    selector: "[data-force-node]",
+  });
+  for (const nodeId of nodeIds) {
+    const { attributes } = await cdp.send("DOM.getAttributes", { nodeId });
+    const index = attributes.indexOf("data-force-node");
+    const classes = (attributes[index + 1] ?? "").split(",").filter(Boolean);
+    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: classes });
+  }
+  return nodeIds;
+}
+
+async function clearPseudoStates(cdp, nodeIds) {
+  for (const nodeId of nodeIds) {
+    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] }).catch(() => undefined);
+  }
+  await cdp.send("CSS.disable").catch(() => undefined);
+  await cdp.send("DOM.disable").catch(() => undefined);
+}
+
+/** 把分段截的图按各自的滚动位置叠成一张（后一段盖住重叠的部分） */
+function stitch(slices, scale) {
+  const parts = slices.map(({ top, png }) => {
+    const image = decodePng(png);
+    if (!image) throw new Error("截图格式解不开，没法拼接");
+    return { top: Math.round(top * scale), image };
+  });
+  const width = parts[0].image.width;
+  const height = Math.max(...parts.map(({ top, image }) => top + image.height));
+  const rgba = Buffer.alloc(width * height * 4);
+  for (const { top, image } of parts) {
+    image.rgba.copy(rgba, top * width * 4, 0, Math.min(image.height, height - top) * width * 4);
+  }
+  return encodePng(width, height, rgba);
+}
+
+const CAPTURE_ROOT = 'document.querySelector("[data-capture-root]")';
+/** 整页截图每段多高（CSS 像素）：太高会超过显卡纹理上限，截出来重复或空白 */
+const SLICE_HEIGHT = 2000;
+/** 整页截图的视口宽度：设计系统页的交互态表格有七列，窗口默认宽度放不下 */
+const WHOLE_PAGE_WIDTH = 1480;
+
+/** 整页截图：页面自己的滚动容器（data-capture-root）一段一段滚过去截，再拼起来 */
+async function captureWholePage(cdp, options, scale) {
+  const width = Math.max(options.width, WHOLE_PAGE_WIDTH);
+  await setViewport(cdp, width, options.height, scale);
+  await cdp.evaluate(settleScript(200, 2000), 20_000);
+  const height = await cdp.evaluate(
+    `(() => { const r = ${CAPTURE_ROOT}; if (!r) return 0; r.style.scrollbarWidth = "none"; r.scrollTop = 0; return r.scrollHeight; })()`,
+  );
+  if (!height) {
+    await setViewport(cdp, options.width, options.height, scale);
+    return captureVisible(cdp);
+  }
+  const sliceHeight = Math.min(height, SLICE_HEIGHT);
+  await setViewport(cdp, width, sliceHeight, scale);
+  let forced = [];
+  try {
+    await cdp.evaluate(settleScript(300, 3000), 20_000);
+    const total = await cdp.evaluate(`${CAPTURE_ROOT}.scrollHeight`);
+    forced = await forcePseudoStates(cdp);
+    const slices = [];
+    for (let want = 0; ; want += sliceHeight) {
+      const top = await cdp.evaluate(
+        `(async () => { const r = ${CAPTURE_ROOT}; r.scrollTop = ${want}; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return r.scrollTop; })()`,
+      );
+      if (slices.length > 0 && top <= slices[slices.length - 1].top) break;
+      slices.push({ top, png: await captureVisible(cdp) });
+      if (top + sliceHeight >= total) break;
+    }
+    return stitch(slices, scale);
+  } finally {
+    await clearPseudoStates(cdp, forced);
+    await cdp
+      .evaluate(`(() => { const r = ${CAPTURE_ROOT}; if (r) { r.scrollTop = 0; r.style.scrollbarWidth = ""; } })()`)
+      .catch(() => undefined);
+    await setViewport(cdp, options.width, options.height, scale);
+  }
+}
+
 /** 每一页至少等多久（毫秒）：皮肤工坊要加载 3D、发现要等搜索结果 */
-const MIN_SETTLE = { home: 1200, instances: 900, instance: 900, discover: 1500, settings: 900, skin: 1800, menu: 700 };
+const MIN_SETTLE = {
+  home: 1200,
+  instances: 900,
+  instance: 900,
+  discover: 1500,
+  settings: 900,
+  skin: 1800,
+  menu: 700,
+  system: 1200,
+};
 /** 每一页最多等多久：发现要联网搜索，多给一些 */
 const MAX_SETTLE = { discover: 20_000 };
 
@@ -721,21 +883,20 @@ async function runMatrix(cdp, options, runDir, baselineInstanceId) {
   const context = { instance };
 
   const shots = [];
-  const total = options.scales.length * options.themes.length * options.tiers.length * options.pages.length;
+  // 整页的页面只按第一个主题截
+  const shouldShoot = (page, theme) => !PAGE_BY_ID[page].wholePage || theme === options.themes[0];
+  const total =
+    options.scales.length *
+    options.tiers.length *
+    options.themes.reduce((sum, theme) => sum + options.pages.filter((page) => shouldShoot(page, theme)).length, 0);
   let done = 0;
   for (const scale of options.scales) {
-    await cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: options.width,
-      height: options.height,
-      deviceScaleFactor: scale,
-      mobile: false,
-      screenWidth: options.width,
-      screenHeight: options.height,
-    });
+    await setViewport(cdp, options.width, options.height, scale);
     for (const theme of options.themes) {
       await cdp.evaluate(`window.__lumiVisual.setTheme(${JSON.stringify(theme)})`);
       for (const tier of options.tiers) {
         for (const page of options.pages) {
+          if (!shouldShoot(page, theme)) continue;
           done++;
           const relative = path.join(String(Math.round(scale * 100)), `${theme}-${tier}`, `${page}.png`);
           const shot = { scale, theme, tier, page, file: relative.split(path.sep).join("/") };
@@ -756,7 +917,9 @@ async function runMatrix(cdp, options, runDir, baselineInstanceId) {
               // 等满了还没静下来：记下是谁在动，截图照截
               if (settled.busy) shot.unsettled = settled.busy;
               shot.state = await cdp.evaluate("window.__lumiVisual.state()");
-              const png = await captureVisible(cdp);
+              const png = PAGE_BY_ID[page].wholePage
+                ? await captureWholePage(cdp, options, scale)
+                : await captureVisible(cdp);
               const file = path.join(runDir, relative);
               fs.mkdirSync(path.dirname(file), { recursive: true });
               fs.writeFileSync(file, png);
@@ -818,29 +981,43 @@ function writeOverview(runDir, manifest, baseline) {
   }
   const pageName = Object.fromEntries(PAGES.map((p) => [p.id, p.name]));
   const combos = manifest.options.themes.flatMap((theme) => manifest.options.tiers.map((tier) => ({ theme, tier })));
+  const cell = (scale, theme, tier, page) => {
+    const shot = manifest.shots.find(
+      (s) => s.scale === scale && s.theme === theme && s.tier === tier && s.page === page,
+    );
+    if (!shot) return "<td></td>";
+    if (shot.skipped) return `<td class="note">跳过：${escapeHtml(shot.skipped)}</td>`;
+    if (shot.error) return `<td class="note bad">失败：${escapeHtml(shot.error)}</td>`;
+    const current = shot.file.split("/").map(encodeURIComponent).join("/");
+    const before = baselineShots.get(key(shot));
+    const tall = PAGE_BY_ID[page]?.wholePage ? ' class="tall"' : "";
+    const caption = `${pageName[page]} · ${THEME_NAMES[theme]} · ${tier} · ${Math.round(scale * 100)}%`;
+    return `<td><figure${tall} data-current="${current}" data-baseline="${before ?? ""}" data-caption="${escapeHtml(caption)}"><img loading="lazy" src="${current}" alt="${escapeHtml(caption)}">${before ? "" : baseline ? '<span class="tag">基线无此图</span>' : ""}</figure></td>`;
+  };
+  const gridPages = manifest.options.pages.filter((page) => !PAGE_BY_ID[page]?.wholePage);
+  const wholePages = manifest.options.pages.filter((page) => PAGE_BY_ID[page]?.wholePage);
   const sections = manifest.options.scales
     .map((scale) => {
       const head = combos.map((c) => `<th>${THEME_NAMES[c.theme]} · ${c.tier}</th>`).join("");
-      const rows = manifest.options.pages
+      const rows = gridPages
         .map((page) => {
-          const cells = combos
-            .map(({ theme, tier }) => {
-              const shot = manifest.shots.find(
-                (s) => s.scale === scale && s.theme === theme && s.tier === tier && s.page === page,
-              );
-              if (!shot) return "<td></td>";
-              if (shot.skipped) return `<td class="note">跳过：${escapeHtml(shot.skipped)}</td>`;
-              if (shot.error) return `<td class="note bad">失败：${escapeHtml(shot.error)}</td>`;
-              const current = shot.file.split("/").map(encodeURIComponent).join("/");
-              const before = baselineShots.get(key(shot));
-              const caption = `${pageName[page]} · ${THEME_NAMES[theme]} · ${tier} · ${Math.round(scale * 100)}%`;
-              return `<td><figure data-current="${current}" data-baseline="${before ?? ""}" data-caption="${escapeHtml(caption)}"><img loading="lazy" src="${current}" alt="${escapeHtml(caption)}">${before ? "" : baseline ? '<span class="tag">基线无此图</span>' : ""}</figure></td>`;
-            })
-            .join("");
+          const cells = combos.map(({ theme, tier }) => cell(scale, theme, tier, page)).join("");
           return `<tr><th class="row">${escapeHtml(pageName[page])}</th>${cells}</tr>`;
         })
         .join("");
-      return `<section><h2>${Math.round(scale * 100)}% 缩放</h2><table><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></section>`;
+      // 整页的页面只按第一个主题截：单独一排，按档位分列，缩略图只露上半截
+      const theme = manifest.options.themes[0];
+      const whole = wholePages
+        .map((page) => {
+          const tierHead = manifest.options.tiers.map((tier) => `<th>${tier}</th>`).join("");
+          const cells = manifest.options.tiers.map((tier) => cell(scale, theme, tier, page)).join("");
+          return `<table><thead><tr><th></th>${tierHead}</tr></thead><tbody><tr><th class="row">${escapeHtml(pageName[page])}</th>${cells}</tr></tbody></table>`;
+        })
+        .join("");
+      const grid = gridPages.length
+        ? `<table><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table>`
+        : "";
+      return `<section><h2>${Math.round(scale * 100)}% 缩放</h2>${grid}${whole}</section>`;
     })
     .join("");
   const failed = manifest.shots.filter((s) => s.error).length;
@@ -879,12 +1056,15 @@ function writeOverview(runDir, manifest, baseline) {
   td { vertical-align: top; }
   figure { position: relative; margin: 0; width: 280px; cursor: zoom-in; }
   figure img { display: block; width: 100%; border-radius: 6px; outline: 1px solid #ffffff1a; }
+  figure.tall img { height: 420px; object-fit: cover; object-position: top; }
   .tag { position: absolute; left: 6px; top: 6px; font-size: 11px; background: #000a; padding: 2px 6px; border-radius: 6px; }
   .showing-baseline figure[data-baseline]:not([data-baseline=""]) img { outline: 2px solid #ffb300; }
   .note { width: 280px; font-size: 12px; color: #a0a0aa; }
   .bad { color: #ff6b6b; }
   dialog { padding: 0; border: 0; background: #000; max-width: 96vw; max-height: 96vh; }
   dialog img { display: block; max-width: 96vw; max-height: 90vh; image-rendering: auto; }
+  dialog.scroll { overflow: auto; }
+  dialog.scroll img { max-height: none; width: min(96vw, 1400px); }
   dialog p { margin: 0; padding: 6px 10px; font-size: 12px; color: #ddd; }
   ::backdrop { background: #000c; }
 </style>
@@ -916,7 +1096,7 @@ ${sections}
   }
   document.addEventListener("click", (event) => {
     const fig = event.target.closest("figure");
-    if (fig) { open = fig; render(); viewer.showModal(); return; }
+    if (fig) { open = fig; viewer.classList.toggle("scroll", fig.classList.contains("tall")); render(); viewer.showModal(); return; }
     if (event.target.id === "toggle") { showBaseline = !showBaseline; render(); return; }
     if (event.target === viewer || event.target.closest("dialog")) { viewer.close(); open = null; }
   });

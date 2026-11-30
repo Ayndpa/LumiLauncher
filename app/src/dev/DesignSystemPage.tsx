@@ -1,0 +1,856 @@
+// 设计系统页（开发版专用，路由 #/dev/system；router.tsx 按 import.meta.env.DEV 挂上，正式包里没有这个文件）。
+// 一页摆出设计系统的地基，给 Lumi 3.4 重建当验收台：
+// - 令牌：直接从样式表里读 [data-theme="light"] / [data-theme="dark"] 两块的变量，并排对照，两边缺哪个一眼看到；
+// - 四层材质 × 两种主题，分别叠在截图上和底色上；
+// - 交互原语的静止 / 悬停 / 按下 / 聚焦 / 选中 / 禁用（悬停、按下、聚焦三列由截图矩阵用调试协议强制显示）；
+// - 图标全集：16 / 20 两档 + 选中，每个都能单独重播入场、停留、点击。
+// 不套外壳（标题栏、侧栏、内容板），整页自己滚动，截图矩阵把视口拉到整页高度一次截全。
+// 这里的文字只在本地开发时看，不走 i18n。
+import {
+  Check,
+  ChevronDown,
+  Download,
+  Folder,
+  Heart,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Trash2,
+  X,
+} from "lucide-react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { LumiIcon } from "@/components/art/LumiIcon";
+import { ActionChip } from "@/components/ui/ActionChip";
+import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { CtaButton } from "@/components/ui/CtaButton";
+import { TextInput } from "@/components/ui/Field";
+import { IconButton } from "@/components/ui/IconButton";
+import { Segmented } from "@/components/ui/Segmented";
+import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
+import { Tabs } from "@/components/ui/Tabs";
+import { Tag } from "@/components/ui/Tag";
+import type { GpuTier } from "@/lib/effects";
+import { type IconPhase, replayIconMotion } from "@/lib/iconMotion/director";
+import { LUMI_ICON_NAMES } from "@/lib/iconMotion/presets";
+import worldShot from "./fixtures/world-shot.jpg";
+
+type Theme = "light" | "dark";
+const THEMES: Theme[] = ["light", "dark"];
+const THEME_NAME: Record<Theme, string> = { light: "浅色 · 白瓷", dark: "深色 · 黑曜石" };
+
+// ---------- 令牌 ----------
+
+interface TokenTable {
+  /** 两种主题各自声明的变量和原始值 */
+  values: Record<Theme, Map<string, string>>;
+  /** :root 上的变量（主题块没写的就用它） */
+  root: Map<string, string>;
+  /** :root 上和主题无关的圆角 */
+  radii: [string, string][];
+}
+
+type Scope = Theme | "root" | null;
+
+function scopeOf(selector: string): Scope {
+  if (selector === '[data-theme="light"]') return "light";
+  if (selector === '[data-theme="dark"]') return "dark";
+  if (selector === ":root") return "root";
+  return null;
+}
+
+/**
+ * 从页面里所有样式表读出 :root 和两块主题变量（vite 开发时样式是 <style> 标签，读得到）。
+ * Tailwind 给 color-mix 写回退时会在块里嵌一个 @supports，嵌套规则后面的声明在 CSSOM 里变成
+ * 「嵌套声明」子规则（CSSNestedDeclarations），所以要带着所在的块往下找。
+ */
+function readTokens(): TokenTable {
+  const values: TokenTable["values"] = { light: new Map(), dark: new Map() };
+  const root = new Map<string, string>();
+  const take = (style: CSSStyleDeclaration, scope: Scope) => {
+    if (!scope) return;
+    for (const prop of style) {
+      if (!prop.startsWith("--")) continue;
+      const value = style.getPropertyValue(prop).trim();
+      (scope === "root" ? root : values[scope]).set(prop, value);
+    }
+  };
+  const visit = (rules: CSSRuleList, scope: Scope) => {
+    for (const rule of rules) {
+      if (rule instanceof CSSStyleRule) {
+        const own = scopeOf(rule.selectorText.trim());
+        take(rule.style, own);
+        if (rule.cssRules.length > 0) visit(rule.cssRules, own);
+      } else if (rule instanceof CSSGroupingRule) {
+        visit(rule.cssRules, scope);
+      } else if ("style" in rule && rule.style instanceof CSSStyleDeclaration) {
+        take(rule.style, scope);
+      }
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    try {
+      visit(sheet.cssRules, null);
+    } catch {
+      // 跨域样式表读不了，跳过
+    }
+  }
+  const radii = [...root].filter(([name]) => name.startsWith("--r-"));
+  return { values, root, radii };
+}
+
+const GROUPS: [string, RegExp][] = [
+  ["表面", /^--(bg|surface|overlay|placeholder|control|scrim)/],
+  ["材质", /^--mat-/],
+  ["文字", /^--(fg|on-)/],
+  ["边线与高光", /^--(line|specular|edge|hairline)/],
+  ["主色", /^--(accent|glow)/],
+  ["状态", /^--(danger|warning|success)/],
+  ["首页与氛围", /^--(hero|sky|mote|backdrop|night|day|veil)/],
+  ["阴影", /^--shadow/],
+];
+
+function groupOf(name: string): string {
+  return GROUPS.find(([, pattern]) => pattern.test(name))?.[0] ?? "其他";
+}
+
+type Kind = "color" | "shadow" | "image" | "text";
+
+/** 在某个主题的容器里试一下这个变量能当什么用 */
+function kindOf(probe: HTMLElement, name: string): Kind {
+  const style = probe.style;
+  style.cssText = `background-color: var(${name})`;
+  if (getComputedStyle(probe).backgroundColor !== "rgba(0, 0, 0, 0)") return "color";
+  style.cssText = `box-shadow: var(${name})`;
+  if (getComputedStyle(probe).boxShadow !== "none") return "shadow";
+  style.cssText = `background-image: var(${name})`;
+  if (getComputedStyle(probe).backgroundImage !== "none") return "image";
+  return "text";
+}
+
+function TokenCell({
+  theme,
+  name,
+  value,
+  fallback,
+  kind,
+}: {
+  theme: Theme;
+  name: string;
+  value?: string;
+  /** 主题块没写时用的 :root 值 */
+  fallback?: string;
+  kind: Kind;
+}) {
+  if (value === undefined && fallback === undefined) {
+    return (
+      <td data-theme={theme} className="bg-bg px-3 py-2 text-danger text-xs">
+        这一边没有
+      </td>
+    );
+  }
+  const sample =
+    kind === "color" ? (
+      <span
+        className="inline-block h-6 w-12 shrink-0 rounded-badge border border-line"
+        style={{ backgroundColor: `var(${name})` }}
+      />
+    ) : kind === "shadow" ? (
+      <span
+        className="inline-block h-6 w-12 shrink-0 rounded-badge bg-surface"
+        style={{ boxShadow: `var(${name})` }}
+      />
+    ) : kind === "image" ? (
+      <span
+        className="inline-block h-6 w-12 shrink-0 rounded-badge border border-line"
+        style={{ backgroundImage: `var(${name})` }}
+      />
+    ) : null;
+  return (
+    <td data-theme={theme} className="bg-bg px-3 py-2 align-top text-fg">
+      <div className="flex items-start gap-3">
+        {sample}
+        <code className="break-all font-mono text-2xs text-fg-muted">
+          {value ?? fallback}
+          {value === undefined && <span className="text-warning">（沿用 :root）</span>}
+        </code>
+      </div>
+    </td>
+  );
+}
+
+function TokenSection() {
+  const [table, setTable] = useState<TokenTable | null>(null);
+  const [kinds, setKinds] = useState<Map<string, Kind>>(new Map());
+  const probes = useRef<Record<Theme, HTMLDivElement | null>>({ light: null, dark: null });
+
+  useLayoutEffect(() => {
+    const read = readTokens();
+    const found = new Map<string, Kind>();
+    for (const theme of THEMES) {
+      const probe = probes.current[theme];
+      if (!probe) continue;
+      for (const name of [...read.values.light.keys(), ...read.values.dark.keys()]) {
+        if (!found.has(name)) found.set(name, kindOf(probe, name));
+      }
+    }
+    setKinds(found);
+    setTable(read);
+  }, []);
+
+  const names = table
+    ? [...new Set([...table.values.light.keys(), ...table.values.dark.keys()])].sort()
+    : [];
+  const onlyLight = names.filter((n) => table && !table.values.dark.has(n));
+  const onlyDark = names.filter((n) => table && !table.values.light.has(n));
+  const groups = new Map<string, string[]>();
+  for (const name of names) {
+    const group = groupOf(name);
+    groups.set(group, [...(groups.get(group) ?? []), name]);
+  }
+  const order = [...GROUPS.map(([g]) => g), "其他"];
+
+  return (
+    <Section
+      id="tokens"
+      title="令牌"
+      note="直接读样式表里两块主题变量，左右并排；某一块没写的沿用 :root 的值（橙字标出）。两块的变量集应当完全一致（阶段 1 会加单测守住）。"
+    >
+      {/* 判断变量类型用的探针：各自挂在对应主题下 */}
+      {THEMES.map((theme) => (
+        <div
+          key={theme}
+          data-theme={theme}
+          aria-hidden
+          className="pointer-events-none absolute size-0 overflow-hidden opacity-0"
+        >
+          <div
+            ref={(el) => {
+              probes.current[theme] = el;
+            }}
+          />
+        </div>
+      ))}
+      {table && (
+        <p className="text-sm">
+          浅色块 {table.values.light.size} 个、深色块 {table.values.dark.size} 个变量。
+          {onlyLight.length + onlyDark.length === 0 ? (
+            <span className="text-fg-muted"> 两边一致。</span>
+          ) : (
+            <span className="text-danger">
+              {onlyLight.length > 0 && ` 只在浅色块里写了：${onlyLight.join("、")}。`}
+              {onlyDark.length > 0 && ` 只在深色块里写了：${onlyDark.join("、")}。`}
+            </span>
+          )}
+        </p>
+      )}
+      {order
+        .filter((group) => groups.has(group))
+        .map((group) => (
+          <div key={group} className="overflow-hidden rounded-panel border border-line">
+            <table className="w-full table-fixed border-collapse text-left">
+              <thead>
+                <tr className="bg-surface-2 text-fg-muted text-xs">
+                  <th className="w-56 px-3 py-2 font-medium">{group}</th>
+                  <th className="px-3 py-2 font-medium">{THEME_NAME.light}</th>
+                  <th className="px-3 py-2 font-medium">{THEME_NAME.dark}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(groups.get(group) ?? []).map((name) => (
+                  <tr key={name} className="border-line border-t">
+                    <td className="px-3 py-2 align-top font-mono text-xs">{name}</td>
+                    {THEMES.map((theme) => (
+                      <TokenCell
+                        key={theme}
+                        theme={theme}
+                        name={name}
+                        value={table?.values[theme].get(name)}
+                        fallback={table?.root.get(name)}
+                        kind={kinds.get(name) ?? "text"}
+                      />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      {table && table.radii.length > 0 && (
+        <div className="flex flex-wrap gap-4">
+          {table.radii.map(([name, value]) => (
+            <div key={name} className="flex w-36 flex-col items-center gap-2">
+              <div
+                className="h-16 w-full border-2 border-accent bg-accent-soft"
+                style={{ borderRadius: `var(${name})` }}
+              />
+              <code className="font-mono text-2xs text-fg-muted">
+                {name}: {value}
+              </code>
+            </div>
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+// ---------- 材质 ----------
+
+function MaterialStage({ theme, onPhoto }: { theme: Theme; onPhoto: boolean }) {
+  return (
+    <div
+      data-theme={theme}
+      className="relative overflow-hidden rounded-dialog bg-bg p-5 text-fg"
+      style={
+        onPhoto
+          ? {
+              backgroundImage: `url(${worldShot})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }
+          : undefined
+      }
+    >
+      <div className="mb-4 flex items-center gap-2">
+        <span className="inline-flex h-8 items-center gap-2 rounded-control lumi-mat-float px-3 text-sm">
+          <span className="size-1.5 rounded-control bg-accent" />
+          lumi-mat-float 浮层
+        </span>
+        <span className="text-on-hero text-xs">{onPhoto ? "叠在截图上" : "叠在底色上"}</span>
+      </div>
+      <div className="flex flex-col gap-3 rounded-dialog lumi-mat-panel p-4">
+        <p className="font-medium text-sm">lumi-mat-panel 面板</p>
+        <div className="flex flex-col gap-3 rounded-panel lumi-mat-card p-3">
+          <p className="text-sm">lumi-mat-card 卡片</p>
+          <p className="text-fg-muted text-xs">卡片里的说明文字，看层次和对比度。</p>
+          <div className="flex h-9 items-center gap-2 rounded-control lumi-mat-well px-3 text-fg-muted text-sm">
+            <Search className="size-4" aria-hidden />
+            lumi-mat-well 凹槽
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-panel lumi-mat-card p-3 text-xs">并排的卡片</div>
+          <div className="rounded-panel lumi-mat-card p-3 text-xs">并排的卡片</div>
+        </div>
+      </div>
+      <div className="absolute right-5 bottom-5 flex w-40 flex-col gap-1 rounded-panel lumi-mat-float p-1.5 text-sm">
+        <span className="rounded-row px-2.5 py-1.5">菜单项</span>
+        <span className="rounded-row bg-surface-hover px-2.5 py-1.5">移到的菜单项</span>
+        <span className="rounded-row px-2.5 py-1.5 text-danger">危险菜单项</span>
+      </div>
+    </div>
+  );
+}
+
+function MaterialSection() {
+  return (
+    <Section
+      id="materials"
+      title="四层材质 × 两种主题"
+      note="同一套四层：浮层、面板、卡片、凹槽。模糊档位跟着根元素的 data-gpu-tier 走，切档位看差别。"
+    >
+      <div className="grid grid-cols-2 gap-4">
+        {THEMES.map((theme) => (
+          <MaterialStage key={`${theme}-photo`} theme={theme} onPhoto />
+        ))}
+        {THEMES.map((theme) => (
+          <MaterialStage key={`${theme}-solid`} theme={theme} onPhoto={false} />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+// ---------- 交互态 ----------
+
+const STATES = ["rest", "hover", "active", "focus", "selected", "disabled"] as const;
+type State = (typeof STATES)[number];
+const STATE_NAME: Record<State, string> = {
+  rest: "静止",
+  hover: "悬停",
+  active: "按下",
+  focus: "键盘聚焦",
+  selected: "选中",
+  disabled: "禁用",
+};
+/** 这几列要截图矩阵用调试协议强制伪类 */
+const FORCED: Partial<Record<State, string>> = {
+  hover: "hover",
+  active: "hover,active",
+  focus: "focus,focus-visible",
+};
+
+interface StateRow {
+  name: string;
+  /** 返回 null 表示这个原语没有这种状态 */
+  render: (state: State) => ReactNode | null;
+  /** 强制伪类加在哪个元素上（默认是格子里的第一个元素） */
+  target?: { selector: string; index?: number };
+}
+
+const noop = () => undefined;
+const TAB_OPTIONS = [
+  { value: "a", label: "内容" },
+  { value: "b", label: "世界" },
+  { value: "c", label: "截图" },
+];
+const SEGMENT_OPTIONS = [
+  { value: "a", label: "模组" },
+  { value: "b", label: "光影包" },
+  { value: "c", label: "资源包" },
+];
+
+const ROWS: StateRow[] = [
+  ...(["primary", "secondary", "outline", "ghost", "danger"] as const).map(
+    (variant): StateRow => ({
+      name: `Button ${variant}`,
+      render: (state) =>
+        state === "selected" ? null : (
+          <Button variant={variant} disabled={state === "disabled"}>
+            <Download className="size-4" aria-hidden />
+            安装
+          </Button>
+        ),
+    }),
+  ),
+  ...(["ghost", "secondary", "card", "primary"] as const).map(
+    (variant): StateRow => ({
+      name: `IconButton ${variant}`,
+      render: (state) => (
+        <IconButton
+          label="设置"
+          variant={variant}
+          tooltip={false}
+          pressed={state === "selected"}
+          disabled={state === "disabled"}
+        >
+          <LumiIcon name="settings" size={16} />
+        </IconButton>
+      ),
+    }),
+  ),
+  ...(["accent", "neutral"] as const).map(
+    (variant): StateRow => ({
+      name: `CtaButton ${variant}`,
+      render: (state) =>
+        state === "selected" ? null : (
+          <CtaButton
+            size="md"
+            variant={variant}
+            label="开始游戏"
+            icon={<LumiIcon name="play" size={16} />}
+            disabled={state === "disabled"}
+            onClick={noop}
+          />
+        ),
+    }),
+  ),
+  ...(["accent", "neutral"] as const).map(
+    (tone): StateRow => ({
+      name: `ActionChip ${tone}`,
+      render: (state) => (
+        <ActionChip
+          label="Fabric"
+          tone={tone}
+          selected={state === "selected"}
+          disabled={state === "disabled"}
+          onClick={noop}
+        />
+      ),
+    }),
+  ),
+  {
+    name: "Tabs（第二项）",
+    target: { selector: '[role="tab"]', index: 1 },
+    render: (state) =>
+      state === "selected" || state === "disabled" ? null : (
+        <Tabs label="页签" size="sm" value="a" options={TAB_OPTIONS} onChange={noop} />
+      ),
+  },
+  {
+    name: "Segmented（第二项）",
+    target: { selector: "button", index: 1 },
+    render: (state) =>
+      state === "selected" || state === "disabled" ? null : (
+        <Segmented label="分段" size="sm" value="a" options={SEGMENT_OPTIONS} onChange={noop} />
+      ),
+  },
+  {
+    name: "Switch",
+    render: (state) => (
+      <Switch
+        label="开关"
+        checked={state === "selected"}
+        disabled={state === "disabled"}
+        onChange={noop}
+      />
+    ),
+  },
+  {
+    name: "Checkbox",
+    render: (state) => (
+      <Checkbox
+        label="勾选"
+        checked={state === "selected"}
+        disabled={state === "disabled"}
+        onChange={noop}
+      />
+    ),
+  },
+  {
+    name: "Select",
+    target: { selector: "button" },
+    render: (state) =>
+      state === "selected" ? null : (
+        <Select
+          label="下拉"
+          value="auto"
+          options={[{ value: "auto", label: "自动" }]}
+          disabled={state === "disabled"}
+          onChange={noop}
+          className="w-32"
+        />
+      ),
+  },
+  {
+    name: "TextInput",
+    target: { selector: "input" },
+    render: (state) =>
+      state === "selected" ? null : (
+        <TextInput
+          aria-label="输入框"
+          placeholder="搜索实例"
+          disabled={state === "disabled"}
+          className="w-36"
+        />
+      ),
+  },
+  {
+    name: "Tag（只有静止）",
+    render: (state) =>
+      state === "rest" ? (
+        <div className="flex flex-wrap gap-1">
+          {(["neutral", "accent", "success", "warning", "danger"] as const).map((tone) => (
+            <Tag key={tone} tone={tone}>
+              {tone}
+            </Tag>
+          ))}
+        </div>
+      ) : null,
+  },
+];
+
+function StateCell({ row, state }: { row: StateRow; state: State }) {
+  const content = row.render(state);
+  if (content === null) return <td className="px-3 py-3 text-center text-fg-muted text-xs">—</td>;
+  return (
+    <td className="px-3 py-3">
+      <div
+        data-force-state={FORCED[state]}
+        data-force-target={row.target?.selector}
+        data-force-index={row.target?.index}
+        className="flex items-center"
+      >
+        {content}
+      </div>
+    </td>
+  );
+}
+
+function StateSection() {
+  const root = useRef<HTMLDivElement>(null);
+  // 给要强制伪类的元素打标记（截图矩阵按 data-force-node 找节点）；每次渲染后重新标，元素换了也跟得上
+  useEffect(() => {
+    for (const cell of root.current?.querySelectorAll<HTMLElement>("[data-force-state]") ?? []) {
+      const { forceState, forceTarget, forceIndex } = cell.dataset;
+      const target = forceTarget
+        ? cell.querySelectorAll<HTMLElement>(forceTarget)[Number(forceIndex ?? 0)]
+        : (cell.firstElementChild as HTMLElement | null);
+      if (target && forceState) target.dataset.forceNode = forceState;
+    }
+  });
+  return (
+    <Section
+      id="states"
+      title="交互态"
+      note="悬停、按下、键盘聚焦三列由截图矩阵用调试协议强制显示；直接看这一页时，这三列和静止一样，把鼠标移上去看。"
+    >
+      <div ref={root} className="flex flex-col gap-4">
+        {THEMES.map((theme) => (
+          <div
+            key={theme}
+            data-theme={theme}
+            className="overflow-x-auto rounded-dialog border border-line bg-bg p-2 text-fg"
+          >
+            <p className="px-3 pt-2 font-medium text-sm">{THEME_NAME[theme]}</p>
+            <table className="border-collapse text-left">
+              <thead>
+                <tr className="text-fg-muted text-xs">
+                  <th className="px-3 py-2 font-medium">原语</th>
+                  {STATES.map((state) => (
+                    <th key={state} className="px-3 py-2 font-medium whitespace-nowrap">
+                      {STATE_NAME[state]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ROWS.map((row) => (
+                  <tr key={row.name} className="border-line-subtle border-t">
+                    <td className="px-3 py-3 font-mono text-2xs text-fg-muted whitespace-nowrap">
+                      {row.name}
+                    </td>
+                    {STATES.map((state) => (
+                      <StateCell key={state} row={row} state={state} />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+// ---------- 图标 ----------
+
+const PHASES: [IconPhase, string][] = [
+  ["enter", "入场"],
+  ["idle", "停留"],
+  ["activate", "点击"],
+];
+
+function IconRow({ name }: { name: (typeof LUMI_ICON_NAMES)[number] }) {
+  const row = useRef<HTMLTableRowElement>(null);
+  const replay = (phase: IconPhase) => {
+    for (const svg of row.current?.querySelectorAll<SVGElement>("svg.lumi-icon") ?? []) {
+      replayIconMotion(svg, phase);
+    }
+  };
+  return (
+    <tr ref={row} className="border-line-subtle border-t">
+      <td className="px-3 py-2 font-mono text-xs">{name}</td>
+      <td className="px-3 py-2">
+        <button
+          type="button"
+          aria-label={`${name} 16`}
+          className="grid size-8 place-items-center rounded-icon hover:bg-surface-hover"
+        >
+          <LumiIcon name={name} size={16} />
+        </button>
+      </td>
+      <td className="px-3 py-2">
+        <button
+          type="button"
+          aria-label={`${name} 20`}
+          className="grid size-10 place-items-center rounded-icon hover:bg-surface-hover"
+        >
+          <LumiIcon name={name} size={20} />
+        </button>
+      </td>
+      <td className="px-3 py-2">
+        <button
+          type="button"
+          aria-label={`${name} 选中`}
+          className="grid size-10 place-items-center rounded-icon bg-accent-soft text-accent-text"
+        >
+          <LumiIcon name={name} size={20} active />
+        </button>
+      </td>
+      <td className="px-3 py-2">
+        <div className="flex gap-1.5" data-icon-still>
+          {PHASES.map(([phase, label]) => (
+            <Button key={phase} size="sm" variant="ghost" onClick={() => replay(phase)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+const LUCIDE_SAMPLES = [
+  X,
+  Plus,
+  Search,
+  Download,
+  Settings,
+  Trash2,
+  Heart,
+  Check,
+  ChevronDown,
+  MoreHorizontal,
+  Folder,
+  RefreshCw,
+];
+
+function IconSection() {
+  return (
+    <Section
+      id="icons"
+      title="图标"
+      note="自绘图标按 16 / 20 网格画，线宽由 --lumi-stroke-16 / --lumi-stroke-20 换算成整数个物理像素。24 档在阶段 4 新增。鼠标移到图标上播入场和停留，点一下播点击；右边按钮单独重播。"
+    >
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {THEMES.map((theme) => (
+          <div
+            key={theme}
+            data-theme={theme}
+            className="rounded-dialog border border-line bg-bg p-2 text-fg"
+          >
+            <p className="px-3 pt-2 font-medium text-sm">{THEME_NAME[theme]}</p>
+            <table className="border-collapse text-left">
+              <thead>
+                <tr className="text-fg-muted text-xs">
+                  <th className="px-3 py-2 font-medium">名字</th>
+                  <th className="px-3 py-2 font-medium">16</th>
+                  <th className="px-3 py-2 font-medium">20</th>
+                  <th className="px-3 py-2 font-medium">选中</th>
+                  <th className="px-3 py-2 font-medium">重播</th>
+                </tr>
+              </thead>
+              <tbody>
+                {LUMI_ICON_NAMES.map((name) => (
+                  <IconRow key={name} name={name} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-panel border border-line p-4">
+        <p className="mb-3 text-fg-muted text-xs">
+          lucide 图标（24 网格、线宽 2）按尺寸缩放后，实际线宽 = 2 × 尺寸 ÷ 24：16 → 1.33、20 →
+          1.67、24 → 2 （阶段 4 统一线宽）。
+        </p>
+        {(["size-4", "size-5", "size-6"] as const).map((size) => (
+          <div key={size} className="flex items-center gap-4 py-1.5">
+            <code className="w-16 font-mono text-2xs text-fg-muted">{size}</code>
+            {LUCIDE_SAMPLES.map((Icon) => (
+              <Icon key={Icon.displayName ?? Icon.name} className={size} aria-hidden />
+            ))}
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+// ---------- 页面 ----------
+
+function Section({
+  id,
+  title,
+  note,
+  children,
+}: {
+  id: string;
+  title: string;
+  note?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="relative flex flex-col gap-4">
+      <div>
+        <h2 className="font-semibold text-xl">{title}</h2>
+        {note && <p className="text-fg-muted text-sm">{note}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function useRootState() {
+  const read = () => {
+    const root = document.documentElement;
+    const style = getComputedStyle(root);
+    return {
+      theme: (root.dataset.theme === "dark" ? "dark" : "light") as Theme,
+      tier: (root.dataset.gpuTier ?? "high") as GpuTier,
+      dpr: window.devicePixelRatio,
+      stroke20: style.getPropertyValue("--lumi-stroke-20").trim(),
+      stroke16: style.getPropertyValue("--lumi-stroke-16").trim(),
+    };
+  };
+  const [state, setState] = useState(read);
+  useEffect(() => {
+    const update = () => setState(read());
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributeFilter: ["data-theme", "data-gpu-tier", "style"],
+    });
+    const media = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    media.addEventListener("change", update);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", update);
+    };
+  }, []);
+  return state;
+}
+
+export function DesignSystemPage() {
+  const state = useRootState();
+  const visual = window.__lumiVisual;
+  return (
+    <div data-capture-root className="h-dvh overflow-y-auto bg-bg text-fg">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-12 px-8 py-8 pb-24">
+        <header className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <h1 className="font-semibold text-2xl">设计系统</h1>
+            <Link to="/dev/components" className="text-accent-text text-sm">
+              组件展示页
+            </Link>
+          </div>
+          <p className="text-fg-muted text-sm">
+            开发版专用，Lumi 3.4 重建的验收台。主题、档位只改内存里的状态，不写设置；截图矩阵（pnpm
+            visual）会把这一页整页截下来。
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            {visual && (
+              <>
+                <Segmented<Theme>
+                  label="主题"
+                  size="sm"
+                  value={state.theme}
+                  options={[
+                    { value: "light", label: "浅色" },
+                    { value: "dark", label: "深色" },
+                  ]}
+                  onChange={(theme) => void visual.setTheme(theme)}
+                />
+                <Segmented<GpuTier>
+                  label="档位"
+                  size="sm"
+                  value={state.tier}
+                  options={[
+                    { value: "high", label: "high" },
+                    { value: "balanced", label: "balanced" },
+                    { value: "lite", label: "lite" },
+                  ]}
+                  onChange={(tier) => void visual.setTier(tier)}
+                />
+              </>
+            )}
+            <code className="font-mono text-fg-muted text-xs">
+              主题 {state.theme} · 档位 {state.tier} · 像素比 {state.dpr} · 线宽 20 网格{" "}
+              {state.stroke20}、16 网格 {state.stroke16}
+            </code>
+          </div>
+        </header>
+        <TokenSection />
+        <MaterialSection />
+        <StateSection />
+        <IconSection />
+      </div>
+    </div>
+  );
+}

@@ -251,6 +251,29 @@ function stopAll() {
   accents.clear();
 }
 
+export type IconPhase = "enter" | "idle" | "activate";
+
+/**
+ * 单独重播一个图标的某段动作（开发版设计系统页的「入场 / 停留 / 点击」按钮用）：
+ * 停留循环只放两圈就停，不留常驻动画；流畅模式、减少动效下和平时一样什么都不播。
+ */
+export function replayIconMotion(svg: SVGElement, phase: IconPhase): void {
+  if (!motionAllowed()) return;
+  const motion = motionFor(svg.classList);
+  if (motion === "none") return;
+  const resolved = motion ?? DEFAULT_MOTION;
+  if (phase === "enter") accent(svg, "enter", POP, true);
+  if (phase === "activate") {
+    const ripple = svg.querySelector(":scope > .lumi-icon-ripple");
+    if (ripple) accent(ripple, "ripple", RIPPLE, true);
+  }
+  for (const [element, part] of partsOf(svg, resolved)) {
+    if (phase === "enter" && part.enter) accent(element, "enter", part.enter, true);
+    if (phase === "activate" && part.activate) accent(element, "activate", part.activate, true);
+    if (phase === "idle" && part.idle) start(element, part.idle, 2);
+  }
+}
+
 /** 装上导演；返回卸载函数（App 卸载时调用） */
 export function installIconMotion(): () => void {
   const onOver = (event: PointerEvent) => {
