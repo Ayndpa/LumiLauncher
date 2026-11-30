@@ -154,7 +154,7 @@ export function useSpecularBorder<T extends HTMLElement>(ref: RefObject<T | null
 const IRIS_FEATHER = 96;
 
 /**
- * 昼夜虹膜转场：以按钮中心向窗口最远角展开圆形虹膜（500ms、正弦缓出、边缘一圈柔光，
+ * 昼夜虹膜转场：以按钮中心向窗口最远角展开圆形虹膜（450ms、正弦缓出、边缘一圈柔光，
  * 遮罩写在 global.css 的 ::view-transition-new(root)，这里只动 --iris-r）。
  * 切换的那一帧关掉所有颜色过渡（根节点 data-theme-switching），新画面一开始就是最终颜色，
  * 转场结束时卡片、按钮不会再「跳」一下。低配 / 减动效模式零开销直切。

@@ -9,8 +9,8 @@ export const duration = {
   enter: 0.26,
   page: 0.34,
   ritual: 0.36,
-  /** 昼夜虹膜：起步柔、收尾长，配一圈柔和的边（lib/interactions.ts）；600 太慢、360 是「假快感」，用户定 500 */
-  iris: 0.5,
+  /** 昼夜虹膜：起步柔、收尾长，配一圈柔和的边（lib/interactions.ts）；600 太慢、360 是「假快感」，用户定 450 */
+  iris: 0.45,
 } as const;
 
 /** 缓动曲线 */
