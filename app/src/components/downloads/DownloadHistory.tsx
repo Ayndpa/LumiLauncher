@@ -198,7 +198,7 @@ function DownloadRow({
           (job.steps.length === 0 ? (
             <p className="text-fg-muted text-xs">{t("downloads.noSteps")}</p>
           ) : (
-            <ol className="mt-1 flex flex-col gap-1 rounded-row bg-placeholder px-3 py-2 text-xs">
+            <ol className="mt-1 flex flex-col gap-1 rounded-row lumi-mat-well px-3 py-2 text-xs">
               {job.steps.map((step, index) => (
                 <li key={`${step.at}-${index}`} className="flex gap-3">
                   <span className="shrink-0 text-fg-muted tabular-nums">

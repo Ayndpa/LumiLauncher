@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Download, RefreshCw, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { Button } from "../ui/Button";
+import { CheckboxMark } from "../ui/Checkbox";
 import { Dialog } from "../ui/Dialog";
 import { Truncated } from "../ui/HoverCard";
 import { LightSpinner } from "../ui/LightSpinner";
@@ -584,16 +585,9 @@ export function WorldSettings({
                       return next;
                     })
                   }
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
+                  className="lumi-option flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left text-sm"
                 >
-                  <span
-                    className={`grid size-4 shrink-0 place-items-center rounded-badge border transition-colors duration-(--motion-press) ${
-                      checked ? "border-accent bg-accent text-on-accent" : "lumi-mat-card"
-                    }`}
-                    aria-hidden
-                  >
-                    {checked && <Check className="size-3" />}
-                  </span>
+                  <CheckboxMark checked={checked} />
                   <span className="min-w-0 flex-1 truncate font-mono text-xs">{item.id}</span>
                   <span className="shrink-0 text-fg-muted text-xs tabular-nums">
                     {formatSize(item.bytes ?? 0)}

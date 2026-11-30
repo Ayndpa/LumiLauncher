@@ -231,7 +231,7 @@ export function AboutSettings({
               key={credit.id}
               type="button"
               onClick={() => openExternal(credit.url, `打开 ${credit.name}`)}
-              className="group flex flex-col gap-1 rounded-row lumi-mat-well p-3 text-left transition-colors duration-(--motion-press) hover:border-accent/45 hover:bg-surface-hover"
+              className="group lumi-press-wide flex cursor-pointer flex-col gap-1 rounded-row lumi-mat-card p-3 text-left"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-fg text-sm">{credit.name}</span>

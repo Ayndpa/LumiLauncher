@@ -1,4 +1,4 @@
-import { Check, Lock, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Lock, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -13,6 +13,8 @@ import { type Category, categoryFor, categoryGroups, onlyOn, SORTS } from "@/lib
 import type { DiscoverKind, SourceFilter } from "@/lib/discover";
 import { fixedSource, isContentKind } from "@/lib/discover";
 import { duration, ease, spring } from "@/lib/motion";
+import { playLumiSound } from "@/lib/sound";
+import { ActionChip } from "../ui/ActionChip";
 
 export interface FilterValue {
   sort: SearchSort;
@@ -151,20 +153,16 @@ export function FilterPanel({
   const chip = (key: string | null, label: string) => {
     const active = value.category === key;
     return (
-      <button
+      <ActionChip
         key={key ?? "all"}
-        type="button"
-        aria-pressed={active}
-        onClick={() => set({ category: key })}
-        className={`inline-flex h-7 items-center gap-1 rounded-pill border px-2.5 text-xs transition-colors duration-(--motion-press) ${
-          active
-            ? "border-transparent bg-accent-soft font-medium text-accent"
-            : "lumi-mat-card text-fg"
-        }`}
-      >
-        {active && <Check className="size-3" aria-hidden />}
-        {label}
-      </button>
+        radio
+        selected={active}
+        label={label}
+        onClick={() => {
+          if (!active) playLumiSound("tick");
+          set({ category: key });
+        }}
+      />
     );
   };
 
@@ -181,9 +179,8 @@ export function FilterPanel({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={(event) => setAnchor(open ? null : event.currentTarget.getBoundingClientRect())}
-        className={`inline-flex h-9 items-center gap-2 rounded-pill border px-4 font-medium text-sm transition-colors duration-(--motion-press) ${
-          count > 0 ? "border-transparent bg-accent-soft text-accent" : "lumi-mat-card text-fg"
-        }`}
+        data-selected={count > 0 || undefined}
+        className="lumi-choice lumi-press inline-flex h-9 cursor-pointer items-center gap-2 rounded-pill px-4 font-medium text-sm"
       >
         <SlidersHorizontal className="size-4" aria-hidden />
         {t("discover.filter.button")}
@@ -297,37 +294,36 @@ export function FilterPanel({
                         <h3 className="font-medium text-fg-muted text-xs">
                           {t("discover.filter.loader")}
                         </h3>
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            aria-pressed={value.loader === null}
-                            onClick={() => set({ loader: null })}
-                            className={`inline-flex h-7 items-center gap-1 rounded-pill border px-2.5 text-xs transition-colors duration-(--motion-press) ${
-                              value.loader === null
-                                ? "border-transparent bg-accent-soft font-medium text-accent"
-                                : "lumi-mat-card text-fg"
-                            }`}
-                          >
-                            {value.loader === null && <Check className="size-3" aria-hidden />}
-                            {t("discover.filter.allLoaders")}
-                          </button>
+                        <div
+                          role="radiogroup"
+                          aria-label={t("discover.filter.loader")}
+                          className="flex flex-wrap gap-1.5"
+                        >
+                          <ActionChip
+                            radio
+                            selected={value.loader === null}
+                            label={t("discover.filter.allLoaders")}
+                            onClick={() => {
+                              if (value.loader !== null) playLumiSound("tick");
+                              set({ loader: null });
+                            }}
+                          />
                           {LOADER_OPTIONS.map((opt) => {
                             const active = value.loader === opt.kind;
                             return (
-                              <button
+                              <ActionChip
                                 key={opt.kind}
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() => set({ loader: active ? null : opt.kind })}
-                                className={`inline-flex h-7 items-center gap-1 rounded-pill border px-2.5 text-xs transition-colors duration-(--motion-press) ${
-                                  active
-                                    ? "border-transparent bg-accent-soft font-medium text-accent"
-                                    : "lumi-mat-card text-fg"
-                                }`}
-                              >
-                                <LoaderBadgeIcon loader={opt.label} className="size-4 shrink-0" />
-                                {opt.label}
-                              </button>
+                                radio
+                                selected={active}
+                                label={opt.label}
+                                icon={
+                                  <LoaderBadgeIcon loader={opt.label} className="size-4 shrink-0" />
+                                }
+                                onClick={() => {
+                                  playLumiSound("tick");
+                                  set({ loader: active ? null : opt.kind });
+                                }}
+                              />
                             );
                           })}
                         </div>
@@ -337,7 +333,11 @@ export function FilterPanel({
                 )}
 
                 {groups.length > 0 && (
-                  <section className="flex flex-col gap-1.5">
+                  <section
+                    role="radiogroup"
+                    aria-label={t("discover.filter.category")}
+                    className="flex flex-col gap-1.5"
+                  >
                     <h3 className="font-medium text-fg-muted text-xs">
                       {t("discover.filter.category")}
                     </h3>

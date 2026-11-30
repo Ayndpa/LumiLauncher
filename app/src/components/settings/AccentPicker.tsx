@@ -1,9 +1,8 @@
-import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Settings } from "@/lib/bindings";
 import { ownAccent } from "@/lib/cover";
-import { playLumiSound } from "@/lib/sound";
 import { accentStyle, applyAccent } from "@/lib/themeEngine";
+import { Swatch } from "../ui/Swatch";
 import { Switch } from "../ui/Switch";
 
 /** 可选的主色（色相、彩度）。亮度按对比度自动算，深浅色下字都看得清 */
@@ -51,14 +50,12 @@ export function AccentPicker({
         {ACCENT_SWATCHES.map((swatch) => {
           const selected = same(own, swatch);
           return (
-            <button
+            <Swatch
               key={swatch.key}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={t(`accent.swatch.${swatch.key}`)}
+              label={t(`accent.swatch.${swatch.key}`)}
+              selected={selected}
+              check
               onClick={() => {
-                if (!selected) playLumiSound("tick");
                 applyAccent(swatch.hue, swatch.chroma);
                 update((s) => ({
                   ...s,
@@ -70,14 +67,8 @@ export function AccentPicker({
                 }));
               }}
               style={accentStyle(swatch.hue, swatch.chroma)}
-              className={`accent-scope relative grid size-9 place-items-center rounded-pill bg-accent text-on-accent transition-[transform,box-shadow] duration-(--motion-press) active:scale-95 ${
-                selected
-                  ? "scale-105 shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--accent),0_6px_16px_-3px_var(--glow)]"
-                  : "lumi-image-lift hover:scale-110"
-              }`}
-            >
-              {selected && <Check className="size-4 stroke-[2.5]" aria-hidden />}
-            </button>
+              className="accent-scope bg-accent text-on-accent"
+            />
           );
         })}
       </div>

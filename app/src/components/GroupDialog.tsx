@@ -1,10 +1,11 @@
-import { Check, Folder, FolderMinus } from "lucide-react";
+import { Folder, FolderMinus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { TextInput } from "@/components/ui/Field";
 import { useGameStore } from "@/stores/game";
+import { ListOption } from "./ui/ListOption";
 
 /** 全部分组名（按名字排） */
 export function groupNames(instances: { group: string | null }[]): string[] {
@@ -42,18 +43,17 @@ export function GroupDialog() {
   const row = (key: string, label: string, group: string | null, Icon: typeof Folder) => {
     const current = (instance?.group ?? null) === group;
     return (
-      <button
+      <ListOption
         key={key}
-        type="button"
+        role="button"
+        shape="row"
+        selected={current}
         onClick={() => move(group)}
-        className={`flex w-full items-center gap-3 rounded-row px-3 py-2 text-left text-sm transition-colors duration-(--motion-press) ${
-          current ? "bg-accent-soft text-accent" : "hover:bg-surface-hover"
-        }`}
+        className="gap-3 px-3 py-2 text-sm"
       >
         <Icon className="size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {current && <Check className="size-4 shrink-0" aria-hidden />}
-      </button>
+      </ListOption>
     );
   };
 

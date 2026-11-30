@@ -328,7 +328,8 @@ function ContentRow({
   const { author, authorUrl } = item;
   const platform = platformOf(item);
   const nameClass = `truncate text-sm ${
-    selected ? "text-accent" : item.enabled ? "text-fg" : "text-fg-muted"
+    // 选中的行（lumi-option）自己把字换成选中色，这里不再写
+    selected ? "" : item.enabled ? "text-fg" : "text-fg-muted"
   }`;
   // 点名字进资源详情页（从实例进来的那种：标出「已安装」，返回回到这个实例）
   const openDetail = () => {
@@ -342,9 +343,10 @@ function ContentRow({
     // 多选时点整行就是选它（里面的按钮自己拦住点击；勾选框本身能用键盘）
     <div
       onClick={selecting ? (event) => onSelect(event.shiftKey) : undefined}
-      className={`group flex items-center gap-3 rounded-panel-inner px-2 py-2 transition-colors duration-(--motion-press) ${
-        selected ? "bg-accent-soft" : "hover:bg-surface-hover"
-      } ${selecting ? "cursor-pointer" : ""}`}
+      data-selected={selected || undefined}
+      className={`lumi-option group flex items-center gap-3 rounded-panel-inner px-2 py-2 ${
+        selecting ? "cursor-pointer" : ""
+      }`}
     >
       {/* 勾选框单独一列、一直在：不压住图标，选不选都不会挤动别的东西 */}
       <Checkbox

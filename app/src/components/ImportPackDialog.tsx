@@ -21,7 +21,9 @@ import {
   type PackVersion,
 } from "@/lib/bindings";
 import { logError, reportError, userMessage } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
+import { ActionChip } from "./ui/ActionChip";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { Field, TextInput } from "./ui/Field";
@@ -53,7 +55,7 @@ type RowState = "ok" | "auto";
 
 function ReadyRow({ state, label, value }: { state: RowState; label: string; value: string }) {
   const Icon = state === "ok" ? CircleCheck : Download;
-  const tone = state === "ok" ? "text-accent" : "text-fg-muted";
+  const tone = state === "ok" ? "text-accent-text" : "text-fg-muted";
   return (
     <li className="flex items-center gap-2">
       <Icon className={`size-4 shrink-0 ${tone}`} aria-hidden />
@@ -438,18 +440,15 @@ export function ImportPackDialog({
                   <span />
                 )}
                 {hasBetaVersions && (
-                  <button
-                    type="button"
+                  <ActionChip
+                    selected={releaseOnly}
                     disabled={busy}
-                    onClick={() => applyFilter(mcFilter, !releaseOnly)}
-                    className={`rounded-pill border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
-                      releaseOnly
-                        ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                        : "lumi-mat-card text-fg-muted hover:text-fg"
-                    }`}
-                  >
-                    {t("packUpdate.releaseOnly")}
-                  </button>
+                    label={t("packUpdate.releaseOnly")}
+                    onClick={() => {
+                      playLumiSound("tick");
+                      applyFilter(mcFilter, !releaseOnly);
+                    }}
+                  />
                 )}
               </div>
             )}
@@ -594,7 +593,7 @@ export function ImportPackDialog({
                 </>
               )}
               <dt className="text-fg-muted">{t("import.safety")}</dt>
-              <dd className={p.securityWarnings.length > 0 ? "text-warning" : "text-accent"}>
+              <dd className={p.securityWarnings.length > 0 ? "text-warning" : "text-accent-text"}>
                 {p.securityWarnings.length > 0
                   ? t("import.safetyWarn", { n: p.securityWarnings.length })
                   : t("import.safetyOk")}

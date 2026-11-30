@@ -1,7 +1,8 @@
-// UI consistency gate (docs/DESIGN.md §5–§7, "One material: Lumi Glass").
+// UI consistency gate (docs/DESIGN.md §5–§7, "One material: Lumi Glass", 3.4 interaction primitives).
 // Fails when components outside `components/ui/` reintroduce the patterns that made the UI
 // fragmented: raw surface backgrounds used as containers, shadows stacked on materials,
-// runtime blur, color literals, unmanaged infinite animations, ad-hoc z-index or hand-rolled tablists.
+// runtime blur, color literals, unmanaged infinite animations, ad-hoc z-index, hand-rolled tablists,
+// hand-written selected states, ad-hoc press scales, raw radii, layout-property transitions and off-tier icon sizes.
 //
 // A line can opt out of one rule with a trailing comment: `// ui-allow: <rule>` (JS) or
 // `{/* ui-allow: <rule> */}` (JSX), and must say why next to it.
@@ -21,13 +22,75 @@ const EXEMPT_FILES = {
   "lib/avatar.ts": "procedural pixel art",
 };
 
+/** Class strings in a ternary branch: `cond ? "…"`, a line starting with `: "…"`, or `"…" : "…"` on one line. */
+const BRANCH = /(?:\?|^\s*:|["'`]\s*:)\s*(?:\/\*.*?\*\/\s*)?["'`]([^"'`]*)/g;
+const branches = (line) => [...line.matchAll(BRANCH)].map((m) => m[1]);
+/** Every string literal on the line (class lists live in them). */
+const strings = (line) => [...line.matchAll(/["'`]([^"'`]*)["'`]/g)].map((m) => m[1]);
+/** Utilities that already put `scale` in their own transition (styles/global.css), or a Tailwind transition that does. */
+const SCALE_AWARE =
+  /lumi-(mat-(float|card|well)|choice|option|toggle|thumb|swatch|dropzone|melted-icon|btn-ghost)|(?<![\w-])transition(?![\w-])|transition-transform|transition-\[[^\]]*\bscale\b/;
+
 const RULES = [
   {
     id: "raw-surface",
-    why: "use a lumi-mat-* material instead of a raw surface background",
+    why: "use a lumi-mat-* material instead of a raw surface background (hover: / focus: prefixes count too)",
     test: (line) =>
-      /(?<![\w:/-])bg-(surface|surface-2|surface-elevated|surface-recessed|overlay|overlay-card|hero-chip)(\/\d+)?(?![\w-])/.test(
+      /(?<![\w/-])(?:[a-z-]+:)*bg-(surface|surface-2|surface-elevated|surface-recessed|overlay|overlay-card|hero-chip)(\/\d+)?(?![\w-])/.test(
         line,
+      ),
+  },
+  {
+    id: "hand-selection",
+    why: "selected state comes from ui/ChoiceCard, NavItem, ListOption, ActionChip, Segmented, ToggleIconButton, Swatch (or aria-* / data-selected on lumi-choice / lumi-option)",
+    test: (line) =>
+      branches(line).some((cls) =>
+        /(?<![\w:-])(bg-accent-soft|bg-sel|text-sel-fg|border-sel-edge|ring-accent|bg-accent\/\d+)(?![\w-])/.test(
+          cls,
+        ),
+      ),
+  },
+  {
+    id: "accent-as-state-text",
+    why: "text-accent is too low-contrast for state text; use text-accent-text (good news) or text-sel-fg (selected)",
+    test: (line) => branches(line).some((cls) => /(?<![\w:-])text-accent(?![\w-])/.test(cls)),
+  },
+  {
+    id: "press-scale",
+    why: "press feedback only comes from lumi-press / lumi-press-wide (reads --press-scale)",
+    test: (line) => /(?<![\w-])active:scale-/.test(line) || /\bwhileTap=/.test(line),
+  },
+  {
+    id: "press-transition",
+    why: "an element with lumi-press must transition scale, or the press jumps",
+    test: (line) =>
+      strings(line).some((cls) => /lumi-press/.test(cls)) && !SCALE_AWARE.test(line),
+  },
+  {
+    id: "raw-radius",
+    why: "radius only from the five tiers (rounded-badge / row / panel / dialog / pill) and their derivatives",
+    test: (line) => /(?<![\w-])rounded-(full|\[)/.test(line),
+  },
+  {
+    id: "mat-hover-bg",
+    why: "a material owns its hover; do not add hover:bg-* on the same element",
+    test: (line) =>
+      strings(line).some(
+        (cls) => /lumi-mat-(float|panel|card|well)/.test(cls) && /(?<![\w-])hover:bg-/.test(cls),
+      ),
+  },
+  {
+    id: "layout-transition",
+    why: "only transform and opacity animate; use Motion layout / scale instead of width, height or padding",
+    test: (line) => /transition-\[[^\]]*\b(width|height|padding)\b/.test(line),
+  },
+  {
+    id: "placeholder-container",
+    why: "bg-placeholder is for images that have not loaded; containers pick a lumi-mat-* material",
+    test: (line) =>
+      strings(line).some(
+        (cls) =>
+          /(?<![\w:-])bg-placeholder(?![\w-])/.test(cls) && /(?<![\w-])p[xytblr]?-\d/.test(cls),
       ),
   },
   {
@@ -88,11 +151,26 @@ function walk(dir) {
   return out;
 }
 
+/**
+ * Icon sizes are 12 / 16 / 20 / 24 px (size-3 / 4 / 5 / 6). The leftover 10 / 14 / 18 px icons are frozen at this
+ * count and move to the four tiers together with the new stroke widths in 3.4 stage 4; the count may only go down.
+ */
+const ICON_SIZE_BASELINE = 210;
+/** Off-tier sizes inside a component tag (`<Check … />`, `<LumiIcon … />`); a tag may span several lines. */
+const ICON_SIZE = /(?<![\w:-])(size-(2\.5|3\.5|4\.5)|h-(2\.5|3\.5|4\.5) w-(2\.5|3\.5|4\.5))(?![\w.-])/;
+const COMPONENT_TAG = /<[A-Z]\w*\b[^>]*>/gs;
+let iconSizeCount = 0;
+
 const violations = [];
 for (const file of walk(root)) {
   const rel = relative(root, file).split(sep).join("/");
+  const source = readFileSync(file, "utf8");
+  // 图标尺寸连设计系统自己（components/ui/）一起数，只跳过开发用的展示页
+  if (!rel.startsWith("dev/")) {
+    for (const [tag] of source.matchAll(COMPONENT_TAG)) if (ICON_SIZE.test(tag)) iconSizeCount += 1;
+  }
   if (EXEMPT_DIRS.some((dir) => rel.startsWith(dir)) || rel in EXEMPT_FILES) continue;
-  const lines = readFileSync(file, "utf8").split(/\r?\n/);
+  const lines = source.split(/\r?\n/);
   lines.forEach((line, index) => {
     for (const rule of RULES) {
       if (!rule.test(line)) continue;
@@ -100,6 +178,18 @@ for (const file of walk(root)) {
       violations.push({ rel, line: index + 1, rule, text: line.trim().slice(0, 140) });
     }
   });
+}
+
+if (iconSizeCount > ICON_SIZE_BASELINE) {
+  console.error(
+    `Icon sizes: ${iconSizeCount} icons use 10 / 14 / 18 px (size-2.5 / 3.5 / 4.5), baseline is ${ICON_SIZE_BASELINE}.\n` +
+      "  New icons use size-3 / 4 / 5 / 6 (12 / 16 / 20 / 24 px); stage 4 moves the rest.",
+  );
+  process.exitCode = 1;
+} else if (iconSizeCount < ICON_SIZE_BASELINE) {
+  console.log(
+    `Icon sizes: ${iconSizeCount} left (baseline ${ICON_SIZE_BASELINE}); lower ICON_SIZE_BASELINE to lock it in.`,
+  );
 }
 
 if (violations.length > 0) {

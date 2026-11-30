@@ -7,6 +7,7 @@ import { groupNames } from "@/components/GroupDialog";
 import { InstanceTile, type InstanceViewMode } from "@/components/InstanceTile";
 import { DeleteDialog } from "@/components/instance/CopyDeleteDialogs";
 import { NewInstanceDialog } from "@/components/NewInstanceDialog";
+import { ActionChip } from "@/components/ui/ActionChip";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -15,12 +16,13 @@ import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Menu } from "@/components/ui/Menu";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { Segmented, type SegmentedOption } from "@/components/ui/Segmented";
+import { Segmented } from "@/components/ui/Segmented";
 import { VirtualGrid } from "@/components/VirtualGrid";
 import type { InstanceSummary, JobSnapshot, WorldView } from "@/lib/bindings";
 import { jobProgressLabel, jobTitle } from "@/lib/jobLabels";
 import { PAGE } from "@/lib/layout";
 import { duration, ease, spring } from "@/lib/motion";
+import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
 
 type View = InstanceViewMode;
@@ -296,7 +298,7 @@ export function InstancesPage() {
   );
   const groups = useMemo(() => groupNames(instances), [instances]);
   const hasLoose = useMemo(() => instances.some((i) => i.group === null), [instances]);
-  const groupFilterOptions = useMemo<SegmentedOption<string>[]>(() => {
+  const groupFilterOptions = useMemo(() => {
     if (groups.length === 0) return [];
     const counts = new Map<string, number>();
     let looseCount = 0;
@@ -307,7 +309,7 @@ export function InstancesPage() {
         counts.set(item.group, (counts.get(item.group) ?? 0) + 1);
       }
     }
-    const opts: SegmentedOption<string>[] = [
+    const opts: { value: string; label: string; count: number }[] = [
       { value: "__all__", label: t("instances.filterAll"), count: instances.length },
       ...groups.map((g) => ({ value: g, label: g, count: counts.get(g) ?? 0 })),
     ];
@@ -396,15 +398,27 @@ export function InstancesPage() {
             />
           </div>
           {groupFilterOptions.length > 0 && (
-            <Segmented<string>
-              variant="chips"
-              label={t("instances.filterAll")}
-              value={groupFilter}
-              options={groupFilterOptions}
-              onChange={(next) =>
-                setGroupFilter((cur) => (cur === next && next !== "__all__" ? "__all__" : next))
-              }
-            />
+            <div
+              role="group"
+              aria-label={t("instances.filterAll")}
+              className="flex min-w-0 flex-wrap items-center gap-1.5"
+            >
+              {groupFilterOptions.map((option) => (
+                <ActionChip
+                  key={option.value}
+                  size="md"
+                  label={option.label}
+                  count={option.count}
+                  selected={option.value === groupFilter}
+                  onClick={() => {
+                    if (option.value !== groupFilter) playLumiSound("tick");
+                    setGroupFilter((cur) =>
+                      cur === option.value && option.value !== "__all__" ? "__all__" : option.value,
+                    );
+                  }}
+                />
+              ))}
+            </div>
           )}
           <div className="ml-auto">
             <Segmented<View>

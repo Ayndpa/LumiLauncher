@@ -47,7 +47,9 @@ import { ArgsInput, Group, Row, StackedRow } from "../settings/parts";
 import { SettingsShell } from "../settings/SettingsShell";
 import { WindowPicker } from "../settings/WindowPicker";
 import { Button } from "../ui/Button";
+import { ChoiceCard } from "../ui/ChoiceCard";
 import { TextInput } from "../ui/Field";
+import { Swatch } from "../ui/Swatch";
 import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
 import { JavaField, JavaPickerDialog } from "./JavaPicker";
@@ -309,22 +311,23 @@ export function InstanceSettingsDialog({
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div
+                      role="radiogroup"
+                      aria-label={t("instanceSettings.coverPalette")}
+                      className="flex flex-wrap gap-2.5"
+                    >
                       {COVER_PALETTES.map((pal) => {
-                        const selected = !instance.coverUrl && activePalette.id === pal.id;
                         const label = t(`instanceSettings.coverPalettes.${pal.id}`);
                         return (
                           <HoverHint key={pal.id} hint={label}>
-                            <button
-                              type="button"
-                              aria-label={label}
+                            <Swatch
+                              size="sm"
+                              label={label}
+                              selected={!instance.coverUrl && activePalette.id === pal.id}
                               onClick={() => void applyPreset(activeEmblem, pal.id)}
                               style={{
                                 background: `linear-gradient(135deg, ${pal.deep} 0%, ${pal.mid} 55%, ${pal.glow} 100%)`,
                               }}
-                              className={`size-7 rounded-pill border transition-transform duration-(--motion-press) hover:scale-105 ${
-                                selected ? "border-accent ring-2 ring-accent/40" : "border-line/70"
-                              }`}
                             />
                           </HoverHint>
                         );
@@ -334,21 +337,21 @@ export function InstanceSettingsDialog({
                       <span className="text-fg-muted text-xs">
                         {t("instanceSettings.coverEmblem")}
                       </span>
-                      <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+                      <div
+                        role="radiogroup"
+                        aria-label={t("instanceSettings.coverEmblem")}
+                        className="grid grid-cols-5 gap-1.5 sm:grid-cols-10"
+                      >
                         {COVER_EMBLEMS.map((emb) => {
-                          const selected = !instance.coverUrl && activeEmblem === emb;
                           const label = t(`instanceSettings.coverEmblems.${emb}`);
                           return (
                             <HoverHint key={emb} hint={label}>
-                              <button
-                                type="button"
+                              <ChoiceCard
+                                selected={!instance.coverUrl && activeEmblem === emb}
+                                badge={false}
                                 aria-label={label}
                                 onClick={() => void applyPreset(emb, activePalette.id)}
-                                className={`grid aspect-square place-items-center rounded-pill border bg-bg transition-colors duration-(--motion-press) hover:border-accent/50 ${
-                                  selected
-                                    ? "border-accent bg-accent-soft/60 ring-1 ring-accent/35"
-                                    : "border-line"
-                                }`}
+                                className="grid aspect-square w-full place-items-center"
                               >
                                 <CoverEmblem
                                   emblem={emb}
@@ -356,7 +359,7 @@ export function InstanceSettingsDialog({
                                   glow={activePalette.glow}
                                   className="size-6"
                                 />
-                              </button>
+                              </ChoiceCard>
                             </HoverHint>
                           );
                         })}

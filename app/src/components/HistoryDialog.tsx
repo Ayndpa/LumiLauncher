@@ -279,7 +279,7 @@ export function HistoryDialog({
                       : entry.crashedAfter
                         ? "bg-danger-soft text-danger ring-1 ring-line"
                         : entry.isCurrent
-                          ? "bg-accent-soft text-accent ring-1 ring-line"
+                          ? /* ui-allow: hand-selection 时间线的状态点（当前快照），不是选中 */ "bg-accent-soft text-accent-text ring-1 ring-line"
                           : "bg-placeholder text-fg-muted ring-1 ring-line";
                     const DotIcon = entry.verified
                       ? CheckCircle2
@@ -415,7 +415,7 @@ export function HistoryDialog({
                     : isCrash
                       ? "bg-danger-soft text-danger ring-1 ring-line"
                       : entry.outcome === "running"
-                        ? "bg-accent-soft text-accent ring-1 ring-line"
+                        ? /* ui-allow: hand-selection 时间线的状态点（正在运行），不是选中 */ "bg-accent-soft text-accent-text ring-1 ring-line"
                         : "bg-placeholder text-fg-muted ring-1 ring-line";
                   const DotIcon = entry.verifiedPlay
                     ? CheckCircle2

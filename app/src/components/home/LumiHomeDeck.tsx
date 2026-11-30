@@ -299,7 +299,7 @@ export function LumiHomeDeck({
                 : t("home.deck.expand")
             }
             onClick={() => toggleCollapsed(false)}
-            className="lumi-mat-float absolute bottom-0 left-0 inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill px-3 font-medium text-on-hero text-xs active:scale-[0.98]"
+            className="lumi-mat-float absolute bottom-0 left-0 inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill px-3 font-medium text-on-hero text-xs lumi-press"
           >
             <motion.span
               className="inline-flex items-center gap-2"
@@ -375,7 +375,7 @@ export function LumiHomeDeck({
                               type="button"
                               aria-label={t("home.deck.newsSlide", { n: idx + 1 })}
                               onClick={() => setNewsIndex(idx)}
-                              className={`h-1.5 cursor-pointer rounded-pill transition-[width,background-color] duration-(--motion-press) ${
+                              className={`h-1.5 cursor-pointer rounded-pill transition-[width,background-color] duration-(--motion-press) ${/* ui-allow: layout-transition 阶段 5 改成 transform */ ""} ${
                                 active ? "w-4 bg-accent" : "w-1.5 bg-on-hero/45 hover:bg-on-hero/75"
                               }`}
                             />
@@ -409,7 +409,7 @@ export function LumiHomeDeck({
                             <div key={day.dateLabel} className="flex h-full flex-1 items-end">
                               <span
                                 style={{ height: `${pct}%` }}
-                                className={`w-full rounded-t-badge transition-[height] duration-(--motion-enter) ${
+                                className={`w-full rounded-t-badge transition-[height] duration-(--motion-enter) ${/* ui-allow: layout-transition 阶段 5 改成 transform */ ""} ${
                                   secs > 0 ? "bg-accent" : "bg-hero-chip-line/70"
                                 }`}
                               />
@@ -441,7 +441,7 @@ export function LumiHomeDeck({
                       aria-label={t("home.deck.collapse")}
                       aria-expanded={true}
                       onClick={() => toggleCollapsed(true)}
-                      className="mb-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-pill text-on-hero-muted transition-[background-color,color,transform] duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero active:scale-95"
+                      className="mb-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-pill text-on-hero-muted transition-[background-color,color,scale] duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero lumi-press"
                     >
                       <ChevronDown className="size-3.5" aria-hidden />
                     </button>
@@ -520,7 +520,7 @@ export function LumiHomeDeck({
                             type="button"
                             disabled={addingTodo}
                             onClick={() => void handleAddTodo()}
-                            className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-badge border border-line-accent/60 bg-accent-soft px-2 font-medium text-2xs text-on-hero transition-[background-color,transform,opacity] duration-(--motion-press) hover:bg-accent/35 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                            className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-badge border border-line-accent/60 bg-accent-soft px-2 font-medium text-2xs text-on-hero lumi-press transition-[background-color,scale,opacity] duration-(--motion-press) hover:bg-accent/35 disabled:pointer-events-none disabled:opacity-50"
                           >
                             {t("home.deck.addTodo")}
                           </button>

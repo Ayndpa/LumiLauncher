@@ -36,7 +36,9 @@ import {
 import { formatSince } from "@/lib/discover";
 import { formatSize } from "@/lib/format";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
+import { ActionChip } from "../ui/ActionChip";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { TextInput } from "../ui/Field";
@@ -95,7 +97,7 @@ function DiffBadge({ item, overwriteConfigs }: { item: PackDiffItem; overwriteCo
     item.kind === "removed" || willOverwrite
       ? "text-danger"
       : item.kind === "added" || item.kind === "updated"
-        ? "text-accent"
+        ? "text-accent-text"
         : "text-fg-muted";
 
   const Icon =
@@ -616,18 +618,15 @@ export default function UpdatePackDialog({
                       <span />
                     )}
                     {hasBetaVersions && (
-                      <button
-                        type="button"
+                      <ActionChip
+                        selected={releaseOnly}
                         disabled={checking}
-                        onClick={() => applyVersionFilter(mcFilter, !releaseOnly)}
-                        className={`rounded-pill border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
-                          releaseOnly
-                            ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                            : "lumi-mat-card text-fg-muted hover:text-fg"
-                        }`}
-                      >
-                        {t("packUpdate.releaseOnly")}
-                      </button>
+                        label={t("packUpdate.releaseOnly")}
+                        onClick={() => {
+                          playLumiSound("tick");
+                          applyVersionFilter(mcFilter, !releaseOnly);
+                        }}
+                      />
                     )}
                   </div>
                 )}
@@ -664,11 +663,8 @@ export default function UpdatePackDialog({
                       return (
                         <div
                           key={v.id}
-                          className={`rounded-row border transition-colors ${
-                            isSelected
-                              ? "border-accent/40 bg-accent-soft"
-                              : "border-transparent bg-placeholder hover:border-line hover:bg-surface-hover"
-                          }`}
+                          data-selected={isSelected || undefined}
+                          className="lumi-option rounded-row"
                         >
                           <div className="flex items-center gap-2 px-3 py-2">
                             <button
@@ -678,7 +674,7 @@ export default function UpdatePackDialog({
                             >
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="truncate font-medium text-fg text-sm">
+                                  <span className="truncate font-medium text-sm">
                                     {v.versionNumber}
                                   </span>
                                   {isCurrent && <Tag>{t("packUpdate.currentTag")}</Tag>}
@@ -700,7 +696,7 @@ export default function UpdatePackDialog({
                             <button
                               type="button"
                               onClick={() => void toggleVersionChangelog(v)}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-fg-muted text-xs transition-colors duration-(--motion-press) hover:bg-surface hover:text-fg"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-fg-muted text-xs transition-colors duration-(--motion-press) hover:bg-hover hover:text-fg"
                             >
                               {t("packUpdate.changelog")}
                               {expanded ? (
@@ -876,7 +872,11 @@ export default function UpdatePackDialog({
 
             {/* 筛选胶囊 + 搜索框 */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div
+                role="radiogroup"
+                aria-label={t("packUpdate.filter.all")}
+                className="flex flex-wrap items-center gap-1.5"
+              >
                 {(
                   [
                     ["all", preview.items.length],
@@ -890,19 +890,17 @@ export default function UpdatePackDialog({
                   if (key !== "all" && count === 0) return null;
                   const active = filter === key;
                   return (
-                    <button
+                    <ActionChip
                       key={key}
-                      type="button"
-                      onClick={() => setFilter(key)}
-                      className={`inline-flex items-center gap-1 rounded-pill border px-2.5 py-1 text-xs tabular-nums transition-colors duration-(--motion-press) ${
-                        active
-                          ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                          : "lumi-mat-card text-fg-muted hover:text-fg"
-                      }`}
-                    >
-                      <span>{t(`packUpdate.filter.${key}`)}</span>
-                      <span>{count}</span>
-                    </button>
+                      radio
+                      selected={active}
+                      label={t(`packUpdate.filter.${key}`)}
+                      count={count}
+                      onClick={() => {
+                        if (!active) playLumiSound("tick");
+                        setFilter(key);
+                      }}
+                    />
                   );
                 })}
               </div>

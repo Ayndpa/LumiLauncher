@@ -13,6 +13,7 @@ import { imageAt } from "@/lib/cover";
 import { formatDateTime as formatTime } from "@/lib/format";
 import { reportError } from "@/lib/report";
 import { useGameStore } from "@/stores/game";
+import { ChoiceCard } from "../ui/ChoiceCard";
 
 export interface AutoCoverTarget {
   folder: string;
@@ -119,18 +120,20 @@ export function AutoCoverDialog({
             hint={t("background.autoEmptyHint")}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div
+            role="radiogroup"
+            aria-label={t("background.autoTitle", { name: world?.name ?? "" })}
+            className="grid grid-cols-2 gap-3"
+          >
             {items.map((item) => (
-              <button
+              <ChoiceCard
                 key={item.file}
-                type="button"
+                selected={item.locked || item.active}
+                shape="panel"
+                badge={false}
                 disabled={busy}
                 onClick={() => void lock(item.file)}
-                className={`group relative flex flex-col overflow-hidden rounded-panel border text-left transition-colors duration-(--motion-press) ${
-                  item.locked || item.active
-                    ? "border-accent bg-accent-soft/40"
-                    : "lumi-mat-card hover:border-accent/55"
-                }`}
+                className="group flex flex-col overflow-hidden"
               >
                 <div className="relative aspect-video w-full overflow-hidden bg-placeholder">
                   <img
@@ -162,7 +165,7 @@ export function AutoCoverDialog({
                     {item.locked ? t("background.autoPinned") : t("background.autoUse")}
                   </span>
                 </div>
-              </button>
+              </ChoiceCard>
             ))}
           </div>
         )}

@@ -64,7 +64,7 @@ fs / config / redact / jobs  ←  net  ←  meta  ←  java / auth  ←  install
 
 - **Colors, radii, shadows, fonts and motion** come only from the tokens in `app/src/styles/tokens.css` (through Tailwind semantic classes: `bg-surface`, `bg-surface-recessed`, `bg-overlay`, `text-fg-muted`, `border-line`, `border-line-subtle`, `border-line-strong`, `border-line-accent`, `bg-accent`…).
 - The file has four layers, and each layer only references the ones below it:
-  1. **Base** (`:root`, theme-independent): fonts, radii, z-index, durations and springs, icon sizes (`--icon-badge` 12 / `--icon-inline` 16 / `--icon-tool` 20 / `--icon-entry` 24), control heights (`--control-h` 36 / `--control-h-sm` 32), the press scale (`--press-scale: 0.97`), the accent's hue / lightness / chroma and the day / night base hues.
+  1. **Base** (`:root`, theme-independent): fonts, radii, z-index, durations and springs, icon sizes (`--icon-badge` 12 / `--icon-inline` 16 / `--icon-tool` 20 / `--icon-entry` 24), control heights (`--control-h` 36 / `--control-h-sm` 32), the press scales (`--press-scale: 0.97` for controls, `--press-scale-wide: 0.985` for whole rows and large cards), the accent's hue / lightness / chroma and the day / night base hues.
   2. **Semantic** (the two `[data-theme]` blocks): surfaces, text, lines and specular ridge, status colors, shadows, the home stage and atmosphere, illustration and export palettes.
   3. **Material** (same two blocks): `--mat-*`, read only by the four `lumi-mat-*` utilities.
   4. **Component** (one shared `[data-theme]` block): selection `--sel-*`, hover `--hover-bg`, navigation `--nav-beam`. They only reference semantic tokens and are identical in both themes.
@@ -103,6 +103,16 @@ The same everywhere — never one style here and another there:
 | Done (good news) | Soft accent background + accent text + check mark (favorited is a solid accent ♥) | Installed, favorited, compatible with this instance; never grey, never red |
 | Information only | Grey with a thin border (`rounded-badge`) | All static tags |
 | Danger | Red | Delete, stop the game |
+
+**Interaction primitives** (3.4): selection and press come from one place. Components never hand-write conditional selected classes (`? "bg-accent-soft …"`), `active:scale-*` or `whileTap` (`scripts/check-ui-consistency.mjs` checks).
+- `ui/ChoiceCard` is the only choice card: card material; selected = soft accent fill + accent edge + `text-sel-fg` + a solid check badge (`CheckBadge`) in the top-right corner. Wrap a single-choice group in `role="radiogroup"`.
+- `ui/ListOption` for list and dropdown items (no fill at rest, grey on hover, selected = soft fill + trailing check); `ui/NavItem` for vertical navigation (soft fill + left beam).
+- `ui/Segmented` has one look only (groove + raised slider; the `chips` variant is gone). `ui/ActionChip` with `selected` is a toggle chip, add `radio` for a single-choice group; its bar lights up only when selected.
+- `ui/ToggleIconButton` for on/off icon buttons; `ui/Swatch` for color swatches (selected = a gap and a ring, never scaled up); `CheckboxMark` draws the box inside rows that are checkboxes as a whole.
+- The looks live in `global.css` utilities (`lumi-choice`, `lumi-option`, `lumi-toggle`, `lumi-swatch`, `lumi-thumb`, `lumi-dropzone`) and follow `aria-checked` / `aria-pressed` / `aria-selected` / `aria-current`; composite rows with their own buttons inside use `data-selected`. These utilities set the text color themselves, so put `text-fg-muted` on the unselected state only.
+- Press: the host element carries `lumi-press` (controls such as buttons, chips and toggles, 0.97) or `lumi-press-wide` (whole rows and large cards, 0.985), reading `--press-scale` / `--press-scale-wide`, which are 1 in Smooth mode and with reduced motion. The element's own transition must include `scale` (the four materials and the utilities above already do).
+- A soft accent fill that is a status or "done" rather than a selection carries `ui-allow: hand-selection` with the reason on the same line; status text uses `text-accent-text`, never plain `text-accent`.
+- Icon sizes outside 12 / 16 / 20 / 24 (the leftover 10 / 14 / 18) are frozen at the count the checker records; the count may only go down until they move with the new stroke widths.
 
 **Button finish** (3.4): button primitives only use these classes and never write shadows themselves. Solid (`Button` primary / danger, `IconButton` primary) uses `lumi-btn-solid` / `lumi-btn-solid-danger`, a glaze with a 1px top highlight, a faint top-light/bottom-dark gradient and a tinted shadow. Outline (`Button` outline) uses `lumi-btn-line`, the card's edge language with a deeper accent bottom edge and a ridge. The play button on cards uses `lumi-btn-card`, which turns into the glaze when the card is hovered. Ghost buttons use `lumi-btn-ghost`: nothing at rest, the card material on hover or while pressed. Tokens: `--btn-solid-*`, `--btn-line-edge-bottom`, `--btn-danger-shadow`.
 

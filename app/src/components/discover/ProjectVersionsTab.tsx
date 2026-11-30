@@ -220,16 +220,15 @@ export function ProjectVersionsTab({
     return (
       <div
         key={v.id}
-        className={`flex flex-col rounded-panel border transition-colors duration-(--motion-press) ${
-          current ? "border-line-accent bg-accent-soft/30" : "lumi-mat-card"
-        }`}
+        data-selected={current || undefined}
+        className="lumi-choice flex flex-col rounded-panel"
       >
         <div className="flex items-center gap-3 px-4 py-3">
           <button
             type="button"
             onClick={() => void toggleChangelog(v)}
             aria-label={t("discover.project.versionsChangelog")}
-            className="grid size-6 shrink-0 place-items-center rounded-row text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-2 hover:text-fg"
+            className="grid size-6 shrink-0 place-items-center rounded-row text-fg-muted transition-colors duration-(--motion-press) hover:bg-hover hover:text-fg"
           >
             {isOpen ? (
               <ChevronDown className="size-4" aria-hidden />
@@ -252,7 +251,7 @@ export function ProjectVersionsTab({
                 {t(`discover.project.releaseType.${v.releaseType}`)}
               </Tag>
               {current && (
-                <Tag className="gap-1 bg-accent-soft text-accent-text">
+                <Tag tone="accent" className="gap-1">
                   <Check className="size-3" aria-hidden />
                   {t("discover.project.versionsInstalled")}
                 </Tag>

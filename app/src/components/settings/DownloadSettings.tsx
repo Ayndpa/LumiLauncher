@@ -562,7 +562,7 @@ export function DownloadSettings({
           {proxyTest && (
             <p
               className={`px-4 pb-2 text-xs tabular-nums ${
-                proxyTest.ok ? "text-accent" : "text-danger"
+                proxyTest.ok ? "text-accent-text" : "text-danger"
               }`}
             >
               {proxyTest.ok

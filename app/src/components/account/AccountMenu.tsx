@@ -119,7 +119,7 @@ export function AccountMenu({
           ? ""
           : immersive
             ? "text-on-hero-muted hover:text-on-hero"
-            : "text-accent hover:text-accent-hover"
+            : "text-accent-text hover:text-accent"
       }`}
     >
       {current ? (
@@ -165,7 +165,7 @@ export function AccountMenu({
               }`
           : immersive
             ? "lumi-mat-float gap-1.5 px-3 font-medium text-accent-text text-xs"
-            : "gap-1.5 border border-line-accent bg-accent-soft px-3 font-medium text-accent-text text-xs hover:bg-accent/22"
+            : "lumi-btn-line gap-1.5 px-3 font-medium text-xs"
       }`}
     >
       {current ? (
@@ -348,9 +348,8 @@ function AccountRow({
   const status = useAccountStore((s) => s.health[account.id]?.status);
   return (
     <li
-      className={`group flex items-center gap-1 rounded-row pr-1 transition-colors duration-(--motion-press) ${
-        selected ? "bg-accent-soft" : "hover:bg-surface-hover"
-      }`}
+      data-selected={selected || undefined}
+      className="lumi-option group flex items-center gap-1 rounded-row pr-1"
     >
       <button
         type="button"
@@ -359,9 +358,7 @@ function AccountRow({
         className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left"
       >
         <PlayerHead name={account.name} skin={skin} className="size-7" />
-        <span
-          className={`min-w-0 flex-1 truncate text-sm ${selected ? "font-medium text-accent" : ""}`}
-        >
+        <span className={`min-w-0 flex-1 truncate text-sm ${selected ? "font-medium" : ""}`}>
           {account.name}
         </span>
         <span className={`size-1.5 shrink-0 rounded-pill ${healthDotClass(status)}`} aria-hidden />

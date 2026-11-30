@@ -2,7 +2,6 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Ban,
   Camera,
-  Check,
   ExternalLink,
   Layers,
   Moon,
@@ -23,9 +22,12 @@ import { useAccountStore, useCape, useSkin } from "@/stores/accounts";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
 import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
+import { ChoiceCard } from "../ui/ChoiceCard";
 import { HoverHint } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
+import { Segmented } from "../ui/Segmented";
 import { Tag } from "../ui/Tag";
+import { ToggleIconButton } from "../ui/ToggleIconButton";
 import { SkinFigure } from "./SkinFigure";
 import type { SkinLighting, SkinPose } from "./SkinViewer3D";
 
@@ -311,90 +313,49 @@ export function SkinPreview({
       {effects !== "lite" && (
         <div className="lumi-mat-float absolute inset-x-2 bottom-2 z-10 flex flex-col gap-1.5 rounded-panel p-1.5">
           {/* 行 1：动作姿态胶囊 */}
-          <div role="group" aria-label={t("skin.poseLabel")} className="grid grid-cols-4 gap-1">
-            {POSES.map((p) => {
-              const active = pose === p;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setPose(p)}
-                  className={`h-6 rounded-pill px-1.5 text-2xs transition-colors duration-(--motion-press) ${
-                    active
-                      ? "bg-accent-soft font-medium text-accent-text ring-1 ring-line-accent/60 ring-inset"
-                      : "text-fg-muted hover:bg-surface-hover/70 hover:text-fg"
-                  }`}
-                >
-                  {t(`skin.pose.${p}`)}
-                </button>
-              );
-            })}
-          </div>
+          <Segmented<SkinPose>
+            label={t("skin.poseLabel")}
+            size="sm"
+            fullWidth
+            value={pose}
+            onChange={setPose}
+            options={POSES.map((p) => ({ value: p, label: t(`skin.pose.${p}`) }))}
+          />
 
           {/* 行 2：灯光氛围 + 外层贴图 / 自动旋转 / 重置视角 / 导出高清图 */}
           <div className="flex items-center justify-between gap-1">
-            <div
-              role="group"
-              aria-label={t("skin.lightingLabel")}
-              className="lumi-mat-well inline-flex items-center gap-0.5 rounded-pill p-0.5"
-            >
-              {LIGHTING_OPTIONS.map(({ value, icon: Icon }) => {
-                const active = lighting === value;
-                const label = t(`skin.lighting.${value}`);
-                return (
-                  <HoverHint key={value} hint={label}>
-                    <button
-                      type="button"
-                      aria-label={label}
-                      aria-pressed={active}
-                      onClick={() => setLighting(value)}
-                      className={`grid size-6 place-items-center rounded-pill transition-colors duration-(--motion-press) ${
-                        active ? "bg-accent-soft text-accent-text" : "text-fg-muted hover:text-fg"
-                      }`}
-                    >
-                      <Icon className="size-3.5" aria-hidden />
-                    </button>
-                  </HoverHint>
-                );
-              })}
-            </div>
+            <Segmented<SkinLighting>
+              label={t("skin.lightingLabel")}
+              size="sm"
+              iconOnly
+              value={lighting}
+              onChange={setLighting}
+              options={LIGHTING_OPTIONS.map(({ value, icon: Icon }) => ({
+                value,
+                label: t(`skin.lighting.${value}`),
+                icon: <Icon className="size-3.5" aria-hidden />,
+              }))}
+            />
 
             <span aria-hidden className="h-3.5 w-px bg-line-subtle" />
 
             <div className="flex items-center gap-0.5">
-              <HoverHint hint={t("skin.outerLayer")}>
-                <button
-                  type="button"
-                  aria-label={t("skin.outerLayer")}
-                  aria-pressed={outerLayer}
-                  onClick={() => setOuterLayer((v) => !v)}
-                  className={`grid size-7 place-items-center rounded-pill transition-colors duration-(--motion-press) ${
-                    outerLayer
-                      ? "bg-accent-soft text-accent-text ring-1 ring-line-accent/55 ring-inset"
-                      : "text-fg-muted hover:bg-surface-hover/70 hover:text-fg"
-                  }`}
-                >
-                  <Layers className="size-3.5" aria-hidden />
-                </button>
-              </HoverHint>
+              <ToggleIconButton
+                label={t("skin.outerLayer")}
+                on={outerLayer}
+                onChange={setOuterLayer}
+              >
+                <Layers className="size-3.5" aria-hidden />
+              </ToggleIconButton>
 
-              <HoverHint hint={t("skin.autoRotate")}>
-                <button
-                  type="button"
-                  aria-label={t("skin.autoRotate")}
-                  aria-pressed={autoRotate}
-                  disabled={reduceMotion}
-                  onClick={() => setAutoRotate((v) => !v)}
-                  className={`grid size-7 place-items-center rounded-pill transition-colors duration-(--motion-press) disabled:opacity-40 ${
-                    autoRotate
-                      ? "bg-accent-soft text-accent-text ring-1 ring-line-accent/55 ring-inset"
-                      : "text-fg-muted hover:bg-surface-hover/70 hover:text-fg"
-                  }`}
-                >
-                  <Orbit className="size-3.5" aria-hidden />
-                </button>
-              </HoverHint>
+              <ToggleIconButton
+                label={t("skin.autoRotate")}
+                on={autoRotate}
+                disabled={reduceMotion}
+                onChange={setAutoRotate}
+              >
+                <Orbit className="size-3.5" aria-hidden />
+              </ToggleIconButton>
 
               <HoverHint hint={t("skin.resetView")}>
                 <button
@@ -413,7 +374,7 @@ export function SkinPreview({
                   aria-label={t("skin.exportPng")}
                   disabled={exporting}
                   onClick={() => void exportRenderPng()}
-                  className="grid size-7 place-items-center rounded-pill text-fg-muted transition-colors duration-(--motion-press) hover:bg-accent-soft hover:text-accent-text disabled:opacity-40"
+                  className="grid size-7 place-items-center rounded-pill text-fg-muted transition-colors duration-(--motion-press) hover:bg-hover hover:text-fg disabled:opacity-40"
                 >
                   <Camera className="size-3.5" aria-hidden />
                 </button>
@@ -509,13 +470,10 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
             void uploadSkin(account.id, uploadModel === "auto" ? null : uploadModel);
           }
         }}
-        className={`group flex w-full flex-col items-center gap-1.5 rounded-panel border border-dashed px-3.5 py-3 text-center transition-[border-color,background-color,transform] duration-(--motion-press) active:scale-[0.99] disabled:pointer-events-none disabled:opacity-45 ${
-          dragActive
-            ? "border-line-accent bg-accent-soft/30"
-            : "lumi-mat-card hover:border-line-accent hover:bg-accent-soft/20"
-        }`}
+        data-dragging={dragActive || undefined}
+        className="lumi-dropzone lumi-press-wide flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-panel px-3.5 py-3 text-center disabled:pointer-events-none disabled:opacity-45"
       >
-        <span className="grid size-8 place-items-center rounded-row bg-accent-soft text-accent-text transition-transform duration-(--motion-press) group-hover:scale-105">
+        <span className="grid size-8 place-items-center rounded-row bg-accent-soft text-accent-text">
           <Upload className="size-4" aria-hidden />
         </span>
         <span className="font-medium text-xs text-fg">{t("skin.upload")}</span>
@@ -525,40 +483,28 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
       {/* Classic (Steve) vs Slim (Alex) 可视化体型卡片 */}
       <div className="flex flex-col gap-1.5">
         <p className="font-medium text-xs text-fg">{t("skin.uploadModelLabel")}</p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {(["auto", "classic", "slim"] as const).map((choice) => {
-            const active = uploadModel === choice;
-            return (
-              <button
-                key={choice}
-                type="button"
-                aria-pressed={active}
-                disabled={skinBusy}
-                onClick={() => setUploadModel(choice)}
-                className={`relative flex flex-col items-center gap-1 rounded-row border px-2 py-2 text-center transition-colors duration-(--motion-press) disabled:opacity-45 ${
-                  active
-                    ? "border-line-accent bg-accent-soft/65 text-accent-text"
-                    : "lumi-mat-card text-fg"
-                }`}
-              >
-                {active && (
-                  <span
-                    aria-hidden
-                    className="absolute top-1.5 right-1.5 grid size-3.5 place-items-center rounded-pill bg-accent text-on-accent"
-                  >
-                    <Check className="size-2.5" />
-                  </span>
-                )}
-                <BodySilhouette choice={choice} />
-                <span className="font-medium text-2xs leading-tight">
-                  {t(`skin.modelChoice.${choice}`)}
-                </span>
-                <span className="text-2xs text-fg-muted leading-tight opacity-85">
-                  {t(`skin.modelDesc.${choice}`)}
-                </span>
-              </button>
-            );
-          })}
+        <div
+          role="radiogroup"
+          aria-label={t("skin.uploadModelLabel")}
+          className="grid grid-cols-3 gap-1.5"
+        >
+          {(["auto", "classic", "slim"] as const).map((choice) => (
+            <ChoiceCard
+              key={choice}
+              selected={uploadModel === choice}
+              disabled={skinBusy}
+              onClick={() => setUploadModel(choice)}
+              className="flex flex-col items-center gap-1 px-2 py-2 text-center"
+            >
+              <BodySilhouette choice={choice} />
+              <span className="font-medium text-2xs leading-tight">
+                {t(`skin.modelChoice.${choice}`)}
+              </span>
+              <span className="text-2xs text-fg-muted leading-tight opacity-85">
+                {t(`skin.modelDesc.${choice}`)}
+              </span>
+            </ChoiceCard>
+          ))}
         </div>
       </div>
 
@@ -574,56 +520,44 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
             {t("skin.noCapes")}
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
+          <div
+            role="radiogroup"
+            aria-label={t("skin.capesTitle")}
+            className="grid grid-cols-2 gap-1.5"
+          >
+            <ChoiceCard
+              selected={!activeCape}
               disabled={skinBusy}
-              aria-pressed={!activeCape}
               onClick={() => void setCape(account.id, null)}
-              className={`flex items-center gap-2 rounded-row border p-2 text-left transition-colors duration-(--motion-press) disabled:opacity-45 ${
-                !activeCape
-                  ? "border-line-accent bg-accent-soft/55 text-accent-text"
-                  : "lumi-mat-card text-fg"
-              }`}
+              className="flex items-center gap-2 p-2"
             >
               <span className="grid h-9 w-6 shrink-0 place-items-center rounded-badge bg-surface-chip text-fg-muted">
                 <Ban className="size-3.5" aria-hidden />
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 pr-4">
                 <span className="block truncate font-medium text-xs">{t("skin.capeNone")}</span>
                 {!activeCape && (
-                  <span className="mt-0.5 inline-flex items-center gap-0.5 text-2xs text-accent-text">
-                    <Check className="size-2.5" aria-hidden />
-                    {t("skin.activeBadge")}
-                  </span>
+                  <span className="mt-0.5 block text-2xs">{t("skin.activeBadge")}</span>
                 )}
               </span>
-            </button>
+            </ChoiceCard>
 
             {account.capes.map((cape) => (
-              <button
+              <ChoiceCard
                 key={cape.id}
-                type="button"
+                selected={cape.active}
                 disabled={skinBusy}
-                aria-pressed={cape.active}
                 onClick={() => void setCape(account.id, cape.id)}
-                className={`flex items-center gap-2 rounded-row border p-2 text-left transition-colors duration-(--motion-press) disabled:opacity-45 ${
-                  cape.active
-                    ? "border-line-accent bg-accent-soft/55 text-accent-text"
-                    : "lumi-mat-card text-fg"
-                }`}
+                className="flex items-center gap-2 p-2"
               >
                 <CapeThumb hash={cape.hash} />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 pr-4">
                   <span className="block truncate font-medium text-xs">{cape.alias}</span>
                   {cape.active && (
-                    <span className="mt-0.5 inline-flex items-center gap-0.5 text-2xs text-accent-text">
-                      <Check className="size-2.5" aria-hidden />
-                      {t("skin.activeBadge")}
-                    </span>
+                    <span className="mt-0.5 block text-2xs">{t("skin.activeBadge")}</span>
                   )}
                 </span>
-              </button>
+              </ChoiceCard>
             ))}
           </div>
         )}

@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -12,7 +11,9 @@ import {
 } from "@/lib/bindings";
 import { fallbackLoaderChoice, isLoaderCompatible, LOADER_LABELS } from "@/lib/loaders";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
+import { ActionChip } from "./ui/ActionChip";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { Field, TextInput } from "./ui/Field";
@@ -239,30 +240,24 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
 
         <div className="flex flex-col gap-2">
           <span className="font-medium text-sm">{t("create.gameVersion")}</span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("create.gameVersion")}>
-            {CATEGORIES.map((item) => {
-              const active = item.id === category;
-              const count = categoryCounts[item.id];
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => selectCategory(item.id)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-pill px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
-                    active
-                      ? "border border-line-accent bg-accent-soft font-medium text-accent-text"
-                      : "lumi-mat-card text-fg-muted hover:text-fg"
-                  }`}
-                >
-                  {active && <Check className="size-3.5 shrink-0" aria-hidden />}
-                  <span>{t(item.labelKey)}</span>
-                  {entries.length > 0 && (
-                    <span className="text-xs tabular-nums opacity-70">{count}</span>
-                  )}
-                </button>
-              );
-            })}
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="radiogroup"
+            aria-label={t("create.gameVersion")}
+          >
+            {CATEGORIES.map((item) => (
+              <ActionChip
+                key={item.id}
+                radio
+                selected={item.id === category}
+                label={t(item.labelKey)}
+                count={entries.length > 0 ? categoryCounts[item.id] : undefined}
+                onClick={() => {
+                  if (item.id !== category) playLumiSound("tick");
+                  selectCategory(item.id);
+                }}
+              />
+            ))}
           </div>
           <Select
             label={t("create.gameVersion")}
@@ -300,34 +295,24 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
                   key={choice.id}
                   hint={compatible ? label : t("create.loaderIncompatibleHint")}
                 >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
+                  <ActionChip
+                    radio
+                    selected={selected}
                     disabled={!compatible}
-                    onClick={() => {
-                      setPicked(null);
-                      setCatalog(null);
-                      setLoader(choice.id);
-                    }}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) ${
-                      selected
-                        ? "border-line-accent bg-accent-soft font-medium text-accent-text active:scale-97"
-                        : compatible
-                          ? "lumi-mat-card text-fg active:scale-97"
-                          : "cursor-not-allowed lumi-mat-card text-fg-muted opacity-45"
-                    }`}
-                  >
-                    {selected ? (
-                      <Check className="size-3.5 shrink-0" aria-hidden />
-                    ) : (
+                    label={label}
+                    icon={
                       <LoaderBadgeIcon
                         loader={choice.id === "vanilla" ? null : choice.id}
                         className="size-4 shrink-0"
                       />
-                    )}
-                    <span>{label}</span>
-                  </button>
+                    }
+                    onClick={() => {
+                      if (!selected) playLumiSound("tick");
+                      setPicked(null);
+                      setCatalog(null);
+                      setLoader(choice.id);
+                    }}
+                  />
                 </HoverHint>
               );
             })}

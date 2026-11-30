@@ -37,8 +37,8 @@ export function FavoriteButton({
         {...handlers}
         className={`grid size-9 shrink-0 place-items-center rounded-pill transition-colors duration-(--motion-press) ${
           tone === "hero"
-            ? `lumi-mat-float ${on ? "text-accent" : "text-on-hero"}`
-            : `hover:bg-surface-hover ${on ? "text-accent" : "text-fg-muted hover:text-fg"}`
+            ? `lumi-mat-float ${on ? "text-accent-text" : "text-on-hero"}`
+            : `hover:bg-surface-hover ${on ? "text-accent-text" : "text-fg-muted hover:text-fg"}`
         }`}
       >
         <motion.span

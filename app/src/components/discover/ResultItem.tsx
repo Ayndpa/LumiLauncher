@@ -304,7 +304,7 @@ export const ResultCard = memo(function ResultCard({
         onKeyDown={(event) => {
           if (event.key === "Enter") onOpen();
         }}
-        className="group flex h-full cursor-pointer flex-col gap-3 rounded-panel lumi-mat-card p-4 transition-[border-color,background-color] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated"
+        className="group flex h-full cursor-pointer flex-col gap-3 rounded-panel lumi-mat-card p-4"
       >
         <div className="flex min-w-0 items-start gap-3">
           <ProjectIcon entry={entry} className="size-12 shrink-0 rounded-row" />
@@ -355,7 +355,7 @@ export const ResultCard = memo(function ResultCard({
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpen();
       }}
-      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-panel lumi-mat-card transition-[border-color,background-color] duration-(--motion-toggle) hover:border-line-accent hover:bg-surface-elevated"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-panel lumi-mat-card"
     >
       <CardCoverStage
         entry={entry}
@@ -422,7 +422,7 @@ export const ResultRow = memo(function ResultRow({
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpen();
       }}
-      className="group flex cursor-pointer items-center gap-4 rounded-panel lumi-mat-card p-3 transition-[border-color,background-color] duration-(--motion-press) hover:border-line-accent hover:bg-surface-elevated"
+      className="group flex cursor-pointer items-center gap-4 rounded-panel lumi-mat-card p-3"
     >
       <ProjectIcon entry={entry} className="size-12 shrink-0 rounded-row" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">

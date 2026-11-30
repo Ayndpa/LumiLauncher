@@ -16,7 +16,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { unwrap } from "@/lib/api";
@@ -31,13 +31,14 @@ import { reportError } from "@/lib/report";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { TextInput } from "../ui/Field";
-import { HoverHint } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
 import { LightSpinner } from "../ui/LightSpinner";
+import { NavItem } from "../ui/NavItem";
 import { Select } from "../ui/Select";
 import { Slider } from "../ui/Slider";
 import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
+import { ToggleIconButton } from "../ui/ToggleIconButton";
 import {
   CATALOG_OPTION_KEYS,
   domKeyCodeToMcKey,
@@ -90,35 +91,27 @@ function OptionRow({
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <div className={synced ? "" : "opacity-60"}>{control}</div>
-        <HoverHint
-          hint={
+        <ToggleIconButton
+          size="md"
+          label={
             synced
               ? t("settings.syncPage.optionsEditor.syncOn")
               : t("settings.syncPage.optionsEditor.syncOff")
           }
+          aria-label={`${label} · ${
+            synced
+              ? t("settings.syncPage.optionsEditor.syncOn")
+              : t("settings.syncPage.optionsEditor.syncOff")
+          }`}
+          on={synced}
+          onChange={onToggleSync}
         >
-          <button
-            type="button"
-            aria-pressed={synced}
-            aria-label={`${label} · ${
-              synced
-                ? t("settings.syncPage.optionsEditor.syncOn")
-                : t("settings.syncPage.optionsEditor.syncOff")
-            }`}
-            onClick={onToggleSync}
-            className={`grid size-8 shrink-0 place-items-center rounded-pill border transition-colors duration-(--motion-press) ${
-              synced
-                ? "border-accent bg-accent-soft text-accent"
-                : "lumi-mat-card text-fg-muted hover:text-fg"
-            }`}
-          >
-            {synced ? (
-              <Link2 className="size-3.5" aria-hidden />
-            ) : (
-              <Unlink className="size-3.5" aria-hidden />
-            )}
-          </button>
-        </HoverHint>
+          {synced ? (
+            <Link2 className="size-3.5" aria-hidden />
+          ) : (
+            <Unlink className="size-3.5" aria-hidden />
+          )}
+        </ToggleIconButton>
       </div>
     </div>
   );
@@ -250,6 +243,7 @@ export function SharedOptionsEditorDialog({
   const { t, i18n } = useTranslation();
   const isZh = i18n.language.toLowerCase().startsWith("zh");
   const [tab, setTab] = useState<OptionsTabId>("skin");
+  const navId = useId();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -499,38 +493,21 @@ export function SharedOptionsEditorDialog({
             aria-label={t("settings.syncPage.optionsEditor.title")}
             className="flex w-44 shrink-0 flex-col gap-0.5 overflow-y-auto border-line border-r bg-mat-well p-2"
           >
-            {TABS.map(({ id, labelKey, icon: Icon }) => {
-              const active = tab === id;
-              const count = tabSyncedCount(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => {
-                    setRecordingKey(null);
-                    setTab(id);
-                  }}
-                  className={`flex items-center justify-between gap-2 rounded-row px-3 py-2 text-left text-sm transition-colors duration-(--motion-press) ${
-                    active
-                      ? "bg-accent-soft font-medium text-accent"
-                      : "text-fg-muted hover:bg-surface-hover hover:text-fg"
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <Icon className="size-4 shrink-0" aria-hidden />
-                    <span className="truncate">{t(labelKey)}</span>
-                  </span>
-                  {count > 0 && (
-                    <span
-                      className={`shrink-0 text-xs tabular-nums ${active ? "text-accent" : "text-fg-muted"}`}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {TABS.map(({ id, labelKey, icon: Icon }) => (
+              <NavItem
+                key={id}
+                active={tab === id}
+                beamId={navId}
+                count={tabSyncedCount(id)}
+                icon={<Icon className="size-4" aria-hidden />}
+                onClick={() => {
+                  setRecordingKey(null);
+                  setTab(id);
+                }}
+              >
+                {t(labelKey)}
+              </NavItem>
+            ))}
           </nav>
 
           <div className="flex min-w-0 flex-1 flex-col">
@@ -577,11 +554,8 @@ export function SharedOptionsEditorDialog({
                             <button
                               type="button"
                               onClick={() => setRecordingKey(recording ? null : kb.key)}
-                              className={`inline-flex h-8 min-w-28 items-center justify-center rounded-pill border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
-                                recording
-                                  ? "border-accent bg-accent-soft font-medium text-accent"
-                                  : "lumi-mat-card text-fg"
-                              }`}
+                              aria-pressed={recording}
+                              className="lumi-choice lumi-press inline-flex h-8 min-w-28 cursor-pointer items-center justify-center rounded-pill px-3 font-mono text-xs aria-pressed:font-medium"
                             >
                               {recording
                                 ? t("settings.syncPage.optionsEditor.pressKey")
@@ -616,11 +590,8 @@ export function SharedOptionsEditorDialog({
                             <button
                               type="button"
                               onClick={() => setRecordingKey(recording ? null : key)}
-                              className={`inline-flex h-8 min-w-28 items-center justify-center rounded-pill border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
-                                recording
-                                  ? "border-accent bg-accent-soft font-medium text-accent"
-                                  : "lumi-mat-card text-fg"
-                              }`}
+                              aria-pressed={recording}
+                              className="lumi-choice lumi-press inline-flex h-8 min-w-28 cursor-pointer items-center justify-center rounded-pill px-3 font-mono text-xs aria-pressed:font-medium"
                             >
                               {recording
                                 ? t("settings.syncPage.optionsEditor.pressKey")

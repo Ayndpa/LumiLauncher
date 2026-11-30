@@ -236,7 +236,7 @@ export function InstanceDetailPage() {
                 <button
                   type="button"
                   onClick={() => setAction("packUpdate")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-pill lumi-mat-float px-2 py-0.5 font-medium text-on-hero text-xs transition-[background-color,scale] duration-(--motion-press) active:scale-97"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-pill lumi-mat-float px-2 py-0.5 font-medium text-on-hero text-xs transition-[background-color,scale] duration-(--motion-press) lumi-press"
                 >
                   <ArrowUpCircle className="size-3.5 text-accent" aria-hidden />
                   <span>{t("packUpdate.updatePill", { version: packUpdateVersion })}</span>

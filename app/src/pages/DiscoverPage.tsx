@@ -653,11 +653,7 @@ export function DiscoverPage() {
                     cat: null,
                   })
                 }
-                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill px-3.5 text-sm transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
-                  kind === "favorites"
-                    ? "bg-accent-soft font-medium text-accent-text"
-                    : "text-fg-muted hover:bg-surface-hover hover:text-fg"
-                }`}
+                className="lumi-toggle lumi-press inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill px-3.5 text-sm aria-pressed:font-medium"
               >
                 <Heart
                   className={`size-4 ${kind === "favorites" ? "fill-current" : ""}`}
@@ -760,7 +756,7 @@ export function DiscoverPage() {
                 <button
                   type="button"
                   onClick={() => setParam("unlock", unlocked ? null : "1")}
-                  className="group/lock inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-pill lumi-mat-card px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg active:scale-97"
+                  className="group/lock inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-pill lumi-mat-card px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg lumi-press"
                 >
                   {unlocked ? (
                     <LockOpen className="lumi-hover-jiggle size-3.5 text-warning" aria-hidden />
@@ -993,7 +989,7 @@ export function DiscoverPage() {
                   const instant = root.fx === "lite" || root.reduceMotion === "true";
                   scroller.current?.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
                 }}
-                className="group grid size-11 place-items-center rounded-pill lumi-mat-float text-fg transition-[color,scale] duration-(--motion-press) hover:text-accent active:scale-95"
+                className="group grid size-11 place-items-center rounded-pill lumi-mat-float text-fg transition-[color,scale] duration-(--motion-press) hover:text-accent lumi-press"
               >
                 <ArrowUp
                   className="size-5 transition-transform duration-(--motion-press) group-hover:-translate-y-0.5"
@@ -1094,12 +1090,12 @@ function NameChoices({
   onPick: (en: string) => void;
 }) {
   const { t } = useTranslation();
-  const chip = (selected: boolean) =>
-    `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill px-3 text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
-      selected ? "bg-accent-soft text-accent-text" : "border border-line hover:bg-surface-hover"
-    }`;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+    <div
+      role="radiogroup"
+      aria-label={t("discover.zh.maybe")}
+      className="flex min-w-0 flex-wrap items-center gap-2 text-sm"
+    >
       <span className="text-fg-muted">
         {matches.length === 1
           ? t("discover.zh.searchedAs", { name: matches[0]?.en ?? "" })
@@ -1109,26 +1105,22 @@ function NameChoices({
         matches.map((m) => {
           const selected = m.en === current;
           return (
-            <button
+            <ActionChip
               key={`${m.modrinth ?? ""}:${m.curseforge ?? ""}:${m.en}`}
-              type="button"
-              aria-pressed={selected}
+              radio
+              selected={selected}
+              label={m.zh}
+              detail={m.en}
               onClick={() => onPick(m.en)}
-              className={chip(selected)}
-            >
-              {m.zh}
-              <span className={selected ? "" : "text-fg-muted"}>{m.en}</span>
-            </button>
+            />
           );
         })}
-      <button
-        type="button"
-        aria-pressed={current === raw}
+      <ActionChip
+        radio
+        selected={current === raw}
+        label={t("discover.zh.raw", { text: raw })}
         onClick={() => onPick(raw)}
-        className={chip(current === raw)}
-      >
-        {t("discover.zh.raw", { text: raw })}
-      </button>
+      />
     </div>
   );
 }

@@ -1,9 +1,10 @@
-import { Check, ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { duration, ease } from "@/lib/motion";
 import { VirtualList } from "../VirtualList";
+import { ListOption } from "./ListOption";
 
 export interface SelectOption {
   value: string;
@@ -275,28 +276,20 @@ export function Select({
                     render={(option, index) => {
                       const isSelected = option.value === value;
                       return (
-                        <div
-                          role="option"
-                          aria-selected={isSelected}
+                        <ListOption
+                          as="div"
+                          selected={isSelected}
+                          active={index === active}
                           tabIndex={-1}
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => choose(index)}
                           onMouseEnter={() => setActive(index)}
                           onKeyDown={() => undefined}
-                          // 选中的是主色浅底 + 主色字（docs/DESIGN.md 第 5 节「选中」）；
-                          // 移到的是灰底，移到选中的那项上还是浅底
-                          className={`flex items-center justify-between gap-2 rounded-panel-inner px-2.5 text-sm ${
-                            isSelected
-                              ? "bg-accent-soft text-accent"
-                              : index === active
-                                ? "bg-surface-hover text-fg"
-                                : "text-fg"
-                          }`}
+                          className="px-2.5 text-sm"
                           style={{ height: ROW_HEIGHT }}
                         >
-                          <span className="truncate">{option.label}</span>
-                          {isSelected && <Check className="size-4 shrink-0" aria-hidden />}
-                        </div>
+                          <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                        </ListOption>
                       );
                     }}
                   />

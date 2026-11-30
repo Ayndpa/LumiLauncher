@@ -92,7 +92,7 @@ export function ForeignImportDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3 rounded-panel bg-placeholder px-3 py-2">
+        <div className="flex items-center justify-between gap-3 rounded-panel lumi-mat-well px-3 py-2">
           <p className="min-w-0 text-fg-muted text-xs">{t("foreign.linkHint")}</p>
           <Button
             size="sm"

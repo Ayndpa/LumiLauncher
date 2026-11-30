@@ -101,9 +101,9 @@ function RailTab({
         onFocus={preload}
         onClick={respondToClick}
         className={({ isActive: active, isPending }) =>
-          `lumi-nav-link lumi-melted-icon relative grid size-10 shrink-0 place-items-center rounded-pill active:scale-95 ${
+          `lumi-nav-link lumi-melted-icon lumi-press relative grid size-10 shrink-0 place-items-center rounded-pill aria-[current=page]:text-sel-fg ${
             active
-              ? "is-active text-accent-text"
+              ? "is-active"
               : isPending
                 ? immersive
                   ? "text-on-hero"
@@ -315,7 +315,7 @@ export function SideRail({
                 setCreatingLoaded(true);
                 setCreating(true);
               }}
-              className={`lumi-melted-icon group/plus grid size-10 shrink-0 place-items-center rounded-pill active:scale-95 ${
+              className={`lumi-melted-icon lumi-press group/plus grid size-10 shrink-0 place-items-center rounded-pill ${
                 immersive ? "text-on-hero-muted hover:text-on-hero" : "text-fg-muted hover:text-fg"
               }`}
             >

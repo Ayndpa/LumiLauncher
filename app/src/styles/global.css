@@ -117,7 +117,8 @@
     var(--mat-float-shadow);
   transition:
     background-color var(--motion-press) var(--motion-ease-out),
-    border-color var(--motion-press) var(--motion-ease-out);
+    border-color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
   &:where(button, a[href], [role="button"], [role="menuitem"], [role="option"]):not(
       :disabled,
       [aria-disabled="true"]
@@ -200,7 +201,8 @@
     var(--mat-card-shadow);
   transition:
     background-color var(--motion-press) var(--motion-ease-out),
-    border-color var(--motion-press) var(--motion-ease-out);
+    border-color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
   &:where(button, a[href], [role="button"], [data-lift]):not(
       :disabled,
       [aria-disabled="true"]
@@ -300,7 +302,9 @@
   border-top-color: var(--mat-well-edge-top);
   border-bottom-color: var(--mat-well-edge-bottom);
   box-shadow: var(--mat-well-shadow);
-  transition: border-color var(--motion-press) var(--motion-ease-out);
+  transition:
+    border-color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
   &:where(input, textarea):focus,
   &:where(:not(input, textarea)):focus-within:has(:where(input, textarea):focus) {
     border-color: var(--accent);
@@ -392,6 +396,203 @@
     box-shadow:
       inset 0 1px 0 var(--mat-card-sheen),
       var(--mat-card-shadow);
+  }
+}
+
+/*
+ * ── 交互原语（3.4 阶段 3）：按下、选中只有这一个来源 ──
+ * 按下：宿主元素整体缩一点，跟着元素自己的过渡走（四层材质、下面三种选中表面都把 scale 写进了过渡；
+ * 自己写过渡的元素要在 transition-[…] 里带上 scale，检查器查）。控件 0.97，整行和大卡片 0.985。
+ */
+@utility lumi-press {
+  &:where(:active):not(:disabled, [aria-disabled="true"]) {
+    scale: var(--press-scale);
+  }
+}
+@utility lumi-press-wide {
+  &:where(:active):not(:disabled, [aria-disabled="true"]) {
+    scale: var(--press-scale-wide);
+  }
+}
+
+/*
+ * 选择卡（ui/ChoiceCard）：平时是卡片材质；选中（aria-checked / aria-pressed / aria-selected / aria-current）
+ * 在卡片底上铺一层主色浅底、主色细边加一圈同色内描（图片铺满的卡上也看得出），字换成选中色。
+ * 右上角的实心勾章由组件画。
+ */
+@utility lumi-choice {
+  color: var(--fg);
+  background-color: var(--mat-card-bg);
+  background-image: linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+  border: 1px solid var(--mat-card-edge);
+  border-top-color: var(--mat-card-edge-top);
+  border-bottom-color: var(--mat-card-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-card-sheen),
+    var(--mat-card-shadow);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out),
+    color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  /*
+   * 悬停写在 :where 里（不加优先级），选中写在后面：移到选中的那张上还是选中的样子。
+   * 只有能点的卡才换亮；里面另有按钮的复合卡（data-selected）不亮
+   */
+  &:where(
+      :is(
+        button,
+        a[href],
+        [role="button"],
+        [role="radio"],
+        [role="checkbox"],
+        [role="option"],
+        [data-lift]
+      ):not(:disabled, [aria-disabled="true"]):hover
+    ) {
+    background-color: var(--mat-card-bg-hover);
+    border-color: var(--mat-card-edge-hover);
+    box-shadow:
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow-hover);
+  }
+  &:where(
+      [aria-checked="true"],
+      [aria-pressed="true"],
+      [aria-selected="true"],
+      [aria-current]:not([aria-current="false"]),
+      [data-selected="true"]
+    ) {
+    color: var(--sel-fg);
+    background-image:
+      linear-gradient(var(--sel-bg), var(--sel-bg)),
+      linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+    border-color: var(--sel-edge);
+    box-shadow:
+      inset 0 0 0 1px var(--sel-edge),
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow);
+  }
+}
+
+/*
+ * 列表行、下拉选项、竖向导航项（ui/ListOption、ui/NavItem）：平时无底；移到（鼠标或键盘，data-active）灰底；
+ * 选中（aria-selected / aria-checked / aria-pressed / aria-current）主色浅底 + 选中色字。
+ * 里面还有别的按钮的复合行（版本行带「更新日志」）：容器本身不能当按钮，用 data-selected 标选中。
+ */
+@utility lumi-option {
+  color: var(--fg);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(:not(:disabled, [aria-disabled="true"]):hover, [data-active="true"]) {
+    background-color: var(--hover-bg);
+  }
+  &:where(
+      [aria-selected="true"],
+      [aria-checked="true"],
+      [aria-pressed="true"],
+      [aria-current]:not([aria-current="false"]),
+      [data-selected="true"]
+    ) {
+    color: var(--sel-fg);
+    background-color: var(--sel-bg);
+  }
+}
+
+/*
+ * 开关型图标按钮（ui/ToggleIconButton）：关着是幽灵（静止无底，悬停浮出卡片材质）；
+ * 开着（aria-pressed）是选中：主色浅底 + 主色细边 + 选中色图标。
+ */
+@utility lumi-toggle {
+  color: var(--fg-muted);
+  border: 1px solid transparent;
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out),
+    color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(:not(:disabled, [aria-disabled="true"], [aria-pressed="true"])):hover {
+    color: var(--fg);
+    background-color: var(--mat-card-bg-hover);
+    background-image: linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+    border-color: var(--mat-card-edge);
+    border-top-color: var(--mat-card-edge-top);
+    border-bottom-color: var(--mat-card-edge-bottom);
+    box-shadow:
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow);
+  }
+  &:where([aria-pressed="true"]) {
+    color: var(--sel-fg);
+    background-color: var(--sel-bg);
+    border-color: var(--sel-edge);
+  }
+}
+
+/*
+ * 色块（ui/Swatch：主色、封面配色）：平时一圈材质细边 + 浮层投影；悬停外面加一圈灰环；
+ * 选中（aria-checked）留一圈底色的缝、再一圈选中环（--swatch-ring，默认主色；主色色块在 accent-scope 里就是它自己的颜色）。
+ */
+@utility lumi-swatch {
+  box-shadow:
+    0 0 0 1px var(--mat-float-edge),
+    var(--mat-float-shadow);
+  transition:
+    box-shadow var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(:not(:disabled):hover) {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--line-strong);
+  }
+  &:where([aria-checked="true"]) {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--swatch-ring, var(--accent)),
+      0 6px 16px -3px var(--glow);
+  }
+}
+
+/*
+ * 缩略图（看大图下面那一排、世界相册的前后对比）：一圈细边；悬停边亮一点；
+ * 选中（aria-current / aria-pressed）一圈 2px 主色环。不放大（常驻放大会让图发糊）
+ */
+@utility lumi-thumb {
+  box-shadow: 0 0 0 1px var(--line);
+  transition:
+    opacity var(--motion-press) var(--motion-ease-out),
+    box-shadow var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(:hover) {
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+  &:where([aria-current]:not([aria-current="false"]), [aria-pressed="true"]) {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
+/*
+ * 拖放区（上传皮肤、认领文件）：虚线卡片；文件拖到上面（data-dragging）时铺主色浅底、虚线换主色。
+ * 能点的拖放区悬停时和卡片一样换亮一档。
+ */
+@utility lumi-dropzone {
+  color: var(--fg);
+  background-color: var(--mat-card-bg);
+  border: 1px dashed var(--line-strong);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(button:not(:disabled):hover) {
+    background-color: var(--mat-card-bg-hover);
+    border-color: var(--sel-edge);
+  }
+  &:where([data-dragging="true"]) {
+    background-color: var(--mat-card-bg);
+    background-image: linear-gradient(var(--sel-bg), var(--sel-bg));
+    border-color: var(--accent);
   }
 }
 
@@ -489,7 +690,8 @@
     isolation: isolate;
     transition:
       color var(--motion-press) var(--motion-ease-out),
-      opacity var(--motion-press) var(--motion-ease-out);
+      opacity var(--motion-press) var(--motion-ease-out),
+      scale var(--motion-press) var(--motion-ease-out);
   }
   .lumi-melted-icon::before {
     content: "";
@@ -971,17 +1173,6 @@
   /* 光轨只是进入世界时的一次反馈，静态模式保留原来的成功图标。 */
   .lumi-launch-light {
     opacity: 0;
-  }
-
-  :root[data-fx="lite"] .lumi-cta:active,
-  :root[data-reduce-motion="true"] .lumi-cta:active {
-    scale: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .lumi-cta:active {
-      scale: none;
-    }
   }
 
   /* 流畅模式：悬停时图片放大这类缩放动效关掉（docs/DESIGN.md 第 6 节） */

@@ -292,12 +292,9 @@ function OnboardingSteps() {
               disabled={!canGo}
               aria-current={current ? "step" : undefined}
               onClick={() => setStep(item)}
-              className={`flex h-7 items-center gap-1.5 rounded-pill px-3 text-sm transition-colors duration-(--motion-press) disabled:cursor-default ${
-                current
-                  ? "bg-accent-soft font-medium text-accent-text"
-                  : done
-                    ? "text-accent-text hover:bg-surface-hover"
-                    : "text-fg-muted enabled:hover:bg-surface-hover"
+              // 现在这一步是「选中」（lumi-option 跟着 aria-current 铺浅底）；走过的几步是做完了的主色字
+              className={`lumi-option lumi-press flex h-7 cursor-pointer items-center gap-1.5 rounded-pill px-3 text-sm disabled:cursor-default ${
+                current ? "font-medium" : done ? "text-accent-text" : "text-fg-muted"
               }`}
             >
               {done ? (
@@ -573,7 +570,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
                             onClick={() => crumb.to && navigate(crumb.to)}
                             className={`min-w-0 truncate rounded-pill px-1.5 py-0.5 text-xs transition-colors duration-(--motion-press) ${
                               immersive
-                                ? "text-on-hero-muted hover:bg-hero-chip/70 hover:text-on-hero"
+                                ? "lumi-btn-ghost text-on-hero-muted hover:text-on-hero"
                                 : "text-fg-muted hover:bg-surface-hover hover:text-fg"
                             }`}
                           >

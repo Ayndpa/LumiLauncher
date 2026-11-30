@@ -1,6 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  Check,
   CircleAlert,
   Copy,
   ExternalLink,
@@ -50,7 +49,10 @@ import {
   recordTime,
 } from "@/lib/records";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { isActive, useGameStore } from "@/stores/game";
+import { ActionChip } from "../ui/ActionChip";
+import { ListOption } from "../ui/ListOption";
 import { CrashAdvice, type RecoveryActions } from "./CrashAdvice";
 
 type View = "output" | "crash" | "mods";
@@ -160,24 +162,22 @@ function RecordRow({
             .filter(Boolean)
             .join(" · ");
   return (
-    <button
-      type="button"
-      aria-pressed={active}
+    <ListOption
+      role="button"
+      layout="stack"
+      shape="row"
+      selected={active}
       onClick={onClick}
-      className={`flex w-full flex-col gap-1 rounded-row px-3 py-2.5 text-left transition-colors duration-(--motion-press) ${
-        active ? "bg-accent-soft" : "hover:bg-surface-hover"
-      }`}
+      className="px-3 py-2.5"
     >
       <span className="flex items-center gap-2">
-        <span
-          className={`min-w-0 flex-1 truncate font-medium text-sm ${active ? "text-accent" : "text-fg"}`}
-        >
+        <span className="min-w-0 flex-1 truncate font-medium text-sm">
           {recordTime(record.startedAt ?? 0, t)}
         </span>
         <Tag tone={outcomeTone[record.outcome]}>{t(`detail.logTab.outcome.${record.outcome}`)}</Tag>
       </span>
       <span className="truncate text-fg-muted text-xs">{detail}</span>
-    </button>
+    </ListOption>
   );
 }
 
@@ -613,23 +613,17 @@ function LevelChips({
       {LEVEL_GROUPS.map((group) => {
         const active = value.has(group);
         return (
-          <button
+          <ActionChip
             key={group}
-            type="button"
-            aria-pressed={active}
-            onClick={() => toggle(group)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-pill border px-3.5 text-sm transition-colors duration-(--motion-press) ${
-              active
-                ? "border-transparent bg-accent-soft font-medium text-accent"
-                : "lumi-mat-card text-fg"
-            }`}
-          >
-            {active && <Check className="size-3.5" aria-hidden />}
-            {t(`detail.logTab.levels.${group}`)}
-            <span className={`text-xs ${active ? "text-accent" : "text-fg-muted"}`}>
-              {counts[group]}
-            </span>
-          </button>
+            size="md"
+            selected={active}
+            label={t(`detail.logTab.levels.${group}`)}
+            count={counts[group]}
+            onClick={() => {
+              playLumiSound("tick");
+              toggle(group);
+            }}
+          />
         );
       })}
     </fieldset>

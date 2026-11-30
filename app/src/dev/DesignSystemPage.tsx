@@ -26,14 +26,19 @@ import { LumiIcon } from "@/components/art/LumiIcon";
 import { ActionChip } from "@/components/ui/ActionChip";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { ChoiceCard } from "@/components/ui/ChoiceCard";
 import { CtaButton } from "@/components/ui/CtaButton";
 import { TextInput } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
+import { ListOption } from "@/components/ui/ListOption";
+import { NavItem } from "@/components/ui/NavItem";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
+import { Swatch } from "@/components/ui/Swatch";
 import { Switch } from "@/components/ui/Switch";
 import { Tabs } from "@/components/ui/Tabs";
 import { Tag } from "@/components/ui/Tag";
+import { ToggleIconButton } from "@/components/ui/ToggleIconButton";
 import type { GpuTier } from "@/lib/effects";
 import { type IconPhase, replayIconMotion } from "@/lib/iconMotion/director";
 import { LUMI_ICON_NAMES } from "@/lib/iconMotion/presets";
@@ -474,6 +479,83 @@ const ROWS: StateRow[] = [
       ),
     }),
   ),
+  {
+    name: "ActionChip 导航",
+    render: (state) =>
+      state === "selected" ? null : (
+        <ActionChip label="下一步：去下界" disabled={state === "disabled"} onClick={noop} />
+      ),
+  },
+  {
+    name: "ChoiceCard",
+    render: (state) => (
+      <ChoiceCard
+        selected={state === "selected"}
+        disabled={state === "disabled"}
+        className="flex w-40 flex-col gap-0.5 py-2.5 pr-8 pl-3"
+      >
+        <span className="font-medium text-sm">合并</span>
+        <span className="text-fg-muted text-xs">两边的都留着</span>
+      </ChoiceCard>
+    ),
+  },
+  {
+    name: "ListOption",
+    render: (state) => (
+      <div className="w-40">
+        <ListOption
+          role="button"
+          selected={state === "selected"}
+          disabled={state === "disabled"}
+          className="px-2.5 py-2 text-sm"
+        >
+          <Folder className="size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">生存</span>
+        </ListOption>
+      </div>
+    ),
+  },
+  {
+    name: "NavItem",
+    render: (state) => (
+      <div className="w-40">
+        <NavItem
+          active={state === "selected"}
+          beamId={`system-${state}`}
+          disabled={state === "disabled"}
+          icon={<Settings className="size-4" aria-hidden />}
+        >
+          外观
+        </NavItem>
+      </div>
+    ),
+  },
+  {
+    name: "ToggleIconButton",
+    render: (state) => (
+      <ToggleIconButton
+        label="外层"
+        on={state === "selected"}
+        disabled={state === "disabled"}
+        onChange={noop}
+      >
+        <Heart className="size-4" aria-hidden />
+      </ToggleIconButton>
+    ),
+  },
+  {
+    name: "Swatch",
+    render: (state) => (
+      <Swatch
+        label="主色"
+        selected={state === "selected"}
+        disabled={state === "disabled"}
+        check
+        className="bg-accent text-on-accent"
+        style={{}}
+      />
+    ),
+  },
   {
     name: "Tabs（第二项）",
     target: { selector: '[role="tab"]', index: 1 },

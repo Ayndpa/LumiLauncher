@@ -1,4 +1,4 @@
-import { Check, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../ui/IconButton";
+import { ListOption, OptionCheck } from "../ui/ListOption";
 import { AccountForm } from "./AccountForm";
 import { AccountSecurityDialog } from "./AccountSecurityDialog";
 import { SkinControls, SkinPreview } from "./SkinPanel";
@@ -216,7 +217,7 @@ function SkinDialog() {
                   onClick={() => void handleRefresh()}
                   disabled={refreshing}
                   aria-label={t("account.refreshSession")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-97 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover lumi-press disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -232,7 +233,7 @@ function SkinDialog() {
                   <button
                     type="button"
                     onClick={() => setAddOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-97"
+                    className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover lumi-press"
                   >
                     <Plus className="size-3.5" aria-hidden />
                     {t("account.add")}
@@ -243,23 +244,22 @@ function SkinDialog() {
                     const current = item.id === account.id;
                     const active = item.id === selected;
                     return (
-                      <button
+                      <ListOption
                         key={item.id}
-                        type="button"
+                        role="button"
+                        shape="row"
+                        selected={current}
+                        check={false}
                         onClick={() => {
                           void select(item.id);
                           openSkin(item.id);
                         }}
-                        className={`flex items-center gap-2.5 rounded-row px-2.5 py-2 text-left text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-[0.985] ${
-                          current
-                            ? "bg-accent-soft font-medium text-accent-text"
-                            : "text-fg hover:bg-surface-hover"
-                        }`}
+                        className={`px-2.5 py-2 text-xs ${current ? "font-medium" : ""}`}
                       >
                         <PlayerHead name={item.name} className="size-6 shrink-0 rounded-badge" />
                         <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                        {active && <Check className="size-3.5 shrink-0 text-accent" aria-hidden />}
-                      </button>
+                        {active && <OptionCheck />}
+                      </ListOption>
                     );
                   })}
                 </div>

@@ -1,4 +1,4 @@
-import { Check, Globe2, Monitor } from "lucide-react";
+import { Globe2, Monitor } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/lib/i18n";
 import { reportError } from "@/lib/report";
 import { Button } from "../ui/Button";
+import { ChoiceCard } from "../ui/ChoiceCard";
 import { StepFrame } from "./parts";
 
 const options = [
@@ -47,22 +48,21 @@ export function LanguageStep({ onNext }: { onNext: () => void }) {
         </Button>
       }
     >
-      <fieldset className="flex min-w-0 flex-col gap-2" aria-label={t("language.title")}>
+      <div
+        role="radiogroup"
+        className="flex min-w-0 flex-col gap-2"
+        aria-label={t("language.title")}
+      >
         {options.map(({ value, label, icon: Icon }) => (
-          <label
+          <ChoiceCard
             key={value}
-            className="group flex cursor-pointer items-center gap-4 rounded-panel lumi-mat-card p-4 transition-[background-color,border-color,transform] duration-(--motion-press) hover:border-line-accent hover:bg-surface-hover has-checked:border-line-accent has-checked:bg-accent-soft has-checked:shadow-card-hover has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+            selected={preference === value}
+            shape="panel"
+            disabled={changing}
+            onClick={() => void choose(value)}
+            className="flex items-center gap-4 p-4 pr-8"
           >
-            <input
-              type="radio"
-              className="sr-only"
-              name="onboarding-language"
-              value={value}
-              checked={preference === value}
-              disabled={changing}
-              onChange={() => void choose(value)}
-            />
-            <span className="grid size-10 shrink-0 place-items-center rounded-row bg-surface-hover text-fg-muted group-has-checked:bg-accent group-has-checked:text-on-accent">
+            <span className="grid size-10 shrink-0 place-items-center rounded-row bg-accent-soft text-accent-text">
               <Icon className="size-5" aria-hidden />
             </span>
             <span
@@ -71,13 +71,9 @@ export function LanguageStep({ onNext }: { onNext: () => void }) {
             >
               {t(label)}
             </span>
-            <Check
-              className="invisible size-4 shrink-0 text-accent group-has-checked:visible"
-              aria-hidden
-            />
-          </label>
+          </ChoiceCard>
         ))}
-      </fieldset>
+      </div>
     </StepFrame>
   );
 }

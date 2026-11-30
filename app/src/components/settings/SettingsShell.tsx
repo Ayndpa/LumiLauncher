@@ -7,6 +7,7 @@ import { LumiIcon } from "../art/LumiIcon";
 import { Dialog } from "../ui/Dialog";
 import { Truncated } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
+import { NavItem } from "../ui/NavItem";
 
 export interface ShellSection<T extends string> {
   id: T;
@@ -93,7 +94,7 @@ export function SettingsShell<T extends string>({
             )}
           </div>
           {searchItems && searchItems.length > 0 && (
-            <div className="mb-3 flex h-8 items-center gap-2 rounded-pill lumi-mat-well px-3 transition-colors duration-(--motion-press) focus-within:border-line-accent focus-within:bg-overlay-card">
+            <div className="mb-3 flex h-8 items-center gap-2 rounded-pill lumi-mat-well px-3">
               <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
               <input
                 type="text"
@@ -130,7 +131,7 @@ export function SettingsShell<T extends string>({
                       }
                       setQuery("");
                     }}
-                    className="flex flex-col items-start gap-0.5 rounded-row px-3 py-2 text-left transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-[0.985]"
+                    className="lumi-option lumi-press-wide flex cursor-pointer flex-col items-start gap-0.5 rounded-row px-3 py-2 text-left"
                   >
                     <span className="w-full truncate font-medium text-fg text-xs">
                       {item.label}
@@ -149,44 +150,26 @@ export function SettingsShell<T extends string>({
               sections.map(({ id, icon: Icon, label: sectionLabel }) => {
                 const active = id === current;
                 return (
-                  <button
+                  <NavItem
                     key={id}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
+                    active={active}
+                    beamId={navId}
                     data-autofocus={active ? true : undefined}
                     onClick={() => onSection(id)}
-                    className={`group/nav relative flex h-9 shrink-0 items-center gap-2.5 rounded-row px-3 text-left text-sm transition-[background-color,color,box-shadow,scale] duration-(--motion-press) active:scale-[0.985] ${
-                      active
-                        ? "bg-accent-soft font-medium text-accent-text lumi-image-lift ring-line-accent/25"
-                        : "text-fg-muted hover:bg-surface-hover hover:text-fg"
-                    }`}
+                    icon={
+                      id === "java" ? (
+                        <LumiIcon
+                          name="coffee"
+                          active={active}
+                          className="lumi-kinetic-coffee size-4"
+                        />
+                      ) : (
+                        <Icon className="size-4" aria-hidden />
+                      )
+                    }
                   >
-                    {active && (
-                      <motion.span
-                        layoutId={`settings-nav-rail-${navId}`}
-                        aria-hidden
-                        className="absolute top-1.5 bottom-1.5 left-1 w-[2.5px] rounded-pill bg-accent"
-                        transition={spring.snap}
-                      />
-                    )}
-                    {id === "java" ? (
-                      <LumiIcon
-                        name="coffee"
-                        active={active}
-                        className={`lumi-kinetic-coffee size-4 shrink-0 transition-colors duration-(--motion-press) ${
-                          active ? "text-accent-text" : "text-fg-muted"
-                        }`}
-                      />
-                    ) : (
-                      <Icon
-                        className={`size-4 shrink-0 transition-colors duration-(--motion-press) ${
-                          active ? "text-accent-text" : "text-fg-muted"
-                        }`}
-                        aria-hidden
-                      />
-                    )}
-                    <span className="truncate">{sectionLabel}</span>
-                  </button>
+                    {sectionLabel}
+                  </NavItem>
                 );
               })
             )}

@@ -68,27 +68,16 @@ export function Tabs<T extends string>({
               if (!active) playLumiSound("tab");
               onChange(v);
             }}
-            className={`group/tab relative inline-flex items-center rounded-row transition-colors duration-(--motion-toggle) ${
+            className={`group/tab lumi-press relative inline-flex items-center rounded-row transition-[background-color,color,scale] duration-(--motion-press) ${
               small ? "h-7 gap-1.5 px-1.5 text-xs" : "h-10 gap-2 px-3.5 text-sm"
-            } ${
-              active
-                ? "font-medium text-accent-text"
-                : "text-fg-muted hover:bg-surface-hover/65 hover:text-fg"
-            }`}
+            } ${active ? "font-medium text-sel-fg" : "text-fg-muted hover:bg-hover hover:text-fg"}`}
           >
-            {Icon && (
-              <Icon
-                className={`relative size-4 shrink-0 transition-transform duration-(--motion-toggle) ${
-                  active ? "scale-105 text-accent" : "group-hover/tab:scale-110"
-                }`}
-                aria-hidden
-              />
-            )}
+            {Icon && <Icon className="relative size-4 shrink-0" aria-hidden />}
             <span className="relative">{text}</span>
             {count !== undefined && (
               <span
                 className={`lumi-num relative rounded-badge px-1.5 py-0.5 text-2xs leading-none ${
-                  active ? "bg-accent-soft text-accent-text" : "bg-surface-recessed text-fg-muted"
+                  active ? "bg-sel text-sel-fg" : "bg-surface-recessed text-fg-muted"
                 }`}
               >
                 {count}

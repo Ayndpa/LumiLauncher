@@ -350,7 +350,7 @@ export function AppShell() {
           <TitleBar launching={launching} />
           <SideRail immersive={immersive} launching={launching} />
           <main
-            className={`relative min-h-0 min-w-0 flex-1 overflow-hidden transition-[padding] duration-(--motion-page) ${
+            className={`relative min-h-0 min-w-0 flex-1 overflow-hidden transition-[padding] duration-(--motion-page) ${/* ui-allow: layout-transition 阶段 5 改成不透明度 + 缩放 */ ""} ${
               immersive ? "" : "pt-14 pr-5 pb-5 pl-[68px]"
             }`}
           >

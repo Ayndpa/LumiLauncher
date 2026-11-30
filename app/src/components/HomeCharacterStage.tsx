@@ -107,7 +107,7 @@ export function HomeCharacterStage({
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="relative mt-4 inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-accent px-4 font-medium text-on-accent text-sm shadow-cta transition-[background-color,transform] duration-(--motion-press) hover:bg-accent-hover active:scale-[0.98]"
+            className="relative mt-4 inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-accent px-4 font-medium text-on-accent text-sm shadow-cta transition-[background-color,scale] duration-(--motion-press) hover:bg-accent-hover lumi-press-wide"
           >
             <LogIn className="size-4 shrink-0" aria-hidden />
             <span>{t("account.microsoft.signIn")}</span>
@@ -305,7 +305,7 @@ function CharacterStage({
             type="button"
             aria-label={t("home.character.stageLabel")}
             onClick={(event) => onFigureClick(event.detail || 1)}
-            className="relative grid cursor-pointer place-items-center rounded-panel p-1 transition-transform duration-(--motion-toggle) ease-out hover:-translate-y-1.5 hover:scale-[1.03] active:scale-95"
+            className="relative grid cursor-pointer place-items-center rounded-panel p-1 transition-transform duration-(--motion-toggle) ease-out hover:-translate-y-1.5 lumi-press"
           >
             <Sparkles
               aria-hidden

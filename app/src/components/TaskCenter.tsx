@@ -105,7 +105,7 @@ export function TaskCenter({
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           onClick={() => setOpen(!open)}
-          className={`group/btn relative overflow-hidden rounded-pill transition-colors duration-(--motion-press) active:scale-95 ${
+          className={`group/btn relative overflow-hidden rounded-pill lumi-press transition-[color,background-color,scale] duration-(--motion-press) ${
             lead
               ? immersive
                 ? "lumi-mat-float flex h-9 max-w-60 min-w-0 items-center gap-1.5 px-2.5 font-medium text-on-hero text-xs"
@@ -137,7 +137,7 @@ export function TaskCenter({
           ) : (
             <LumiIcon
               name="download"
-              className={`lumi-kinetic-download relative size-4 shrink-0 ${lead ? "text-accent" : ""}`}
+              className={`lumi-kinetic-download relative size-4 shrink-0 ${lead ? "text-accent-text" : ""}`}
             />
           )}
           <AnimatePresence initial={false} mode="popLayout">

@@ -1,7 +1,6 @@
 import { motion } from "motion/react";
 import { type ButtonHTMLAttributes, type ReactNode, useState } from "react";
 import { useMagnetic } from "@/lib/interactions";
-import { spring } from "@/lib/motion";
 import { playLumiSound } from "@/lib/sound";
 import { LumiIcon } from "../art/LumiIcon";
 import { Truncated } from "./HoverCard";
@@ -45,7 +44,7 @@ interface CtaButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "
  * 2.0 招牌主按钮「微光点火仪式」：
  * - 主色星晕（--shadow-cta）+ 1px 顶脊光取代浑浊 4px 灰白外环；
  * - 半透明微光内腔核取代沉闷深斑圆盘；
- * - 悬停 25° 光学折射扫光 + 轻磁吸（high 档）+ 松手 spring.ritual 回弹 + 8 颗微尘迸发。
+ * - 悬停 25° 光学折射扫光 + 轻磁吸（high 档）+ 按下统一的 lumi-press，缩放走「仪式」弹簧曲线 --motion-spring-ritual（松手回弹）+ 8 颗微尘迸发。
  */
 export function CtaButton({
   label,
@@ -69,11 +68,9 @@ export function CtaButton({
       type="button"
       disabled={disabled}
       style={{ x: magnetic.x, y: magnetic.y }}
-      whileTap={disabled ? undefined : { scale: 0.97 }}
-      transition={spring.ritual}
       onPointerMove={magnetic.handlers.onPointerMove}
       onPointerLeave={magnetic.handlers.onPointerLeave}
-      className={`lumi-cta group/cta relative isolate inline-flex shrink-0 items-center overflow-visible whitespace-nowrap rounded-pill font-semibold transition-[background-color,color,opacity] duration-(--motion-press) ease-out disabled:pointer-events-none disabled:opacity-45 ${s.button} ${v.button} ${className}`}
+      className={`lumi-cta lumi-press group/cta [transition:background-color_var(--motion-press)_var(--motion-ease-out),color_var(--motion-press)_var(--motion-ease-out),opacity_var(--motion-press)_var(--motion-ease-out),scale_360ms_var(--motion-spring-ritual)] relative isolate inline-flex shrink-0 items-center overflow-visible whitespace-nowrap rounded-pill font-semibold disabled:pointer-events-none disabled:opacity-45 ${s.button} ${v.button} ${className}`}
       {...(props as Record<string, unknown>)}
       onClick={(event) => {
         if (variant === "accent") {

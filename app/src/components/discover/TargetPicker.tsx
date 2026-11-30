@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import type { InstanceSummary, WorldView } from "@/lib/bindings";
 import { imageAt, useCoverAccent } from "@/lib/cover";
 import { instanceSubtitle } from "@/lib/format";
 import { duration, ease, spring } from "@/lib/motion";
+import { ListOption } from "../ui/ListOption";
 
 /**
  * 实例的小封面（全站共用：资源中心「装到」、添加内容页头、下载任务、命令面板）：
@@ -106,9 +107,7 @@ export function TargetPicker({
         aria-expanded={open}
         aria-label={t("discover.target")}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-9 max-w-80 items-center gap-2.5 rounded-pill lumi-mat-card pr-3 pl-1 text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
-          open ? "border-accent" : "border-line"
-        }`}
+        className="lumi-press flex h-9 max-w-80 cursor-pointer items-center gap-2.5 rounded-pill lumi-mat-card pr-3 pl-1 text-sm"
       >
         <InstanceThumb
           instance={current}
@@ -136,18 +135,14 @@ export function TargetPicker({
             {instances.map((instance) => {
               const selected = instance.id === value;
               return (
-                <button
+                <ListOption
                   key={instance.id}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
+                  selected={selected}
                   onClick={() => {
                     setOpen(false);
                     onChange(instance.id);
                   }}
-                  className={`flex w-full items-center gap-3 rounded-panel-inner p-1.5 text-left transition-colors duration-(--motion-press) ${
-                    selected ? "bg-accent-soft" : "hover:bg-surface-hover"
-                  }`}
+                  className="gap-3 p-1.5"
                 >
                   <InstanceThumb
                     instance={instance}
@@ -155,11 +150,7 @@ export function TargetPicker({
                     className="h-10 w-16 rounded-row"
                   />
                   <span className="min-w-0 flex-1">
-                    <span
-                      className={`block truncate font-medium text-sm ${selected ? "text-accent" : ""}`}
-                    >
-                      {instance.name}
-                    </span>
+                    <span className="block truncate font-medium text-sm">{instance.name}</span>
                     <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
                       <LoaderBadgeIcon
                         loader={instance.loader}
@@ -169,8 +160,7 @@ export function TargetPicker({
                       <span className="truncate">{instanceSubtitle(instance)}</span>
                     </span>
                   </span>
-                  {selected && <Check className="size-4 shrink-0 text-accent" aria-hidden />}
-                </button>
+                </ListOption>
               );
             })}
           </motion.div>

@@ -8,8 +8,6 @@ export interface SegmentedOption<T extends string> {
   label: string;
   icon?: ReactNode;
   disabled?: boolean;
-  /** 芯片变体里跟在名字后面的数量（「生存 4」） */
-  count?: number;
 }
 
 interface SegmentedProps<T extends string> {
@@ -23,16 +21,11 @@ interface SegmentedProps<T extends string> {
   size?: "sm" | "md";
   /** 仅展示图标，文本保留给无障碍与悬浮提示 */
   iconOnly?: boolean;
-  /**
-   * `track`（默认）：内凹槽 + 滑块，2–5 个固定条件。
-   * `chips`：没有槽，一排可换行的胶囊，选中的那个滑过去铺主色浅底，可带数量（实例库按分组筛）。
-   */
-  variant?: "track" | "chips";
 }
 
 /**
- * 3.0 高对比二级筛选拨片（凹槽 lumi-mat-well + 卡片材质的凸起滑块）：
- * 彻底解耦于弹窗 --surface 覆写，深色 Mica 模式下依然边界锐利、滑块清透且对比度 ≥ 7:1。
+ * 唯一的单选切换（二级筛选，2–5 个固定条件）：凹槽 lumi-mat-well + 卡片材质的凸起滑块 + 选中色字。
+ * 只有这一种外观；多选条件、数量多到要换行的一排用 ActionChip。
  */
 export function Segmented<T extends string>({
   value,
@@ -42,55 +35,8 @@ export function Segmented<T extends string>({
   fullWidth = false,
   size = "md",
   iconOnly = false,
-  variant = "track",
 }: SegmentedProps<T>) {
   const id = useId();
-  if (variant === "chips") {
-    return (
-      <div role="group" aria-label={label} className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {options.map((option) => {
-          const active = option.value === value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={active}
-              disabled={option.disabled}
-              onClick={() => {
-                if (!active) playLumiSound("tick");
-                onChange(option.value);
-              }}
-              className={`relative inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-pill px-3.5 text-sm transition-[color,transform] duration-(--motion-press) active:scale-97 disabled:cursor-default disabled:opacity-45 ${
-                active
-                  ? "font-medium text-accent-text"
-                  : "text-fg-muted hover:bg-surface-hover hover:text-fg"
-              }`}
-            >
-              {active && (
-                <motion.span
-                  layoutId={`segmented-${id}`}
-                  aria-hidden
-                  className="absolute inset-0 rounded-pill bg-accent-soft ring-1 ring-line-accent/35 ring-inset"
-                  transition={spring.snap}
-                />
-              )}
-              {option.icon && <span className="relative inline-flex">{option.icon}</span>}
-              <span className="relative max-w-36 truncate">{option.label}</span>
-              {option.count !== undefined && (
-                <span
-                  className={`lumi-num relative text-xs ${
-                    active ? "text-accent-text/80" : "text-fg-muted/70"
-                  }`}
-                >
-                  {option.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
   const trackH = size === "sm" ? "h-8" : "h-9";
   const btnH = size === "sm" ? "h-[24px]" : "h-[28px]";
 
@@ -112,7 +58,7 @@ export function Segmented<T extends string>({
               if (!active) playLumiSound("tick");
               onChange(option.value);
             }}
-            className={`relative inline-flex items-center justify-center gap-1.5 ${btnH} whitespace-nowrap rounded-pill transition-[color,scale] duration-(--motion-press) active:scale-97 disabled:cursor-default disabled:opacity-45 ${
+            className={`relative inline-flex items-center justify-center gap-1.5 ${btnH} whitespace-nowrap rounded-pill lumi-press transition-[color,scale] duration-(--motion-press) disabled:cursor-default disabled:opacity-45 ${
               iconOnly
                 ? size === "sm"
                   ? "w-7 px-0"
@@ -122,7 +68,7 @@ export function Segmented<T extends string>({
                   : size === "sm"
                     ? "px-3 text-xs"
                     : "px-3.5 text-sm"
-            } ${active ? "font-medium text-accent-text" : "text-fg-muted enabled:hover:text-fg"}`}
+            } ${active ? "font-medium text-sel-fg" : "text-fg-muted enabled:hover:text-fg"}`}
           >
             {active && (
               <motion.span

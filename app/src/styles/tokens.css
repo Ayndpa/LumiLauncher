@@ -111,8 +111,13 @@
   --motion-toggle: 180ms;
   --motion-enter: 260ms;
   --motion-page: 340ms;
-  /* 按下：宿主元素统一缩到 0.97（CSS scale 过渡 100 毫秒），不在图标上另压 */
+  /*
+   * 按下：只由宿主元素上的 lumi-press / lumi-press-wide 负责（CSS scale 跟着元素自己的过渡走，100 毫秒），
+   * 不在图标上另压。两档：按钮、芯片、开关这类控件 0.97；整行和大卡片 0.985（0.97 在 600px 宽的行上
+   * 边缘会往里缩 9px，看起来像塌下去）
+   */
   --press-scale: 0.97;
+  --press-scale-wide: 0.985;
 
   /* 图标四档：12 只给角标，16 行内 / 列表 / 菜单，20 侧栏 / 标题栏 / 工具栏 / 按钮主图标，24 大入口 / 空状态 */
   --icon-badge: 12px;
@@ -156,11 +161,25 @@
   --light-dawn: oklch(0.84 0.09 350);
 }
 
-/* 画面效果「流畅」（低配电脑）：过渡缩到 120 毫秒 */
+/* 画面效果「流畅」（低配电脑）：过渡缩到 120 毫秒，按下不缩放（位移缩放关掉，只留淡入淡出） */
 :root[data-fx="lite"] {
   --motion-toggle: 120ms;
   --motion-enter: 120ms;
   --motion-page: 120ms;
+  --press-scale: 1;
+  --press-scale-wide: 1;
+}
+
+/* 减少动效（应用设置或系统设置）：按下也不缩放 */
+:root[data-reduce-motion="true"] {
+  --press-scale: 1;
+  --press-scale-wide: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press-scale: 1;
+    --press-scale-wide: 1;
+  }
 }
 
 /* 主色的五个数注册成可过渡的属性：精美模式下换主色时整套界面 340 毫秒平滑换色（招牌 2） */

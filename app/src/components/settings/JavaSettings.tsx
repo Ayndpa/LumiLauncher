@@ -1,17 +1,17 @@
-import { Check, Download, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { motion } from "motion/react";
+import { Download, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { type CommandResult, unwrap } from "@/lib/api";
 import { commands, type JavaEntry, type JavaOverview, type Settings } from "@/lib/bindings";
-import { spring } from "@/lib/motion";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Truncated } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
+import { ListOption } from "../ui/ListOption";
 import { Tag } from "../ui/Tag";
 import { EnvVarsEditor } from "./EnvVars";
 import { JavaArgsRows } from "./JavaArgs";
@@ -297,7 +297,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
   );
 }
 
-/** 列表里的一项：与其余设置项一致的轻盈呼吸卡片与单选圆环（实例的「选择 Java」也共用）。 */
+/** 列表里的一项（单选行：选中是主色浅底 + 选中色字 + 行尾勾；实例的「选择 Java」也共用） */
 export function Choice({
   selected,
   disabled,
@@ -319,41 +319,22 @@ export function Choice({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <button
-        type="button"
+      <ListOption
         role="radio"
-        aria-checked={selected}
+        shape="row"
+        selected={selected}
         disabled={disabled && !selected}
         onClick={() => {
-          if (!selected) onSelect();
+          if (!selected) {
+            playLumiSound("tick");
+            onSelect();
+          }
         }}
-        className={`flex min-w-0 flex-1 items-center gap-3 rounded-row px-3.5 py-2.5 text-left transition-[background-color,box-shadow,color] duration-(--motion-press) ${
-          selected
-            ? "bg-accent-soft/45 ring-1 ring-line-accent/55 ring-inset"
-            : "hover:bg-surface-hover/80"
-        }`}
+        className="min-w-0 flex-1 gap-3 px-3.5 py-2.5"
       >
-        <span
-          aria-hidden
-          className={`grid size-4 shrink-0 place-items-center rounded-pill border transition-colors duration-(--motion-press) ${
-            selected ? "border-accent bg-accent text-on-accent" : "lumi-mat-card"
-          }`}
-        >
-          {selected && (
-            <motion.span
-              key="checked"
-              initial={{ scale: 0.45, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={spring.snap}
-              className="grid place-items-center"
-            >
-              <Check className="size-2.5 stroke-[3]" />
-            </motion.span>
-          )}
-        </span>
         <span className="min-w-0 flex-1 overflow-hidden">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-fg text-sm tabular-nums">{title}</span>
+            <span className="font-medium text-sm tabular-nums">{title}</span>
             {vendor && <span className="text-fg-muted text-xs">{vendor}</span>}
             {tags}
           </span>
@@ -364,7 +345,7 @@ export function Choice({
             />
           )}
         </span>
-      </button>
+      </ListOption>
       {action && <div className="shrink-0 pr-1">{action}</div>}
     </div>
   );

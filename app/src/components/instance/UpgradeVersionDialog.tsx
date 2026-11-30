@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpCircle,
-  Check,
   CircleAlert,
   CircleCheck,
   ExternalLink,
@@ -35,11 +34,13 @@ import {
 } from "@/lib/bindings";
 import { fallbackLoaderChoice, isLoaderCompatible, LOADER_LABELS } from "@/lib/loaders";
 import { logError, reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { rememberCopy, useGameStore } from "@/stores/game";
+import { ActionChip } from "../ui/ActionChip";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
-import { Truncated } from "../ui/HoverCard";
+import { HoverHint, Truncated } from "../ui/HoverCard";
 import { Segmented } from "../ui/Segmented";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
@@ -113,7 +114,7 @@ function StatusBadge({ status }: { status: ModUpgradeStatus }) {
     status === "incompatible"
       ? "text-danger"
       : status === "upgradable" || status === "compatible"
-        ? "text-accent"
+        ? "text-accent-text"
         : "text-fg-muted";
   const Icon =
     status === "incompatible"
@@ -159,12 +160,12 @@ function ActionButton({
     onChange(next);
   };
 
-  const tone =
-    action === "upgrade"
-      ? "border-accent/40 bg-accent-soft text-accent"
-      : action === "disable"
-        ? "border-danger/40 bg-danger/10 text-danger"
-        : "border-line bg-bg text-fg-muted";
+  /** 这个模组要做的事（不是选中）：升级是好消息（主色），停用是危险（红），保留是灰色信息 */
+  const tone = {
+    upgrade: "border-line-accent bg-accent-soft text-accent-text",
+    disable: "border-danger/40 bg-danger/10 text-danger",
+    keep: "border-line bg-bg text-fg-muted",
+  }[action];
 
   return (
     <button
@@ -172,7 +173,7 @@ function ActionButton({
       onClick={nextAction}
       title={t("upgrade.action.cycleHint")}
       className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-pill border px-2 text-xs transition-colors duration-(--motion-press) hover:brightness-110 ${tone} ${
-        overridden ? "font-medium ring-1 ring-accent/30" : ""
+        overridden ? "font-medium" : ""
       }`}
     >
       {t(`upgrade.action.${action}`)}
@@ -714,12 +715,14 @@ export default function UpgradeVersionDialog({
               {UPGRADE_CATEGORIES.map((item) => {
                 const active = item.id === category;
                 return (
-                  <button
+                  <ActionChip
                     key={item.id}
-                    type="button"
-                    aria-pressed={active}
+                    radio
+                    selected={active}
                     disabled={checking}
+                    label={t(item.labelKey)}
                     onClick={() => {
+                      if (!active) playLumiSound("tick");
                       setCategory(item.id);
                       const first = versionEntries.find((e) => e.category === item.id)?.id;
                       if (first) {
@@ -729,15 +732,7 @@ export default function UpgradeVersionDialog({
                         setLoader((prev) => fallbackLoaderChoice(prev, first));
                       }
                     }}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-pill px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
-                      active
-                        ? "border border-line-accent bg-accent-soft font-medium text-accent-text"
-                        : "lumi-mat-card text-fg-muted hover:text-fg"
-                    }`}
-                  >
-                    {active && <Check className="size-3 shrink-0" aria-hidden />}
-                    <span>{t(item.labelKey)}</span>
-                  </button>
+                  />
                 );
               })}
             </div>
@@ -772,29 +767,23 @@ export default function UpgradeVersionDialog({
                   item.id === "vanilla" || !gameVersion || isLoaderCompatible(item.id, gameVersion);
                 const label = item.id === "vanilla" ? t("create.vanilla") : LOADER_LABELS[item.id];
                 return (
-                  <button
+                  <HoverHint
                     key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={!compatible || checking}
-                    title={compatible ? label : t("create.loaderIncompatibleHint")}
-                    onClick={() => {
-                      setPicked(null);
-                      setCatalog(null);
-                      setLoader(item.id);
-                    }}
-                    className={`inline-flex h-8 items-center gap-1 rounded-pill border px-2.5 text-xs transition-colors duration-(--motion-press) ${
-                      selected
-                        ? "border-accent/45 bg-accent-soft font-medium text-accent"
-                        : compatible
-                          ? "lumi-mat-card text-fg"
-                          : "cursor-not-allowed lumi-mat-card text-fg-muted opacity-45"
-                    }`}
+                    hint={compatible ? label : t("create.loaderIncompatibleHint")}
                   >
-                    {selected && <Check className="size-3 shrink-0" aria-hidden />}
-                    <span>{label}</span>
-                  </button>
+                    <ActionChip
+                      radio
+                      selected={selected}
+                      disabled={!compatible || checking}
+                      label={label}
+                      onClick={() => {
+                        if (!selected) playLumiSound("tick");
+                        setPicked(null);
+                        setCatalog(null);
+                        setLoader(item.id);
+                      }}
+                    />
+                  </HoverHint>
                 );
               })}
             </div>
@@ -901,26 +890,24 @@ export default function UpgradeVersionDialog({
 
           {p.mods.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-                {filterChips.map((chip) => {
-                  const active = statusFilter === chip.key;
-                  return (
-                    <button
-                      key={chip.key}
-                      type="button"
-                      onClick={() => setStatusFilter(chip.key)}
-                      className={`rounded-pill border px-2.5 py-1 transition-colors duration-(--motion-press) ${
-                        active
-                          ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                          : chip.danger
-                            ? "lumi-mat-card text-danger hover:border-danger/40"
-                            : "lumi-mat-card text-fg-muted hover:text-fg"
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  );
-                })}
+              <div
+                role="radiogroup"
+                aria-label={t("upgrade.check")}
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {filterChips.map((chip) => (
+                  <ActionChip
+                    key={chip.key}
+                    radio
+                    selected={statusFilter === chip.key}
+                    danger={chip.danger}
+                    label={chip.label}
+                    onClick={() => {
+                      if (statusFilter !== chip.key) playLumiSound("tick");
+                      setStatusFilter(chip.key);
+                    }}
+                  />
+                ))}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

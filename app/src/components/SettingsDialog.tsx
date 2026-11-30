@@ -1,5 +1,4 @@
 import {
-  Check,
   ChevronDown,
   Coffee,
   Download,
@@ -23,12 +22,7 @@ import type {
   ThemeMode,
 } from "@/lib/bindings";
 import { resolveEffects } from "@/lib/effects";
-import {
-  getSoundEnabled,
-  playLumiSound,
-  setSoundEnabled,
-  subscribeSoundEnabled,
-} from "@/lib/sound";
+import { getSoundEnabled, setSoundEnabled, subscribeSoundEnabled } from "@/lib/sound";
 import { type SettingsSection, useAppStore } from "@/stores/app";
 import { AboutSettings } from "./settings/AboutSettings";
 import { AccentPicker } from "./settings/AccentPicker";
@@ -43,6 +37,7 @@ import { SyncSettings } from "./settings/SyncSettings";
 import { WindowPicker } from "./settings/WindowPicker";
 import { WorldSettings } from "./settings/WorldSettings";
 import { Button } from "./ui/Button";
+import { ChoiceCard } from "./ui/ChoiceCard";
 import { Segmented } from "./ui/Segmented";
 import { Select } from "./ui/Select";
 import { Switch } from "./ui/Switch";
@@ -730,7 +725,7 @@ function MiniWindowMockup({ mode }: { mode: "light" | "dark" }) {
           <span className="size-1.5 rounded-pill bg-fg-muted/25" />
           <span className="size-1.5 rounded-pill bg-fg-muted/25" />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col rounded-tl-badge bg-placeholder p-1.5">
+        <div className="flex min-w-0 flex-1 flex-col rounded-tl-badge bg-mat-well p-1.5">
           <div className="flex flex-1 flex-col justify-between rounded-badge lumi-mat-card p-1.5">
             <div className="flex flex-col gap-1">
               <span className="h-1.5 w-3/5 rounded-pill bg-fg/75" />
@@ -761,18 +756,11 @@ function ThemePreviewCards({
       {THEME_CARDS.map(({ value: mode, labelKey, icon: Icon }) => {
         const active = value === mode;
         return (
-          <button
+          <ChoiceCard
             key={mode}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => {
-              if (!active) playLumiSound("tick");
-              onChange(mode);
-            }}
-            className={`group flex flex-col gap-2 rounded-row border p-2 text-left transition-[border-color,box-shadow,background-color,scale] duration-(--motion-press) active:scale-[0.98] ${
-              active ? "border-accent bg-accent-soft/45 ring-2 ring-accent" : "lumi-mat-card"
-            }`}
+            selected={active}
+            onClick={() => onChange(mode)}
+            className="group flex flex-col gap-2 p-2"
           >
             <div className="relative h-[78px] w-full overflow-hidden rounded-badge lumi-image-lift">
               {mode === "system" ? (
@@ -790,28 +778,11 @@ function ThemePreviewCards({
                 <MiniWindowMockup mode={mode} />
               )}
             </div>
-            <div className="flex items-center justify-between gap-1.5 px-1 pt-0.5">
-              <span
-                className={`inline-flex min-w-0 items-center gap-1.5 font-medium text-xs ${
-                  active ? "text-accent-text" : "text-fg"
-                }`}
-              >
-                <Icon
-                  className={`size-3.5 shrink-0 ${active ? "text-accent-text" : "text-fg-muted"}`}
-                  aria-hidden
-                />
-                <span className="truncate">{t(labelKey)}</span>
-              </span>
-              <span
-                aria-hidden
-                className={`grid size-4 shrink-0 place-items-center rounded-pill transition-colors duration-(--motion-press) ${
-                  active ? "bg-accent text-on-accent" : " lumi-mat-card"
-                }`}
-              >
-                {active && <Check className="size-2.5 stroke-[3]" />}
-              </span>
-            </div>
-          </button>
+            <span className="inline-flex min-w-0 items-center gap-1.5 px-1 pt-0.5 font-medium text-xs">
+              <Icon className={`size-3.5 shrink-0 ${active ? "" : "text-fg-muted"}`} aria-hidden />
+              <span className="truncate">{t(labelKey)}</span>
+            </span>
+          </ChoiceCard>
         );
       })}
     </div>

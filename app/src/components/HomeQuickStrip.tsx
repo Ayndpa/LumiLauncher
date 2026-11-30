@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import type { InstanceSummary, RecentServer, RecentWorld } from "@/lib/bindings";
 import { imageAt } from "@/lib/cover";
 import { duration, ease, spring } from "@/lib/motion";
+import { ChoiceCard } from "./ui/ChoiceCard";
 import { IconButton } from "./ui/IconButton";
 
 /** 首页的主角：某个实例最近玩的单人世界，或某个实例的多人服务器 */
@@ -306,7 +307,7 @@ export function HomeWorldSwitcher({
                       onOpenChange(false);
                       navigate("/instances");
                     }}
-                    className="group/all inline-flex cursor-pointer items-center gap-1 rounded-pill px-2 py-0.5 font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
+                    className="group/all inline-flex cursor-pointer items-center gap-1 rounded-pill px-2 py-0.5 lumi-btn-ghost font-medium text-on-hero"
                   >
                     <span className="lumi-num">
                       {t("home.quickStrip.allCount", { count: instances.length })}
@@ -329,18 +330,14 @@ export function HomeWorldSwitcher({
 
 function SwitcherRow({ item }: { item: SwitcherItem }) {
   return (
-    <button
-      type="button"
-      role="option"
-      aria-selected={item.active}
+    <ChoiceCard
+      kind="option"
+      selected={item.active}
+      shape="panel"
       onClick={item.onSelect}
-      className={`group relative flex w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-panel border p-2 text-left transition-[background-color,border-color,transform] duration-(--motion-press) active:scale-[0.99] ${
-        item.active
-          ? "border-line-accent bg-accent-soft"
-          : " lumi-mat-float hover:border-line-accent/65"
-      }`}
+      className="group flex w-full min-w-0 items-center gap-3 overflow-hidden p-2 pr-8"
     >
-      <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-row lumi-mat-float">
+      <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-row lumi-mat-well">
         {item.imageUrl ? (
           <img
             src={imageAt(item.imageUrl, item.pixelated ? 64 : 240)}
@@ -359,21 +356,9 @@ function SwitcherRow({ item }: { item: SwitcherItem }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span
-          className={`block truncate font-medium text-sm ${
-            item.active ? "text-accent" : "text-on-hero"
-          }`}
-        >
-          {item.title}
-        </span>
-        <span className="block truncate text-2xs text-on-hero-muted">{item.subtitle}</span>
+        <span className="block truncate font-medium text-sm">{item.title}</span>
+        <span className="block truncate text-2xs text-fg-muted">{item.subtitle}</span>
       </span>
-      {item.active && (
-        <span
-          aria-hidden
-          className="h-5 w-[2.5px] shrink-0 rounded-pill bg-accent shadow-[0_0_8px_var(--accent)]"
-        />
-      )}
-    </button>
+    </ChoiceCard>
   );
 }

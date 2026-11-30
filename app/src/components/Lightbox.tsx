@@ -82,11 +82,7 @@ export function Lightbox({
                   onClick={() => onIndex(idx)}
                   aria-label={`${idx + 1}`}
                   aria-current={idx === index}
-                  className={`relative h-10 w-16 shrink-0 cursor-pointer overflow-hidden rounded-badge border transition-[opacity,border-color,transform] duration-(--motion-press) ${
-                    idx === index
-                      ? "scale-105 border-accent ring-1 ring-accent opacity-100"
-                      : "border-transparent opacity-60 hover:opacity-95"
-                  }`}
+                  className="lumi-thumb lumi-press relative h-10 w-16 shrink-0 cursor-pointer overflow-hidden rounded-badge opacity-60 hover:opacity-95 aria-[current=true]:opacity-100"
                 >
                   <img src={thumb.url} alt="" loading="lazy" className="size-full object-cover" />
                 </button>

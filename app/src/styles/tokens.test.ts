@@ -34,6 +34,7 @@ describe("tokens.css 四层", () => {
       "--motion-page",
       "--accent-h",
       "--press-scale",
+      "--press-scale-wide",
     ]) {
       expect(root.has(name), `${name} 应该在 :root`).toBe(true);
     }

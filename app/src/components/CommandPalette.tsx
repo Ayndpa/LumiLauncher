@@ -29,6 +29,7 @@ import { duration, ease, spring } from "@/lib/motion";
 import { accentStyle, applyAccent } from "@/lib/themeEngine";
 import { type SettingsSection, useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
+import { Segmented } from "./ui/Segmented";
 
 type Group = "worlds" | "instances" | "pages" | "actions" | "search";
 type ScopeFilter = "all" | "worlds" | "instances" | "pages" | "actions";
@@ -406,24 +407,17 @@ export function CommandPalette() {
                 className="lumi-bare-input min-w-0 flex-1 bg-transparent text-base text-fg leading-normal outline-none placeholder:text-fg-muted/75 focus-visible:shadow-none focus-visible:outline-none"
               />
             </div>
-            <div className="flex items-center gap-1.5 border-line-subtle border-b bg-mat-well px-5 pt-2.5 pb-2">
-              {SCOPES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => {
-                    setScope(s);
-                    setActive(0);
-                  }}
-                  className={`cursor-pointer rounded-pill px-2.5 py-1 font-medium text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
-                    scope === s
-                      ? "bg-accent-soft text-accent-text"
-                      : "text-fg-muted hover:bg-surface-hover hover:text-fg"
-                  }`}
-                >
-                  {t(`palette.scope.${s}`)}
-                </button>
-              ))}
+            <div className="flex items-center gap-1.5 border-line-subtle border-b px-5 pt-2.5 pb-2">
+              <Segmented
+                label={t("palette.placeholder")}
+                size="sm"
+                value={scope}
+                onChange={(next) => {
+                  setScope(next);
+                  setActive(0);
+                }}
+                options={SCOPES.map((s) => ({ value: s, label: t(`palette.scope.${s}`) }))}
+              />
             </div>
             <div className="flex min-h-0 flex-1 overflow-hidden">
               <div ref={listRef} role="listbox" className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -450,8 +444,8 @@ export function CommandPalette() {
                         data-index={index}
                         onMouseMove={() => setActive(index)}
                         onClick={() => runAt(index)}
-                        className={`relative flex w-full cursor-pointer items-center gap-3 rounded-panel-inner py-2 pr-3 pl-3.5 text-left text-fg text-sm transition-[background-color,scale] duration-(--motion-press) active:scale-[0.99] ${
-                          isActive ? "bg-surface-hover" : ""
+                        className={`lumi-press-wide relative flex w-full cursor-pointer items-center gap-3 rounded-panel-inner py-2 pr-3 pl-3.5 text-left text-fg text-sm transition-[background-color,scale] duration-(--motion-press) ${
+                          isActive ? "bg-hover" : ""
                         }`}
                       >
                         {isActive && (

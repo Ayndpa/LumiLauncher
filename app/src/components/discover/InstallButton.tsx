@@ -87,14 +87,14 @@ export function InstallButton({
       // 颜色角色（docs/DESIGN.md 第 5 节）：每张卡上的「安装」是反复出现的操作——主色描边 + 主色字，悬停才铺浅底；
       // 「已安装」是好消息——主色浅底 + 主色字 + 勾，再加一道主色发丝边（深色里像黑曜石胶囊那样有一圈细亮边），
       // 两种一眼分得开。整页只有一个的「安装」（prominent）才是实心主色。
-      className={`relative inline-flex h-9 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-pill border font-medium text-sm transition-[background-color,color,border-color,opacity,transform] duration-(--motion-toggle) active:scale-97 disabled:cursor-default ${
+      className={`relative inline-flex h-9 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-pill border font-medium text-sm lumi-press transition-[background-color,color,border-color,opacity,scale] duration-(--motion-toggle) disabled:cursor-default ${
         idle
           ? prominent
-            ? "border-transparent bg-accent text-on-accent shadow-cta hover:bg-accent-hover disabled:bg-surface disabled:text-fg-muted disabled:opacity-60"
+            ? "border-transparent bg-accent text-on-accent shadow-cta hover:bg-accent-hover disabled:bg-hover disabled:text-fg-muted disabled:opacity-60"
             : "border-line-accent bg-transparent text-accent-text hover:bg-accent-soft disabled:border-line disabled:text-fg-muted disabled:opacity-55"
           : state.kind === "joined"
-            ? "border-line-accent bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent"
-            : "border-line-accent/70 bg-accent-soft text-accent-text"
+            ? /* ui-allow: hand-selection 「已加入」是做完了的好消息，不是选中 */ "border-line-accent bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent"
+            : /* ui-allow: hand-selection 「已安装」是做完了的好消息，不是选中 */ "border-line-accent/70 bg-accent-soft text-accent-text"
       }`}
     >
       {runningProgress !== null && (

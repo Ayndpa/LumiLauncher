@@ -101,7 +101,7 @@ export function LaunchCapsule() {
               </span>
             )}
             <div className="relative flex items-center gap-3">
-              <span className={failed ? "text-danger" : "text-accent"}>
+              <span className={failed ? "text-danger" : "text-accent-text"}>
                 {failed ? (
                   <AlertTriangle className="size-5" aria-hidden />
                 ) : isActive(session) && kind !== "mainMenu" && kind !== "inWorld" ? (
