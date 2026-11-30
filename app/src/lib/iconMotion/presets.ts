@@ -206,15 +206,15 @@ function rise(height: number): Keyframe[] {
   ];
 }
 
-/** 箱盖绕铰链掀开、停一下、落回去（落下时轻轻一磕） */
-function lidOpen(deg: number): Keyframe[] {
+/** 从书架上抽出来一截、停一下、推回去（落位时轻轻一磕） */
+function pull(height: number): Keyframe[] {
   return frames("transform", [
-    [0, rot(0), "cubic-bezier(0.2, 0.8, 0.35, 1)"],
-    [0.28, rot(deg)],
-    [0.5, rot(deg), "ease-in"],
-    [0.7, rot(-deg * 0.08)],
-    [0.84, rot(deg * 0.03)],
-    [1, rot(0)],
+    [0, ty(0), "cubic-bezier(0.2, 0.8, 0.35, 1)"],
+    [0.3, ty(height)],
+    [0.52, ty(height), "ease-in"],
+    [0.74, ty(-height * 0.12)],
+    [0.88, ty(height * 0.05)],
+    [1, ty(0)],
   ]);
 }
 
@@ -755,28 +755,34 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 实例库 v2：整个先轻弹一下，后面那只箱子接着跳起来，前面那只的箱盖掀开再合上，锁扣的微光一亮；停留时后面那只轻轻浮；点击跳得更高、箱盖掀得更开。
+  // 实例库 v2（书架）：上层那本书被抽出来一截、停一下、再推回去（落位时轻轻一磕），下层那排书跟着一跳，微光一亮；
+  // 停留时那本书轻轻浮、微光呼吸；点击书抽得更高、下层那排盖一下章、微光迸开。
   "v2-library": {
     origins: {
-      ".lumi-part-back": "50% 100%",
-      ".lumi-part-lid": "0% 100%",
+      ".lumi-part-book": "50% 100%",
+      ".lumi-part-row": "50% 100%",
     },
     parts: {
-      ".lumi-part-back": {
-        enter: clip(jump(2.5), 640, 100),
+      ".lumi-part-book": {
+        enter: clip(pull(-2), 760, 60),
         idle: clip(
-          bob((y) => ty(y), -0.8),
-          1200,
-          760,
+          bob((y) => ty(y), -0.6),
+          1300,
+          860,
         ),
-        activate: clip(jump(3.5), 640),
+        activate: clip(pull(-2.6), 640),
       },
-      ".lumi-part-lid": {
-        enter: clip(lidOpen(-22), 820, 200),
-        activate: clip(lidOpen(-34), 700, 60),
+      ".lumi-part-row": {
+        enter: clip(jump(1.2), 560, 220),
+        activate: clip(stamp(), 560, 120),
       },
       ".lumi-icon-dot": {
         enter: clip(pop(1.6), 520, 300),
+        idle: clip(
+          bob((s) => sc(s), 1.3, 1),
+          1200,
+          900,
+        ),
         activate: clip(burst(1.9), 560, 140),
       },
     },

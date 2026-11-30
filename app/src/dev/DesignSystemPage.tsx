@@ -928,7 +928,7 @@ function IconV2Section() {
     <Section
       id="icons-v2"
       title="图标 v2 样张"
-      note="Minecraft 拟物 + 一颗微光点：首页是方块小屋（窗里一颗微光，烟囱会冒烟），实例库是两只叠放的箱子（锁扣是微光），实验室是圆底长颈药水瓶（气泡就是微光）。左边是旧图标，鼠标移上去播入场和停留，点一下播点击。"
+      note="Minecraft 拟物 + 一颗微光点：首页是方块小屋（窗里一颗微光，烟囱会冒烟），实例库是 Minecraft 书架（上层摆着一颗微光），实验室是圆底长颈药水瓶（气泡就是微光）。左边是旧图标，鼠标移上去播入场和停留，点一下播点击。"
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {THEMES.map((theme) => (
