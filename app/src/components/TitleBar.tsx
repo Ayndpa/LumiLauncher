@@ -107,7 +107,7 @@ function WindowGlyph({ kind }: { kind: "min" | "max" | "restore" | "close" }) {
       className={`overflow-visible ${
         kind === "min" ? "lumi-icon-min" : kind === "close" ? "lumi-icon-close" : "lumi-icon-max"
       }`}
-      style={{ strokeWidth: "var(--lumi-stroke-16, 1px)" }}
+      style={{ strokeWidth: "var(--lumi-stroke-hair, 1px)" }}
     >
       {kind === "min" && <path d="M0.5 5.5h9" />}
       {kind === "max" && <rect x="0.5" y="0.5" width="9" height="9" rx="1.5" />}
@@ -298,7 +298,7 @@ function OnboardingSteps() {
               }`}
             >
               {done ? (
-                <Check className="size-3.5" aria-hidden />
+                <Check className="size-4" aria-hidden />
               ) : (
                 <span
                   aria-hidden

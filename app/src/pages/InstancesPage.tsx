@@ -429,12 +429,12 @@ export function InstancesPage() {
                 {
                   value: "grid",
                   label: t("instances.grid"),
-                  icon: <LayoutGrid className="size-3.5" aria-hidden />,
+                  icon: <LayoutGrid className="size-4" aria-hidden />,
                 },
                 {
                   value: "list",
                   label: t("instances.list"),
-                  icon: <List className="size-3.5" aria-hidden />,
+                  icon: <List className="size-4" aria-hidden />,
                 },
               ]}
             />

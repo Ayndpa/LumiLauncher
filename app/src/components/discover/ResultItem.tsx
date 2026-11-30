@@ -190,13 +190,13 @@ function Meta({ entry, stacked = false }: { entry: Entry; stacked?: boolean }) {
               : null
           }
         >
-          <Download className="size-3.5" aria-hidden />
+          <Download className="size-4" aria-hidden />
           {formatCount(entry.hit.downloads)}
         </HoverHint>
       )}
       {since && (
         <span className="inline-flex min-w-0 items-center gap-1 truncate">
-          <Clock className="size-3.5 shrink-0" aria-hidden />
+          <Clock className="size-4 shrink-0" aria-hidden />
           {since}
         </span>
       )}

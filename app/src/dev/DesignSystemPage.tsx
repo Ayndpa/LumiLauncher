@@ -23,6 +23,7 @@ import {
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { LumiIcon } from "@/components/art/LumiIcon";
+import { LUMI_ICON_V2_NAMES, LumiIconV2, type LumiIconV2Name } from "@/components/art/LumiIconV2";
 import { ActionChip } from "@/components/ui/ActionChip";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -820,8 +821,8 @@ function IconSection() {
       </div>
       <div className="rounded-panel border border-line p-4">
         <p className="mb-3 text-fg-muted text-xs">
-          lucide 图标（24 网格、线宽 2）按尺寸缩放后，实际线宽 = 2 × 尺寸 ÷ 24：16 → 1.33、20 →
-          1.67、24 → 2 （阶段 4 统一线宽）。
+          lucide 图标统一成不随尺寸缩放的线宽（vector-effect: non-scaling-stroke）：16px 及以下跟 16
+          网格（{"--lumi-stroke-16"}），20px 及以上跟 20 网格（{"--lumi-stroke-20"}）。
         </p>
         {(["size-4", "size-5", "size-6"] as const).map((size) => (
           <div key={size} className="flex items-center gap-4 py-1.5">
@@ -829,6 +830,154 @@ function IconSection() {
             {LUCIDE_SAMPLES.map((Icon) => (
               <Icon key={Icon.displayName ?? Icon.name} className={size} aria-hidden />
             ))}
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+const V2_OLD: Partial<Record<LumiIconV2Name, (typeof LUMI_ICON_NAMES)[number]>> = {
+  home: "home",
+  library: "library",
+};
+
+/** 侧栏那种 40px 融景按钮（和 Rail 同一套类），选中时浅底 + 主色微光点 */
+function RailSample({ children, active = false }: { children: ReactNode; active?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label="侧栏按钮样张"
+      className={`lumi-nav-link lumi-melted-icon lumi-press relative grid size-10 place-items-center rounded-pill ${
+        active ? "is-active text-sel-fg" : "text-fg-muted hover:text-fg"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function IconV2Row({ name }: { name: LumiIconV2Name }) {
+  const row = useRef<HTMLTableRowElement>(null);
+  const old = V2_OLD[name];
+  const replay = (phase: IconPhase) => {
+    for (const svg of row.current?.querySelectorAll<SVGElement>(`svg.lumi-kinetic-v2-${name}`) ??
+      []) {
+      replayIconMotion(svg, phase);
+    }
+  };
+  return (
+    <tr ref={row} className="border-line-subtle border-t">
+      <td className="px-3 py-2 font-mono text-xs">{name}</td>
+      <td className="px-3 py-2">
+        {old ? (
+          <RailSample>
+            <LumiIcon name={old} size={20} />
+          </RailSample>
+        ) : (
+          <span className="px-3 text-fg-muted text-xs">新</span>
+        )}
+      </td>
+      <td className="px-3 py-2">
+        <RailSample>
+          <LumiIconV2 name={name} size={20} />
+        </RailSample>
+      </td>
+      <td className="px-3 py-2">
+        <RailSample active>
+          <LumiIconV2 name={name} size={20} active />
+        </RailSample>
+      </td>
+      <td className="px-3 py-2">
+        {old ? (
+          <button
+            type="button"
+            aria-label={`${name} 旧 16`}
+            className="lumi-btn-ghost lumi-press grid size-8 place-items-center rounded-pill"
+          >
+            <LumiIcon name={old} size={16} />
+          </button>
+        ) : (
+          <span className="px-3 text-fg-muted text-xs">新</span>
+        )}
+      </td>
+      <td className="px-3 py-2">
+        <button
+          type="button"
+          aria-label={`${name} 16`}
+          className="lumi-btn-ghost lumi-press grid size-8 place-items-center rounded-pill"
+        >
+          <LumiIconV2 name={name} size={16} />
+        </button>
+      </td>
+      <td className="px-3 py-2">
+        <div className="flex gap-1.5" data-icon-still>
+          {PHASES.map(([phase, label]) => (
+            <Button key={phase} size="sm" variant="ghost" onClick={() => replay(phase)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function IconV2Section() {
+  return (
+    <Section
+      id="icons-v2"
+      title="图标 v2 样张"
+      note="Minecraft 拟物 + 一颗微光点：首页是方块小屋（窗里一颗微光，烟囱会冒烟），实例库是两只叠放的箱子（锁扣是微光），实验室是圆底长颈药水瓶（气泡就是微光）。左边是旧图标，鼠标移上去播入场和停留，点一下播点击。"
+    >
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {THEMES.map((theme) => (
+          <div
+            key={theme}
+            data-theme={theme}
+            data-capture={`icons-v2-${theme}`}
+            className="rounded-dialog border border-line bg-bg p-2 text-fg"
+          >
+            <p className="px-3 pt-2 font-medium text-sm">{THEME_NAME[theme]}</p>
+            <table className="border-collapse text-left">
+              <thead>
+                <tr className="text-fg-muted text-xs">
+                  <th className="px-3 py-2 font-medium">名字</th>
+                  <th className="px-3 py-2 font-medium">旧 20</th>
+                  <th className="px-3 py-2 font-medium">新 20</th>
+                  <th className="px-3 py-2 font-medium">新 · 选中</th>
+                  <th className="px-3 py-2 font-medium">旧 16</th>
+                  <th className="px-3 py-2 font-medium">新 16</th>
+                  <th className="px-3 py-2 font-medium">重播</th>
+                </tr>
+              </thead>
+              <tbody>
+                {LUMI_ICON_V2_NAMES.map((name) => (
+                  <IconV2Row key={name} name={name} />
+                ))}
+              </tbody>
+            </table>
+            {/* 放在一起看：侧栏一列、命令面板一行 */}
+            <div className="mt-2 flex items-start gap-6 border-line-subtle border-t px-3 py-3">
+              <div className="flex flex-col gap-3.5">
+                {LUMI_ICON_V2_NAMES.map((name, index) => (
+                  <RailSample key={name} active={index === 0}>
+                    <LumiIconV2 name={name} size={20} active={index === 0} />
+                  </RailSample>
+                ))}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                {LUMI_ICON_V2_NAMES.map((name) => (
+                  <div
+                    key={name}
+                    className="flex h-9 items-center gap-3 rounded-panel-inner px-3 text-sm hover:bg-hover"
+                  >
+                    <LumiIconV2 name={name} size={16} />
+                    {name === "home" ? "首页" : name === "library" ? "实例库" : "实验室"}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         ))}
       </div>
@@ -942,6 +1091,7 @@ export function DesignSystemPage() {
         <MaterialSection />
         <StateSection />
         <IconSection />
+        <IconV2Section />
       </div>
     </div>
   );

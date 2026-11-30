@@ -446,7 +446,7 @@ function ContentRow({
                 }}
                 className="inline-flex items-center gap-1 rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted transition-colors hover:bg-accent-soft hover:text-accent"
               >
-                <Link2 className="size-2.5 shrink-0" aria-hidden />
+                <Link2 className="size-3 shrink-0" aria-hidden />
                 {depInfo.requiredBy.length === 1
                   ? t("content.deps.requiredByOne", {
                       name: depInfo.requiredBy[0] ? depTitle(depInfo.requiredBy[0]) : "",
@@ -490,9 +490,9 @@ function ContentRow({
           }}
         >
           {updating ? (
-            <LightSpinner className="size-3.5" />
+            <LightSpinner className="size-4" />
           ) : (
-            <ArrowUpCircle className="size-3.5" aria-hidden />
+            <ArrowUpCircle className="size-4" aria-hidden />
           )}
           {t("content.update")}
         </Button>
@@ -1084,7 +1084,7 @@ export function ContentTab({
 
       {running && (
         <p className="flex shrink-0 items-center gap-2 text-fg-muted text-xs">
-          <Lock className="size-3.5 shrink-0" aria-hidden />
+          <Lock className="size-4 shrink-0" aria-hidden />
           {t("content.lockedWhileRunning")}
         </p>
       )}
@@ -1209,7 +1209,7 @@ export function ContentTab({
                         setSelected(new Set());
                       }}
                     >
-                      <ArrowUpCircle className="size-3.5" aria-hidden />
+                      <ArrowUpCircle className="size-4" aria-hidden />
                       {t("content.batch.update", { n: chosenUpdates.length })}
                     </Button>
                   )}
@@ -1219,7 +1219,7 @@ export function ContentTab({
                     disabled={batchBusy || removable.length === 0}
                     onClick={() => void removeMany()}
                   >
-                    <Trash2 className="size-3.5" aria-hidden />
+                    <Trash2 className="size-4" aria-hidden />
                     {t("content.batch.remove", { n: removable.length })}
                   </Button>
                   <Button

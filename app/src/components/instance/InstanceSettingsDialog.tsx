@@ -243,7 +243,7 @@ export function InstanceSettingsDialog({
                     aria-expanded={coverPickerOpen}
                     onClick={() => setCoverPickerOpen((v) => !v)}
                   >
-                    <ImageIcon className="size-3.5" aria-hidden />
+                    <ImageIcon className="size-4" aria-hidden />
                     {coverPickerOpen
                       ? t("settings.advanced.collapse")
                       : t("instanceSettings.changeCover")}
@@ -300,12 +300,12 @@ export function InstanceSettingsDialog({
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Button variant="secondary" size="sm" onClick={() => void pickImage()}>
-                          <Upload className="size-3.5" aria-hidden />
+                          <Upload className="size-4" aria-hidden />
                           {t("instanceSettings.coverUpload")}
                         </Button>
                         {(instance.coverUrl || instance.coverPreset) && (
                           <Button variant="ghost" size="sm" onClick={() => void resetCover()}>
-                            <RotateCcw className="size-3.5" aria-hidden />
+                            <RotateCcw className="size-4" aria-hidden />
                             {t("instanceSettings.coverReset")}
                           </Button>
                         )}
@@ -457,9 +457,9 @@ export function InstanceSettingsDialog({
                           onClick={() => setSyncDetailOpen((v) => !v)}
                         >
                           {syncDetailOpen ? (
-                            <ChevronUp className="size-3.5" aria-hidden />
+                            <ChevronUp className="size-4" aria-hidden />
                           ) : (
-                            <ChevronDown className="size-3.5" aria-hidden />
+                            <ChevronDown className="size-4" aria-hidden />
                           )}
                           {syncDetailOpen
                             ? t("settings.advanced.collapse")
@@ -698,7 +698,7 @@ export function InstanceSettingsDialog({
       headerAction={
         current === "general" ? null : (
           <Button variant="secondary" size="sm" onClick={openGlobal(current)}>
-            <Globe className="size-3.5" aria-hidden />
+            <Globe className="size-4" aria-hidden />
             {t("instanceSettings.openGlobal")}
           </Button>
         )

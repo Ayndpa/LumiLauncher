@@ -228,7 +228,7 @@ export function HistoryDialog({
                     }
                   }}
                 >
-                  <RotateCcw className="size-3.5" aria-hidden />
+                  <RotateCcw className="size-4" aria-hidden />
                   {t("history.banner.restoreVerified")}
                 </Button>
               </div>
@@ -236,14 +236,14 @@ export function HistoryDialog({
 
             {running && (
               <div className="flex items-center gap-2 rounded-panel lumi-mat-well px-3.5 py-2 text-fg-muted text-xs">
-                <Lock className="size-3.5 shrink-0" aria-hidden />
+                <Lock className="size-4 shrink-0" aria-hidden />
                 <span>{t("history.runningLocked")}</span>
               </div>
             )}
 
             {view.hasUnsavedChanges && (
               <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3.5 py-2 text-fg-muted text-xs">
-                <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+                <Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
                 <span>{t("history.banner.unsavedHint")}</span>
               </div>
             )}
@@ -293,7 +293,7 @@ export function HistoryDialog({
                           aria-hidden
                           className={`absolute top-3.5 -left-7 flex size-5 items-center justify-center rounded-pill ${dotClass}`}
                         >
-                          <DotIcon className="size-3.5" />
+                          <DotIcon className="size-4" />
                         </span>
 
                         <div className="overflow-hidden rounded-panel lumi-mat-card">
@@ -369,9 +369,9 @@ export function HistoryDialog({
                                   onClick={() => void restoreNode(entry.id, entry.summary)}
                                 >
                                   {isBusy ? (
-                                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                                    <Loader2 className="size-4 animate-spin" aria-hidden />
                                   ) : (
-                                    <RotateCcw className="size-3.5" aria-hidden />
+                                    <RotateCcw className="size-4" aria-hidden />
                                   )}
                                   {isBusy ? t("history.restoring") : t("history.restoreNode")}
                                 </Button>
@@ -387,9 +387,9 @@ export function HistoryDialog({
                                 className="flex w-full items-center gap-1.5 border-line border-t bg-mat-well px-3.5 py-1.5 text-left text-fg-muted text-xs transition-colors hover:bg-surface-hover hover:text-fg"
                               >
                                 {isOpen ? (
-                                  <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+                                  <ChevronDown className="size-4 shrink-0" aria-hidden />
                                 ) : (
-                                  <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+                                  <ChevronRight className="size-4 shrink-0" aria-hidden />
                                 )}
                                 <span>{t("history.diffToggle", { n: entry.changes.length })}</span>
                               </button>
@@ -488,7 +488,7 @@ export function HistoryDialog({
                         </div>
 
                         <Button variant="ghost" size="sm" onClick={() => openLog(entry.recordId)}>
-                          <ScrollText className="size-3.5" aria-hidden />
+                          <ScrollText className="size-4" aria-hidden />
                           {t("history.viewLog")}
                         </Button>
                       </div>

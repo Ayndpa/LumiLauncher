@@ -143,7 +143,7 @@ export function AccountMenu({
           />
         </span>
       ) : (
-        <LogIn className="size-[18px]" aria-hidden />
+        <LogIn className="size-5" aria-hidden />
       )}
     </button>
   ) : (
@@ -183,7 +183,7 @@ export function AccountMenu({
         </>
       ) : (
         <>
-          <LogIn className="size-3.5 shrink-0 text-accent" aria-hidden />
+          <LogIn className="size-4 shrink-0 text-accent" aria-hidden />
           <span className="whitespace-nowrap">{name}</span>
         </>
       )}
@@ -217,7 +217,7 @@ export function AccountMenu({
             {needsAttention && (
               <div className="flex items-center justify-between gap-2 border-warning/30 border-t bg-warning-soft px-4 py-2 text-xs">
                 <span className="flex min-w-0 items-center gap-1.5 text-fg">
-                  <ShieldAlert className="size-3.5 shrink-0 text-warning" aria-hidden />
+                  <ShieldAlert className="size-4 shrink-0 text-warning" aria-hidden />
                   <span className="truncate">{t("home.dock.needsAuth")}</span>
                 </span>
                 <Button
@@ -276,11 +276,11 @@ function CurrentCard({ account, skin }: { account: AccountView; skin: string | n
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" variant="outline" onClick={() => openSkin(account.id)}>
-            <Shirt className="size-3.5" aria-hidden />
+            <Shirt className="size-4" aria-hidden />
             {t("skin.preview")}
           </Button>
           <IconButton label={t("security.open")} size="sm" onClick={() => setSecurityOpen(true)}>
-            <ShieldCheck className="size-3.5 text-accent" aria-hidden />
+            <ShieldCheck className="size-4 text-accent" aria-hidden />
           </IconButton>
         </div>
       </div>
@@ -380,7 +380,7 @@ function AccountRow({
           className="opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100"
           onClick={onRequestRemove}
         >
-          <LogOut className="size-3.5" aria-hidden />
+          <LogOut className="size-4" aria-hidden />
         </IconButton>
       )}
     </li>

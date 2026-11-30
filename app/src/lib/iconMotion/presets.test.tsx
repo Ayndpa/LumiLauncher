@@ -1,12 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LumiIcon, type LumiIconSize } from "@/components/art/LumiIcon";
+import { LUMI_ICON_V2_NAMES, LumiIconV2, type LumiIconV2Size } from "@/components/art/LumiIconV2";
+import { POP_SOFT, popFor } from "./director";
 import {
   ALL_MOTIONS,
   DEFAULT_MOTION,
   type IconClip,
   type IconMotion,
   LUMI_ICON_NAMES,
+  LUMI_ICON_V2_MOTIONS,
   motionFor,
 } from "./presets";
 
@@ -79,6 +82,18 @@ describe("图标动作表", () => {
     }
   });
 
+  it("每个图标同时动的部件最多 3 个（多了眼睛跟不过来）", () => {
+    for (const [name, motion] of motions) {
+      const parts = Object.keys(motion.parts).filter((selector) => selector !== ":scope");
+      expect(parts.length, `${name}: ${parts.join(" ")}`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("部件自己有入场动作的图标，整体只弹一半", () => {
+    expect(popFor(ALL_MOTIONS.home as IconMotion)).toBe(POP_SOFT);
+    expect(popFor(DEFAULT_MOTION)).not.toBe(POP_SOFT);
+  });
+
   it("动作表里写的每个部件，在图标的两种网格里都真的找得到", () => {
     for (const name of LUMI_ICON_NAMES) {
       const motion = motionFor([`lumi-kinetic-${name}`]) as IconMotion;
@@ -91,6 +106,22 @@ describe("图标动作表", () => {
         }
       }
     }
+  });
+
+  it("v2 样张：每个都登记了动作，动作里写的部件在 16 / 20 两种网格里都画了", () => {
+    for (const name of LUMI_ICON_V2_NAMES) {
+      const motion = motionFor(["lumi-icon", `lumi-kinetic-v2-${name}`]);
+      expect(motion, name).toBe(ALL_MOTIONS[`v2-${name}`]);
+      for (const size of [16, 20] as LumiIconV2Size[]) {
+        const markup = renderToStaticMarkup(<LumiIconV2 name={name} size={size} />);
+        expect(markup, `${name}@${size}`).toContain(`viewBox="0 0 ${size} ${size}"`);
+        for (const selector of Object.keys((motion as IconMotion).parts)) {
+          const cls = selector.replace(/^\./, "");
+          expect(markup.includes(cls), `${name}@${size} 缺少 ${selector}`).toBe(true);
+        }
+      }
+    }
+    expect(LUMI_ICON_V2_MOTIONS.map((name) => name.slice(3))).toEqual([...LUMI_ICON_V2_NAMES]);
   });
 
   it("自绘图标按网格画：宽高等于网格、带涟漪；选中时用两圈矢量光晕而不是滤镜", () => {

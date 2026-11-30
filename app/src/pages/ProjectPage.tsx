@@ -459,9 +459,9 @@ export function ProjectPage() {
                   }`}
                 >
                   {support === "yes" ? (
-                    <CircleCheck className="mt-px size-3.5 shrink-0" aria-hidden />
+                    <CircleCheck className="mt-px size-4 shrink-0" aria-hidden />
                   ) : (
-                    <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+                    <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
                   )}
                   <span className="min-w-0 leading-snug">
                     {t(`discover.project.support.${support}`, {
@@ -635,7 +635,7 @@ export function ProjectPage() {
                     </span>
                   </span>
                   {member.url && (
-                    <ExternalLink className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+                    <ExternalLink className="size-4 shrink-0 text-fg-muted" aria-hidden />
                   )}
                 </button>
               ))}

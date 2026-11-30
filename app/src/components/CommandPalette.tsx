@@ -394,7 +394,7 @@ export function CommandPalette() {
             onKeyDown={onKeyDown}
           >
             <div className="flex items-center gap-3 border-line-subtle border-b px-5 py-3.5">
-              <Search className="size-4.5 shrink-0 text-fg-muted" aria-hidden />
+              <Search className="size-5 shrink-0 text-fg-muted" aria-hidden />
               <input
                 ref={inputRef}
                 value={query}
@@ -469,7 +469,7 @@ export function CommandPalette() {
                         )}
                         {isActive && (
                           <CornerDownLeft
-                            className="size-3.5 shrink-0 text-accent-text"
+                            className="size-4 shrink-0 text-accent-text"
                             aria-hidden
                           />
                         )}

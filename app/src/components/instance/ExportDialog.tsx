@@ -333,11 +333,7 @@ function TreeBranch({
                   aria-label={node.name}
                   className="flex h-5 w-5 shrink-0 items-center justify-center rounded-pill text-fg-muted hover:bg-hover hover:text-fg"
                 >
-                  {open ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  )}
+                  {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                 </button>
                 <Checkbox
                   checked={all}
@@ -350,7 +346,7 @@ function TreeBranch({
                   onClick={() => onToggleDir(node.path)}
                   className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                 >
-                  <Folder className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+                  <Folder className="size-4 shrink-0 text-fg-muted" />
                   <span className="truncate font-medium text-fg">{node.name}/</span>
                   <span className="shrink-0 text-2xs text-fg-muted tabular-nums">
                     {selectedCount}/{node.itemKeys.length}
@@ -392,9 +388,9 @@ function TreeBranch({
               onChange={(on) => onToggleKeys([item.key], on)}
             />
             {item.folder ? (
-              <Folder className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+              <Folder className="size-4 shrink-0 text-fg-muted" />
             ) : (
-              <FileCode2 className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+              <FileCode2 className="size-4 shrink-0 text-fg-muted" />
             )}
             <span className="min-w-0 flex-1 truncate text-fg" title={item.key}>
               {node.name}
@@ -760,14 +756,14 @@ export function ExportDialog({
 
               {format === "curseForge" && !preview.curseforgeAvailable && (
                 <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3 py-2 text-fg-muted text-xs">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+                  <Info className="mt-0.5 size-4 shrink-0 text-accent" />
                   <span>{t("export.cfUnavailable")}</span>
                 </div>
               )}
 
               {format === "fullOffline" && (
                 <div className="flex items-start gap-2 rounded-panel border border-line bg-warning-soft px-3 py-2 text-warning text-xs">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <span>{t("export.offlineNotice")}</span>
                 </div>
               )}
@@ -827,12 +823,12 @@ export function ExportDialog({
               <div className="flex items-center gap-2 rounded-panel lumi-mat-card px-3.5 py-2 text-xs">
                 {matching ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
+                    <Loader2 className="size-4 shrink-0 animate-spin text-accent" />
                     <span className="text-fg-muted">{t("export.matching")}</span>
                   </>
                 ) : (
                   <>
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" />
+                    <AlertTriangle className="size-4 shrink-0 text-warning" />
                     <span className="text-warning">{t("export.matchPartialWarn")}</span>
                   </>
                 )}
@@ -962,7 +958,7 @@ export function ExportDialog({
                 <div className="flex flex-col gap-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative min-w-44 flex-1">
-                      <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-fg-muted" />
+                      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" />
                       <input
                         type="text"
                         value={treeQuery}
@@ -973,12 +969,12 @@ export function ExportDialog({
                     </div>
                     <ActionChip
                       selected={treeSelectedOnly}
-                      icon={<Layers className="size-3.5" aria-hidden />}
+                      icon={<Layers className="size-4" aria-hidden />}
                       label={t("export.treeSelectedOnly")}
                       onClick={() => setTreeSelectedOnly((v) => !v)}
                     />
                     <Button variant="ghost" size="sm" onClick={resetDefaults}>
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      <RotateCcw className="size-4" />
                       <span>{t("export.treeReset")}</span>
                     </Button>
                   </div>

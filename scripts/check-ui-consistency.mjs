@@ -2,7 +2,8 @@
 // Fails when components outside `components/ui/` reintroduce the patterns that made the UI
 // fragmented: raw surface backgrounds used as containers, shadows stacked on materials,
 // runtime blur, color literals, unmanaged infinite animations, ad-hoc z-index, hand-rolled tablists,
-// hand-written selected states, ad-hoc press scales, raw radii, layout-property transitions and off-tier icon sizes.
+// hand-written selected states, ad-hoc press scales, raw radii, layout-property transitions and off-tier icon sizes
+// (only 12 / 16 / 20 / 24 px).
 //
 // A line can opt out of one rule with a trailing comment: `// ui-allow: <rule>` (JS) or
 // `{/* ui-allow: <rule> */}` (JSX), and must say why next to it.
@@ -152,22 +153,25 @@ function walk(dir) {
 }
 
 /**
- * Icon sizes are 12 / 16 / 20 / 24 px (size-3 / 4 / 5 / 6). The leftover 10 / 14 / 18 px icons are frozen at this
- * count and move to the four tiers together with the new stroke widths in 3.4 stage 4; the count may only go down.
+ * Icon sizes are 12 / 16 / 20 / 24 px (size-3 / 4 / 5 / 6, docs/DESIGN.md §5 "Icons"). The old 10 / 14 / 18 px sizes
+ * moved to the four tiers in 3.4 stage 4; a component tag (`<Check … />`, `<LumiIcon … />`, may span several lines)
+ * must not bring them back. Components in ui/ count too; only the dev-only pages are skipped.
  */
-const ICON_SIZE_BASELINE = 210;
-/** Off-tier sizes inside a component tag (`<Check … />`, `<LumiIcon … />`); a tag may span several lines. */
 const ICON_SIZE = /(?<![\w:-])(size-(2\.5|3\.5|4\.5)|h-(2\.5|3\.5|4\.5) w-(2\.5|3\.5|4\.5))(?![\w.-])/;
 const COMPONENT_TAG = /<[A-Z]\w*\b[^>]*>/gs;
-let iconSizeCount = 0;
+const iconSizeViolations = [];
 
 const violations = [];
 for (const file of walk(root)) {
   const rel = relative(root, file).split(sep).join("/");
   const source = readFileSync(file, "utf8");
-  // 图标尺寸连设计系统自己（components/ui/）一起数，只跳过开发用的展示页
+  // 图标尺寸连设计系统自己（components/ui/）一起查，只跳过开发用的展示页
   if (!rel.startsWith("dev/")) {
-    for (const [tag] of source.matchAll(COMPONENT_TAG)) if (ICON_SIZE.test(tag)) iconSizeCount += 1;
+    for (const match of source.matchAll(COMPONENT_TAG)) {
+      if (!ICON_SIZE.test(match[0])) continue;
+      const line = source.slice(0, match.index).split("\n").length;
+      iconSizeViolations.push(`${rel}:${line}  ${match[0].replace(/\s+/g, " ").slice(0, 120)}`);
+    }
   }
   if (EXEMPT_DIRS.some((dir) => rel.startsWith(dir)) || rel in EXEMPT_FILES) continue;
   const lines = source.split(/\r?\n/);
@@ -180,16 +184,12 @@ for (const file of walk(root)) {
   });
 }
 
-if (iconSizeCount > ICON_SIZE_BASELINE) {
+if (iconSizeViolations.length > 0) {
+  for (const v of iconSizeViolations) console.error(`${v}  [icon-size]`);
   console.error(
-    `Icon sizes: ${iconSizeCount} icons use 10 / 14 / 18 px (size-2.5 / 3.5 / 4.5), baseline is ${ICON_SIZE_BASELINE}.\n` +
-      "  New icons use size-3 / 4 / 5 / 6 (12 / 16 / 20 / 24 px); stage 4 moves the rest.",
+    `\n  ${String(iconSizeViolations.length).padStart(4)}  icon-size — icons are 12 / 16 / 20 / 24 px (size-3 / 4 / 5 / 6); 10 / 14 / 18 px are gone\n`,
   );
   process.exitCode = 1;
-} else if (iconSizeCount < ICON_SIZE_BASELINE) {
-  console.log(
-    `Icon sizes: ${iconSizeCount} left (baseline ${ICON_SIZE_BASELINE}); lower ICON_SIZE_BASELINE to lock it in.`,
-  );
 }
 
 if (violations.length > 0) {
@@ -206,4 +206,8 @@ if (violations.length > 0) {
   console.error(`\nUI consistency: ${violations.length} violation(s).`);
   process.exit(1);
 }
-console.log("UI consistency: OK");
+if (iconSizeViolations.length > 0) {
+  console.error(`UI consistency: ${iconSizeViolations.length} icon size violation(s).`);
+} else {
+  console.log("UI consistency: OK");
+}

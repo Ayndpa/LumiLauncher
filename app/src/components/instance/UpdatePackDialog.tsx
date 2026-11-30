@@ -82,7 +82,7 @@ function CategoryIcon({ category }: { category: PackFileCategory }) {
           : category === "config"
             ? FileCode2
             : FileText;
-  return <Icon className="size-3.5 shrink-0 text-fg-muted" aria-hidden />;
+  return <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />;
 }
 
 function DiffBadge({ item, overwriteConfigs }: { item: PackDiffItem; overwriteConfigs: boolean }) {
@@ -117,7 +117,7 @@ function DiffBadge({ item, overwriteConfigs }: { item: PackDiffItem; overwriteCo
 
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 text-xs ${tone}`}>
-      <Icon className="size-3.5" aria-hidden />
+      <Icon className="size-4" aria-hidden />
       {label}
     </span>
   );
@@ -554,7 +554,7 @@ export default function UpdatePackDialog({
               </div>
             ) : (
               <Button size="sm" variant="secondary" onClick={() => setConfirmRollback(true)}>
-                <RotateCcw className="size-3.5" aria-hidden />
+                <RotateCcw className="size-4" aria-hidden />
                 {t("packUpdate.rollbackAction")}
               </Button>
             )}
@@ -635,7 +635,7 @@ export default function UpdatePackDialog({
                   <div className="flex items-center justify-between gap-3 rounded-panel border border-danger/35 bg-danger-soft px-3.5 py-3 text-sm">
                     <span className="text-danger">{versionsError}</span>
                     <Button size="sm" variant="secondary" onClick={previewLocalFile}>
-                      <FolderOpen className="size-3.5" aria-hidden />
+                      <FolderOpen className="size-4" aria-hidden />
                       {t("packUpdate.pickLocal")}
                     </Button>
                   </div>
@@ -700,9 +700,9 @@ export default function UpdatePackDialog({
                             >
                               {t("packUpdate.changelog")}
                               {expanded ? (
-                                <ChevronUp className="size-3.5" aria-hidden />
+                                <ChevronUp className="size-4" aria-hidden />
                               ) : (
-                                <ChevronDown className="size-3.5" aria-hidden />
+                                <ChevronDown className="size-4" aria-hidden />
                               )}
                             </button>
                           </div>
@@ -767,7 +767,7 @@ export default function UpdatePackDialog({
                 <span className="text-fg-muted tabular-nums">
                   {preview.currentPackVersion ?? preview.currentGameVersion}
                 </span>
-                <ArrowRight className="size-3.5 text-fg-muted" aria-hidden />
+                <ArrowRight className="size-4 text-fg-muted" aria-hidden />
                 <span className="font-semibold text-accent tabular-nums">
                   {preview.targetPackVersion}
                 </span>
@@ -853,9 +853,9 @@ export default function UpdatePackDialog({
                 >
                   <span>{t("packUpdate.changelog")}</span>
                   {previewChangelogOpen ? (
-                    <ChevronUp className="size-3.5 text-fg-muted" aria-hidden />
+                    <ChevronUp className="size-4 text-fg-muted" aria-hidden />
                   ) : (
-                    <ChevronDown className="size-3.5 text-fg-muted" aria-hidden />
+                    <ChevronDown className="size-4 text-fg-muted" aria-hidden />
                   )}
                 </button>
                 {previewChangelogOpen && (
@@ -907,7 +907,7 @@ export default function UpdatePackDialog({
               {preview.items.length > 6 && (
                 <div className="relative w-48">
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-muted"
                     aria-hidden
                   />
                   <TextInput

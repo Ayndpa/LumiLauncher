@@ -310,7 +310,7 @@ function CharacterStage({
             <Sparkles
               aria-hidden
               data-icon-still
-              className="lumi-character-sparkle pointer-events-none absolute top-2 right-1 size-3.5 text-accent opacity-0 transition-opacity duration-(--motion-toggle) group-hover:opacity-100"
+              className="lumi-character-sparkle pointer-events-none absolute top-2 right-1 size-4 text-accent opacity-0 transition-opacity duration-(--motion-toggle) group-hover:opacity-100"
             />
             {hopCount > 0 && (
               <span
@@ -433,7 +433,7 @@ function StageSprites({ scene }: { scene: CharacterScene }) {
           className="lumi-sign-bob absolute top-0 right-1 grid size-6 place-items-center rounded-badge"
           style={{ background: "var(--sprite-paper)", color: "var(--sprite-ink)" }}
         >
-          <ArrowDown className="size-3.5" strokeWidth={3} data-icon-still />
+          <ArrowDown className="lumi-stroke-wide size-4" data-icon-still />
         </div>
       )}
     </div>

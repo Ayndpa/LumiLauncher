@@ -317,9 +317,9 @@ export function WorldSettings({
               onClick={() => void refreshStorage()}
             >
               {scanning ? (
-                <LightSpinner className="size-3.5" />
+                <LightSpinner className="size-4" />
               ) : (
-                <RefreshCw className="size-3.5" aria-hidden />
+                <RefreshCw className="size-4" aria-hidden />
               )}
               {t("settings.storage.refresh")}
             </Button>
@@ -373,7 +373,7 @@ export function WorldSettings({
                 {cleaningCache ? (
                   <LightSpinner className="size-4" />
                 ) : (
-                  <Trash2 className="size-3.5" aria-hidden />
+                  <Trash2 className="size-4" aria-hidden />
                 )}
                 {t("settings.storage.cleanCache")}
               </Button>
@@ -507,7 +507,7 @@ export function WorldSettings({
                 disabled={profileBusy}
                 onClick={() => void exportSettings()}
               >
-                <Download className="size-3.5" aria-hidden />
+                <Download className="size-4" aria-hidden />
                 {t("settings.storage.export")}
               </Button>
               <Button
@@ -515,7 +515,7 @@ export function WorldSettings({
                 disabled={profileBusy}
                 onClick={() => void importSettings()}
               >
-                <Upload className="size-3.5" aria-hidden />
+                <Upload className="size-4" aria-hidden />
                 {t("settings.storage.import")}
               </Button>
             </div>

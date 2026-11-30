@@ -214,10 +214,7 @@ export function InstanceDetailPage() {
                 hint={instance.loader ?? t("create.vanilla")}
                 className="inline-flex shrink-0"
               >
-                <LoaderBadgeIcon
-                  loader={instance.loader}
-                  className="size-6 shrink-0 transition-transform duration-(--motion-toggle) ease-out hover:scale-110 hover:-rotate-6"
-                />
+                <LoaderBadgeIcon loader={instance.loader} className="size-6 shrink-0" />
               </HoverHint>
             </div>
             <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-on-hero-muted text-sm tabular-nums">
@@ -238,7 +235,7 @@ export function InstanceDetailPage() {
                   onClick={() => setAction("packUpdate")}
                   className="inline-flex shrink-0 items-center gap-1 rounded-pill lumi-mat-float px-2 py-0.5 font-medium text-on-hero text-xs transition-[background-color,scale] duration-(--motion-press) lumi-press"
                 >
-                  <ArrowUpCircle className="size-3.5 text-accent" aria-hidden />
+                  <ArrowUpCircle className="size-4 text-accent" aria-hidden />
                   <span>{t("packUpdate.updatePill", { version: packUpdateVersion })}</span>
                 </button>
               )}

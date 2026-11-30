@@ -340,7 +340,7 @@ export function HomeHero({
                   floating
                   icon={
                     world.note.kind === "todo" ? (
-                      <ListTodo className="size-3.5" aria-hidden />
+                      <ListTodo className="size-4" aria-hidden />
                     ) : undefined
                   }
                   label={

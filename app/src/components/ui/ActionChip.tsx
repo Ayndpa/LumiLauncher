@@ -96,13 +96,13 @@ export function ActionChip({
       )}
       {tail === "arrow" && (
         <ChevronRight
-          className="size-3.5 shrink-0 text-fg-muted transition-transform duration-(--motion-press) group-hover/chip:translate-x-0.5 group-hover/chip:text-accent"
+          className="size-4 shrink-0 text-fg-muted transition-transform duration-(--motion-press) group-hover/chip:translate-x-0.5 group-hover/chip:text-accent"
           aria-hidden
         />
       )}
       {tail === "clear" && (
         <X
-          className="size-3.5 shrink-0 text-fg-muted transition-colors duration-(--motion-press) group-hover/chip:text-danger"
+          className="size-4 shrink-0 text-fg-muted transition-colors duration-(--motion-press) group-hover/chip:text-danger"
           aria-hidden
         />
       )}

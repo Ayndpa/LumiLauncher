@@ -172,6 +172,52 @@ function tip(deg: number): Keyframe[] {
 const clip = (keyframes: Keyframe[], duration: number, delay?: number): IconClip =>
   delay === undefined ? { keyframes, duration } : { keyframes, duration, delay };
 
+/** 带透明度的动作不能叠加，用 replace */
+const replaceClip = (keyframes: Keyframe[], duration: number, delay?: number): IconClip => ({
+  ...clip(keyframes, duration, delay),
+  composite: "replace",
+});
+
+/**
+ * 平时看不见的一小团（烟、喷出的气）：冒出来、往上飘、变大、散掉。
+ * 首尾都是静止姿态、透明度 0（最后一下跳回原位时已经看不见了）。
+ */
+function wisp(rise: number, grow: number, peak = 0.85): Keyframe[] {
+  return [
+    { offset: 0, opacity: 0, transform: "translateY(0px) scale(1)", easing: "ease-out" },
+    {
+      offset: 0.22,
+      opacity: peak,
+      transform: `translateY(${-rise * 0.25}px) scale(${1 + (grow - 1) * 0.3})`,
+      easing: "ease-out",
+    },
+    { offset: 0.98, opacity: 0, transform: `translateY(${-rise}px) scale(${grow})` },
+    { offset: 1, opacity: 0, transform: "translateY(0px) scale(1)" },
+  ];
+}
+
+/** 气泡往上浮、边浮边淡，散掉以后从原处淡回来 */
+function rise(height: number): Keyframe[] {
+  return [
+    { offset: 0, opacity: 1, transform: "translateY(0px)", easing: "ease-in" },
+    { offset: 0.55, opacity: 0, transform: `translateY(${-height}px)` },
+    { offset: 0.56, opacity: 0, transform: "translateY(0px)", easing: "ease-out" },
+    { offset: 1, opacity: 1, transform: "translateY(0px)" },
+  ];
+}
+
+/** 箱盖绕铰链掀开、停一下、落回去（落下时轻轻一磕） */
+function lidOpen(deg: number): Keyframe[] {
+  return frames("transform", [
+    [0, rot(0), "cubic-bezier(0.2, 0.8, 0.35, 1)"],
+    [0.28, rot(deg)],
+    [0.5, rot(deg), "ease-in"],
+    [0.7, rot(-deg * 0.08)],
+    [0.84, rot(deg * 0.03)],
+    [1, rot(0)],
+  ]);
+}
+
 // ── lucide 图标：只动整个图标（:scope），按「性格」分几类 ──
 
 const whole = (motion: PartMotion): IconMotion => ({ parts: { ":scope": motion } });
@@ -369,7 +415,7 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 新建：加号转四分之一圈、四只手往外一伸；停留时呼吸；点击先捏小再迸开，四只手弹出去。
+  // 新建：加号转四分之一圈；停留时呼吸；点击先捏小再迸开。
   add: {
     parts: {
       ".lumi-part-cross": {
@@ -380,22 +426,6 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
           620,
         ),
         activate: clip(burst(1.2, 90), 600),
-      },
-      ".lumi-part-arm-n": {
-        enter: clip(dart(0, -1.4), 420, 60),
-        activate: clip(dart(0, -2.6), 460, 80),
-      },
-      ".lumi-part-arm-s": {
-        enter: clip(dart(0, 1.4), 420, 60),
-        activate: clip(dart(0, 2.6), 460, 80),
-      },
-      ".lumi-part-arm-w": {
-        enter: clip(dart(-1.4, 0), 420, 60),
-        activate: clip(dart(-2.6, 0), 460, 80),
-      },
-      ".lumi-part-arm-e": {
-        enter: clip(dart(1.4, 0), 420, 60),
-        activate: clip(dart(2.6, 0), 460, 80),
       },
     },
   },
@@ -633,7 +663,7 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 调色盘：调色板歪一下，三点颜料依次弹起；停留时颜料轮流鼓起；点击颜料一齐蹦高。
+  // 调色盘：调色板歪一下，三点颜料一起弹起；停留时颜料轻轻鼓起；点击颜料一齐蹦高。
   palette: {
     parts: {
       ".lumi-part-board": {
@@ -645,48 +675,25 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
         ),
         activate: clip(burst(1.16), 560),
       },
-      ".lumi-part-paint-1": {
-        enter: clip(pop(1.8), 480, 80),
+      ".lumi-part-paints": {
+        enter: clip(pop(1.5), 480, 80),
         idle: clip(
-          bob((s) => sc(s), 1.35, 1),
+          bob((s) => sc(s), 1.12, 1),
           1200,
           700,
         ),
         activate: clip(toss(2.5), 500),
       },
-      ".lumi-part-paint-2": {
-        enter: clip(pop(1.8), 480, 160),
-        idle: clip(
-          bob((s) => sc(s), 1.35, 1),
-          1200,
-          900,
-        ),
-        activate: clip(toss(2.5), 500, 60),
-      },
-      ".lumi-part-paint-3": {
-        enter: clip(pop(1.8), 480, 240),
-        idle: clip(
-          bob((s) => sc(s), 1.35, 1),
-          1200,
-          1100,
-        ),
-        activate: clip(toss(2.5), 500, 120),
-      },
     },
   },
-  // 咖啡：杯子一跳、三缕热气错开着往上冒；停留时热气一直冒；点击杯子碰一下杯、热气一下子蹿高。
+  // 咖啡：三缕热气错开着往上冒（杯子跟着整体弹一下）；停留时热气一直冒；点击热气一下子蹿高。
   coffee: {
     origins: {
-      ".lumi-part-cup": "50% 100%",
       ".lumi-part-steam-1": "50% 100%",
       ".lumi-part-steam-2": "50% 100%",
       ".lumi-part-steam-3": "50% 100%",
     },
     parts: {
-      ".lumi-part-cup": {
-        enter: clip(jump(1.8), 560),
-        activate: clip(tip(-10), 520),
-      },
       ".lumi-part-steam-1": {
         enter: clip(toss(1.8), 560, 60),
         idle: clip(
@@ -716,7 +723,95 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
+
+  // ── 图标系统 v2 样张（components/art/LumiIconV2.tsx，类名 lumi-kinetic-v2-<名字>）──
+
+  // 首页 v2：屋顶连烟囱掀起再落回，窗灯一亮，烟囱冒一团烟；停留时屋顶轻轻浮、一会儿冒一团烟；点击屋顶掀得更高、烟一下子蹿上去。
+  "v2-home": {
+    origins: { ".lumi-part-roof": "50% 100%" },
+    parts: {
+      ".lumi-part-roof": {
+        enter: clip(toss(2.2), 700),
+        idle: clip(
+          bob((y) => ty(y), -0.7),
+          1200,
+          720,
+        ),
+        activate: clip(toss(3.6), 620),
+      },
+      ".lumi-part-smoke": {
+        enter: replaceClip(wisp(4, 1.7), 900, 240),
+        idle: replaceClip(wisp(4, 1.6, 0.6), 1800, 1100),
+        activate: replaceClip(wisp(6, 2.1), 720, 80),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.7), 560, 160),
+        idle: clip(
+          bob((s) => sc(s), 1.3, 1),
+          1100,
+          760,
+        ),
+        activate: clip(burst(2), 560),
+      },
+    },
+  },
+  // 实例库 v2：整个先轻弹一下，后面那只箱子接着跳起来，前面那只的箱盖掀开再合上，锁扣的微光一亮；停留时后面那只轻轻浮；点击跳得更高、箱盖掀得更开。
+  "v2-library": {
+    origins: {
+      ".lumi-part-back": "50% 100%",
+      ".lumi-part-lid": "0% 100%",
+    },
+    parts: {
+      ".lumi-part-back": {
+        enter: clip(jump(2.5), 640, 100),
+        idle: clip(
+          bob((y) => ty(y), -0.8),
+          1200,
+          760,
+        ),
+        activate: clip(jump(3.5), 640),
+      },
+      ".lumi-part-lid": {
+        enter: clip(lidOpen(-22), 820, 200),
+        activate: clip(lidOpen(-34), 700, 60),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.6), 520, 300),
+        activate: clip(burst(1.9), 560, 140),
+      },
+    },
+  },
+  // 实验室 v2：小气泡从瓶里浮上去、出了瓶口散掉，大气泡（微光）一亮；停留时气泡一上一下；点击瓶口喷出一团气、气泡蹦一下。
+  "v2-lab": {
+    parts: {
+      ".lumi-part-bubble": {
+        enter: replaceClip(rise(7.5), 900),
+        idle: clip(
+          bob((y) => ty(y), -1.2),
+          1000,
+          900,
+        ),
+        activate: replaceClip(rise(7.5), 560),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.6), 560, 120),
+        idle: clip(
+          bob((s) => sc(s), 1.25, 1),
+          1300,
+          820,
+        ),
+        activate: clip(toss(2.5), 520, 60),
+      },
+      ".lumi-part-puff": {
+        enter: replaceClip(wisp(2.5, 1.5, 0.55), 640, 420),
+        activate: replaceClip(wisp(3.5, 2.2), 700),
+      },
+    },
+  },
 };
+
+/** v2 样张的名字（单测检查部件都画了） */
+export const LUMI_ICON_V2_MOTIONS = ["v2-home", "v2-library", "v2-lab"] as const;
 
 /** 自绘图标的全部名字（单测检查每个都登记了动作） */
 export const LUMI_ICON_NAMES = [
@@ -759,6 +854,7 @@ const LUCIDE_MOTIONS: Record<string, IconMotionEntry> = {
   "folder-minus": hopper(2),
   lock: hopper(1.8),
   "lock-keyhole": hopper(1.8),
+  "lock-open": hopper(1.8),
   unlock: hopper(1.8),
   pin: hopper(2.4),
   server: hopper(1.6),

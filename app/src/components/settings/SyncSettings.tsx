@@ -219,7 +219,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 disabled={seeding || !seedInstanceId}
                 onClick={() => void seedFromInstance()}
               >
-                {seeding && <LightSpinner className="size-3.5" />}
+                {seeding && <LightSpinner className="size-4" />}
                 {t("settings.syncPage.emptySeedAction")}
               </Button>
             </div>
@@ -243,7 +243,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setOptionsEditorOpen(true)}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.options")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -269,7 +269,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setServersEditorOpen(true)}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.servers")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -295,7 +295,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setPacksEditorKind("resourcePacks")}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.resourcePacks")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -321,7 +321,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setPacksEditorKind("shaderPacks")}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.shaderPacks")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -347,7 +347,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setCommandsEditorOpen(true)}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.commandHistory")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -379,7 +379,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setHotbarEditorOpen(true)}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.hotbar")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -401,7 +401,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
               {previewBusy ? (
                 <LightSpinner className="size-4" />
               ) : (
-                <RefreshCw className="size-3.5" aria-hidden />
+                <RefreshCw className="size-4" aria-hidden />
               )}
               {previewBusy
                 ? t("settings.syncPage.previewBusy")

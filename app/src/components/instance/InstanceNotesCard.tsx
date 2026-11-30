@@ -272,7 +272,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
             {formatButtons.map(({ key, label, icon: Icon, onClick }) => (
               <HoverHint key={key} hint={label}>
                 <IconButton label={label} size="sm" onClick={onClick}>
-                  <Icon className="size-3.5" aria-hidden />
+                  <Icon className="size-4" aria-hidden />
                 </IconButton>
               </HoverHint>
             ))}
@@ -284,7 +284,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
           {!tooLarge && dirty && <Tag tone="warning">{t("instanceNotes.unsaved")}</Tag>}
           {!dirty && saved.length > 0 && (
             <span className="inline-flex items-center gap-1 text-fg-muted text-xs">
-              <Check className="size-3.5 text-success" aria-hidden />
+              <Check className="size-4 text-success" aria-hidden />
               {t("instanceNotes.synced")}
             </span>
           )}
@@ -306,11 +306,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
             disabled={!dirty || saving || tooLarge}
             onClick={() => void save(false)}
           >
-            {saving ? (
-              <LightSpinner className="size-3.5" />
-            ) : (
-              <Save className="size-3.5" aria-hidden />
-            )}
+            {saving ? <LightSpinner className="size-4" /> : <Save className="size-4" aria-hidden />}
             {t(saving ? "instanceNotes.saving" : "instanceNotes.save")}
           </Button>
         </div>
@@ -322,7 +318,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
           <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel lumi-mat-card">
             <div className="flex shrink-0 items-center justify-between gap-2 border-line border-b px-4 py-2 text-fg-muted text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-fg">
-                <PencilLine className="size-3.5 text-accent" aria-hidden />
+                <PencilLine className="size-4 text-accent" aria-hidden />
                 {t("instanceNotes.editorTitle")}
               </span>
               <span className="tabular-nums">
@@ -367,7 +363,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
             {mode === "split" && (
               <div className="flex shrink-0 items-center justify-between gap-2 border-line border-b px-4 py-2 text-fg-muted text-xs">
                 <span className="inline-flex items-center gap-1.5 font-medium text-fg">
-                  <Columns2 className="size-3.5 text-accent" aria-hidden />
+                  <Columns2 className="size-4 text-accent" aria-hidden />
                   {t("instanceNotes.previewTitle")}
                 </span>
                 <span>{t("instanceNotes.safeHint")}</span>

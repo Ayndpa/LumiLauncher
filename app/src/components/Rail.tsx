@@ -7,7 +7,6 @@ import {
 } from "motion/react";
 import {
   lazy,
-  type MouseEvent,
   type PointerEvent,
   type RefObject,
   Suspense,
@@ -18,22 +17,16 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
-import { duration, ease, spring } from "@/lib/motion";
+import { spring } from "@/lib/motion";
 import { logError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
 import { isActive, useGameStore } from "@/stores/game";
-import { LumiIcon } from "./art/LumiIcon";
+import { LumiIcon, type LumiIconName } from "./art/LumiIcon";
 import { Tooltip } from "./ui/Tooltip";
 
 const NewInstanceDialog = lazy(async () => ({
   default: (await import("./NewInstanceDialog")).NewInstanceDialog,
 }));
-
-const iconMovement = {
-  home: ["translateY(1px)", "translateY(-1.5px)", "translateY(0)"],
-  library: ["rotate(0deg)", "rotate(-8deg)", "rotate(0deg)"],
-  discover: ["rotate(0deg) scale(0.96)", "rotate(10deg) scale(1.05)", "rotate(0deg) scale(1)"],
-};
 
 function RailTab({
   to,
@@ -46,7 +39,7 @@ function RailTab({
   onPress,
 }: {
   to: string;
-  icon: keyof typeof iconMovement;
+  icon: Extract<LumiIconName, "home" | "library" | "discover">;
   label: string;
   shortcut: string;
   end?: boolean;
@@ -55,36 +48,6 @@ function RailTab({
   /** 鼠标一按下就告诉侧栏：光柱先动起来，不等页面切完 */
   onPress?: (to: string) => void;
 }) {
-  const glyph = useRef<HTMLSpanElement>(null);
-  const movement = useRef<Animation | undefined>(undefined);
-  useEffect(() => () => movement.current?.cancel(), []);
-
-  function respondToClick(event: MouseEvent<HTMLAnchorElement>) {
-    playLumiSound("tick");
-    if (
-      event.defaultPrevented ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-    const { fx, reduceMotion } = document.documentElement.dataset;
-    if (
-      fx !== "rich" ||
-      reduceMotion === "true" ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-    movement.current?.cancel();
-    movement.current = glyph.current?.animate(
-      iconMovement[icon].map((transform) => ({ transform })),
-      { duration: duration.enter * 1000, easing: `cubic-bezier(${ease.out.join(",")})` },
-    );
-  }
-
   return (
     <Tooltip label={`${label} (${shortcut})`} side="right">
       <NavLink
@@ -99,7 +62,8 @@ function RailTab({
         }}
         onPointerEnter={preload}
         onFocus={preload}
-        onClick={respondToClick}
+        // 点击时图标的动作由图标动效导演播（lib/iconMotion），这里只放一声轻响
+        onClick={() => playLumiSound("tick")}
         className={({ isActive: active, isPending }) =>
           `lumi-nav-link lumi-melted-icon lumi-press relative grid size-10 shrink-0 place-items-center rounded-pill aria-[current=page]:text-sel-fg ${
             active
@@ -117,7 +81,7 @@ function RailTab({
         {({ isActive: active }) => (
           <>
             <span className="lumi-nav-hover relative flex items-center justify-center">
-              <span ref={glyph} className="lumi-nav-glyph flex">
+              <span className="lumi-nav-glyph flex">
                 {/* 40px 按钮里放 20 网格图标：上下左右各留整 10px，线条落在整像素上 */}
                 <LumiIcon name={icon} active={active} size={20} />
               </span>

@@ -131,7 +131,7 @@ function StatusBadge({ status }: { status: ModUpgradeStatus }) {
 
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 text-xs ${tone}`}>
-      <Icon className="size-3.5" aria-hidden />
+      <Icon className="size-4" aria-hidden />
       {t(`upgrade.status.${status}`)}
     </span>
   );
@@ -249,7 +249,7 @@ function ModCompatibilityList({
                   />
                 ) : (
                   <span className="grid size-7 shrink-0 place-items-center rounded-pill bg-bg text-fg-muted">
-                    <Package className="size-3.5" aria-hidden />
+                    <Package className="size-4" aria-hidden />
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
@@ -913,7 +913,7 @@ export default function UpgradeVersionDialog({
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-44 flex-1">
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-muted"
                     aria-hidden
                   />
                   <input
@@ -941,7 +941,7 @@ export default function UpgradeVersionDialog({
                 )}
                 {effectiveCounts.customCount > 0 && (
                   <Button variant="ghost" size="sm" onClick={() => setModActions({})}>
-                    <RotateCcw className="size-3.5" aria-hidden />
+                    <RotateCcw className="size-4" aria-hidden />
                     {t("upgrade.action.reset", { n: effectiveCounts.customCount })}
                   </Button>
                 )}

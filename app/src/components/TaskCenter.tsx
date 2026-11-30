@@ -133,7 +133,7 @@ export function TaskCenter({
             />
           )}
           {lead?.state === "paused" ? (
-            <Pause className="relative size-3.5 shrink-0 text-warning" aria-hidden />
+            <Pause className="relative size-4 shrink-0 text-warning" aria-hidden />
           ) : (
             <LumiIcon
               name="download"

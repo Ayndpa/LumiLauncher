@@ -267,9 +267,9 @@ export function SwitchVersionDialog({
                         onClick={() => void applyVersion(v)}
                       >
                         {switching === v.id ? (
-                          <LightSpinner className="size-3.5" />
+                          <LightSpinner className="size-4" />
                         ) : (
-                          <ArrowLeftRight className="size-3.5" aria-hidden />
+                          <ArrowLeftRight className="size-4" aria-hidden />
                         )}
                         {t("content.switchApply")}
                       </Button>

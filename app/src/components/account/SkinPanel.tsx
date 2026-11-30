@@ -333,7 +333,7 @@ export function SkinPreview({
               options={LIGHTING_OPTIONS.map(({ value, icon: Icon }) => ({
                 value,
                 label: t(`skin.lighting.${value}`),
-                icon: <Icon className="size-3.5" aria-hidden />,
+                icon: <Icon className="size-4" aria-hidden />,
               }))}
             />
 
@@ -345,7 +345,7 @@ export function SkinPreview({
                 on={outerLayer}
                 onChange={setOuterLayer}
               >
-                <Layers className="size-3.5" aria-hidden />
+                <Layers className="size-4" aria-hidden />
               </ToggleIconButton>
 
               <ToggleIconButton
@@ -354,7 +354,7 @@ export function SkinPreview({
                 disabled={reduceMotion}
                 onChange={setAutoRotate}
               >
-                <Orbit className="size-3.5" aria-hidden />
+                <Orbit className="size-4" aria-hidden />
               </ToggleIconButton>
 
               <HoverHint hint={t("skin.resetView")}>
@@ -364,7 +364,7 @@ export function SkinPreview({
                   onClick={() => setResetSignal((n) => n + 1)}
                   className="grid size-7 place-items-center rounded-pill text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-hover/70 hover:text-fg"
                 >
-                  <RotateCcw className="size-3.5" aria-hidden />
+                  <RotateCcw className="size-4" aria-hidden />
                 </button>
               </HoverHint>
 
@@ -376,7 +376,7 @@ export function SkinPreview({
                   onClick={() => void exportRenderPng()}
                   className="grid size-7 place-items-center rounded-pill text-fg-muted transition-colors duration-(--motion-press) hover:bg-hover hover:text-fg disabled:opacity-40"
                 >
-                  <Camera className="size-3.5" aria-hidden />
+                  <Camera className="size-4" aria-hidden />
                 </button>
               </HoverHint>
             </div>
@@ -449,7 +449,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
           disabled={skinBusy}
           onClick={() => void refreshProfile(account.id)}
         >
-          <RefreshCw className={`size-3.5 ${skinBusy ? "animate-spin" : ""}`} aria-hidden />
+          <RefreshCw className={`size-4 ${skinBusy ? "animate-spin" : ""}`} aria-hidden />
         </IconButton>
       </div>
 
@@ -532,7 +532,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
               className="flex items-center gap-2 p-2"
             >
               <span className="grid h-9 w-6 shrink-0 place-items-center rounded-badge bg-surface-chip text-fg-muted">
-                <Ban className="size-3.5" aria-hidden />
+                <Ban className="size-4" aria-hidden />
               </span>
               <span className="min-w-0 flex-1 pr-4">
                 <span className="block truncate font-medium text-xs">{t("skin.capeNone")}</span>
@@ -572,7 +572,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
           disabled={skinBusy || !account.hasSkin}
           onClick={() => void resetSkin(account.id)}
         >
-          <RotateCcw className="size-3.5" aria-hidden />
+          <RotateCcw className="size-4" aria-hidden />
           {t("skin.reset")}
         </Button>
         <Button
@@ -585,7 +585,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
             )
           }
         >
-          <ExternalLink className="size-3.5" aria-hidden />
+          <ExternalLink className="size-4" aria-hidden />
           {t("skin.openOfficial")}
         </Button>
       </div>

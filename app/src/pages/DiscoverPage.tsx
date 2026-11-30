@@ -633,7 +633,7 @@ export function DiscoverPage() {
                   <LoaderBadgeIcon
                     loader={instance.loader}
                     title={instance.loader ?? t("create.vanilla")}
-                    className="size-3.5 shrink-0"
+                    className="size-4 shrink-0"
                   />
                   <span className="truncate">{instanceSubtitle(instance)}</span>
                 </p>
@@ -756,12 +756,12 @@ export function DiscoverPage() {
                 <button
                   type="button"
                   onClick={() => setParam("unlock", unlocked ? null : "1")}
-                  className="group/lock inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-pill lumi-mat-card px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg lumi-press"
+                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-pill lumi-mat-card px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg lumi-press"
                 >
                   {unlocked ? (
-                    <LockOpen className="lumi-hover-jiggle size-3.5 text-warning" aria-hidden />
+                    <LockOpen className="size-4 text-warning" aria-hidden />
                   ) : (
-                    <Lock className="lumi-hover-jiggle size-3.5 text-accent" aria-hidden />
+                    <Lock className="size-4 text-accent" aria-hidden />
                   )}
                   <span className="truncate">
                     {unlocked

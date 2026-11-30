@@ -236,7 +236,7 @@ export function WeeklyReportDialog() {
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-panel lumi-mat-well p-3">
               <p className="flex items-center gap-1.5 text-fg-muted text-xs">
-                <Clock className="size-3.5" aria-hidden />
+                <Clock className="size-4" aria-hidden />
                 {t("weekly.total")}
               </p>
               <p className="mt-1 font-semibold text-lg tabular-nums">
@@ -245,7 +245,7 @@ export function WeeklyReportDialog() {
             </div>
             <div className="rounded-panel lumi-mat-well p-3">
               <p className="flex items-center gap-1.5 text-fg-muted text-xs">
-                <Layers className="size-3.5" aria-hidden />
+                <Layers className="size-4" aria-hidden />
                 {t("weekly.sessionTitle")}
               </p>
               <p className="mt-1 font-semibold text-lg tabular-nums">
@@ -254,7 +254,7 @@ export function WeeklyReportDialog() {
             </div>
             <div className="rounded-panel lumi-mat-well p-3">
               <p className="flex items-center gap-1.5 text-fg-muted text-xs">
-                <Globe className="size-3.5" aria-hidden />
+                <Globe className="size-4" aria-hidden />
                 {t("weekly.longest")}
               </p>
               <p className="mt-1 font-semibold text-lg tabular-nums">

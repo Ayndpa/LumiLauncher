@@ -260,7 +260,7 @@ export function NotesDialog({
                 ])
               }
             >
-              <Plus className="size-3.5" aria-hidden />
+              <Plus className="size-4" aria-hidden />
               {t("notes.placeAdd")}
             </Button>
           </div>

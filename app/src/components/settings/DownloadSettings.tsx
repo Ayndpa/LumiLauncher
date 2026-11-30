@@ -472,7 +472,7 @@ export function DownloadSettings({
                 : t("settings.statusDohOff")}
             </span>
             <span className="inline-flex items-center gap-1">
-              · <HardDrive className="size-3.5" aria-hidden />
+              · <HardDrive className="size-4" aria-hidden />
               {runtime.diskKind.toUpperCase()} ({runtime.diskWritersLimit})
             </span>
             {runtime.metered && (
@@ -543,7 +543,7 @@ export function DownloadSettings({
                   disabled={proxyTesting}
                   onClick={() => void testProxy()}
                 >
-                  {proxyTesting && <LightSpinner className="size-3.5" />}
+                  {proxyTesting && <LightSpinner className="size-4" />}
                   {t("settings.proxyTest")}
                 </Button>
                 <Segmented<ProxyMode>
@@ -667,7 +667,7 @@ export function DownloadSettings({
               onClick={() => setAdvancedOpen((v) => !v)}
             >
               <ChevronDown
-                className={`size-3.5 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+                className={`size-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
                 aria-hidden
               />
               {advancedOpen ? t("settings.advanced.collapse") : t("settings.advanced.expand")}
@@ -1016,7 +1016,7 @@ export function DownloadSettings({
               <div className="flex items-center gap-2">
                 {probes && (
                   <Button variant="ghost" onClick={() => void copyDiagnostics()}>
-                    <Copy className="size-3.5" aria-hidden />
+                    <Copy className="size-4" aria-hidden />
                     {t("settings.netDiagCopy")}
                   </Button>
                 )}

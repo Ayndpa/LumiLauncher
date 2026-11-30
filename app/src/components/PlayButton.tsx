@@ -48,7 +48,7 @@ export function PlayButton({
     starting || pending ? (
       <LightSpinner className="size-4" />
     ) : (
-      <Square className="size-3.5 fill-current" aria-hidden />
+      <Square className="size-4 fill-current" aria-hidden />
     );
   const onStop = (event: { stopPropagation: () => void }) => {
     event.stopPropagation();

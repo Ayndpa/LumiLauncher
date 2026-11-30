@@ -97,7 +97,7 @@ export function ModDepsDetailDialog({
         <div className="flex select-text flex-col gap-4">
           <div className="relative">
             <Search
-              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-3.5 text-fg-muted"
+              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-fg-muted"
               aria-hidden
             />
             <input
@@ -112,7 +112,7 @@ export function ModDepsDetailDialog({
           {inspecting.info.requiredBy.length > 0 && (
             <section className="flex flex-col gap-2">
               <div className="flex items-center gap-2 px-0.5">
-                <Link2 className="size-3.5 text-accent" aria-hidden />
+                <Link2 className="size-4 text-accent" aria-hidden />
                 <h3 className="font-medium text-fg text-xs">
                   {t("content.deps.detailRequiredBy", {
                     n: inspecting.info.requiredBy.length,
@@ -163,7 +163,7 @@ export function ModDepsDetailDialog({
           {inspecting.info.requires.length > 0 && (
             <section className="flex flex-col gap-2">
               <div className="flex items-center gap-2 px-0.5">
-                <Sparkles className="size-3.5 text-fg-muted" aria-hidden />
+                <Sparkles className="size-4 text-fg-muted" aria-hidden />
                 <h3 className="font-medium text-fg text-xs">
                   {t("content.deps.detailRequires", {
                     n: inspecting.info.requires.length,
@@ -364,7 +364,7 @@ export function ModImpactDialog({
                     setCheckedOrphans(new Set(on ? orphans.map((o) => o.fileName) : []))
                   }
                 />
-                <Sparkles className="size-3.5 shrink-0 text-accent" aria-hidden />
+                <Sparkles className="size-4 shrink-0 text-accent" aria-hidden />
                 <h3 className="font-medium text-fg text-sm">{t("content.deps.orphanHeading")}</h3>
               </div>
               <p className="px-1 text-fg-muted text-xs">{t("content.deps.orphanIntro")}</p>

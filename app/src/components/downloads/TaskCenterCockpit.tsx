@@ -241,18 +241,18 @@ function JobCard({ job }: { job: JobSnapshot }) {
               className="-my-1 -mr-1.5"
               onClick={() => dismiss(job.id)}
             >
-              <X className="size-3.5" aria-hidden />
+              <X className="size-4" aria-hidden />
             </IconButton>
           )}
         </div>
         {active && fraction !== null && <ProgressBar value={fraction} label={title} />}
         <p className={`flex items-center gap-1.5 text-xs ${stateTone(job.state)}`}>
-          {running && <LightSpinner className="size-3.5 shrink-0" />}
-          {paused && <Pause className="size-3.5 shrink-0" aria-hidden />}
-          {job.state === "succeeded" && <CircleCheck className="size-3.5 shrink-0" aria-hidden />}
-          {job.state === "failed" && <CircleAlert className="size-3.5 shrink-0" aria-hidden />}
+          {running && <LightSpinner className="size-4 shrink-0" />}
+          {paused && <Pause className="size-4 shrink-0" aria-hidden />}
+          {job.state === "succeeded" && <CircleCheck className="size-4 shrink-0" aria-hidden />}
+          {job.state === "failed" && <CircleAlert className="size-4 shrink-0" aria-hidden />}
           {(job.state === "cancelled" || job.state === "interrupted") && (
-            <CircleSlash className="size-3.5 shrink-0" aria-hidden />
+            <CircleSlash className="size-4 shrink-0" aria-hidden />
           )}
           <span className={job.state === "failed" ? "line-clamp-2" : "truncate"}>{status}</span>
         </p>
@@ -272,44 +272,44 @@ function JobCard({ job }: { job: JobSnapshot }) {
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
             {running && claim && !isComplete(claim) && (
               <Button variant="outline" size="sm" onClick={() => showClaim(claim.id)}>
-                <FileDown className="size-3.5" aria-hidden />
+                <FileDown className="size-4" aria-hidden />
                 {t("tasks.claim", { n: claim.entries.length - settledCount(claim) })}
               </Button>
             )}
             {running && (
               <Button variant="outline" size="sm" onClick={() => void pause(job.id)}>
-                <Pause className="size-3.5" aria-hidden />
+                <Pause className="size-4" aria-hidden />
                 {t("tasks.pause")}
               </Button>
             )}
             {paused && (
               <Button variant="outline" size="sm" onClick={() => void resume(job.id)}>
-                <Play className="size-3.5 fill-current" aria-hidden />
+                <Play className="size-4 fill-current" aria-hidden />
                 {t("tasks.resume")}
               </Button>
             )}
             {active && (
               <Button variant="danger" size="sm" onClick={() => void cancel(job.id)}>
-                <X className="size-3.5" aria-hidden />
+                <X className="size-4" aria-hidden />
                 {t("tasks.cancel")}
               </Button>
             )}
             {failedPartialCount > 0 ? (
               <Button variant="outline" size="sm" onClick={() => void retryFailed(job.id)}>
-                <RotateCw className="size-3.5" aria-hidden />
+                <RotateCw className="size-4" aria-hidden />
                 {t("tasks.retryFailed", { n: failedPartialCount })}
               </Button>
             ) : (
               retryable && (
                 <Button variant="outline" size="sm" onClick={() => void retry(job.id)}>
-                  <RotateCw className="size-3.5" aria-hidden />
+                  <RotateCw className="size-4" aria-hidden />
                   {t("tasks.retry")}
                 </Button>
               )
             )}
             {job.state === "succeeded" && playableAfter(job.key) && !gameRunning && instanceId && (
               <Button variant="outline" size="sm" onClick={() => void launch(instanceId)}>
-                <Play className="size-3.5 fill-current" aria-hidden />
+                <Play className="size-4 fill-current" aria-hidden />
                 {t("tasks.play")}
               </Button>
             )}
@@ -419,7 +419,7 @@ export default function TaskCenterCockpit({
                 for (const id of runningIds) void pauseJob(id);
               }}
             >
-              <Pause className="size-3.5" aria-hidden />
+              <Pause className="size-4" aria-hidden />
               {t("tasks.pauseAll")}
             </Button>
           )}
@@ -431,7 +431,7 @@ export default function TaskCenterCockpit({
                 for (const id of pausedIds) void resumeJob(id);
               }}
             >
-              <Play className="size-3.5 fill-current" aria-hidden />
+              <Play className="size-4 fill-current" aria-hidden />
               {t("tasks.resumeAll")}
             </Button>
           )}
@@ -441,7 +441,7 @@ export default function TaskCenterCockpit({
       {metrics?.metered && settings?.download.meteredPolicy === "warn" && (
         <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-panel border border-warning/40 bg-warning-soft px-3 py-2 text-xs">
           <span className="flex min-w-0 items-center gap-1.5 text-fg">
-            <Wifi className="size-3.5 shrink-0 text-warning" aria-hidden />
+            <Wifi className="size-4 shrink-0 text-warning" aria-hidden />
             <span className="truncate">{t("tasks.meteredBanner")}</span>
           </span>
           <Button variant="secondary" size="sm" onClick={enableMeteredThrottle}>
@@ -495,7 +495,7 @@ export default function TaskCenterCockpit({
 
           {(metrics.reusedBytes ?? 0) > 0 && (
             <div className="flex items-center gap-1.5 rounded-panel bg-accent-soft px-2.5 py-1 text-2xs text-accent-text tabular-nums">
-              <Sparkles className="size-3.5 shrink-0" aria-hidden />
+              <Sparkles className="size-4 shrink-0" aria-hidden />
               <span>
                 {t("tasks.reusedBanner", {
                   size: formatSize(metrics.reusedBytes ?? 0),
@@ -558,7 +558,7 @@ export default function TaskCenterCockpit({
 
       <div className="flex justify-end border-line-hairline border-t px-4 py-2.5">
         <Button variant="secondary" size="sm" onClick={() => openHistory(true)}>
-          <History className="size-3.5" aria-hidden />
+          <History className="size-4" aria-hidden />
           {t("tasks.history")}
         </Button>
       </div>

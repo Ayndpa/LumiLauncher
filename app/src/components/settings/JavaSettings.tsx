@@ -129,7 +129,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
               disabled={busy}
               onClick={() => void run(() => commands.javaAdd(), "添加 Java")}
             >
-              <Plus className="size-3.5" aria-hidden />
+              <Plus className="size-4" aria-hidden />
               {t("java.list.add")}
             </Button>
           </>
@@ -162,7 +162,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
                     disabled={downloading || !overview}
                     onClick={() => void install(major)}
                   >
-                    <Download className="size-3.5" aria-hidden />
+                    <Download className="size-4" aria-hidden />
                     {downloading
                       ? pct === null
                         ? t("java.list.installing")

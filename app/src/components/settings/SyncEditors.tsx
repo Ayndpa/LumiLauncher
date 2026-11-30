@@ -107,9 +107,9 @@ function OptionRow({
           onChange={onToggleSync}
         >
           {synced ? (
-            <Link2 className="size-3.5" aria-hidden />
+            <Link2 className="size-4" aria-hidden />
           ) : (
-            <Unlink className="size-3.5" aria-hidden />
+            <Unlink className="size-4" aria-hidden />
           )}
         </ToggleIconButton>
       </div>
@@ -154,7 +154,7 @@ function ImportPicker({
         disabled={busy || !selectedId}
         onClick={() => selectedId && onImport(selectedId)}
       >
-        {busy && <LightSpinner className="size-3.5" />}
+        {busy && <LightSpinner className="size-4" />}
         {t("settings.syncPage.importFromInstance")}
       </Button>
     </div>
@@ -481,7 +481,7 @@ export function SharedOptionsEditorDialog({
             />
             {syncedCount > 0 && (
               <Button variant="secondary" size="sm" onClick={() => setDraft({})}>
-                <Unlink className="size-3.5" aria-hidden />
+                <Unlink className="size-4" aria-hidden />
                 {t("settings.syncPage.optionsEditor.unsyncAll")}
               </Button>
             )}
@@ -518,13 +518,13 @@ export function SharedOptionsEditorDialog({
               <div className="flex items-center gap-2">
                 {tab !== "custom" && (
                   <Button variant="ghost" size="sm" onClick={syncCurrentTabAll}>
-                    <Link2 className="size-3.5" aria-hidden />
+                    <Link2 className="size-4" aria-hidden />
                     {t("settings.syncPage.optionsEditor.syncTabAll")}
                   </Button>
                 )}
                 {currentTabSynced > 0 && (
                   <Button variant="ghost" size="sm" onClick={unsyncCurrentTabAll}>
-                    <Unlink className="size-3.5" aria-hidden />
+                    <Unlink className="size-4" aria-hidden />
                     {t("settings.syncPage.optionsEditor.unsyncTabAll")}
                   </Button>
                 )}
@@ -568,7 +568,7 @@ export function SharedOptionsEditorDialog({
                                 variant="ghost"
                                 onClick={() => setKey(kb.key, "key.keyboard.unknown")}
                               >
-                                <X className="size-3.5" aria-hidden />
+                                <X className="size-4" aria-hidden />
                               </IconButton>
                             )}
                           </div>
@@ -607,7 +607,7 @@ export function SharedOptionsEditorDialog({
                 <div className="flex flex-col gap-3 py-2">
                   <div className="relative">
                     <Search
-                      className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-3.5 text-fg-muted"
+                      className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-fg-muted"
                       aria-hidden
                     />
                     <TextInput
@@ -651,7 +651,7 @@ export function SharedOptionsEditorDialog({
                       size="sm"
                       disabled={!newKey.trim() || newKey.includes(":")}
                     >
-                      <Plus className="size-3.5" aria-hidden />
+                      <Plus className="size-4" aria-hidden />
                       {t("settings.syncPage.optionsEditor.customAdd")}
                     </Button>
                   </form>
@@ -680,7 +680,7 @@ export function SharedOptionsEditorDialog({
                             variant="ghost"
                             onClick={() => removeKey(key)}
                           >
-                            <Trash2 className="size-3.5" aria-hidden />
+                            <Trash2 className="size-4" aria-hidden />
                           </IconButton>
                         </div>
                       ))}
@@ -847,7 +847,7 @@ export function SharedServersEditorDialog({
             />
           </div>
           <Button type="submit" variant="secondary" disabled={busy || !address.trim()}>
-            <Plus className="size-3.5" aria-hidden />
+            <Plus className="size-4" aria-hidden />
             {t("settings.syncPage.serversEditor.add")}
           </Button>
         </form>
@@ -960,7 +960,7 @@ export function SharedPacksEditorDialog({
       footer={
         <>
           <Button variant="secondary" onClick={() => void openFolder()}>
-            <FolderOpen className="size-3.5" aria-hidden />
+            <FolderOpen className="size-4" aria-hidden />
             {t("settings.syncPage.openFolder")}
           </Button>
           <Button variant="primary" onClick={onClose}>
@@ -1137,7 +1137,7 @@ export function SharedCommandsEditorDialog({
             />
           </div>
           <Button type="submit" variant="secondary" disabled={saving || !input.trim()}>
-            <Plus className="size-3.5" aria-hidden />
+            <Plus className="size-4" aria-hidden />
             {t("settings.syncPage.commandsEditor.add")}
           </Button>
         </form>
@@ -1163,7 +1163,7 @@ export function SharedCommandsEditorDialog({
                     disabled={saving}
                     onClick={() => void persist(lines.filter((item) => item !== cmd))}
                   >
-                    <Trash2 className="size-3.5" aria-hidden />
+                    <Trash2 className="size-4" aria-hidden />
                   </IconButton>
                 </div>
               ))}

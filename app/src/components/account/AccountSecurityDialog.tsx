@@ -101,7 +101,7 @@ export function AccountSecurityDialog() {
                 {t("security.healthRowTitle", { name: current.name })}
               </p>
               <p className="mt-0.5 flex items-center gap-1.5 text-fg-muted text-xs">
-                <CheckCircle2 className="size-3.5 text-success" aria-hidden />
+                <CheckCircle2 className="size-4 text-success" aria-hidden />
                 <span>
                   {t(`security.healthStatus.${health?.status ?? "unknown"}`)} ·{" "}
                   {formatVerifiedAgo(health?.verifiedAtMs ?? null, t)}
@@ -110,9 +110,9 @@ export function AccountSecurityDialog() {
             </div>
             <Button size="sm" variant="outline" disabled={checking} onClick={() => void checkNow()}>
               {checking ? (
-                <LightSpinner className="size-3.5" />
+                <LightSpinner className="size-4" />
               ) : (
-                <RefreshCw className="size-3.5" aria-hidden />
+                <RefreshCw className="size-4" aria-hidden />
               )}
               {t("security.checkNow")}
             </Button>

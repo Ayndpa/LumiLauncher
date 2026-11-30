@@ -91,7 +91,7 @@ function WorldThumb({ world }: { world: WorldView }) {
       {/* 世界笔记：压在图上，不让卡片有高有矮 */}
       {world.note && (
         <Tag tone="hero" className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] gap-1.5">
-          {world.note.kind === "todo" && <ListTodo className="size-3.5 shrink-0" aria-hidden />}
+          {world.note.kind === "todo" && <ListTodo className="size-4 shrink-0" aria-hidden />}
           <span className="truncate">
             {world.note.kind === "todo"
               ? t("notes.next", { text: world.note.text })
@@ -159,7 +159,7 @@ function WorldCard({
               aria-label={t("notes.menu")}
               className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
-              <NotebookPen className="size-3.5" aria-hidden />
+              <NotebookPen className="size-4" aria-hidden />
             </button>
           </HoverHint>
           <HoverHint hint={t("backup.menu")}>
@@ -169,7 +169,7 @@ function WorldCard({
               aria-label={t("backup.menu")}
               className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
-              <Archive className="size-3.5" aria-hidden />
+              <Archive className="size-4" aria-hidden />
             </button>
           </HoverHint>
           <HoverHint hint={t("shareCard.menu")}>
@@ -179,7 +179,7 @@ function WorldCard({
               aria-label={t("shareCard.menu")}
               className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
-              <Share2 className="size-3.5" aria-hidden />
+              <Share2 className="size-4" aria-hidden />
             </button>
           </HoverHint>
         </div>

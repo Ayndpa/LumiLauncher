@@ -241,7 +241,7 @@ export function Select({
               >
                 {searchable && (
                   <div className="lumi-mat-well mb-1 flex items-center gap-2 rounded-panel-inner px-2.5 py-1.5">
-                    <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+                    <Search className="size-4 shrink-0 text-fg-muted" aria-hidden />
                     <input
                       ref={searchInputRef}
                       type="text"

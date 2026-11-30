@@ -322,7 +322,7 @@ export function LumiHomeDeck({
                   {unread}
                 </span>
               )}
-              <ChevronUp className="size-3.5 text-on-hero-muted" aria-hidden />
+              <ChevronUp className="size-4 text-on-hero-muted" aria-hidden />
             </motion.span>
           </motion.button>
         ) : (
@@ -398,7 +398,7 @@ export function LumiHomeDeck({
                         <span className="lumi-num font-semibold text-on-hero text-xs">
                           {todayLabel}
                         </span>
-                        <BarChart3 className="size-3.5 text-accent" aria-hidden />
+                        <BarChart3 className="size-4 text-accent" aria-hidden />
                       </div>
                       <div className="flex h-8 items-end gap-1">
                         {dailyBars.map((day) => {
@@ -443,7 +443,7 @@ export function LumiHomeDeck({
                       onClick={() => toggleCollapsed(true)}
                       className="mb-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-pill text-on-hero-muted transition-[background-color,color,scale] duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero lumi-press"
                     >
-                      <ChevronDown className="size-3.5" aria-hidden />
+                      <ChevronDown className="size-4" aria-hidden />
                     </button>
                   </HoverHint>
                 </div>

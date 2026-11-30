@@ -219,7 +219,7 @@ const SHAPES_16: Record<LumiIconName, Shape> = {
         <g className="lumi-part-board">
           <path d="M8 2.5a5.5 5.5 0 0 0 0 11c.8 0 1.2-.6 1-1.3l-.2-.5c-.3-.8.3-1.7 1.1-1.7h1.2a2.4 2.4 0 0 0 2.4-2.4C13.5 4.8 11 2.5 8 2.5Z" />
         </g>
-        <g fill="currentColor" stroke="none">
+        <g className="lumi-part-paints" fill="currentColor" stroke="none">
           <circle className="lumi-part-paint-1" cx="5.5" cy="7.5" r="1" />
           <circle className="lumi-part-paint-2" cx="7.5" cy="5" r="1" />
           <circle className="lumi-part-paint-3" cx="10.5" cy="5.5" r="1" />

@@ -300,11 +300,11 @@ export function ProjectVersionsTab({
               onClick={() => void handleAction(v)}
             >
               {busyId === v.id ? (
-                <LightSpinner className="size-3.5" />
+                <LightSpinner className="size-4" />
               ) : installedItem ? (
-                <ArrowLeftRight className="size-3.5" aria-hidden />
+                <ArrowLeftRight className="size-4" aria-hidden />
               ) : (
-                <Plus className="size-3.5" aria-hidden />
+                <Plus className="size-4" aria-hidden />
               )}
               {installedItem
                 ? t("discover.project.versionsSwitch")

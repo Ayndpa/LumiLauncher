@@ -172,14 +172,14 @@ export const InstanceTile = memo(function InstanceTile({
           <LoaderBadgeIcon
             loader={instance.loader}
             title={instance.loader ?? t("create.vanilla")}
-            className="size-8 shrink-0 transition-transform duration-(--motion-toggle) ease-out group-hover:scale-110 group-hover:-rotate-6"
+            className="size-8 shrink-0"
           />
         )}
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             {instance.pinnedAt !== null && (
               <Pin
-                className="size-3.5 shrink-0 text-accent"
+                className="size-4 shrink-0 text-accent"
                 aria-label={t("instances.pinnedBadge")}
               />
             )}

@@ -729,9 +729,6 @@
   :root[data-lumi-paused="true"] .lumi-cta-breath,
   :root[data-lumi-paused="true"] .lumi-cta-orbit,
   :root[data-lumi-paused="true"] .lumi-cta-play-svg .lumi-icon-dot,
-  :root[data-lumi-paused="true"] .lumi-kinetic-coffee .lumi-part-steam-1,
-  :root[data-lumi-paused="true"] .lumi-kinetic-coffee .lumi-part-steam-2,
-  :root[data-lumi-paused="true"] .lumi-kinetic-coffee .lumi-part-steam-3,
   :root[data-lumi-paused="true"] .lumi-character-float,
   :root[data-lumi-paused="true"] .lumi-character-shadow,
   :root[data-lumi-paused="true"] .lumi-character-sparkle,
@@ -969,6 +966,33 @@
     display: none;
   }
 
+  /*
+   * lucide 统一线宽（docs/DESIGN.md 第 5 节「图标」）：它按 24 网格画、stroke-width 2，缩到 14 / 16px 时
+   * 线宽是 1.17 / 1.33 这种小数像素，发糊。改成不随图标缩放的线宽，直接用整数物理像素：
+   * 16px 及以下跟 16 网格（100% 时 1px），20px 及以上跟 20 网格（100% 时 2px）。
+   * 想要粗一档的小图标挂 lumi-stroke-wide。
+   */
+  svg.lucide {
+    stroke-width: var(--lumi-stroke-16, 1px);
+  }
+  svg.lucide:is(
+    .size-5,
+    .size-6,
+    .size-7,
+    .size-8,
+    .size-9,
+    .size-10,
+    .size-12,
+    .size-14,
+    .size-16,
+    .lumi-stroke-wide
+  ) {
+    stroke-width: var(--lumi-stroke-20, 2px);
+  }
+  svg.lucide :is(path, circle, ellipse, line, polyline, polygon, rect) {
+    vector-effect: non-scaling-stroke;
+  }
+
   /* 自绘图标的点击涟漪：平时看不见，每次点击由图标动效导演放一圈出去 */
   .lumi-icon-ripple {
     fill: none;
@@ -983,14 +1007,6 @@
       & .lumi-cta-breath {
         display: block;
         animation: lumi-breathe 3s var(--motion-ease-in-out) infinite;
-      }
-
-      & .lumi-cta-core {
-        transition: transform 280ms var(--motion-spring-snap);
-      }
-
-      & .lumi-cta:hover .lumi-cta-core {
-        transform: scale(1.07);
       }
 
       & .lumi-cta-orbit {
@@ -1093,25 +1109,6 @@
       & .group\/win:hover .lumi-icon-close,
       & .group\/close:hover .lumi-icon-close {
         transform: rotate(90deg);
-      }
-
-      & .group\/lock:hover .lumi-hover-jiggle {
-        animation: lumi-lock-jiggle 360ms var(--motion-ease-out);
-      }
-
-      & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-1,
-      & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-1 {
-        animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) infinite;
-      }
-
-      & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-2,
-      & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-2 {
-        animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) 260ms infinite;
-      }
-
-      & [aria-current="page"] .lumi-kinetic-coffee .lumi-part-steam-3,
-      & .lumi-settings-badge .lumi-kinetic-coffee .lumi-part-steam-3 {
-        animation: lumi-coffee-steam 1.8s var(--motion-ease-in-out) 520ms infinite;
       }
 
       & .lumi-cta:hover .lumi-cta-breath {
@@ -1454,7 +1451,7 @@
     transform: rotate(3deg) scale(1.04);
   }
   100% {
-    transform: rotate(0deg) scale(1.03);
+    transform: rotate(0deg) scale(1);
   }
 }
 
@@ -1481,19 +1478,6 @@
   }
   100% {
     transform: scale(1);
-  }
-}
-
-@keyframes lumi-lock-jiggle {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  30% {
-    transform: rotate(-12deg);
-  }
-  65% {
-    transform: rotate(9deg);
   }
 }
 
@@ -1552,17 +1536,5 @@
   }
   50% {
     opacity: 0.8;
-  }
-}
-
-@keyframes lumi-coffee-steam {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: translateY(0.6px) scaleY(0.92);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-1.8px) scaleY(1.08);
   }
 }

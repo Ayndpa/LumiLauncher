@@ -167,7 +167,7 @@ function DownloadRow({
               <Dot tone={tone}>{t("tasks.state.paused")}</Dot>
             ) : (
               <span className="flex shrink-0 items-center gap-1 text-fg-muted text-xs">
-                <LightSpinner className="size-3.5" />
+                <LightSpinner className="size-4" />
                 {t("tasks.state.running")}
               </span>
             )
@@ -213,24 +213,24 @@ function DownloadRow({
       <div className="flex shrink-0 items-start gap-1.5">
         {running && (
           <Button variant="danger" size="sm" onClick={() => void cancel(job.id)}>
-            <X className="size-3.5" aria-hidden />
+            <X className="size-4" aria-hidden />
             {t("tasks.cancel")}
           </Button>
         )}
         {canRetry(job) && (
           <Button variant="outline" size="sm" disabled={retrying} onClick={() => void retry()}>
-            <RotateCw className="size-3.5" aria-hidden />
+            <RotateCw className="size-4" aria-hidden />
             {t("downloads.retry")}
           </Button>
         )}
         {instance && (
           <Button variant="secondary" size="sm" onClick={() => onOpenInstance(instance.id)}>
-            <FolderOpen className="size-3.5" aria-hidden />
+            <FolderOpen className="size-4" aria-hidden />
             {t("downloads.openInstance")}
           </Button>
         )}
         <IconButton label={t("downloads.copy")} size="sm" onClick={() => void copy()}>
-          <Copy className="size-3.5" aria-hidden />
+          <Copy className="size-4" aria-hidden />
         </IconButton>
         <IconButton
           label={expanded ? t("downloads.collapse") : t("downloads.details")}
@@ -245,7 +245,7 @@ function DownloadRow({
         </IconButton>
         {!running && (
           <IconButton label={t("downloads.remove")} size="sm" danger onClick={() => void remove()}>
-            <Trash2 className="size-3.5" aria-hidden />
+            <Trash2 className="size-4" aria-hidden />
           </IconButton>
         )}
       </div>

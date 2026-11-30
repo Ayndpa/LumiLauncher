@@ -142,7 +142,7 @@ function PresetsDialog({
                 action={
                   gc === value.gcPreset ? (
                     <span className={DONE}>
-                      <Check className="size-3.5" aria-hidden />
+                      <Check className="size-4" aria-hidden />
                       {t("java.presets.inUse")}
                     </span>
                   ) : (
@@ -182,7 +182,7 @@ function PresetsDialog({
                             onChange({ ...value, jvmArgs: removeArgs(value.jvmArgs, preset.args) })
                           }
                         >
-                          <Check className="size-3.5" aria-hidden />
+                          <Check className="size-4" aria-hidden />
                           {t("java.presets.added")}
                         </button>
                       </HoverHint>

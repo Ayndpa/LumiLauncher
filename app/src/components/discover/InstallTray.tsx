@@ -75,9 +75,9 @@ export function InstallTray({
                     className="flex items-center gap-2 rounded-row px-2 py-1.5 text-xs"
                   >
                     {job.state === "running" ? (
-                      <LightSpinner className="size-3.5 shrink-0 text-accent" />
+                      <LightSpinner className="size-4 shrink-0 text-accent" />
                     ) : (
-                      <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                      <Check className="size-4 shrink-0 text-success" aria-hidden />
                     )}
                     <span className="min-w-0 flex-1 truncate">{jobTitle(job, t)}</span>
                   </li>
@@ -100,7 +100,7 @@ export function InstallTray({
                   : t("discover.tray.done", { n: done })}
               </span>
               <ChevronUp
-                className={`size-3.5 text-fg-muted transition-transform duration-(--motion-toggle) ${
+                className={`size-4 text-fg-muted transition-transform duration-(--motion-toggle) ${
                   expanded ? "rotate-180" : ""
                 }`}
                 aria-hidden

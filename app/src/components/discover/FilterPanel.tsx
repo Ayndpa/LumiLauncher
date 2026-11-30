@@ -245,7 +245,7 @@ export function FilterPanel({
                 {supportsVersion && lockedInstance && (
                   <div className="flex items-center justify-between gap-2 rounded-pill lumi-mat-well px-3 py-2 text-xs">
                     <span className="flex min-w-0 items-center gap-1.5 text-fg-muted">
-                      <Lock className="size-3.5 shrink-0" aria-hidden />
+                      <Lock className="size-4 shrink-0" aria-hidden />
                       <span className="truncate">
                         {t("discover.filter.followingInstance", {
                           spec: [

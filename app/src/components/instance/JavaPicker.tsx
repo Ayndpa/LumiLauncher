@@ -232,7 +232,7 @@ export function JavaPickerDialog({
                         disabled={installJob !== null}
                         onClick={() => void install(major)}
                       >
-                        <Download className="size-3.5" aria-hidden />
+                        <Download className="size-4" aria-hidden />
                         {installJob
                           ? pct === null
                             ? t("java.list.installing")

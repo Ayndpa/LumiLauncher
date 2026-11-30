@@ -476,13 +476,13 @@ function RecordDetail({
           <>
             {!live && (saved?.skipped ?? 0) > 0 && (
               <p className="flex shrink-0 items-center gap-2 border-line border-b px-4 py-2 text-fg-muted text-xs">
-                <Info className="size-3.5 shrink-0" aria-hidden />
+                <Info className="size-4 shrink-0" aria-hidden />
                 {t("detail.logTab.skipped", { n: saved?.skipped ?? 0 })}
               </p>
             )}
             {record.omittedLines > 0 && (
               <p className="flex shrink-0 items-center gap-2 border-line border-b px-4 py-2 text-fg-muted text-xs">
-                <Info className="size-3.5 shrink-0" aria-hidden />
+                <Info className="size-4 shrink-0" aria-hidden />
                 {t("detail.logTab.omitted", { n: record.omittedLines })}
               </p>
             )}

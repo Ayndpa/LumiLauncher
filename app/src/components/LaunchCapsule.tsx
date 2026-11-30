@@ -145,7 +145,7 @@ export function LaunchCapsule() {
                   className="hover:text-danger"
                   onClick={() => requestStop(session.instanceId)}
                 >
-                  <Square className="size-3.5" aria-hidden />
+                  <Square className="size-4" aria-hidden />
                   {t("capsule.stop")}
                 </Button>
               ) : (

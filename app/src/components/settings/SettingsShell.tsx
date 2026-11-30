@@ -95,7 +95,7 @@ export function SettingsShell<T extends string>({
           </div>
           {searchItems && searchItems.length > 0 && (
             <div className="mb-3 flex h-8 items-center gap-2 rounded-pill lumi-mat-well px-3">
-              <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+              <Search className="size-4 shrink-0 text-fg-muted" aria-hidden />
               <input
                 type="text"
                 value={query}

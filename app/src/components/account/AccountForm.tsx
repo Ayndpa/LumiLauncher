@@ -131,14 +131,14 @@ export function AuthProgressPanel({
       {stage === "waitingBrowser" && !cancelling && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={onReopen}>
-            <RefreshCw className="size-3.5" aria-hidden />
+            <RefreshCw className="size-4" aria-hidden />
             {t("account.reopenBrowser")}
           </Button>
           <Button size="sm" variant="ghost" onClick={onCopyUrl}>
             {copiedUrl ? (
-              <Check className="size-3.5 text-success" aria-hidden />
+              <Check className="size-4 text-success" aria-hidden />
             ) : (
-              <Copy className="size-3.5" aria-hidden />
+              <Copy className="size-4" aria-hidden />
             )}
             {t(copiedUrl ? "account.copiedUrl" : "account.copyUrl")}
           </Button>
@@ -265,7 +265,7 @@ export function AccountForm({
                   )
                 }
               >
-                <ExternalLink className="size-3.5" aria-hidden />
+                <ExternalLink className="size-4" aria-hidden />
                 {t(recovery.labelKey)}
               </Button>
             </div>
@@ -338,7 +338,7 @@ export function AccountForm({
                   )
                 }
               >
-                <ExternalLink className="size-3.5" aria-hidden />
+                <ExternalLink className="size-4" aria-hidden />
                 {t(recovery.labelKey)}
               </Button>
             </div>
@@ -347,7 +347,7 @@ export function AccountForm({
       )}
 
       <div className="flex w-full items-center gap-2 pt-1 text-2xs text-fg-muted">
-        <ShieldCheck className="size-3.5 shrink-0 text-accent" aria-hidden />
+        <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden />
         <span>{t("account.trustStrip")}</span>
       </div>
     </div>

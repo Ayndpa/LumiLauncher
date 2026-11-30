@@ -779,7 +779,7 @@ function ThemePreviewCards({
               )}
             </div>
             <span className="inline-flex min-w-0 items-center gap-1.5 px-1 pt-0.5 font-medium text-xs">
-              <Icon className={`size-3.5 shrink-0 ${active ? "" : "text-fg-muted"}`} aria-hidden />
+              <Icon className={`size-4 shrink-0 ${active ? "" : "text-fg-muted"}`} aria-hidden />
               <span className="truncate">{t(labelKey)}</span>
             </span>
           </ChoiceCard>

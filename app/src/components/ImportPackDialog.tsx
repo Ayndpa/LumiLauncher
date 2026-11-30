@@ -500,9 +500,9 @@ export function ImportPackDialog({
                   >
                     <span>{t("packUpdate.changelog")}</span>
                     {changelogOpen ? (
-                      <ChevronUp className="size-3.5 text-fg-muted" aria-hidden />
+                      <ChevronUp className="size-4 text-fg-muted" aria-hidden />
                     ) : (
-                      <ChevronDown className="size-3.5 text-fg-muted" aria-hidden />
+                      <ChevronDown className="size-4 text-fg-muted" aria-hidden />
                     )}
                   </button>
                   {changelogOpen && (

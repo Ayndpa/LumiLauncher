@@ -219,10 +219,7 @@ function SkinDialog() {
                   aria-label={t("account.refreshSession")}
                   className="inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover lumi-press disabled:opacity-50"
                 >
-                  <RefreshCw
-                    className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
-                    aria-hidden
-                  />
+                  <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden />
                   {t("account.refreshSession")}
                 </button>
               </div>
@@ -235,7 +232,7 @@ function SkinDialog() {
                     onClick={() => setAddOpen(true)}
                     className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover lumi-press"
                   >
-                    <Plus className="size-3.5" aria-hidden />
+                    <Plus className="size-4" aria-hidden />
                     {t("account.add")}
                   </button>
                 </div>

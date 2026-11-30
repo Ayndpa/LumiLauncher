@@ -334,7 +334,7 @@ export function FindStep({
           <div className="flex items-center justify-between gap-3">
             <p className="text-fg-muted text-xs">{t("onboarding.find.pickHint")}</p>
             <Button size="sm" disabled={editingLocked} onClick={() => void pickFolder()}>
-              <FolderPlus className="size-3.5" aria-hidden />
+              <FolderPlus className="size-4" aria-hidden />
               {t("onboarding.find.pick")}
             </Button>
           </div>
