@@ -556,7 +556,7 @@
 
   /*
    * 昼夜虹膜（ViewTransition）：新主题的整页快照套一个圆形遮罩，从按钮处往外铺，
-   * 边缘一圈 --iris-feather 宽的柔光；半径 --iris-r 由 lib/interactions.ts 用 600ms 慢起慢收动起来。
+   * 边缘一圈 --iris-feather 宽的柔光；半径 --iris-r 由 lib/interactions.ts 用 500ms 正弦缓出动起来。
    */
   ::view-transition-old(root),
   ::view-transition-new(root) {
