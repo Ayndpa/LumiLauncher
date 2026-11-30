@@ -8,7 +8,7 @@ import {
   useRef,
 } from "react";
 import { flushSync } from "react-dom";
-import { spring } from "./motion";
+import { duration, ease, spring } from "./motion";
 import { playLumiSound } from "./sound";
 
 function isHighTierMotion(): boolean {
@@ -150,10 +150,14 @@ export function useSpecularBorder<T extends HTMLElement>(ref: RefObject<T | null
   return { onPointerEnter, onPointerMove, onPointerLeave };
 }
 
+/** 虹膜边缘那一圈柔光有多宽（像素）：新主题从按钮处像一圈光慢慢铺开，不是硬边的圆 */
+const IRIS_FEATHER = 96;
+
 /**
- * 昼夜虹膜 / 斜向晨昏光束转场：
- * 若传入点击事件（按钮坐标），以按钮中心向窗口最远角展开 360ms 圆形虹膜；
- * 否则回退直接更新或斜向光束。低配 / 减动效模式零开销直切。
+ * 昼夜虹膜转场：以按钮中心向窗口最远角展开圆形虹膜（600ms、慢起慢收、边缘一圈柔光，
+ * 遮罩写在 global.css 的 ::view-transition-new(root)，这里只动 --iris-r）。
+ * 切换的那一帧关掉所有颜色过渡（根节点 data-theme-switching），新画面一开始就是最终颜色，
+ * 转场结束时卡片、按钮不会再「跳」一下。低配 / 减动效模式零开销直切。
  */
 export function useThemeIris() {
   return useCallback((applyChange: () => void, origin?: { clientX: number; clientY: number }) => {
@@ -161,37 +165,46 @@ export function useThemeIris() {
     const doc = document as Document & {
       startViewTransition?: (cb: () => void) => {
         ready: Promise<void>;
+        finished: Promise<void>;
       };
     };
     if (!isIrisAllowed() || typeof doc.startViewTransition !== "function") {
       applyChange();
       return;
     }
+    const root = document.documentElement;
     const x = origin?.clientX ?? window.innerWidth / 2;
     const y = origin?.clientY ?? 0;
-    const endRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y),
-    );
+    const endRadius =
+      Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) +
+      IRIS_FEATHER;
+    root.style.setProperty("--iris-x", `${x}px`);
+    root.style.setProperty("--iris-y", `${y}px`);
+    root.style.setProperty("--iris-feather", `${IRIS_FEATHER}px`);
+    const done = () => {
+      delete root.dataset.themeSwitching;
+    };
     try {
       const transition = doc.startViewTransition(() => {
+        root.dataset.themeSwitching = "";
         flushSync(applyChange);
       });
       void transition.ready
         .then(() => {
-          document.documentElement.animate(
+          root.animate(
+            { "--iris-r": ["0px", `${endRadius}px`] },
             {
-              clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`],
-            },
-            {
-              duration: 360,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              duration: duration.iris * 1000,
+              easing: `cubic-bezier(${ease.iris.join(", ")})`,
               pseudoElement: "::view-transition-new(root)",
+              fill: "both",
             },
           );
         })
         .catch(() => undefined);
+      void transition.finished.then(done, done);
     } catch {
+      done();
       applyChange();
     }
   }, []);

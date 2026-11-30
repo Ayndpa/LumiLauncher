@@ -395,6 +395,13 @@
   }
 }
 
+/* 昼夜虹膜的半径：注册成长度，WAAPI 才能在 ::view-transition-new(root) 上平滑地动它 */
+@property --iris-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @layer base {
   html,
   body,
@@ -547,7 +554,10 @@
     animation: none !important;
   }
 
-  /* 昼夜虹膜与晨昏光束 ViewTransition 原生转场配方 */
+  /*
+   * 昼夜虹膜（ViewTransition）：新主题的整页快照套一个圆形遮罩，从按钮处往外铺，
+   * 边缘一圈 --iris-feather 宽的柔光；半径 --iris-r 由 lib/interactions.ts 用 600ms 慢起慢收动起来。
+   */
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
@@ -555,6 +565,18 @@
   }
   ::view-transition-new(root) {
     z-index: var(--z-toast);
+    mask-image: radial-gradient(
+      circle at var(--iris-x, 50%) var(--iris-y, 0px),
+      black calc(var(--iris-r) - var(--iris-feather, 96px)),
+      transparent var(--iris-r)
+    );
+  }
+  /* 切换主题的那一帧不许有颜色过渡：不然新快照里卡片、按钮还是旧颜色，转场结束才跳过去 */
+  :root[data-theme-switching],
+  :root[data-theme-switching] *,
+  :root[data-theme-switching] *::before,
+  :root[data-theme-switching] *::after {
+    transition: none !important;
   }
 
   ::selection {
