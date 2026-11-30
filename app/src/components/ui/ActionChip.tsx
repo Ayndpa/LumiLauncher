@@ -16,7 +16,7 @@ interface ActionChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
 
 /**
  * 可点内联芯片（Tier 4：rounded-row + 左侧 3px 主色微光灯条），平时是 lumi-mat-card，选中是主色浅底。
- * 放在截图上（data-mat="obsidian" 区域）时自动变成黑曜石。用于首页「下一步」、分组筛选、可移除的条件。
+ * 材质跟主题走（浅色白瓷、深色黑曜石），截图上也一样。用于首页「下一步」、分组筛选、可移除的条件。
  */
 export function ActionChip({
   label,

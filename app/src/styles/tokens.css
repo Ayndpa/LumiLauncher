@@ -264,7 +264,7 @@
     0 3px 10px -4px oklch(18% 0.01 var(--day-h) / 0.09);
   --mat-float-glow: 0 16px 40px -16px
     oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.24);
-  --mat-panel-bg: oklch(97.4% 0.005 var(--day-h) / 0.96);
+  --mat-panel-bg: oklch(99.3% 0.003 var(--day-h) / 0.86);
   --mat-panel-edge: oklch(22% 0.012 var(--day-h) / 0.12);
   --mat-panel-sheen: oklch(100% 0 0 / 0.95);
   --mat-panel-shadow:
@@ -281,8 +281,8 @@
   --mat-card-shadow-hover:
     0 10px 24px -8px oklch(20% 0.01 var(--day-h) / 0.16),
     0 2px 5px oklch(20% 0.01 var(--day-h) / 0.07);
-  --mat-well-bg: oklch(91.6% 0.009 var(--day-h));
-  --mat-well-edge: oklch(22% 0.012 var(--day-h) / 0.08);
+  --mat-well-bg: oklch(95.4% 0.007 var(--day-h));
+  --mat-well-edge: oklch(22% 0.012 var(--day-h) / 0.1);
   --mat-well-shadow: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.1);
   --mat-edge-shade: oklch(22% 0.012 var(--day-h) / 0.05);
 
@@ -332,6 +332,8 @@
 
   --hero-scrim: oklch(97.6% 0.004 var(--day-h));
   --hero-tint: oklch(100% 0 0 / 0);
+  /* 离开首页时盖在模糊世界上的纱：浅色一层亮白瓷 */
+  --backdrop-veil: oklch(97.8% 0.004 var(--day-h) / 0.62);
   --on-hero: var(--fg);
   --on-hero-muted: var(--fg-muted);
   --hero-chip: oklch(93.8% 0.008 var(--day-h) / 0.84);
@@ -386,16 +388,19 @@
   --hero-chip-line: oklch(100% 0 0 / 0.16);
 }
 
+/* 浅色全白瓷：截图上的胶囊、面板、菜单也是白瓷，里面「截图上的字」回到正文颜色，芯片也回到浅色 */
+[data-theme="light"] :is(.lumi-mat-float, .lumi-mat-panel, .lumi-mat-card, .lumi-mat-well) {
+  --on-hero: var(--fg);
+  --on-hero-muted: var(--fg-muted);
+  --hero-chip: oklch(93.8% 0.008 var(--day-h) / 0.84);
+  --hero-chip-hover: oklch(91.5% 0.009 var(--day-h) / 0.95);
+  --hero-chip-line: oklch(20% 0.012 var(--day-h) / 0.18);
+}
 /*
  * ── 深色模式：Obsidian Starlight 暗夜曜石精密光学 ──
- * 同一套变量也给「截图区域里的材质」用：容器挂 data-mat="obsidian"（首页舞台、实例横幅、项目横幅、
- * 从截图上弹出的菜单），里面的 lumi-mat-* 在浅色主题下也整块换成黑曜石（连同里面的字色、线色、主色）。
+ * 材质只跟主题走：深色全黑曜石，浅色全白瓷（截图上的胶囊、菜单也一样）。
  */
-[data-theme="dark"],
-:is(.lumi-mat-float, .lumi-mat-panel, .lumi-mat-card, .lumi-mat-well):is(
-  [data-mat="obsidian"],
-  [data-mat="obsidian"] *
-) {
+[data-theme="dark"] {
   color-scheme: dark;
   --bg: oklch(14.5% 0.024 var(--night-h));
   --surface-2: oklch(17.5% 0.026 var(--night-h));
@@ -433,15 +438,15 @@
   --mat-float-shadow: 0 18px 44px -14px oklch(0% 0 0 / 0.62), 0 4px 14px -6px oklch(0% 0 0 / 0.42);
   --mat-float-glow: 0 18px 46px -16px
     oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.26);
-  --mat-panel-bg: oklch(16.5% 0.026 var(--night-h) / 0.96);
+  --mat-panel-bg: oklch(15.5% 0.026 var(--night-h) / 0.8);
   --mat-panel-edge: oklch(100% 0 0 / 0.11);
-  --mat-panel-sheen: oklch(100% 0 0 / 0.13);
+  --mat-panel-sheen: oklch(100% 0 0 / 0.16);
   --mat-panel-shadow: 0 32px 84px -20px oklch(0% 0 0 / 0.72), 0 6px 18px -6px oklch(0% 0 0 / 0.4);
-  --mat-card-bg: oklch(20.5% 0.028 var(--night-h));
-  --mat-card-bg-hover: oklch(23.5% 0.031 var(--night-h));
-  --mat-card-edge: oklch(100% 0 0 / 0.075);
+  --mat-card-bg: oklch(21% 0.03 var(--night-h) / 0.8);
+  --mat-card-bg-hover: oklch(24.5% 0.033 var(--night-h) / 0.88);
+  --mat-card-edge: oklch(100% 0 0 / 0.1);
   --mat-card-edge-hover: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.45);
-  --mat-card-sheen: oklch(100% 0 0 / 0.09);
+  --mat-card-sheen: oklch(100% 0 0 / 0.13);
   --mat-card-shadow: 0 2px 6px oklch(0% 0 0 / 0.3);
   --mat-card-shadow-hover: 0 12px 28px -10px oklch(0% 0 0 / 0.55), 0 2px 6px oklch(0% 0 0 / 0.3);
   --mat-well-bg: oklch(12.5% 0.022 var(--night-h));
@@ -488,6 +493,8 @@
 
   --hero-scrim: oklch(14.5% 0.024 var(--night-h));
   --hero-tint: oklch(20% 0.06 var(--night-h) / 0.32);
+  /* 离开首页时盖在模糊世界上的纱：深色压暗成夜色 */
+  --backdrop-veil: oklch(10% 0.02 var(--night-h) / 0.36);
   --on-hero: oklch(97% 0.006 var(--night-h));
   --on-hero-muted: oklch(84% 0.015 var(--night-h));
   --hero-chip: oklch(100% 0 0 / 0.12);

@@ -212,11 +212,11 @@ export function HomeBackdrop({
       }}
     >
       <div
-        className={`absolute inset-0 transition-[transform,filter] duration-(--motion-page) ease-out ${
+        className={`absolute inset-0 transition-transform duration-(--motion-page) ease-out ${
           receded
             ? animated
-              ? "scale-[0.97] brightness-[0.68]"
-              : "scale-[0.985] brightness-[0.7]"
+              ? "scale-[0.97]"
+              : "scale-[0.985]"
             : animated && launching
               ? "scale-[1.045]"
               : "scale-100"
@@ -285,17 +285,18 @@ export function HomeBackdrop({
               离开首页时内容浮板后面的世界背景：用后端预先模糊好的小图（图片协议 ?blur=1）盖在清晰图上淡入，
               运行时不再做 CSS 模糊；视频封面没有预模糊版本，只压暗
             */}
+            {/* 外层后退时缩到 97%：这几层各往外多铺 3%，窗口边上不会露出一圈没模糊、没压色的图 */}
             {!activeLayer.isVideo && (receded || blurMounted) && (
               <img
                 alt=""
                 src={blurredUrl(activeLayer.url)}
                 onLoad={() => setBlurLoaded(true)}
-                className={`absolute inset-0 size-full object-cover transition-opacity duration-(--motion-page) ease-out ${
+                className={`absolute -inset-[3%] h-[106%] w-[106%] max-w-none object-cover saturate-[1.35] transition-opacity duration-(--motion-page) ease-out ${
                   receded && blurLoaded ? "opacity-100" : "opacity-0"
                 }`}
               />
             )}
-            <div className="absolute inset-0 bg-hero-tint" />
+            <div className="absolute -inset-[3%] bg-hero-tint" />
             {ready && animated && (
               <div
                 className="absolute inset-0"
@@ -358,12 +359,30 @@ export function HomeBackdrop({
         )}
       </div>
 
-      {/* 极轻顶部与左侧电影暗角，让顶栏与隐形纵轨无缝融景，释放 72%+ 纯净画面 */}
-      <div className="absolute inset-x-0 top-0 h-20 bg-linear-to-b from-hero-scrim/52 via-hero-scrim/16 via-60% to-transparent" />
-      <div className="absolute inset-y-0 left-0 w-28 bg-linear-to-r from-hero-scrim/42 via-hero-scrim/12 via-60% to-transparent" />
+      {/*
+        离开首页：整窗铺一层跟主题走的纱——浅色是一层亮白瓷（标题栏、侧栏那一圈也是白瓷的亮），
+        深色压暗成夜色（原来的 68% 亮度）。只动透明度。
+      */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+          receded ? "opacity-100" : "opacity-0"
+        }`}
+        style={{ background: "var(--backdrop-veil)" }}
+      />
 
-      {/* 底部非线性电影托字暗角：自然托起无框标题、主按钮与底部胶片光轨 */}
-      <div className="absolute inset-x-0 bottom-0 h-[42%] bg-linear-to-t from-hero-scrim/92 from-0% via-hero-scrim/48 via-32% via-hero-scrim/12 via-68% to-transparent" />
+      {/* 首页才要的电影暗角（托字用）：离开首页时淡掉，不在白瓷的标题栏、侧栏上留暗边 */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+          receded ? "opacity-0" : "opacity-100"
+        }`}
+      >
+        {/* 极轻顶部与左侧电影暗角，让顶栏与隐形纵轨无缝融景，释放 72%+ 纯净画面 */}
+        <div className="absolute inset-x-0 top-0 h-20 bg-linear-to-b from-hero-scrim/52 via-hero-scrim/16 via-60% to-transparent" />
+        <div className="absolute inset-y-0 left-0 w-28 bg-linear-to-r from-hero-scrim/42 via-hero-scrim/12 via-60% to-transparent" />
+
+        {/* 底部非线性电影托字暗角：自然托起无框标题、主按钮与底部胶片光轨 */}
+        <div className="absolute inset-x-0 bottom-0 h-[42%] bg-linear-to-t from-hero-scrim/92 from-0% via-hero-scrim/48 via-32% via-hero-scrim/12 via-68% to-transparent" />
+      </div>
 
       {/* 右下角主色氛围微光渗出 */}
       <div

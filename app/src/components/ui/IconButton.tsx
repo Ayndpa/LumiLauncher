@@ -13,7 +13,7 @@ const variants: Record<Variant, string> = {
    */
   card: "border border-line-accent bg-surface text-accent-text group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent hover:border-accent hover:bg-accent hover:text-on-accent",
   primary: "bg-accent text-on-accent hover:bg-accent-hover",
-  /** 压在截图上：黑曜石浮层材质（所在区域挂 data-mat="obsidian"），悬停、按下由材质自己换亮一档 */
+  /** 压在截图上：浮层材质（跟主题走：浅色白瓷、深色黑曜石），悬停、按下由材质自己换亮一档 */
   hero: "lumi-mat-float",
 };
 
