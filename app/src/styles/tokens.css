@@ -392,10 +392,11 @@
 }
 
 /*
- * 浅色主题里首页铺着世界截图（亮图、暗图都一样，3.4）：字后面是一小团局部暗纱 + 浅色字，
- * 不再给亮图盖一层白雾（白雾会把整张图洗灰）。只在首页舞台挂；截图上的白瓷胶囊里照旧是正文颜色（下面那条）。
+ * 浅色主题配暗的截图（首页舞台局部去雾）：字后面是一小团局部暗纱 + 浅色字，暗图上白光会发脏。
+ * 浅色配亮图不走这里：默认的白瓷纱（--hero-scrim 是亮白）+ 正文颜色的字，纱只在左下角和两条窄边（lumi-hero-scrim），
+ * 不会回到整片白雾；这样首页一眼分得出浅色和深色。只在首页舞台挂；截图上的白瓷胶囊里照旧是正文颜色（下面那条）。
  */
-[data-theme="light"] [data-hero-tone] {
+[data-theme="light"] [data-hero-tone="dark-photo"] {
   --hero-scrim: oklch(14% 0.022 var(--night-h));
   --on-hero: oklch(96.5% 0.006 var(--night-h));
   --on-hero-muted: oklch(82% 0.012 var(--night-h));
@@ -417,6 +418,11 @@
 [data-theme] [data-hero-tone="bright-photo"] {
   --hero-scrim-text: 78%;
   --hero-scrim-edge: 40%;
+}
+/* 浅色配亮图是白瓷微光托深色字：亮图上深色字本来就看得清，纱轻一点，画面不发灰 */
+[data-theme="light"] [data-hero-tone="bright-photo"] {
+  --hero-scrim-text: 62%;
+  --hero-scrim-edge: 30%;
 }
 
 /* 侧栏、标题栏右上那一块截图太亮或太花（lib/cover.ts 的 HeroChrome）：那一小块的暗角压重一点，不加底 */
