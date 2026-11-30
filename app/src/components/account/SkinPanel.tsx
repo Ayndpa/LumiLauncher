@@ -261,7 +261,7 @@ export function SkinPreview({
       {/* 顶部极轻操控提示 */}
       {effects !== "lite" && (
         <div className="pointer-events-none absolute inset-x-2.5 top-2 z-10 flex items-center justify-center">
-          <span className="rounded-control lumi-mat-float px-2.5 py-0.5 text-2xs text-fg-muted">
+          <span className="rounded-pill lumi-mat-float px-2.5 py-0.5 text-2xs text-fg-muted">
             {t("skin.dragHint")}
           </span>
         </div>
@@ -274,7 +274,7 @@ export function SkinPreview({
       >
         <div
           aria-hidden
-          className="pointer-events-none absolute right-7 bottom-3 left-7 h-7 rounded-full"
+          className="pointer-events-none absolute right-7 bottom-3 left-7 h-7 rounded-pill"
           style={{
             background:
               "radial-gradient(ellipse at center, color-mix(in oklch, var(--accent) 36%, transparent) 0%, color-mix(in oklch, var(--bg) 38%, transparent) 55%, transparent 76%)",
@@ -320,7 +320,7 @@ export function SkinPreview({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setPose(p)}
-                  className={`h-6 rounded-control px-1.5 text-2xs transition-colors duration-(--motion-press) ${
+                  className={`h-6 rounded-pill px-1.5 text-2xs transition-colors duration-(--motion-press) ${
                     active
                       ? "bg-accent-soft font-medium text-accent-text ring-1 ring-line-accent/60 ring-inset"
                       : "text-fg-muted hover:bg-surface-hover/70 hover:text-fg"
@@ -337,7 +337,7 @@ export function SkinPreview({
             <div
               role="group"
               aria-label={t("skin.lightingLabel")}
-              className="lumi-mat-well inline-flex items-center gap-0.5 rounded-control p-0.5"
+              className="lumi-mat-well inline-flex items-center gap-0.5 rounded-pill p-0.5"
             >
               {LIGHTING_OPTIONS.map(({ value, icon: Icon }) => {
                 const active = lighting === value;
@@ -349,7 +349,7 @@ export function SkinPreview({
                       aria-label={label}
                       aria-pressed={active}
                       onClick={() => setLighting(value)}
-                      className={`grid size-6 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
+                      className={`grid size-6 place-items-center rounded-pill transition-colors duration-(--motion-press) ${
                         active ? "bg-accent-soft text-accent-text" : "text-fg-muted hover:text-fg"
                       }`}
                     >
@@ -369,7 +369,7 @@ export function SkinPreview({
                   aria-label={t("skin.outerLayer")}
                   aria-pressed={outerLayer}
                   onClick={() => setOuterLayer((v) => !v)}
-                  className={`grid size-7 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
+                  className={`grid size-7 place-items-center rounded-pill transition-colors duration-(--motion-press) ${
                     outerLayer
                       ? "bg-accent-soft text-accent-text ring-1 ring-line-accent/55 ring-inset"
                       : "text-fg-muted hover:bg-surface-hover/70 hover:text-fg"
@@ -386,7 +386,7 @@ export function SkinPreview({
                   aria-pressed={autoRotate}
                   disabled={reduceMotion}
                   onClick={() => setAutoRotate((v) => !v)}
-                  className={`grid size-7 place-items-center rounded-icon transition-colors duration-(--motion-press) disabled:opacity-40 ${
+                  className={`grid size-7 place-items-center rounded-pill transition-colors duration-(--motion-press) disabled:opacity-40 ${
                     autoRotate
                       ? "bg-accent-soft text-accent-text ring-1 ring-line-accent/55 ring-inset"
                       : "text-fg-muted hover:bg-surface-hover/70 hover:text-fg"
@@ -401,7 +401,7 @@ export function SkinPreview({
                   type="button"
                   aria-label={t("skin.resetView")}
                   onClick={() => setResetSignal((n) => n + 1)}
-                  className="grid size-7 place-items-center rounded-icon text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-hover/70 hover:text-fg"
+                  className="grid size-7 place-items-center rounded-pill text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-hover/70 hover:text-fg"
                 >
                   <RotateCcw className="size-3.5" aria-hidden />
                 </button>
@@ -413,7 +413,7 @@ export function SkinPreview({
                   aria-label={t("skin.exportPng")}
                   disabled={exporting}
                   onClick={() => void exportRenderPng()}
-                  className="grid size-7 place-items-center rounded-icon text-fg-muted transition-colors duration-(--motion-press) hover:bg-accent-soft hover:text-accent-text disabled:opacity-40"
+                  className="grid size-7 place-items-center rounded-pill text-fg-muted transition-colors duration-(--motion-press) hover:bg-accent-soft hover:text-accent-text disabled:opacity-40"
                 >
                   <Camera className="size-3.5" aria-hidden />
                 </button>
@@ -474,7 +474,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
         <PlayerHead name={account.name} skin={skin} className="size-8 shrink-0 rounded-row" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className={`size-1.5 shrink-0 rounded-icon ${statusDotClass}`} aria-hidden />
+            <span className={`size-1.5 shrink-0 rounded-pill ${statusDotClass}`} aria-hidden />
             <span className="truncate font-medium text-xs text-fg">{t("skin.syncStatus")}</span>
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -544,7 +544,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
                 {active && (
                   <span
                     aria-hidden
-                    className="absolute top-1.5 right-1.5 grid size-3.5 place-items-center rounded-icon bg-accent text-on-accent"
+                    className="absolute top-1.5 right-1.5 grid size-3.5 place-items-center rounded-pill bg-accent text-on-accent"
                   >
                     <Check className="size-2.5" />
                   </span>

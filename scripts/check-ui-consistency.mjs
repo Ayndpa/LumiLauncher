@@ -26,7 +26,7 @@ const RULES = [
     id: "raw-surface",
     why: "use a lumi-mat-* material instead of a raw surface background",
     test: (line) =>
-      /(?<![\w:/-])bg-(surface|surface-2|surface-elevated|surface-recessed|overlay|overlay-card|hero-chip|control-track|glass-hud|surface-hud)(\/\d+)?(?![\w-])/.test(
+      /(?<![\w:/-])bg-(surface|surface-2|surface-elevated|surface-recessed|overlay|overlay-card|hero-chip)(\/\d+)?(?![\w-])/.test(
         line,
       ),
   },

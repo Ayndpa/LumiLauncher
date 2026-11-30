@@ -342,7 +342,7 @@ function ContentRow({
     // 多选时点整行就是选它（里面的按钮自己拦住点击；勾选框本身能用键盘）
     <div
       onClick={selecting ? (event) => onSelect(event.shiftKey) : undefined}
-      className={`group flex items-center gap-3 rounded-item px-2 py-2 transition-colors duration-(--motion-press) ${
+      className={`group flex items-center gap-3 rounded-panel-inner px-2 py-2 transition-colors duration-(--motion-press) ${
         selected ? "bg-accent-soft" : "hover:bg-surface-hover"
       } ${selecting ? "cursor-pointer" : ""}`}
     >
@@ -442,7 +442,7 @@ function ContentRow({
                   event.stopPropagation();
                   onInspectDeps();
                 }}
-                className="inline-flex items-center gap-1 rounded-tag bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted transition-colors hover:bg-accent-soft hover:text-accent"
+                className="inline-flex items-center gap-1 rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted transition-colors hover:bg-accent-soft hover:text-accent"
               >
                 <Link2 className="size-2.5 shrink-0" aria-hidden />
                 {depInfo.requiredBy.length === 1
@@ -461,7 +461,7 @@ function ContentRow({
               hint={t("content.deps.orphanBadgeHint")}
               className="inline-flex shrink-0 items-center"
             >
-              <span className="inline-flex items-center rounded-tag bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
+              <span className="inline-flex items-center rounded-badge bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
                 {t("content.deps.orphanBadge")}
               </span>
             </HoverHint>
@@ -469,7 +469,7 @@ function ContentRow({
           {update && !item.locked && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent-text">
               <span
-                className="size-1.5 rounded-full bg-accent lumi-skeleton motion-reduce:animate-none"
+                className="size-1.5 rounded-pill bg-accent lumi-skeleton motion-reduce:animate-none"
                 aria-hidden
               />
               {t("content.updateTo", { version: update.versionNumber })}
@@ -1098,7 +1098,7 @@ export function ContentTab({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("content.search")}
               aria-label={t("content.search")}
-              className="h-9 w-full rounded-control lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
+              className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
             />
           </div>
           <Segmented

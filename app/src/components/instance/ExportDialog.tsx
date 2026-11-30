@@ -234,7 +234,7 @@ function SemanticGroupRow({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="font-medium text-fg text-sm">{title}</span>
-              <span className="rounded-tag bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted tabular-nums">
+              <span className="rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted tabular-nums">
                 {selectedCount}/{items.length}
               </span>
             </div>
@@ -265,12 +265,12 @@ function SemanticGroupRow({
                   {group === "modConfigs" || group === "other" ? item.key : item.label}
                 </span>
                 {linked && (
-                  <span className="shrink-0 rounded-tag bg-accent-soft px-1.5 py-0.5 text-2xs text-accent">
+                  <span className="shrink-0 rounded-badge bg-accent-soft px-1.5 py-0.5 text-2xs text-accent">
                     {format === "modrinth" ? t("export.tagModrinth") : t("export.tagCurseForge")}
                   </span>
                 )}
                 {item.disabled && (
-                  <span className="shrink-0 rounded-tag bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
+                  <span className="shrink-0 rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
                     {t("export.tagDisabled")}
                   </span>
                 )}
@@ -330,7 +330,7 @@ function TreeBranch({
                   type="button"
                   onClick={() => onToggleDir(node.path)}
                   aria-label={node.name}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-inner text-fg-muted hover:bg-surface-2 hover:text-fg"
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-pill text-fg-muted hover:bg-surface-2 hover:text-fg"
                 >
                   {open ? (
                     <ChevronDown className="h-3.5 w-3.5" />
@@ -399,17 +399,17 @@ function TreeBranch({
               {node.name}
             </span>
             {linked && (
-              <span className="shrink-0 rounded-tag bg-accent-soft px-1.5 py-0.5 text-2xs text-accent">
+              <span className="shrink-0 rounded-badge bg-accent-soft px-1.5 py-0.5 text-2xs text-accent">
                 {format === "modrinth" ? t("export.tagModrinth") : t("export.tagCurseForge")}
               </span>
             )}
             {item.group === "privacy" && (
-              <span className="shrink-0 rounded-tag bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
+              <span className="shrink-0 rounded-badge bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
                 {t("export.tagPrivacy")}
               </span>
             )}
             {item.disabled && (
-              <span className="shrink-0 rounded-tag bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
+              <span className="shrink-0 rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
                 {t("export.tagDisabled")}
               </span>
             )}
@@ -723,11 +723,11 @@ export function ExportDialog({
                           <span className="truncate font-medium text-fg text-sm">
                             {t(`export.formats.${fmt}.name`)}
                           </span>
-                          <span className="shrink-0 rounded-tag bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
+                          <span className="shrink-0 rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
                             {t(`export.formats.${fmt}.ext`)}
                           </span>
                           {fmt === "modrinth" && (
-                            <span className="shrink-0 rounded-tag bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent">
+                            <span className="shrink-0 rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent">
                               {t("export.recommended")}
                             </span>
                           )}
@@ -740,12 +740,12 @@ export function ExportDialog({
                       {fmt === "multiMc" && (preview.patchCount > 0 || preview.hasNotes) && (
                         <div className="mt-0.5 flex flex-wrap gap-1.5">
                           {preview.patchCount > 0 && (
-                            <span className="rounded-tag bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
+                            <span className="rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
                               {t("export.multiMcMeta", { patches: preview.patchCount })}
                             </span>
                           )}
                           {preview.hasNotes && (
-                            <span className="rounded-tag bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
+                            <span className="rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
                               {t("export.multiMcNotes")}
                             </span>
                           )}
@@ -898,7 +898,7 @@ export function ExportDialog({
                           </span>
                           {privacyItems.length > 0 && (
                             <span
-                              className={`rounded-tag px-1.5 py-0.5 text-2xs tabular-nums ${
+                              className={`rounded-badge px-1.5 py-0.5 text-2xs tabular-nums ${
                                 privacySelectedCount > 0
                                   ? "bg-warning-soft text-warning"
                                   : "bg-accent-soft text-accent"
@@ -966,14 +966,14 @@ export function ExportDialog({
                         value={treeQuery}
                         onChange={(e) => setTreeQuery(e.target.value)}
                         placeholder={t("export.treeSearch")}
-                        className="h-8 w-full rounded-control lumi-mat-well pr-3 pl-8 text-fg text-xs outline-none placeholder:text-fg-muted focus:border-accent"
+                        className="h-8 w-full rounded-pill lumi-mat-well pr-3 pl-8 text-fg text-xs outline-none placeholder:text-fg-muted focus:border-accent"
                       />
                     </div>
                     <button
                       type="button"
                       aria-pressed={treeSelectedOnly}
                       onClick={() => setTreeSelectedOnly((v) => !v)}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs transition-colors ${
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-xs transition-colors ${
                         treeSelectedOnly
                           ? "border-accent bg-accent-soft text-accent"
                           : "lumi-mat-card text-fg-muted hover:text-fg"

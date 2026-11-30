@@ -307,7 +307,7 @@ export function HomeWorldSwitcher({
                       onOpenChange(false);
                       navigate("/instances");
                     }}
-                    className="group/all inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
+                    className="group/all inline-flex cursor-pointer items-center gap-1 rounded-pill px-2 py-0.5 font-medium text-on-hero transition-colors duration-(--motion-press) hover:bg-hero-chip/70"
                   >
                     <span className="lumi-num">
                       {t("home.quickStrip.allCount", { count: instances.length })}
@@ -372,7 +372,7 @@ function SwitcherRow({ item }: { item: SwitcherItem }) {
       {item.active && (
         <span
           aria-hidden
-          className="h-5 w-[2.5px] shrink-0 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]"
+          className="h-5 w-[2.5px] shrink-0 rounded-pill bg-accent shadow-[0_0_8px_var(--accent)]"
         />
       )}
     </button>

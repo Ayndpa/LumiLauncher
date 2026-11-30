@@ -106,14 +106,14 @@ export function TargetPicker({
         aria-expanded={open}
         aria-label={t("discover.target")}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-9 max-w-80 items-center gap-2.5 rounded-control lumi-mat-card pr-3 pl-1 text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
+        className={`flex h-9 max-w-80 items-center gap-2.5 rounded-pill lumi-mat-card pr-3 pl-1 text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
           open ? "border-accent" : "border-line"
         }`}
       >
         <InstanceThumb
           instance={current}
           world={worldOf.get(current.id)}
-          className="h-7 w-10 rounded-control"
+          className="h-7 w-10 rounded-pill"
         />
         <span className="shrink-0 text-fg-muted">{t("discover.installToShort")}</span>
         <span className="truncate font-medium">{current.name}</span>
@@ -145,7 +145,7 @@ export function TargetPicker({
                     setOpen(false);
                     onChange(instance.id);
                   }}
-                  className={`flex w-full items-center gap-3 rounded-item p-1.5 text-left transition-colors duration-(--motion-press) ${
+                  className={`flex w-full items-center gap-3 rounded-panel-inner p-1.5 text-left transition-colors duration-(--motion-press) ${
                     selected ? "bg-accent-soft" : "hover:bg-surface-hover"
                   }`}
                 >

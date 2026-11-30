@@ -152,7 +152,7 @@ function FoundStack({ found }: { found: Found }) {
             <Tag className="text-2xs">{card.tag}</Tag>
           </div>
           <p className="mt-1 flex items-center gap-1.5 truncate text-fg-muted text-xs">
-            <span aria-hidden className="size-1.5 shrink-0 rounded-icon bg-accent" />
+            <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-accent" />
             {card.sub}
           </p>
         </div>
@@ -173,7 +173,7 @@ function Stage() {
     <div className="relative flex flex-col items-center">
       <div
         aria-hidden
-        className="-translate-x-1/2 absolute bottom-2 left-1/2 h-10 w-56 rounded-icon bg-radial from-glow to-transparent to-70%"
+        className="-translate-x-1/2 absolute bottom-2 left-1/2 h-10 w-56 rounded-pill bg-radial from-glow to-transparent to-70%"
       />
       {current?.hasSkin ? (
         <SkinPreview account={current} width={260} height={380} className="bg-transparent" />
@@ -216,7 +216,7 @@ function ReadyPicture({
     <div className="relative w-full max-w-80">
       <div
         aria-hidden
-        className="-inset-10 absolute rounded-icon bg-radial from-glow to-transparent to-70%"
+        className="-inset-10 absolute rounded-pill bg-radial from-glow to-transparent to-70%"
       />
       <div className="relative aspect-video overflow-hidden rounded-panel lumi-image-lift">
         <img src={imageAt(url, 640)} alt="" className="size-full object-cover" />

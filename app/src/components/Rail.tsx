@@ -101,7 +101,7 @@ function RailTab({
         onFocus={preload}
         onClick={respondToClick}
         className={({ isActive: active, isPending }) =>
-          `lumi-nav-link lumi-melted-icon relative grid size-10 shrink-0 place-items-center rounded-icon active:scale-95 ${
+          `lumi-nav-link lumi-melted-icon relative grid size-10 shrink-0 place-items-center rounded-pill active:scale-95 ${
             active
               ? "is-active text-accent-text"
               : isPending
@@ -195,7 +195,7 @@ function RailBeam({
   return (
     <motion.span
       aria-hidden
-      className={`pointer-events-none absolute top-0 -left-2.5 h-4 w-[3px] origin-top rounded-control bg-accent-text shadow-[0_0_10px_var(--accent)] transition-opacity duration-(--motion-toggle) ${
+      className={`pointer-events-none absolute top-0 -left-2.5 h-4 w-[3px] origin-top rounded-pill bg-accent-text shadow-[0_0_10px_var(--accent)] transition-opacity duration-(--motion-toggle) ${
         visible ? "opacity-100" : "opacity-0"
       }`}
       style={{ y: top, scaleY }}
@@ -316,7 +316,7 @@ export function SideRail({
                 setCreatingLoaded(true);
                 setCreating(true);
               }}
-              className={`lumi-melted-icon group/plus grid size-10 shrink-0 place-items-center rounded-icon active:scale-95 ${
+              className={`lumi-melted-icon group/plus grid size-10 shrink-0 place-items-center rounded-pill active:scale-95 ${
                 immersive ? "text-on-hero-muted hover:text-on-hero" : "text-fg-muted hover:text-fg"
               }`}
             >
@@ -329,11 +329,11 @@ export function SideRail({
                 type="button"
                 aria-label={t("capsule.log")}
                 onClick={() => void openLog(runningInstanceId)}
-                className="lumi-melted-icon grid size-10 shrink-0 place-items-center rounded-icon"
+                className="lumi-melted-icon grid size-10 shrink-0 place-items-center rounded-pill"
               >
                 <span className="relative flex size-2.5">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-65" />
-                  <span className="relative inline-flex size-2.5 rounded-full bg-success" />
+                  <span className="absolute inline-flex size-full animate-ping rounded-pill bg-success opacity-65" />
+                  <span className="relative inline-flex size-2.5 rounded-pill bg-success" />
                 </span>
               </button>
             </Tooltip>

@@ -328,7 +328,7 @@ export function WorldSettings({
               <div
                 role="img"
                 aria-label={t("settings.storage.total", { size: formatSize(totalBytes) })}
-                className="relative h-2.5 overflow-hidden rounded-control bg-surface-hover"
+                className="relative h-2.5 overflow-hidden rounded-pill bg-surface-hover"
               >
                 {barSegments.map((seg) => (
                   <motion.div
@@ -343,7 +343,7 @@ export function WorldSettings({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-fg-muted text-xs">
                 {segments.map((seg) => (
                   <span key={seg.key} className="inline-flex items-center gap-1.5 tabular-nums">
-                    <span className={`size-2 rounded-tag ${seg.color}`} aria-hidden />
+                    <span className={`size-2 rounded-badge ${seg.color}`} aria-hidden />
                     {t(`settings.storage.${seg.key}`)} {formatSize(seg.bytes)}
                   </span>
                 ))}
@@ -587,7 +587,7 @@ export function WorldSettings({
                   className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
                 >
                   <span
-                    className={`grid size-4 shrink-0 place-items-center rounded-tag border transition-colors duration-(--motion-press) ${
+                    className={`grid size-4 shrink-0 place-items-center rounded-badge border transition-colors duration-(--motion-press) ${
                       checked ? "border-accent bg-accent text-on-accent" : "lumi-mat-card"
                     }`}
                     aria-hidden

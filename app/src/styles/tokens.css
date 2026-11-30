@@ -1,9 +1,18 @@
 /*
- * Lumi 2.0 唯一规范设计令牌（Canonical Tokens）。
- * 全部颜色、五阶光学表面、四级边界、数学同心圆角、全局层叠、动效时长与解析阻尼 linear() 弹簧皆源自此文件。
- * 命名严格避开 Tailwind v4 保留的 --radius-*、--ease-* 空间，由 global.css 通过 @theme inline 映射。
+ * Lumi 设计令牌（3.4，唯一来源）。从底到顶四层，上层只引用下层：
+ *   1. 基础层（:root）：字体、圆角、层级、动效时长与弹簧、图标尺寸、控件高度、按下缩放、
+ *      主色的色相 / 亮度 / 彩度、昼夜底色色相。和主题无关。
+ *   2. 语义层（[data-theme] 两块）：表面层级、文字、边线与高光、状态色、阴影、首页与氛围、插画与导出配色。
+ *   3. 材质层（同两块）：--mat-*。四层材质 lumi-mat-float / panel / card / well（global.css）只读它们。
+ *   4. 组件层（[data-theme] 公共块）：选中 --sel-*、移到 --hover-*、导航 --nav-*。只引用语义层，两种主题同一份。
+ *
+ * 浅色、深色两块只写语义层和材质层，两边的变量集必须完全一致（styles/tokens.test.ts 检查）。
+ * 依赖主色的变量写在「主色派生」块里，选择器同时带 .accent-scope：局部换主色（实例卡片用自己世界的颜色）时
+ * 整套跟着重算，不会再漏（以前漏了卡片悬停描边、浮层光晕、主按钮投影）。
+ * 命名避开 Tailwind v4 保留的 --radius-*、--ease-*，由 global.css 的 @theme inline 映射成工具类。
  */
 
+/* ── 1. 基础层 ── */
 :root {
   /* 字体：只用系统已装字体，不打包中文字体 */
   --font-ui:
@@ -11,23 +20,20 @@
   --font-code: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 
   /*
-   * 数学同心圆角分级（Lumi 4.0 R28 大 R 角光学分级）：
-   * 静态微章 6px → 列表行/芯片 14px → 面板卡片 22px → 浮板/弹窗 28px → 按钮/控件 999px
+   * 圆角五档：越密越小，装东西的越外层越圆，能点的控件一律胶囊。
+   * badge 静态微章 → row 列表行、小图标、内联芯片 → panel 面板、卡片、菜单 → dialog 弹窗、内容板 → pill 控件、按钮、头像
    */
-  --r-badge: 6px; /* 静态只读徽章 */
-  --r-row: 14px; /* 列表行、模组图标、可点内联芯片 */
-  --r-control: 999px; /* 按钮、输入框、下拉框、分段选择：胶囊 */
-  --r-panel: 22px; /* 面板、卡片、横幅、弹出菜单、启动岛 */
-  --r-dialog: 28px; /* 弹窗与 5B 大 R 角空间浮板 */
-  --r-cta: 999px; /* 主行动点火按钮 */
-  --r-icon: 999px; /* 图标按钮、头像 */
-  --r-tag: 6px; /* Tag 兼容映射：与 --r-badge 同值，静默消弭胶囊墙 */
-  --r-inner: max(4px, calc(var(--r-control) - 3px));
-  --r-item: max(6px, calc(var(--r-panel) - 6px));
-  --r-dialog-inner: max(6px, calc(var(--r-dialog) - 10px));
+  --r-badge: 6px;
+  --r-row: 14px;
+  --r-panel: 22px;
+  --r-dialog: 28px;
+  --r-pill: 999px;
+  /* 像素头像（玩家头）：只留一点点圆，保住 8×8 像素的方块感 */
+  --r-pixel: 3px;
+  /* 同心：面板里贴着 6px 内边距的行、菜单项，圆角 = 面板圆角 − 内边距 */
+  --r-panel-inner: max(6px, calc(var(--r-panel) - 6px));
 
-  /* 全局 Z-Index 层叠契约（严禁野 z-[999]） */
-  --z-backdrop: 0;
+  /* 全局层级（严禁野 z-[999]）：35 是首页 HUD，55 是挂到外层的菜单 */
   --z-sticky: 15;
   --z-chrome: 20;
   --z-dock: 30;
@@ -38,7 +44,7 @@
   --z-lightbox: 60;
   --z-toast: 70;
 
-  /* 动效：三条标准曲线 + 四条解析阻尼谐振子 CSS linear() 弹簧 + 六档时长 */
+  /* 动效：三条标准曲线 + 三条 CSS linear() 弹簧（和 lib/motion.ts 的同名弹簧一致）+ 四档时长 */
   --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -101,45 +107,38 @@
     0.9976,
     1
   );
-  --motion-spring-sheet: linear(
-    0,
-    0.0607,
-    0.1908,
-    0.3396,
-    0.4811,
-    0.604,
-    0.7048,
-    0.7843,
-    0.8451,
-    0.8906,
-    0.9239,
-    0.9478,
-    0.9647,
-    0.9766,
-    0.9847,
-    0.9901,
-    1
-  );
-
   --motion-press: 100ms;
   --motion-toggle: 180ms;
-  --motion-overlay: 220ms;
   --motion-enter: 260ms;
   --motion-page: 340ms;
-  --motion-ritual: 360ms;
+  /* 按下：宿主元素统一缩到 0.97（CSS scale 过渡 100 毫秒），不在图标上另压 */
+  --press-scale: 0.97;
+
+  /* 图标四档：12 只给角标，16 行内 / 列表 / 菜单，20 侧栏 / 标题栏 / 工具栏 / 按钮主图标，24 大入口 / 空状态 */
+  --icon-badge: 12px;
+  --icon-inline: 16px;
+  --icon-tool: 20px;
+  --icon-entry: 24px;
+
+  /* 同一排控件同高：主栏 36、紧凑栏 32；导航选中光柱宽 3 */
+  --control-h: 36px;
+  --control-h-sm: 32px;
+  --nav-beam-w: 3px;
 
   /*
-   * 主色：仅由色相、彩度决定，亮度由 color.ts 对双最严苛表面求解（--surface-2 0.946 / --overlay-card 0.238）。
-   * 默认天空蓝（色相 245、彩度 0.15），与 lib/color.test.ts 矩阵断言严格一致。
+   * 主色：只由色相、彩度决定，亮度由 lib/color.ts 对两种主题里最苛刻的底色求解（全 360° 对比度 ≥ 4.5）。
+   * 这里的初始值是默认天空蓝（色相 245、彩度 0.15）的解，和 color.test.ts 对着 solveAccent 核对。
    */
   --accent-h: 245;
-  --accent-l-light: 52.5%;
-  --accent-c-light: 0.1323;
+  --accent-l-light: 50.5%;
+  --accent-c-light: 0.1272;
   --accent-l-dark: 76%;
   --accent-c-dark: 0.1319;
 
-  /* 浅色主题的底色色相：晴瓷冷白，秩序恒定，不随世界变色 */
+  /* 底色色相：浅色晴瓷冷白、深色夜空蓝，秩序恒定，不随世界变色 */
   --day-h: 248;
+  --night-h: 268;
+
   /* 导出图片里压在截图上的深色小底牌（成长相册），不跟主题走 */
   --export-chip: rgb(14 17 22 / 0.78);
   --export-chip-soft: rgb(14 17 22 / 0.74);
@@ -155,20 +154,16 @@
   --light-torch: oklch(0.8 0.16 65);
   --light-dusk: oklch(0.72 0.16 45);
   --light-dawn: oklch(0.84 0.09 350);
-
-  /* 深色主题的底色色相：夜空蓝，秩序恒定，不随世界变色 */
-  --night-h: 268;
 }
 
-/* 画面效果「流畅」（低配电脑）：过渡缩至 120ms，线性曲线回退平滑淡入 */
+/* 画面效果「流畅」（低配电脑）：过渡缩到 120 毫秒 */
 :root[data-fx="lite"] {
   --motion-toggle: 120ms;
-  --motion-overlay: 120ms;
   --motion-enter: 120ms;
   --motion-page: 120ms;
-  --motion-ritual: 120ms;
 }
 
+/* 主色的五个数注册成可过渡的属性：精美模式下换主色时整套界面 340 毫秒平滑换色（招牌 2） */
 @property --accent-h {
   syntax: "<number>";
   inherits: true;
@@ -177,12 +172,12 @@
 @property --accent-l-light {
   syntax: "<percentage>";
   inherits: true;
-  initial-value: 52.5%;
+  initial-value: 50.5%;
 }
 @property --accent-c-light {
   syntax: "<number>";
   inherits: true;
-  initial-value: 0.1323;
+  initial-value: 0.1272;
 }
 @property --accent-l-dark {
   syntax: "<percentage>";
@@ -195,7 +190,7 @@
   initial-value: 0.1319;
 }
 
-/* 2.0 光学追光坐标属性（仅容器级单指针节流更新） */
+/* 高配卡片追光的指针坐标（仅容器级单指针节流更新） */
 @property --mx {
   syntax: "<percentage>";
   inherits: false;
@@ -218,89 +213,34 @@
   }
 }
 
-/* ── 浅色模式：Daylight Porcelain 晴瓷精密光学 ── */
+/* ── 2 + 3. 语义层与材质层 · 浅色：白瓷 ── */
 [data-theme="light"] {
   color-scheme: light;
+
+  /* 表面层级：底 → 凹 → 面 → 抬起；浮层恒不透明，永不透字 */
   --bg: oklch(96.6% 0.006 var(--day-h));
   --surface-2: oklch(94.4% 0.007 var(--day-h));
   --surface-recessed: oklch(90.6% 0.009 var(--day-h));
   --surface: oklch(99.6% 0.002 var(--day-h));
   --surface-elevated: oklch(100% 0 0);
-  /* 浮层（下拉列表、弹窗、面板）：恒不透明，永不透字 */
   --overlay: oklch(98.4% 0.003 var(--day-h));
   --overlay-card: oklch(100% 0 0);
   --surface-hover: oklch(91.4% 0.008 var(--day-h));
   --surface-chip: oklch(92.4% 0.009 var(--day-h));
+  --scrim: oklch(18% 0.008 var(--day-h) / 0.36);
 
-  /* 五级光学边框 + 1px 顶部高光脊 + 角落极淡环境氛围渗光 + 3.0 控件与液态玻璃表面 */
+  /* 文字 */
+  --fg: oklch(21% 0.008 var(--day-h));
+  --fg-muted: oklch(47% 0.008 var(--day-h));
+
+  /* 边线四级 + 顶部 1px 高光 */
   --line-hairline: oklch(22% 0.012 var(--day-h) / 0.11);
   --line-subtle: oklch(22% 0.012 var(--day-h) / 0.14);
   --line: oklch(22% 0.012 var(--day-h) / 0.2);
   --line-strong: oklch(22% 0.012 var(--day-h) / 0.28);
-  --line-accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.48);
   --specular-top: oklch(100% 0 0 / 0.9);
-  --specular-top-strong: oklch(100% 0 0 / 0.98);
-  --ambient-bleed: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.07);
-  --control-track: oklch(91.2% 0.009 var(--day-h));
-  --control-thumb-active: oklch(100% 0 0);
-  --shadow-recessed: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.09);
-  --surface-hud: var(--mat-float-bg);
-  --glass-hud: var(--mat-float-glass);
 
-  /*
-   * Lumi Glass 3.3 · 白瓷色调（浅色主题的默认材质）。四层材质 lumi-mat-float / panel / card / well
-   * 只读这些变量；悬停时由材质类自己把变量换成 *-hover，组件里不写底色和阴影。
-   */
-  --mat-float-bg: oklch(99% 0.003 var(--day-h) / 0.97);
-  --mat-float-bg-hover: oklch(97.4% 0.005 var(--day-h) / 0.98);
-  --mat-float-glass: oklch(99.2% 0.004 var(--day-h) / 0.74);
-  --mat-float-glass-hover: oklch(97.6% 0.006 var(--day-h) / 0.84);
-  --mat-float-glass-balanced: oklch(99% 0.003 var(--day-h) / 0.88);
-  --mat-float-edge: oklch(22% 0.012 var(--day-h) / 0.13);
-  --mat-float-edge-hover: oklch(22% 0.012 var(--day-h) / 0.2);
-  --mat-float-sheen: oklch(100% 0 0 / 0.95);
-  --mat-float-shadow:
-    0 14px 36px -12px oklch(18% 0.01 var(--day-h) / 0.2),
-    0 3px 10px -4px oklch(18% 0.01 var(--day-h) / 0.09);
-  --mat-float-glow: 0 16px 40px -16px
-    oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.24);
-  --mat-panel-solid: oklch(99.3% 0.003 var(--day-h) / 0.97);
-  --mat-panel-bg: oklch(99.3% 0.003 var(--day-h) / 0.9);
-  --mat-panel-glass: oklch(99.4% 0.003 var(--day-h) / 0.7);
-  --mat-panel-specular: oklch(100% 0 0 / 0.55);
-  --mat-panel-edge: oklch(22% 0.012 var(--day-h) / 0.12);
-  --mat-panel-sheen: oklch(100% 0 0 / 0.95);
-  --mat-panel-shadow:
-    0 28px 72px -20px oklch(15% 0.01 var(--day-h) / 0.26),
-    0 4px 16px -6px oklch(15% 0.01 var(--day-h) / 0.09);
-  --mat-card-bg: oklch(99.6% 0.002 var(--day-h));
-  --mat-card-bg-hover: oklch(100% 0 0);
-  --mat-card-edge: oklch(22% 0.012 var(--day-h) / 0.11);
-  --mat-card-edge-hover: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.42);
-  --mat-card-sheen: oklch(100% 0 0 / 0.9);
-  --mat-card-shadow:
-    0 1px 2px oklch(20% 0.01 var(--day-h) / 0.08),
-    0 3px 8px -3px oklch(20% 0.01 var(--day-h) / 0.06);
-  --mat-card-shadow-hover:
-    0 10px 24px -8px oklch(20% 0.01 var(--day-h) / 0.16),
-    0 2px 5px oklch(20% 0.01 var(--day-h) / 0.07);
-  --mat-well-bg: oklch(95.4% 0.007 var(--day-h));
-  --mat-well-edge: oklch(22% 0.012 var(--day-h) / 0.1);
-  --mat-well-shadow: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.1);
-  --mat-edge-shade: oklch(22% 0.012 var(--day-h) / 0.05);
-
-  --fg: oklch(21% 0.008 var(--day-h));
-  --fg-muted: oklch(47% 0.008 var(--day-h));
-
-  --accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h));
-  --accent-hover: oklch(calc(var(--accent-l-light) - 5%) var(--accent-c-light) var(--accent-h));
-  --accent-text: oklch(calc(var(--accent-l-light) - 7%) var(--accent-c-light) var(--accent-h));
-  --on-accent: oklch(100% 0 0);
-  --accent-soft: oklch(
-    var(--accent-l-light) max(var(--accent-c-light), 0.09) var(--accent-h) /
-    0.2
-  );
-
+  /* 状态色 */
   --danger: oklch(55% 0.2 25);
   --danger-soft: oklch(55% 0.2 25 / 0.12);
   --on-danger: oklch(99% 0 0);
@@ -308,9 +248,8 @@
   --warning-soft: oklch(70% 0.14 75 / 0.16);
   --success: oklch(51% 0.14 150);
   --success-soft: oklch(55% 0.14 150 / 0.14);
-  --scrim: oklch(18% 0.008 var(--day-h) / 0.36);
 
-  /* 多层零模糊精密光学阴影 */
+  /* 阴影（材质类自带阴影，这几档只给还没迁到材质的按钮和悬停卡） */
   --shadow-raised:
     inset 0 1px 0 var(--specular-top), 0 1px 2px oklch(20% 0.01 var(--day-h) / 0.09),
     0 3px 8px -2px oklch(20% 0.01 var(--day-h) / 0.07);
@@ -320,42 +259,19 @@
   --shadow-overlay:
     inset 0 1px 0 var(--specular-top), 0 12px 32px -8px oklch(18% 0.008 var(--day-h) / 0.16),
     0 2px 8px -2px oklch(18% 0.008 var(--day-h) / 0.07);
-  --shadow-dialog:
-    inset 0 1px 0 var(--specular-top), 0 28px 72px -18px oklch(15% 0.008 var(--day-h) / 0.28),
-    0 4px 16px -4px oklch(15% 0.008 var(--day-h) / 0.09);
-  --shadow-floating-glow:
-    inset 0 1px 0 var(--specular-top),
-    0 12px 36px -10px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.22),
-    0 4px 12px -4px oklch(20% 0.008 var(--day-h) / 0.11);
-  --shadow-cta:
-    inset 0 1px 0 oklch(100% 0 0 / 0.38),
-    0 0 0 1px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.25),
-    0 12px 30px -8px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.45);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 
+  /* 首页舞台（直接压在世界截图上的字和遮罩）；夜景截图的暗调在下面 data-hero-tone 里覆盖 */
   --hero-scrim: oklch(97.6% 0.004 var(--day-h));
   --hero-tint: oklch(100% 0 0 / 0);
-  /* 离开首页时盖在模糊世界上的纱：浅色一层亮白瓷 */
-  --backdrop-veil: oklch(97.8% 0.004 var(--day-h) / 0.4);
   --on-hero: var(--fg);
   --on-hero-muted: var(--fg-muted);
   --hero-chip: oklch(93.8% 0.008 var(--day-h) / 0.84);
   --hero-chip-hover: oklch(91.5% 0.009 var(--day-h) / 0.95);
   --hero-chip-line: oklch(20% 0.012 var(--day-h) / 0.18);
-
+  /* 离开首页时盖在模糊世界上的纱：浅色一层亮白瓷 */
+  --backdrop-veil: oklch(97.8% 0.004 var(--day-h) / 0.4);
   --sky-top: oklch(98.5% 0.008 230);
   --sky-bottom: oklch(89% 0.045 232);
-  --mote: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.7);
-  --mote-core: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.28);
-  --glow: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.28);
-
-  --art-back: oklch(91.5% 0.036 var(--accent-h) / 0.78);
-  --art-front: oklch(100% 0 0 / 0.92);
-  --art-stroke: oklch(54% 0.075 var(--accent-h) / 0.28);
-  --art-fill-light: oklch(93% 0.03 var(--accent-h));
-  --art-fill-mid: oklch(83.5% 0.062 var(--accent-h));
-  --art-line: oklch(54% 0.045 var(--accent-h) / 0.28);
-
   --scene-hill-far: oklch(91.5% 0.02 var(--day-h) / 0.65);
   --scene-hill-mid: oklch(94.8% 0.014 var(--day-h) / 0.82);
   --scene-hill-near: oklch(97.6% 0.006 var(--day-h) / 0.95);
@@ -378,9 +294,77 @@
   --report-line: rgb(21 25 35 / 0.08);
   --report-fg: #151923;
   --report-muted: #5e6879;
+
+  /* 材质层 · 白瓷：悬停时由材质类自己把变量换成 *-hover，组件里不写底色和阴影 */
+  --mat-float-bg: oklch(99% 0.003 var(--day-h) / 0.97);
+  --mat-float-bg-hover: oklch(97.4% 0.005 var(--day-h) / 0.98);
+  --mat-float-glass: oklch(99.2% 0.004 var(--day-h) / 0.74);
+  --mat-float-glass-hover: oklch(97.6% 0.006 var(--day-h) / 0.84);
+  --mat-float-glass-balanced: oklch(99% 0.003 var(--day-h) / 0.88);
+  --mat-float-edge: oklch(22% 0.012 var(--day-h) / 0.13);
+  --mat-float-edge-hover: oklch(22% 0.012 var(--day-h) / 0.2);
+  --mat-float-sheen: oklch(100% 0 0 / 0.95);
+  --mat-float-shadow:
+    0 14px 36px -12px oklch(18% 0.01 var(--day-h) / 0.2),
+    0 3px 10px -4px oklch(18% 0.01 var(--day-h) / 0.09);
+  --mat-panel-solid: oklch(99.3% 0.003 var(--day-h) / 0.97);
+  --mat-panel-bg: oklch(99.3% 0.003 var(--day-h) / 0.9);
+  --mat-panel-glass: oklch(99.4% 0.003 var(--day-h) / 0.7);
+  --mat-panel-specular: oklch(100% 0 0 / 0.55);
+  --mat-panel-edge: oklch(22% 0.012 var(--day-h) / 0.12);
+  --mat-panel-sheen: oklch(100% 0 0 / 0.95);
+  --mat-panel-shadow:
+    0 28px 72px -20px oklch(15% 0.01 var(--day-h) / 0.26),
+    0 4px 16px -6px oklch(15% 0.01 var(--day-h) / 0.09);
+  --mat-card-bg: oklch(99.6% 0.002 var(--day-h));
+  --mat-card-bg-hover: oklch(100% 0 0);
+  --mat-card-edge: oklch(22% 0.012 var(--day-h) / 0.11);
+  --mat-card-sheen: oklch(100% 0 0 / 0.9);
+  --mat-card-shadow:
+    0 1px 2px oklch(20% 0.01 var(--day-h) / 0.08),
+    0 3px 8px -3px oklch(20% 0.01 var(--day-h) / 0.06);
+  --mat-card-shadow-hover:
+    0 10px 24px -8px oklch(20% 0.01 var(--day-h) / 0.16),
+    0 2px 5px oklch(20% 0.01 var(--day-h) / 0.07);
+  --mat-well-bg: oklch(95.4% 0.007 var(--day-h));
+  --mat-well-edge: oklch(22% 0.012 var(--day-h) / 0.1);
+  --mat-well-shadow: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.1);
+  --mat-edge-shade: oklch(22% 0.012 var(--day-h) / 0.05);
 }
 
-/* 浅色主题配夜景截图（B1 局部自适应去雾）：底部微暗护眼遮罩 + 浅色文字与暗透芯片，不压白雾也不动其余页面 */
+/* 浅色 · 主色派生（整页和局部换主色的区域都在这里重算） */
+[data-theme="light"],
+[data-theme="light"] .accent-scope {
+  --accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h));
+  --accent-hover: oklch(calc(var(--accent-l-light) - 5%) var(--accent-c-light) var(--accent-h));
+  --accent-text: oklch(calc(var(--accent-l-light) - 7%) var(--accent-c-light) var(--accent-h));
+  --on-accent: oklch(100% 0 0);
+  --accent-soft: oklch(
+    var(--accent-l-light) max(var(--accent-c-light), 0.09) var(--accent-h) /
+    0.2
+  );
+  --line-accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.48);
+  --ambient-bleed: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.07);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --shadow-cta:
+    inset 0 1px 0 oklch(100% 0 0 / 0.38),
+    0 0 0 1px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.25),
+    0 12px 30px -8px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.45);
+  --mat-float-glow: 0 16px 40px -16px
+    oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.24);
+  --mat-card-edge-hover: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.42);
+  --mote: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.7);
+  --mote-core: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.28);
+  --glow: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.28);
+  --art-back: oklch(91.5% 0.036 var(--accent-h) / 0.78);
+  --art-front: oklch(100% 0 0 / 0.92);
+  --art-stroke: oklch(54% 0.075 var(--accent-h) / 0.28);
+  --art-fill-light: oklch(93% 0.03 var(--accent-h));
+  --art-fill-mid: oklch(83.5% 0.062 var(--accent-h));
+  --art-line: oklch(54% 0.045 var(--accent-h) / 0.28);
+}
+
+/* 浅色配夜景截图（首页舞台局部去雾）：底部微暗护眼遮罩 + 浅色文字与暗透芯片，只在首页舞台挂 */
 [data-theme="light"] [data-hero-tone="dark-photo"] {
   --hero-scrim: oklch(14% 0.022 var(--night-h));
   --hero-tint: oklch(16% 0.03 var(--night-h) / 0.14);
@@ -399,12 +383,11 @@
   --hero-chip-hover: oklch(91.5% 0.009 var(--day-h) / 0.95);
   --hero-chip-line: oklch(20% 0.012 var(--day-h) / 0.18);
 }
-/*
- * ── 深色模式：Obsidian Starlight 暗夜曜石精密光学 ──
- * 材质只跟主题走：深色全黑曜石，浅色全白瓷（截图上的胶囊、菜单也一样）。
- */
+
+/* ── 2 + 3. 语义层与材质层 · 深色：黑曜石 ── */
 [data-theme="dark"] {
   color-scheme: dark;
+
   --bg: oklch(14.5% 0.024 var(--night-h));
   --surface-2: oklch(17.5% 0.026 var(--night-h));
   --surface-recessed: oklch(13.2% 0.022 var(--night-h));
@@ -414,62 +397,16 @@
   --overlay-card: oklch(23.8% 0.03 var(--night-h));
   --surface-hover: oklch(26.5% 0.032 var(--night-h));
   --surface-chip: oklch(27.8% 0.03 var(--night-h));
+  --scrim: oklch(8% 0.02 var(--night-h) / 0.6);
+
+  --fg: oklch(95% 0.008 var(--night-h));
+  --fg-muted: oklch(72% 0.02 var(--night-h));
 
   --line-hairline: oklch(100% 0 0 / 0.045);
   --line-subtle: oklch(100% 0 0 / 0.055);
   --line: oklch(100% 0 0 / 0.095);
   --line-strong: oklch(100% 0 0 / 0.17);
-  --line-accent: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.48);
   --specular-top: oklch(100% 0 0 / 0.1);
-  --specular-top-strong: oklch(100% 0 0 / 0.22);
-  --ambient-bleed: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.08);
-  --control-track: oklch(11.5% 0.02 var(--night-h));
-  --control-thumb-active: color-mix(in oklch, var(--surface-elevated) 80%, var(--accent) 20%);
-  --shadow-recessed: inset 0 1px 3px oklch(0% 0 0 / 0.44);
-  --surface-hud: var(--mat-float-bg);
-  --glass-hud: var(--mat-float-glass);
-
-  /* Lumi Glass 3.3 · 黑曜石色调（以首页「资讯与灵感」胶囊为母本：近黑夜空蓝 + 细亮边 + 强顶脊） */
-  --mat-float-bg: oklch(16.5% 0.026 var(--night-h) / 0.95);
-  --mat-float-bg-hover: oklch(21% 0.03 var(--night-h) / 0.96);
-  --mat-float-glass: oklch(16.5% 0.028 var(--night-h) / 0.58);
-  --mat-float-glass-hover: oklch(22% 0.032 var(--night-h) / 0.68);
-  --mat-float-glass-balanced: oklch(16.5% 0.026 var(--night-h) / 0.8);
-  --mat-float-edge: oklch(100% 0 0 / 0.15);
-  --mat-float-edge-hover: oklch(100% 0 0 / 0.24);
-  --mat-float-sheen: oklch(100% 0 0 / 0.2);
-  --mat-float-shadow: 0 18px 44px -14px oklch(0% 0 0 / 0.62), 0 4px 14px -6px oklch(0% 0 0 / 0.42);
-  --mat-float-glow: 0 18px 46px -16px
-    oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.26);
-  --mat-panel-solid: oklch(15.5% 0.026 var(--night-h) / 0.96);
-  --mat-panel-bg: oklch(15.5% 0.026 var(--night-h) / 0.86);
-  --mat-panel-glass: oklch(15% 0.026 var(--night-h) / 0.56);
-  --mat-panel-specular: oklch(100% 0 0 / 0.065);
-  --mat-panel-edge: oklch(100% 0 0 / 0.11);
-  --mat-panel-sheen: oklch(100% 0 0 / 0.16);
-  --mat-panel-shadow: 0 32px 84px -20px oklch(0% 0 0 / 0.72), 0 6px 18px -6px oklch(0% 0 0 / 0.4);
-  --mat-card-bg: oklch(21% 0.03 var(--night-h) / 0.8);
-  --mat-card-bg-hover: oklch(24.5% 0.033 var(--night-h) / 0.88);
-  --mat-card-edge: oklch(100% 0 0 / 0.1);
-  --mat-card-edge-hover: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.45);
-  --mat-card-sheen: oklch(100% 0 0 / 0.13);
-  --mat-card-shadow: 0 2px 6px oklch(0% 0 0 / 0.3);
-  --mat-card-shadow-hover: 0 12px 28px -10px oklch(0% 0 0 / 0.55), 0 2px 6px oklch(0% 0 0 / 0.3);
-  --mat-well-bg: oklch(12.5% 0.022 var(--night-h));
-  --mat-well-edge: oklch(100% 0 0 / 0.06);
-  --mat-well-shadow: inset 0 1px 3px oklch(0% 0 0 / 0.45);
-  --mat-edge-shade: oklch(0% 0 0 / 0.32);
-
-  --fg: oklch(95% 0.008 var(--night-h));
-  --fg-muted: oklch(72% 0.02 var(--night-h));
-
-  --accent: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h));
-  --accent-hover: oklch(calc(var(--accent-l-dark) + 5%) var(--accent-c-dark) var(--accent-h));
-  --accent-text: oklch(
-    min(95%, calc(var(--accent-l-dark) + 9%)) var(--accent-c-dark) var(--accent-h)
-  );
-  --on-accent: oklch(20% 0.03 var(--accent-h));
-  --accent-soft: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.16);
 
   --danger: oklch(66% 0.19 25);
   --danger-soft: oklch(66% 0.19 25 / 0.16);
@@ -478,48 +415,24 @@
   --warning-soft: oklch(80% 0.14 80 / 0.16);
   --success: oklch(76% 0.14 152);
   --success-soft: oklch(76% 0.14 152 / 0.16);
-  --scrim: oklch(8% 0.02 var(--night-h) / 0.6);
 
   --shadow-raised: inset 0 1px 0 var(--specular-top), 0 2px 4px oklch(0% 0 0 / 0.32);
   --shadow-card-hover:
     inset 0 1px 0 oklch(100% 0 0 / 0.14), 0 8px 22px -6px oklch(0% 0 0 / 0.48),
     0 2px 6px oklch(0% 0 0 / 0.28);
   --shadow-overlay: inset 0 1px 0 oklch(100% 0 0 / 0.12), 0 14px 36px -8px oklch(0% 0 0 / 0.56);
-  --shadow-dialog: inset 0 1px 0 oklch(100% 0 0 / 0.12), 0 32px 84px -20px oklch(0% 0 0 / 0.74);
-  --shadow-floating-glow:
-    inset 0 1px 0 oklch(100% 0 0 / 0.14),
-    0 14px 38px -10px oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.24),
-    0 6px 16px -4px oklch(0% 0 0 / 0.52);
-  /* 彻底移除深色模式 4px 灰白外环，改为主色星晕 + 1px 顶脊光 */
-  --shadow-cta:
-    inset 0 1px 0 oklch(100% 0 0 / 0.28),
-    0 0 0 1px oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.36),
-    0 12px 32px -8px oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.46);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 
   --hero-scrim: oklch(14.5% 0.024 var(--night-h));
   --hero-tint: oklch(20% 0.06 var(--night-h) / 0.32);
-  /* 离开首页时盖在模糊世界上的纱：深色压暗成夜色 */
-  --backdrop-veil: oklch(10% 0.02 var(--night-h) / 0.3);
   --on-hero: oklch(97% 0.006 var(--night-h));
   --on-hero-muted: oklch(84% 0.015 var(--night-h));
   --hero-chip: oklch(100% 0 0 / 0.12);
   --hero-chip-hover: oklch(100% 0 0 / 0.2);
   --hero-chip-line: oklch(100% 0 0 / 0.2);
-
+  /* 离开首页时盖在模糊世界上的纱：深色压暗成夜色 */
+  --backdrop-veil: oklch(10% 0.02 var(--night-h) / 0.3);
   --sky-top: oklch(13% 0.03 var(--night-h));
   --sky-bottom: oklch(25% 0.06 var(--night-h));
-  --mote: oklch(97% 0.03 var(--accent-h));
-  --mote-core: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.75);
-  --glow: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.32);
-
-  --art-back: oklch(33% 0.052 var(--accent-h) / 0.72);
-  --art-front: oklch(26% 0.032 var(--night-h) / 0.9);
-  --art-stroke: oklch(100% 0 0 / 0.2);
-  --art-fill-light: oklch(30.5% 0.048 var(--accent-h));
-  --art-fill-mid: oklch(42% 0.075 var(--accent-h));
-  --art-line: oklch(100% 0 0 / 0.24);
-
   --scene-hill-far: oklch(25% 0.048 var(--night-h) / 0.78);
   --scene-hill-mid: oklch(20% 0.038 var(--night-h) / 0.88);
   --scene-hill-near: oklch(14.5% 0.026 var(--night-h) / 0.96);
@@ -541,25 +454,38 @@
   --report-line: rgb(255 255 255 / 0.1);
   --report-fg: #f3f5f9;
   --report-muted: #98a2b3;
+
+  /* 材质层 · 黑曜石（以首页「资讯与灵感」胶囊为母本：近黑夜空蓝 + 细亮边 + 强顶脊） */
+  --mat-float-bg: oklch(16.5% 0.026 var(--night-h) / 0.95);
+  --mat-float-bg-hover: oklch(21% 0.03 var(--night-h) / 0.96);
+  --mat-float-glass: oklch(16.5% 0.028 var(--night-h) / 0.58);
+  --mat-float-glass-hover: oklch(22% 0.032 var(--night-h) / 0.68);
+  --mat-float-glass-balanced: oklch(16.5% 0.026 var(--night-h) / 0.8);
+  --mat-float-edge: oklch(100% 0 0 / 0.15);
+  --mat-float-edge-hover: oklch(100% 0 0 / 0.24);
+  --mat-float-sheen: oklch(100% 0 0 / 0.2);
+  --mat-float-shadow: 0 18px 44px -14px oklch(0% 0 0 / 0.62), 0 4px 14px -6px oklch(0% 0 0 / 0.42);
+  --mat-panel-solid: oklch(15.5% 0.026 var(--night-h) / 0.96);
+  --mat-panel-bg: oklch(15.5% 0.026 var(--night-h) / 0.86);
+  --mat-panel-glass: oklch(15% 0.026 var(--night-h) / 0.56);
+  --mat-panel-specular: oklch(100% 0 0 / 0.065);
+  --mat-panel-edge: oklch(100% 0 0 / 0.11);
+  --mat-panel-sheen: oklch(100% 0 0 / 0.16);
+  --mat-panel-shadow: 0 32px 84px -20px oklch(0% 0 0 / 0.72), 0 6px 18px -6px oklch(0% 0 0 / 0.4);
+  --mat-card-bg: oklch(21% 0.03 var(--night-h) / 0.8);
+  --mat-card-bg-hover: oklch(24.5% 0.033 var(--night-h) / 0.88);
+  --mat-card-edge: oklch(100% 0 0 / 0.1);
+  --mat-card-sheen: oklch(100% 0 0 / 0.13);
+  --mat-card-shadow: 0 2px 6px oklch(0% 0 0 / 0.3);
+  --mat-card-shadow-hover: 0 12px 28px -10px oklch(0% 0 0 / 0.55), 0 2px 6px oklch(0% 0 0 / 0.3);
+  --mat-well-bg: oklch(12.5% 0.022 var(--night-h));
+  --mat-well-edge: oklch(100% 0 0 / 0.06);
+  --mat-well-shadow: inset 0 1px 3px oklch(0% 0 0 / 0.45);
+  --mat-edge-shade: oklch(0% 0 0 / 0.32);
 }
 
-/* 彻底治愈深色设置弹窗与对话框内卡片反向下陷（L2+ 清晰抬升 +4.6% L） */
-[role="dialog"] {
-  --surface: var(--overlay-card);
-}
-
-/* 只给一小块区域换主色（实例卡片用自己世界的颜色）：元素上写好五个变量，再加 accent-scope 类 */
-[data-theme="light"] .accent-scope {
-  --accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h));
-  --accent-hover: oklch(calc(var(--accent-l-light) - 5%) var(--accent-c-light) var(--accent-h));
-  --accent-text: oklch(calc(var(--accent-l-light) - 7%) var(--accent-c-light) var(--accent-h));
-  --accent-soft: oklch(
-    var(--accent-l-light) max(var(--accent-c-light), 0.09) var(--accent-h) /
-    0.2
-  );
-  --line-accent: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.44);
-}
-
+/* 深色 · 主色派生 */
+[data-theme="dark"],
 [data-theme="dark"] .accent-scope {
   --accent: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h));
   --accent-hover: oklch(calc(var(--accent-l-dark) + 5%) var(--accent-c-dark) var(--accent-h));
@@ -569,4 +495,41 @@
   --on-accent: oklch(20% 0.03 var(--accent-h));
   --accent-soft: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.16);
   --line-accent: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.48);
+  --ambient-bleed: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.08);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  /* 主行动按钮：主色星晕 + 1px 顶脊光（不要灰白外环） */
+  --shadow-cta:
+    inset 0 1px 0 oklch(100% 0 0 / 0.28),
+    0 0 0 1px oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.36),
+    0 12px 32px -8px oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.46);
+  --mat-float-glow: 0 18px 46px -16px
+    oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.26);
+  --mat-card-edge-hover: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.45);
+  --mote: oklch(97% 0.03 var(--accent-h));
+  --mote-core: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.75);
+  --glow: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.32);
+  --art-back: oklch(33% 0.052 var(--accent-h) / 0.72);
+  --art-front: oklch(26% 0.032 var(--night-h) / 0.9);
+  --art-stroke: oklch(100% 0 0 / 0.2);
+  --art-fill-light: oklch(30.5% 0.048 var(--accent-h));
+  --art-fill-mid: oklch(42% 0.075 var(--accent-h));
+  --art-line: oklch(100% 0 0 / 0.24);
+}
+
+/* ── 4. 组件层（两种主题同一份，只引用语义层；局部换主色的区域一起重算） ── */
+[data-theme],
+[data-theme] .accent-scope {
+  /* 选中（现在在哪）：主色浅底 + 高对比主色字 + 主色细边 */
+  --sel-bg: var(--accent-soft);
+  --sel-fg: var(--accent-text);
+  --sel-edge: var(--line-accent);
+  /* 移到（鼠标悬停、键盘移到）：灰底，不用主色浅底 */
+  --hover-bg: var(--surface-hover);
+  /* 竖向导航（侧栏、设置左栏）选中项左边的主色光柱 */
+  --nav-beam: var(--accent);
+}
+
+/* 弹窗里的卡片比弹窗本身再亮一层（深色下不会反而陷下去） */
+[role="dialog"] {
+  --surface: var(--overlay-card);
 }

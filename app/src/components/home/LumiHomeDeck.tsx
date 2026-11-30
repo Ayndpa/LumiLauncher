@@ -57,9 +57,10 @@ const TABS: readonly { id: DeckTab; labelKey: string }[] = [
   { id: "spark", labelKey: "home.deck.tabs.spark" },
 ];
 
+/** 没有配图的资讯：浮层材质底上叠一层主色光，当作封面 */
 const COSMIC_BG_STYLE = {
   background:
-    "radial-gradient(120% 100% at 20% 15%, color-mix(in oklch, var(--accent) 34%, transparent), transparent 65%), linear-gradient(135deg, color-mix(in oklch, var(--surface-hud) 90%, var(--accent) 10%), color-mix(in oklch, var(--hero-chip) 80%, transparent))",
+    "radial-gradient(120% 100% at 20% 15%, color-mix(in oklch, var(--accent) 34%, transparent), transparent 65%), linear-gradient(135deg, color-mix(in oklch, var(--mat-float-bg) 90%, var(--accent) 10%), color-mix(in oklch, var(--hero-chip) 80%, transparent))",
 } as const;
 
 const SCRIM_BG_STYLE = {
@@ -298,7 +299,7 @@ export function LumiHomeDeck({
                 : t("home.deck.expand")
             }
             onClick={() => toggleCollapsed(false)}
-            className="lumi-mat-float absolute bottom-0 left-0 inline-flex h-7 cursor-pointer items-center gap-2 rounded-control px-3 font-medium text-on-hero text-xs active:scale-[0.98]"
+            className="lumi-mat-float absolute bottom-0 left-0 inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill px-3 font-medium text-on-hero text-xs active:scale-[0.98]"
           >
             <motion.span
               className="inline-flex items-center gap-2"
@@ -307,10 +308,10 @@ export function LumiHomeDeck({
             >
               <span aria-hidden className="relative flex size-1.5">
                 {unread > 0 && (
-                  <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-60" />
+                  <span className="absolute inset-0 animate-ping rounded-pill bg-accent opacity-60" />
                 )}
                 <span
-                  className={`relative size-1.5 rounded-full ${
+                  className={`relative size-1.5 rounded-pill ${
                     unread > 0 ? "bg-accent shadow-[0_0_8px_var(--accent)]" : "bg-on-hero/40"
                   }`}
                 />
@@ -374,7 +375,7 @@ export function LumiHomeDeck({
                               type="button"
                               aria-label={t("home.deck.newsSlide", { n: idx + 1 })}
                               onClick={() => setNewsIndex(idx)}
-                              className={`h-1.5 cursor-pointer rounded-full transition-[width,background-color] duration-(--motion-press) ${
+                              className={`h-1.5 cursor-pointer rounded-pill transition-[width,background-color] duration-(--motion-press) ${
                                 active ? "w-4 bg-accent" : "w-1.5 bg-on-hero/45 hover:bg-on-hero/75"
                               }`}
                             />
@@ -440,7 +441,7 @@ export function LumiHomeDeck({
                       aria-label={t("home.deck.collapse")}
                       aria-expanded={true}
                       onClick={() => toggleCollapsed(true)}
-                      className="mb-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-icon text-on-hero-muted transition-[background-color,color,transform] duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero active:scale-95"
+                      className="mb-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-pill text-on-hero-muted transition-[background-color,color,transform] duration-(--motion-press) hover:bg-hero-chip-hover hover:text-on-hero active:scale-95"
                     >
                       <ChevronDown className="size-3.5" aria-hidden />
                     </button>

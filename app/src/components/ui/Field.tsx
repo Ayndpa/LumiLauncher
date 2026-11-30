@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 
 const control =
-  "lumi-mat-well h-9 w-full rounded-control px-4 text-sm outline-none disabled:opacity-45";
+  "lumi-mat-well h-9 w-full rounded-pill px-4 text-sm outline-none disabled:opacity-45";
 
 export function Field({
   label,

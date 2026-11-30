@@ -335,7 +335,7 @@ export function Choice({
       >
         <span
           aria-hidden
-          className={`grid size-4 shrink-0 place-items-center rounded-full border transition-colors duration-(--motion-press) ${
+          className={`grid size-4 shrink-0 place-items-center rounded-pill border transition-colors duration-(--motion-press) ${
             selected ? "border-accent bg-accent text-on-accent" : "lumi-mat-card"
           }`}
         >

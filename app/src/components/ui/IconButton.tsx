@@ -68,7 +68,7 @@ export function IconButton({
         type="button"
         aria-label={label}
         aria-pressed={pressed || undefined}
-        className={`grid shrink-0 place-items-center rounded-icon transition-[background-color,color,scale,opacity] duration-(--motion-press) ease-out active:scale-95 disabled:pointer-events-none disabled:opacity-45 ${sizes[size]} ${look} ${danger ? "hover:text-danger" : ""} ${className}`}
+        className={`grid shrink-0 place-items-center rounded-pill transition-[background-color,color,scale,opacity] duration-(--motion-press) ease-out active:scale-95 disabled:pointer-events-none disabled:opacity-45 ${sizes[size]} ${look} ${danger ? "hover:text-danger" : ""} ${className}`}
         onMouseEnter={(event) => {
           handlers.onMouseEnter();
           onMouseEnter?.(event);

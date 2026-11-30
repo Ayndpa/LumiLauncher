@@ -32,7 +32,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-control font-medium transition-[background-color,color,scale,opacity] duration-(--motion-press) ease-out active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${sizes[size]} ${variants[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-pill font-medium transition-[background-color,color,scale,opacity] duration-(--motion-press) ease-out active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${sizes[size]} ${variants[variant]} ${className}`}
       {...props}
     />
   );

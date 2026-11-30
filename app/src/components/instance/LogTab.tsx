@@ -423,7 +423,7 @@ function RecordDetail({
               <button
                 type="button"
                 onClick={() => setView("crash")}
-                className="ml-2 rounded-control px-1.5 text-accent transition-colors duration-(--motion-press) hover:bg-accent-soft"
+                className="ml-2 rounded-pill px-1.5 text-accent transition-colors duration-(--motion-press) hover:bg-accent-soft"
               >
                 {t("detail.logTab.seeCrashReport")}
               </button>
@@ -453,7 +453,7 @@ function RecordDetail({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t("detail.logTab.search")}
                 aria-label={t("detail.logTab.search")}
-                className="h-9 w-full rounded-control lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
+                className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
               />
             </div>
             <LevelChips value={levels} counts={counts} onChange={setLevels} />
@@ -618,7 +618,7 @@ function LevelChips({
             type="button"
             aria-pressed={active}
             onClick={() => toggle(group)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-control border px-3.5 text-sm transition-colors duration-(--motion-press) ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-pill border px-3.5 text-sm transition-colors duration-(--motion-press) ${
               active
                 ? "border-transparent bg-accent-soft font-medium text-accent"
                 : "lumi-mat-card text-fg"

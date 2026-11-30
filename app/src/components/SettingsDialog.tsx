@@ -715,29 +715,29 @@ function MiniWindowMockup({ mode }: { mode: "light" | "dark" }) {
     <div data-theme={mode} aria-hidden className="flex h-full w-full flex-col bg-bg text-fg">
       <div className="flex h-3.5 shrink-0 items-center justify-between border-line-hairline border-b px-2">
         <div className="flex items-center gap-1">
-          <span className="size-1.5 rounded-icon bg-accent" />
-          <span className="h-1 w-6 rounded-control bg-fg-muted/35" />
+          <span className="size-1.5 rounded-pill bg-accent" />
+          <span className="h-1 w-6 rounded-pill bg-fg-muted/35" />
         </div>
         <div className="flex items-center gap-1">
-          <span className="size-1 rounded-icon bg-fg-muted/30" />
-          <span className="size-1 rounded-icon bg-fg-muted/30" />
-          <span className="size-1 rounded-icon bg-fg-muted/30" />
+          <span className="size-1 rounded-pill bg-fg-muted/30" />
+          <span className="size-1 rounded-pill bg-fg-muted/30" />
+          <span className="size-1 rounded-pill bg-fg-muted/30" />
         </div>
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="flex w-4 shrink-0 flex-col items-center gap-1.5 py-1.5">
-          <span className="h-2.5 w-1.5 rounded-control bg-accent" />
-          <span className="size-1.5 rounded-icon bg-fg-muted/25" />
-          <span className="size-1.5 rounded-icon bg-fg-muted/25" />
+          <span className="h-2.5 w-1.5 rounded-pill bg-accent" />
+          <span className="size-1.5 rounded-pill bg-fg-muted/25" />
+          <span className="size-1.5 rounded-pill bg-fg-muted/25" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col rounded-tl-badge bg-placeholder p-1.5">
           <div className="flex flex-1 flex-col justify-between rounded-badge lumi-mat-card p-1.5">
             <div className="flex flex-col gap-1">
-              <span className="h-1.5 w-3/5 rounded-control bg-fg/75" />
-              <span className="h-1 w-2/5 rounded-control bg-fg-muted/35" />
+              <span className="h-1.5 w-3/5 rounded-pill bg-fg/75" />
+              <span className="h-1 w-2/5 rounded-pill bg-fg-muted/35" />
             </div>
             <div className="flex items-center justify-between gap-1">
-              <span className="h-2.5 w-7 rounded-control bg-accent" />
+              <span className="h-2.5 w-7 rounded-pill bg-accent" />
               <span className="h-2 w-4 rounded-badge bg-accent-soft" />
             </div>
           </div>
@@ -804,7 +804,7 @@ function ThemePreviewCards({
               </span>
               <span
                 aria-hidden
-                className={`grid size-4 shrink-0 place-items-center rounded-icon transition-colors duration-(--motion-press) ${
+                className={`grid size-4 shrink-0 place-items-center rounded-pill transition-colors duration-(--motion-press) ${
                   active ? "bg-accent text-on-accent" : " lumi-mat-card"
                 }`}
               >

@@ -180,9 +180,8 @@ export function AppShell() {
         (session) => session.state.kind === "starting" || session.state.kind === "loading",
       ),
   );
-  const heroTone = useHeroTone(
-    immersive && backdrop && backdrop.kind !== "icon" ? backdrop.url : null,
-  );
+  // 明暗跟着首页那张图算；只在首页舞台（immersive）挂到外壳上，离开首页不再给模糊背景压暗调
+  const heroTone = useHeroTone(backdrop && backdrop.kind !== "icon" ? backdrop.url : null);
   const previousPath = useRef(location.pathname);
   const direction = routeDirection(previousPath.current, location.pathname);
   useEffect(() => {
@@ -306,7 +305,7 @@ export function AppShell() {
     <div
       ref={attachWindowShell}
       className={`relative flex size-full flex-col overflow-hidden bg-bg ${windowShellClass} ${windowMotionClass}`}
-      data-hero-tone={immersive && backdrop && backdrop.kind !== "icon" ? heroTone : undefined}
+      data-hero-tone={immersive && heroTone ? heroTone : undefined}
     >
       <AnimatePresence>
         {!onboarding && (

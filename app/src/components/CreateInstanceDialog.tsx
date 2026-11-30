@@ -249,7 +249,7 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
                   type="button"
                   aria-pressed={active}
                   onClick={() => selectCategory(item.id)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-pill px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
                     active
                       ? "border border-line-accent bg-accent-soft font-medium text-accent-text"
                       : "lumi-mat-card text-fg-muted hover:text-fg"
@@ -310,7 +310,7 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
                       setCatalog(null);
                       setLoader(choice.id);
                     }}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) ${
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) ${
                       selected
                         ? "border-line-accent bg-accent-soft font-medium text-accent-text active:scale-97"
                         : compatible

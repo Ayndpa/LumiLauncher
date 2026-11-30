@@ -105,7 +105,7 @@ export function ModDepsDetailDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("content.deps.detailSearch")}
-              className="h-9 w-full rounded-control lumi-mat-well pr-3 pl-9 text-fg text-sm outline-none placeholder:text-fg-muted focus:border-accent"
+              className="h-9 w-full rounded-pill lumi-mat-well pr-3 pl-9 text-fg text-sm outline-none placeholder:text-fg-muted focus:border-accent"
             />
           </div>
 

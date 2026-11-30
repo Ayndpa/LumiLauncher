@@ -462,7 +462,7 @@ export function DownloadSettings({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel lumi-mat-well px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted tabular-nums">
             <span className="inline-flex items-center gap-1.5 font-medium text-fg">
-              <span className="size-2 rounded-full bg-accent" aria-hidden />
+              <span className="size-2 rounded-pill bg-accent" aria-hidden />
               {t("settings.statusRoute", { label: runtime.routeLabel })}
             </span>
             <span>
@@ -476,7 +476,7 @@ export function DownloadSettings({
               {runtime.diskKind.toUpperCase()} ({runtime.diskWritersLimit})
             </span>
             {runtime.metered && (
-              <span className="inline-flex items-center gap-1 rounded-tag bg-warning/15 px-1.5 py-0.5 text-warning">
+              <span className="inline-flex items-center gap-1 rounded-badge bg-warning/15 px-1.5 py-0.5 text-warning">
                 <Wifi className="size-3" aria-hidden />
                 {t("settings.statusMetered")}
               </span>
@@ -1048,7 +1048,7 @@ export function DownloadSettings({
                       : "text-danger";
                 return (
                   <li key={probe.id} className="flex items-center gap-2.5">
-                    <span className={`size-2 shrink-0 rounded-tag ${dotClass}`} aria-hidden />
+                    <span className={`size-2 shrink-0 rounded-badge ${dotClass}`} aria-hidden />
                     <span className="w-36 shrink-0 font-medium text-fg">
                       {t(`settings.netDiagEndpoint.${probe.id}`)}
                     </span>

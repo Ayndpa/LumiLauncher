@@ -42,7 +42,7 @@ export function ActionChip({
     >
       <span
         aria-hidden
-        className={`absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full ${
+        className={`absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill ${
           tone === "accent" ? "bg-accent" : "bg-fg-muted/50"
         }`}
       />

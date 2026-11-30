@@ -22,6 +22,7 @@
  *   --set-baseline                把这次设成基线，之后每次的总览都和它对比
  *   --no-baseline                 这次不和基线对比
  *   --reopen                      app 模式测完后不带调试端口重开开发版
+ *   --rebuild <文件夹>            不截图，只按现在的基线重算那一次的差异、重写总览
  *
  * 环境变量：
  *   LUMI_VISUAL_OUT       输出根目录（默认系统临时目录下的 lumi-visual），每次一个带时间的子文件夹
@@ -76,6 +77,7 @@ function parseArgs(argv) {
     setBaseline: false,
     useBaseline: true,
     reopen: false,
+    rebuild: null,
   };
   const list = (value, allowed, name) => {
     const items = String(value ?? "")
@@ -142,6 +144,9 @@ function parseArgs(argv) {
         break;
       case "--reopen":
         options.reopen = true;
+        break;
+      case "--rebuild":
+        options.rebuild = next();
         break;
       default:
         fail(`不认识的选项：${arg}`);
@@ -361,6 +366,46 @@ export function encodePng(width, height, rgba) {
     chunk("IDAT", zlib.deflateSync(raw, { level: 6 })),
     chunk("IEND", Buffer.alloc(0)),
   ]);
+}
+
+/** 两张图逐像素比：任一通道差超过 24 算变了（滤掉抗锯齿和环境光点的细碎变化）。尺寸不同时返回 null */
+export function diffRatio(aPng, bPng) {
+  const a = decodePng(aPng);
+  const b = decodePng(bPng);
+  if (!a || !b || a.width !== b.width || a.height !== b.height) return null;
+  let changed = 0;
+  const x = a.rgba;
+  const y = b.rgba;
+  for (let i = 0; i < x.length; i += 4) {
+    if (
+      Math.abs(x[i] - y[i]) > 24 ||
+      Math.abs(x[i + 1] - y[i + 1]) > 24 ||
+      Math.abs(x[i + 2] - y[i + 2]) > 24 ||
+      Math.abs(x[i + 3] - y[i + 3]) > 24
+    ) {
+      changed++;
+    }
+  }
+  return changed / (a.width * a.height);
+}
+
+/** 给每张图算和基线的差异，写进 shot.diff（0–1；尺寸变了是 "size"；基线没有这张是 undefined） */
+function compareWithBaseline(runDir, manifest, baseline) {
+  const key = (s) => `${s.scale}|${s.theme}|${s.tier}|${s.page}`;
+  const before = new Map();
+  for (const shot of baseline.manifest.shots ?? []) {
+    if (shot.file && !shot.skipped && !shot.error) before.set(key(shot), path.join(baseline.dir, shot.file));
+  }
+  let compared = 0;
+  for (const shot of manifest.shots) {
+    delete shot.diff;
+    const old = before.get(key(shot));
+    if (!old || shot.skipped || shot.error || !fs.existsSync(old)) continue;
+    const ratio = diffRatio(fs.readFileSync(path.join(runDir, shot.file)), fs.readFileSync(old));
+    shot.diff = ratio === null ? "size" : Math.round(ratio * 10000) / 10000;
+    compared++;
+  }
+  return compared;
 }
 
 /**
@@ -735,6 +780,19 @@ async function stage(cdp, page, context) {
   }
 }
 
+/**
+ * 循环的环境动画（首页封面的极慢推近、光点、呼吸光）截图前暂停并拨回起点，截完再放开：
+ * 不然每张截到的相位不同，和基线比会有一大片假的差异
+ */
+const FREEZE_LOOPS = `(async () => {
+  const loops = document.getAnimations().filter((a) => a.playState === "running" && a.effect && a.effect.getComputedTiming().iterations === Infinity);
+  for (const a of loops) { a.pause(); a.currentTime = 0; }
+  window.__lumiFrozen = loops;
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  return loops.length;
+})()`;
+const THAW_LOOPS = `(() => { for (const a of window.__lumiFrozen ?? []) a.play(); window.__lumiFrozen = []; })()`;
+
 /** 截一张图；截到的整张透明（窗口最小化、停止绘制）就让页面重画再截，三次都不行算失败 */
 async function captureVisible(cdp) {
   for (let attempt = 1; ; attempt++) {
@@ -869,6 +927,14 @@ async function runMatrix(cdp, options, runDir, baselineInstanceId) {
     90_000,
   );
   await cdp.evaluate("window.__lumiVisual.prepare()");
+  // 截图按固定尺寸排版（调试协议模拟视口），窗口真实尺寸更小时，截图期间窗口里看到的画面会被裁掉一截；
+  // 截出来的图不受影响。先说清楚，免得看到窗口底部「少了一截」以为界面坏了
+  const windowSize = await cdp.evaluate("[window.innerWidth, window.innerHeight]");
+  if (windowSize[0] < options.width || windowSize[1] < options.height) {
+    log(
+      `提示：窗口实际 ${windowSize[0]}×${windowSize[1]}，截图按 ${options.width}×${options.height} 排版。截图期间窗口里的画面右边 / 底部会被裁掉，截出来的图是完整的，截完恢复`,
+    );
+  }
 
   // 实例详情页截哪个：指定的 > 基线用的那个（前后对比才是同一个实例）> 最近玩过的
   const instances = await cdp.evaluate("window.__lumiVisual.instances()");
@@ -917,9 +983,11 @@ async function runMatrix(cdp, options, runDir, baselineInstanceId) {
               // 等满了还没静下来：记下是谁在动，截图照截
               if (settled.busy) shot.unsettled = settled.busy;
               shot.state = await cdp.evaluate("window.__lumiVisual.state()");
-              const png = PAGE_BY_ID[page].wholePage
-                ? await captureWholePage(cdp, options, scale)
-                : await captureVisible(cdp);
+              shot.frozenLoops = await cdp.evaluate(FREEZE_LOOPS);
+              const png = await (PAGE_BY_ID[page].wholePage
+                ? captureWholePage(cdp, options, scale)
+                : captureVisible(cdp)
+              ).finally(() => cdp.evaluate(THAW_LOOPS).catch(() => undefined));
               const file = path.join(runDir, relative);
               fs.mkdirSync(path.dirname(file), { recursive: true });
               fs.writeFileSync(file, png);
@@ -939,7 +1007,7 @@ async function runMatrix(cdp, options, runDir, baselineInstanceId) {
   }
   await resetUi(cdp, options).catch(() => undefined);
   await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => undefined);
-  return { shots, instance };
+  return { shots, instance, windowSize };
 }
 
 // ---------- 总览 ----------
@@ -992,7 +1060,15 @@ function writeOverview(runDir, manifest, baseline) {
     const before = baselineShots.get(key(shot));
     const tall = PAGE_BY_ID[page]?.wholePage ? ' class="tall"' : "";
     const caption = `${pageName[page]} · ${THEME_NAMES[theme]} · ${tier} · ${Math.round(scale * 100)}%`;
-    return `<td><figure${tall} data-current="${current}" data-baseline="${before ?? ""}" data-caption="${escapeHtml(caption)}"><img loading="lazy" src="${current}" alt="${escapeHtml(caption)}">${before ? "" : baseline ? '<span class="tag">基线无此图</span>' : ""}</figure></td>`;
+    let tag = "";
+    if (baseline && !before) tag = '<span class="tag">基线无此图</span>';
+    else if (shot.diff === "size") tag = '<span class="tag hot">尺寸变了</span>';
+    else if (typeof shot.diff === "number") {
+      const percent = shot.diff * 100;
+      const text = percent < 0.05 ? "没变" : `变化 ${percent < 10 ? percent.toFixed(1) : Math.round(percent)}%`;
+      tag = `<span class="tag${percent >= 0.5 ? " hot" : ""}">${text}</span>`;
+    }
+    return `<td><figure${tall} data-current="${current}" data-baseline="${before ?? ""}" data-caption="${escapeHtml(caption)}"><img loading="lazy" src="${current}" alt="${escapeHtml(caption)}">${tag}</figure></td>`;
   };
   const gridPages = manifest.options.pages.filter((page) => !PAGE_BY_ID[page]?.wholePage);
   const wholePages = manifest.options.pages.filter((page) => PAGE_BY_ID[page]?.wholePage);
@@ -1058,6 +1134,7 @@ function writeOverview(runDir, manifest, baseline) {
   figure img { display: block; width: 100%; border-radius: 6px; outline: 1px solid #ffffff1a; }
   figure.tall img { height: 420px; object-fit: cover; object-position: top; }
   .tag { position: absolute; left: 6px; top: 6px; font-size: 11px; background: #000a; padding: 2px 6px; border-radius: 6px; }
+  .tag.hot { background: #b26a00e6; color: #fff; }
   .showing-baseline figure[data-baseline]:not([data-baseline=""]) img { outline: 2px solid #ffb300; }
   .note { width: 280px; font-size: 12px; color: #a0a0aa; }
   .bad { color: #ff6b6b; }
@@ -1119,6 +1196,17 @@ async function main() {
   const port = Number(process.env.LUMI_VISUAL_PORT || 9333);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) fail("LUMI_VISUAL_PORT 要是 1024–65535 之间的整数");
   const outRoot = path.resolve(process.env.LUMI_VISUAL_OUT || path.join(os.tmpdir(), "lumi-visual"));
+  if (options.rebuild) {
+    const dir = path.resolve(options.rebuild);
+    const manifestFile = path.join(dir, "manifest.json");
+    if (!fs.existsSync(manifestFile)) fail(`${dir} 里没有 manifest.json`);
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+    const baseline = readBaseline(outRoot, dir);
+    if (baseline) log(`和基线比了 ${compareWithBaseline(dir, manifest, baseline)} 张`);
+    fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+    log(`总览：${writeOverview(dir, manifest, baseline)}`);
+    return;
+  }
   const name = `${stamp()}${options.label ? `-${options.label}` : ""}`;
   const runDir = path.join(outRoot, name);
 
@@ -1167,8 +1255,14 @@ async function main() {
       height: options.height,
     },
     instance: result.instance ? { id: result.instance.id, name: result.instance.name } : null,
+    windowSize: result.windowSize,
     shots: result.shots,
   };
+  if (baseline) {
+    const compared = compareWithBaseline(runDir, manifest, baseline);
+    const changed = manifest.shots.filter((s) => s.diff === "size" || (typeof s.diff === "number" && s.diff >= 0.005));
+    log(`和基线比了 ${compared} 张，${changed.length} 张变化超过 0.5%`);
+  }
   fs.writeFileSync(path.join(runDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   const overview = writeOverview(runDir, manifest, baseline);
   if (options.setBaseline) {

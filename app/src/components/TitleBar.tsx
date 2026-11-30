@@ -34,7 +34,7 @@ export function TitleIconButton({
         type="button"
         aria-label={label}
         onClick={onClick}
-        className={`lumi-melted-icon group/btn relative grid size-8 place-items-center rounded-icon ${
+        className={`lumi-melted-icon group/btn relative grid size-8 place-items-center rounded-pill ${
           immersive ? "text-on-hero-muted hover:text-on-hero" : "text-fg-muted hover:text-fg"
         }`}
       >
@@ -71,7 +71,7 @@ function WindowButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`group/win grid place-items-center rounded-icon ${
+      className={`group/win grid place-items-center rounded-pill ${
         melted ? "size-8" : "h-full w-11 rounded-none"
       } ${interactive} ${tone}`}
     >
@@ -263,7 +263,7 @@ function HistoryButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`lumi-melted-icon group/btn grid size-8 shrink-0 place-items-center rounded-icon disabled:pointer-events-none disabled:opacity-30 ${
+      className={`lumi-melted-icon group/btn grid size-8 shrink-0 place-items-center rounded-pill disabled:pointer-events-none disabled:opacity-30 ${
         immersive ? "text-on-hero-muted hover:text-on-hero" : "text-fg-muted hover:text-fg"
       }`}
     >
@@ -292,7 +292,7 @@ function OnboardingSteps() {
               disabled={!canGo}
               aria-current={current ? "step" : undefined}
               onClick={() => setStep(item)}
-              className={`flex h-7 items-center gap-1.5 rounded-control px-3 text-sm transition-colors duration-(--motion-press) disabled:cursor-default ${
+              className={`flex h-7 items-center gap-1.5 rounded-pill px-3 text-sm transition-colors duration-(--motion-press) disabled:cursor-default ${
                 current
                   ? "bg-accent-soft font-medium text-accent-text"
                   : done
@@ -305,7 +305,7 @@ function OnboardingSteps() {
               ) : (
                 <span
                   aria-hidden
-                  className={`size-1.5 rounded-icon ${current ? "bg-accent" : "bg-fg-muted/60"}`}
+                  className={`size-1.5 rounded-pill ${current ? "bg-accent" : "bg-fg-muted/60"}`}
                 />
               )}
               {t(`onboarding.step.${item}`)}
@@ -430,7 +430,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
           >
             <span
               aria-hidden
-              className="size-4 shrink-0 rounded-full bg-accent shadow-[0_0_8px_var(--glow)]"
+              className="size-4 shrink-0 rounded-pill bg-accent shadow-[0_0_8px_var(--glow)]"
             />
             {t("app.name")}
           </span>
@@ -479,13 +479,13 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             type="button"
             aria-label={t("app.name")}
             onClick={handleOrbClick}
-            className="relative grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full"
+            className="relative grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-pill"
           >
             {orbPulse > 0 && (
               <span
                 key={orbPulse}
                 aria-hidden
-                className="lumi-orb-ripple pointer-events-none absolute -inset-1.5 rounded-full border border-accent"
+                className="lumi-orb-ripple pointer-events-none absolute -inset-1.5 rounded-pill border border-accent"
               />
             )}
             {orbBurst > 0 && (
@@ -500,7 +500,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
                     className="pointer-events-none absolute top-1/2 left-1/2"
                     style={{ transform: `rotate(${deg}deg)` }}
                   >
-                    <span className="lumi-orb-burst-dot block size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]" />
+                    <span className="lumi-orb-burst-dot block size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-pill bg-accent shadow-[0_0_8px_var(--accent)]" />
                   </span>
                 ))}
               </span>
@@ -508,7 +508,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             <span
               key={`dot-${orbPulse}`}
               aria-hidden
-              className={`size-[18px] rounded-full bg-accent shadow-[0_0_12px_var(--glow)] transition-transform duration-(--motion-press) hover:scale-110 ${
+              className={`size-[18px] rounded-pill bg-accent shadow-[0_0_12px_var(--glow)] transition-transform duration-(--motion-press) hover:scale-110 ${
                 orbPulse > 0 ? "lumi-orb-bounce" : ""
               }`}
             />
@@ -524,7 +524,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="rounded-control px-1 py-0.5 font-semibold text-[15px] text-fg tracking-tight transition-opacity duration-(--motion-press) hover:opacity-80"
+              className="rounded-pill px-1 py-0.5 font-semibold text-[15px] text-fg tracking-tight transition-opacity duration-(--motion-press) hover:opacity-80"
             >
               {t("app.name")}
             </button>
@@ -572,7 +572,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
                           <button
                             type="button"
                             onClick={() => crumb.to && navigate(crumb.to)}
-                            className={`min-w-0 truncate rounded-control px-1.5 py-0.5 text-xs transition-colors duration-(--motion-press) ${
+                            className={`min-w-0 truncate rounded-pill px-1.5 py-0.5 text-xs transition-colors duration-(--motion-press) ${
                               immersive
                                 ? "text-on-hero-muted hover:bg-hero-chip/70 hover:text-on-hero"
                                 : "text-fg-muted hover:bg-surface-hover hover:text-fg"
@@ -650,7 +650,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             {hasUpdate && (
               <span
                 aria-hidden
-                className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]"
+                className="absolute top-1.5 right-1.5 size-1.5 rounded-pill bg-accent shadow-[0_0_6px_var(--accent)]"
               />
             )}
           </TitleIconButton>

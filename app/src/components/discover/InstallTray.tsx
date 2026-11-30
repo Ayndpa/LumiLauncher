@@ -85,13 +85,13 @@ export function InstallTray({
               </motion.ul>
             )}
           </AnimatePresence>
-          <div className="flex items-center gap-3 rounded-cta lumi-mat-float py-1.5 pr-1.5 pl-4">
+          <div className="flex items-center gap-3 rounded-pill lumi-mat-float py-1.5 pr-1.5 pl-4">
             {instanceName && <Tag className="max-w-32 truncate">{instanceName}</Tag>}
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
               aria-expanded={expanded}
-              className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-control px-1.5 py-1 text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
+              className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-pill px-1.5 py-1 text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
             >
               {busy > 0 && <LightSpinner className="size-4 text-accent" />}
               <span className="lumi-num">

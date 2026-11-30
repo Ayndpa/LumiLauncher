@@ -82,7 +82,7 @@ function ScopedGroup({
       title={title}
       badge={
         own ? (
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-tag bg-accent-soft py-0.5 pr-0.5 pl-2 text-accent text-xs">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-badge bg-accent-soft py-0.5 pr-0.5 pl-2 text-accent text-xs">
             <Pencil className="size-3" aria-hidden />
             {t("instanceSettings.ownTag")}
             <HoverHint hint={t("instanceSettings.resetToGlobal")}>
@@ -90,7 +90,7 @@ function ScopedGroup({
                 type="button"
                 aria-label={`${title}：${t("instanceSettings.resetToGlobal")}`}
                 onClick={onReset}
-                className="grid size-4 place-items-center rounded-icon transition-colors duration-(--motion-press) hover:bg-accent/15"
+                className="grid size-4 place-items-center rounded-pill transition-colors duration-(--motion-press) hover:bg-accent/15"
               >
                 <X className="size-3" aria-hidden />
               </button>
@@ -225,7 +225,7 @@ export function InstanceSettingsDialog({
               hint={t("instanceSettings.coverHint")}
               control={
                 <div className="flex items-center gap-2.5">
-                  <div className="relative h-9 w-16 overflow-hidden rounded-inner border border-line">
+                  <div className="relative h-9 w-16 overflow-hidden rounded-pill border border-line">
                     <InstanceCover
                       instance={instance}
                       world={undefined}
@@ -322,7 +322,7 @@ export function InstanceSettingsDialog({
                               style={{
                                 background: `linear-gradient(135deg, ${pal.deep} 0%, ${pal.mid} 55%, ${pal.glow} 100%)`,
                               }}
-                              className={`size-7 rounded-control border transition-transform duration-(--motion-press) hover:scale-105 ${
+                              className={`size-7 rounded-pill border transition-transform duration-(--motion-press) hover:scale-105 ${
                                 selected ? "border-accent ring-2 ring-accent/40" : "border-line/70"
                               }`}
                             />
@@ -344,7 +344,7 @@ export function InstanceSettingsDialog({
                                 type="button"
                                 aria-label={label}
                                 onClick={() => void applyPreset(emb, activePalette.id)}
-                                className={`grid aspect-square place-items-center rounded-inner border bg-bg transition-colors duration-(--motion-press) hover:border-accent/50 ${
+                                className={`grid aspect-square place-items-center rounded-pill border bg-bg transition-colors duration-(--motion-press) hover:border-accent/50 ${
                                   selected
                                     ? "border-accent bg-accent-soft/60 ring-1 ring-accent/35"
                                     : "border-line"

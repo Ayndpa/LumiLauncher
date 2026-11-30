@@ -624,7 +624,7 @@ export function DiscoverPage() {
               <InstanceThumb
                 instance={instance}
                 world={worldOf.get(instance.id)}
-                className="h-12 w-20 rounded-item"
+                className="h-12 w-20 rounded-panel-inner"
               />
               <div className="min-w-0 flex-1">
                 <p className="text-fg-muted text-xs">{t("discover.addTo")}</p>
@@ -653,7 +653,7 @@ export function DiscoverPage() {
                     cat: null,
                   })
                 }
-                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-3.5 text-sm transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill px-3.5 text-sm transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
                   kind === "favorites"
                     ? "bg-accent-soft font-medium text-accent-text"
                     : "text-fg-muted hover:bg-surface-hover hover:text-fg"
@@ -709,7 +709,7 @@ export function DiscoverPage() {
                 onChange={(event) => setText(event.target.value)}
                 placeholder={placeholder}
                 aria-label={placeholder}
-                className="h-9 w-full rounded-control lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
+                className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
               />
             </div>
             {kind !== "favorites" && (
@@ -760,7 +760,7 @@ export function DiscoverPage() {
                 <button
                   type="button"
                   onClick={() => setParam("unlock", unlocked ? null : "1")}
-                  className="group/lock inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control lumi-mat-card px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg active:scale-97"
+                  className="group/lock inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-pill lumi-mat-card px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg active:scale-97"
                 >
                   {unlocked ? (
                     <LockOpen className="lumi-hover-jiggle size-3.5 text-warning" aria-hidden />
@@ -993,7 +993,7 @@ export function DiscoverPage() {
                   const instant = root.fx === "lite" || root.reduceMotion === "true";
                   scroller.current?.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
                 }}
-                className="group grid size-11 place-items-center rounded-icon lumi-mat-float text-fg transition-[color,scale] duration-(--motion-press) hover:text-accent active:scale-95"
+                className="group grid size-11 place-items-center rounded-pill lumi-mat-float text-fg transition-[color,scale] duration-(--motion-press) hover:text-accent active:scale-95"
               >
                 <ArrowUp
                   className="size-5 transition-transform duration-(--motion-press) group-hover:-translate-y-0.5"
@@ -1043,7 +1043,7 @@ function DiscoverSkeleton({ view }: { view: View }) {
               <div className="h-4 w-44 rounded-row bg-surface-hover" />
               <div className="h-3.5 w-3/4 rounded-row bg-surface-hover" />
             </div>
-            <div className="h-9 w-28 shrink-0 rounded-control bg-surface-hover" />
+            <div className="h-9 w-28 shrink-0 rounded-pill bg-surface-hover" />
           </div>
         ))}
       </div>
@@ -1056,7 +1056,7 @@ function DiscoverSkeleton({ view }: { view: View }) {
     >
       {SKELETON_ITEMS.map((item) => (
         <div key={item} className="lumi-skeleton flex flex-col rounded-panel lumi-mat-card p-1.5">
-          <div className="aspect-[2/1] rounded-item bg-surface-hover" />
+          <div className="aspect-[2/1] rounded-panel-inner bg-surface-hover" />
           <div className="flex flex-col gap-2.5 px-2.5 pt-3 pb-2">
             <div className="flex items-center gap-3">
               <div className="size-11 shrink-0 rounded-row bg-surface-hover" />
@@ -1069,7 +1069,7 @@ function DiscoverSkeleton({ view }: { view: View }) {
             <div className="h-3.5 w-4/5 rounded-row bg-surface-hover" />
             <div className="flex items-center justify-between pt-2">
               <div className="h-3.5 w-20 rounded-row bg-surface-hover" />
-              <div className="h-9 w-28 rounded-control bg-surface-hover" />
+              <div className="h-9 w-28 rounded-pill bg-surface-hover" />
             </div>
           </div>
         </div>
@@ -1095,7 +1095,7 @@ function NameChoices({
 }) {
   const { t } = useTranslation();
   const chip = (selected: boolean) =>
-    `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control px-3 text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
+    `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill px-3 text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
       selected ? "bg-accent-soft text-accent-text" : "border border-line hover:bg-surface-hover"
     }`;
   return (

@@ -98,7 +98,7 @@ export function Tabs<T extends string>({
               <motion.span
                 layoutId={`tabs-${id}`}
                 aria-hidden
-                className={`pointer-events-none absolute bottom-0 h-[2.5px] rounded-full bg-accent ${
+                className={`pointer-events-none absolute bottom-0 h-[2.5px] rounded-pill bg-accent ${
                   small ? "right-1.5 left-1.5" : "right-2 left-2"
                 }`}
                 style={{

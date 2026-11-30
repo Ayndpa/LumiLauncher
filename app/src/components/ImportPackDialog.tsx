@@ -442,7 +442,7 @@ export function ImportPackDialog({
                     type="button"
                     disabled={busy}
                     onClick={() => applyFilter(mcFilter, !releaseOnly)}
-                    className={`rounded-control border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
+                    className={`rounded-pill border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
                       releaseOnly
                         ? "border-accent/40 bg-accent-soft font-medium text-accent"
                         : "lumi-mat-card text-fg-muted hover:text-fg"

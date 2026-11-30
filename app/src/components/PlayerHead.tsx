@@ -31,7 +31,7 @@ export function PlayerHead({
     };
   }, [skin]);
 
-  const radiusClass = /\brounded-/.test(className) ? "" : "rounded-[3px]";
+  const radiusClass = /\brounded-/.test(className) ? "" : "rounded-pixel";
 
   if (skin) {
     return (

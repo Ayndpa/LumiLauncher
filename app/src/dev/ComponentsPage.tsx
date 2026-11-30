@@ -71,13 +71,11 @@ const SWATCHES = [
 ];
 
 const RADII = [
-  { name: "row 列表行、图标", className: "rounded-row" },
-  { name: "control 按钮、输入框、下拉框（胶囊）", className: "rounded-control" },
-  { name: "panel 面板、菜单", className: "rounded-panel" },
-  { name: "dialog 弹窗", className: "rounded-dialog" },
-  { name: "cta 主按钮", className: "rounded-cta" },
-  { name: "icon 图标按钮、头像", className: "rounded-icon" },
-  { name: "tag 标签", className: "rounded-tag" },
+  { name: "badge 静态微章、标签", className: "rounded-badge" },
+  { name: "row 列表行、小图标、内联芯片", className: "rounded-row" },
+  { name: "panel 面板、卡片、菜单", className: "rounded-panel" },
+  { name: "dialog 弹窗、内容板", className: "rounded-dialog" },
+  { name: "pill 按钮、输入框、头像（胶囊）", className: "rounded-pill" },
 ];
 
 const MOD_NAMES = [
@@ -501,7 +499,7 @@ export function ComponentsPage() {
                   onMouseEnter={() => setSelected(m.id)}
                 >
                   {selected === m.id && (
-                    <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-tag bg-accent" />
+                    <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-badge bg-accent" />
                   )}
                   <span className="grid size-9 shrink-0 place-items-center rounded-row bg-accent-soft font-semibold text-accent text-xs">
                     {m.name.slice(0, 2)}

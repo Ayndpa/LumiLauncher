@@ -29,7 +29,7 @@ export function EmptyState({ icon: Icon, title, hint, action, illustration }: Em
         )
       ) : (
         (illustration ?? (
-          <div className="grid size-12 place-items-center rounded-icon bg-accent-soft text-accent">
+          <div className="grid size-12 place-items-center rounded-pill bg-accent-soft text-accent">
             <Icon className="size-6" aria-hidden />
           </div>
         ))

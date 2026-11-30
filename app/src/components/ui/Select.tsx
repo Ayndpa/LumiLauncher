@@ -206,7 +206,7 @@ export function Select({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className={`lumi-mat-card flex h-9 w-full items-center justify-between gap-2 rounded-control pr-3 pl-4 text-left text-sm outline-none disabled:opacity-45 ${className}`}
+        className={`lumi-mat-card flex h-9 w-full items-center justify-between gap-2 rounded-pill pr-3 pl-4 text-left text-sm outline-none disabled:opacity-45 ${className}`}
       >
         <span className="truncate">{selected?.label ?? placeholder}</span>
         <ChevronDown
@@ -241,7 +241,7 @@ export function Select({
                 exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
               >
                 {searchable && (
-                  <div className="lumi-mat-well mb-1 flex items-center gap-2 rounded-item px-2.5 py-1.5">
+                  <div className="lumi-mat-well mb-1 flex items-center gap-2 rounded-panel-inner px-2.5 py-1.5">
                     <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
                     <input
                       ref={searchInputRef}
@@ -287,7 +287,7 @@ export function Select({
                           onKeyDown={() => undefined}
                           // 选中的是主色浅底 + 主色字（docs/DESIGN.md 第 5 节「选中」）；
                           // 移到的是灰底，移到选中的那项上还是浅底
-                          className={`flex items-center justify-between gap-2 rounded-item px-2.5 text-sm ${
+                          className={`flex items-center justify-between gap-2 rounded-panel-inner px-2.5 text-sm ${
                             isSelected
                               ? "bg-accent-soft text-accent"
                               : index === active

@@ -32,7 +32,7 @@ export function JavaField({
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className="flex h-9 w-full min-w-0 items-center gap-2.5 rounded-control lumi-mat-card px-4 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
+      className="flex h-9 w-full min-w-0 items-center gap-2.5 rounded-pill lumi-mat-card px-4 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
     >
       {entry ? (
         <>

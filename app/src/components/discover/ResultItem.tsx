@@ -362,10 +362,10 @@ export const ResultCard = memo(function ResultCard({
         onStageMode={setIconStage}
         actions={
           <>
-            <span className="lumi-mat-card rounded-icon">
+            <span className="lumi-mat-card rounded-pill">
               <FavoriteButton entry={entry} kind={kind} />
             </span>
-            <span className="lumi-mat-card rounded-icon">
+            <span className="lumi-mat-card rounded-pill">
               <Menu label={t("discover.menu")} items={menu} trigger="hero" />
             </span>
           </>

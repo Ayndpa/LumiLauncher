@@ -54,12 +54,16 @@ interface TokenTable {
   radii: [string, string][];
 }
 
-type Scope = Theme | "root" | null;
+/** 规则写给谁："both" 是组件层（`[data-theme]` 公共块，两种主题同一份） */
+type Scope = Theme | "both" | "root" | null;
 
-function scopeOf(selector: string): Scope {
-  if (selector === '[data-theme="light"]') return "light";
-  if (selector === '[data-theme="dark"]') return "dark";
-  if (selector === ":root") return "root";
+/** 看选择器列表里有没有整块的主题选择器（主色派生块还带着 `.accent-scope`，组件层是 `[data-theme]`） */
+function scopeOf(selectorText: string): Scope {
+  const selectors = selectorText.split(",").map((s) => s.trim());
+  if (selectors.includes('[data-theme="light"]')) return "light";
+  if (selectors.includes('[data-theme="dark"]')) return "dark";
+  if (selectors.includes("[data-theme]")) return "both";
+  if (selectors.includes(":root")) return "root";
   return null;
 }
 
@@ -76,13 +80,17 @@ function readTokens(): TokenTable {
     for (const prop of style) {
       if (!prop.startsWith("--")) continue;
       const value = style.getPropertyValue(prop).trim();
-      (scope === "root" ? root : values[scope]).set(prop, value);
+      if (scope === "root") root.set(prop, value);
+      else if (scope === "both") {
+        values.light.set(prop, value);
+        values.dark.set(prop, value);
+      } else values[scope].set(prop, value);
     }
   };
   const visit = (rules: CSSRuleList, scope: Scope) => {
     for (const rule of rules) {
       if (rule instanceof CSSStyleRule) {
-        const own = scopeOf(rule.selectorText.trim());
+        const own = scopeOf(rule.selectorText);
         take(rule.style, own);
         if (rule.cssRules.length > 0) visit(rule.cssRules, own);
       } else if (rule instanceof CSSGroupingRule) {
@@ -111,7 +119,9 @@ const GROUPS: [string, RegExp][] = [
   ["主色", /^--(accent|glow)/],
   ["状态", /^--(danger|warning|success)/],
   ["首页与氛围", /^--(hero|sky|mote|backdrop|night|day|veil)/],
-  ["阴影", /^--shadow/],
+  ["阴影", /^--(shadow|focus-ring)/],
+  ["组件层（选中、移到、导航）", /^--(sel|hover|nav)-/],
+  ["插画与导出", /^--(art|scene|share|report)-/],
 ];
 
 function groupOf(name: string): string {
@@ -218,7 +228,7 @@ function TokenSection() {
     <Section
       id="tokens"
       title="令牌"
-      note="直接读样式表里两块主题变量，左右并排；某一块没写的沿用 :root 的值（橙字标出）。两块的变量集应当完全一致（阶段 1 会加单测守住）。"
+      note="直接读样式表里两块主题变量，左右并排；某一块没写的沿用 :root 的值（橙字标出）。两块的变量集必须完全一致（styles/tokens.test.ts 守住）。"
     >
       {/* 判断变量类型用的探针：各自挂在对应主题下 */}
       {THEMES.map((theme) => (
@@ -317,8 +327,8 @@ function MaterialStage({ theme, onPhoto }: { theme: Theme; onPhoto: boolean }) {
       }
     >
       <div className="mb-4 flex items-center gap-2">
-        <span className="inline-flex h-8 items-center gap-2 rounded-control lumi-mat-float px-3 text-sm">
-          <span className="size-1.5 rounded-control bg-accent" />
+        <span className="inline-flex h-8 items-center gap-2 rounded-pill lumi-mat-float px-3 text-sm">
+          <span className="size-1.5 rounded-pill bg-accent" />
           lumi-mat-float 浮层
         </span>
         <span className="text-on-hero text-xs">{onPhoto ? "叠在截图上" : "叠在底色上"}</span>
@@ -328,7 +338,7 @@ function MaterialStage({ theme, onPhoto }: { theme: Theme; onPhoto: boolean }) {
         <div className="flex flex-col gap-3 rounded-panel lumi-mat-card p-3">
           <p className="text-sm">lumi-mat-card 卡片</p>
           <p className="text-fg-muted text-xs">卡片里的说明文字，看层次和对比度。</p>
-          <div className="flex h-9 items-center gap-2 rounded-control lumi-mat-well px-3 text-fg-muted text-sm">
+          <div className="flex h-9 items-center gap-2 rounded-pill lumi-mat-well px-3 text-fg-muted text-sm">
             <Search className="size-4" aria-hidden />
             lumi-mat-well 凹槽
           </div>
@@ -641,7 +651,7 @@ function IconRow({ name }: { name: (typeof LUMI_ICON_NAMES)[number] }) {
         <button
           type="button"
           aria-label={`${name} 16`}
-          className="grid size-8 place-items-center rounded-icon hover:bg-surface-hover"
+          className="grid size-8 place-items-center rounded-pill hover:bg-surface-hover"
         >
           <LumiIcon name={name} size={16} />
         </button>
@@ -650,7 +660,7 @@ function IconRow({ name }: { name: (typeof LUMI_ICON_NAMES)[number] }) {
         <button
           type="button"
           aria-label={`${name} 20`}
-          className="grid size-10 place-items-center rounded-icon hover:bg-surface-hover"
+          className="grid size-10 place-items-center rounded-pill hover:bg-surface-hover"
         >
           <LumiIcon name={name} size={20} />
         </button>
@@ -659,7 +669,7 @@ function IconRow({ name }: { name: (typeof LUMI_ICON_NAMES)[number] }) {
         <button
           type="button"
           aria-label={`${name} 选中`}
-          className="grid size-10 place-items-center rounded-icon bg-accent-soft text-accent-text"
+          className="grid size-10 place-items-center rounded-pill bg-accent-soft text-accent-text"
         >
           <LumiIcon name={name} size={20} active />
         </button>

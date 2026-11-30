@@ -268,7 +268,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
         />
 
         {showEditor && (
-          <div className="flex items-center gap-1 rounded-control lumi-mat-card p-0.5">
+          <div className="flex items-center gap-1 rounded-pill lumi-mat-card p-0.5">
             {formatButtons.map(({ key, label, icon: Icon, onClick }) => (
               <HoverHint key={key} hint={label}>
                 <IconButton label={label} size="sm" onClick={onClick}>
@@ -342,7 +342,7 @@ export function InstanceNotesCard({ instance }: { instance: InstanceSummary }) {
                     key={key}
                     type="button"
                     onClick={() => applyTemplate(key)}
-                    className="rounded-tag lumi-mat-card px-2 py-0.5 text-fg transition-colors duration-(--motion-press) hover:border-accent hover:text-accent"
+                    className="rounded-badge lumi-mat-card px-2 py-0.5 text-fg transition-colors duration-(--motion-press) hover:border-accent hover:text-accent"
                   >
                     {t(`instanceNotes.templateNames.${key}`)}
                   </button>

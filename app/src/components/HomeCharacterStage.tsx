@@ -85,7 +85,7 @@ export function HomeCharacterStage({
         <div className="lumi-mat-float relative flex w-[244px] flex-col items-center overflow-hidden rounded-dialog px-5 py-6 text-center xl:w-[272px]">
           <div
             aria-hidden
-            className="pointer-events-none absolute -top-10 inset-x-4 h-36 rounded-full opacity-80"
+            className="pointer-events-none absolute -top-10 inset-x-4 h-36 rounded-pill opacity-80"
             style={{
               background:
                 "radial-gradient(ellipse at center, color-mix(in oklch, var(--accent) 34%, transparent) 0%, transparent 72%)",
@@ -107,7 +107,7 @@ export function HomeCharacterStage({
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="relative mt-4 inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-accent px-4 font-medium text-on-accent text-sm shadow-cta transition-[background-color,transform] duration-(--motion-press) hover:bg-accent-hover active:scale-[0.98]"
+            className="relative mt-4 inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-accent px-4 font-medium text-on-accent text-sm shadow-cta transition-[background-color,transform] duration-(--motion-press) hover:bg-accent-hover active:scale-[0.98]"
           >
             <LogIn className="size-4 shrink-0" aria-hidden />
             <span>{t("account.microsoft.signIn")}</span>
@@ -240,7 +240,7 @@ function CharacterStage({
         {/* 同源 --accent 氛围影棚背光晕（跟着世界的时刻换天色） */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -inset-x-6 top-0 bottom-0 rounded-full opacity-80 transition-opacity duration-(--motion-enter) group-hover:opacity-100"
+          className="pointer-events-none absolute -inset-x-6 top-0 bottom-0 rounded-pill opacity-80 transition-opacity duration-(--motion-enter) group-hover:opacity-100"
           style={{
             background: `radial-gradient(ellipse 68% 64% at 50% 54%, ${STAGE_GLOW[scene.light]} 0%, transparent 72%)`,
           }}
@@ -248,7 +248,7 @@ function CharacterStage({
         {/* 雷雨天偶尔一闪 */}
         <div
           aria-hidden
-          className={`pointer-events-none absolute -inset-x-8 -inset-y-4 rounded-full transition-opacity duration-(--motion-press) ${
+          className={`pointer-events-none absolute -inset-x-8 -inset-y-4 rounded-pill transition-opacity duration-(--motion-press) ${
             scene.lightning ? "opacity-30" : "opacity-0"
           }`}
           style={{
@@ -259,7 +259,7 @@ function CharacterStage({
         {/* 脚底柔和雾影与微光托底 */}
         <div
           aria-hidden
-          className="lumi-character-shadow pointer-events-none absolute right-4 bottom-0 left-4 h-5 rounded-full opacity-85 transition-transform duration-(--motion-toggle) group-hover:scale-110"
+          className="lumi-character-shadow pointer-events-none absolute right-4 bottom-0 left-4 h-5 rounded-pill opacity-85 transition-transform duration-(--motion-toggle) group-hover:scale-110"
           style={{
             background:
               "radial-gradient(ellipse at center, color-mix(in oklch, var(--accent) 44%, transparent) 0%, color-mix(in oklch, var(--hero-scrim) 42%, transparent) 56%, transparent 78%)",
@@ -320,7 +320,7 @@ function CharacterStage({
               >
                 {[-28, 0, 28].map((deg) => (
                   <span key={deg} className="mx-1 block" style={{ transform: `rotate(${deg}deg)` }}>
-                    <span className="lumi-character-hop-dot block size-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]" />
+                    <span className="lumi-character-hop-dot block size-1.5 rounded-pill bg-accent shadow-[0_0_6px_var(--accent)]" />
                   </span>
                 ))}
               </span>
@@ -354,7 +354,7 @@ function CharacterStage({
               type="button"
               onClick={toggle3d}
               aria-pressed={show3d}
-              className="lumi-mat-float inline-flex h-6 cursor-pointer items-center gap-1 rounded-control px-2.5 font-medium text-2xs text-on-hero"
+              className="lumi-mat-float inline-flex h-6 cursor-pointer items-center gap-1 rounded-pill px-2.5 font-medium text-2xs text-on-hero"
             >
               <Box className="size-3" aria-hidden />
               {show3d ? "2D" : "3D"}
@@ -364,7 +364,7 @@ function CharacterStage({
         <button
           type="button"
           onClick={() => openSkin(account.id)}
-          className="lumi-mat-float inline-flex h-6 cursor-pointer items-center gap-1 rounded-control px-2.5 font-medium text-2xs text-on-hero"
+          className="lumi-mat-float inline-flex h-6 cursor-pointer items-center gap-1 rounded-pill px-2.5 font-medium text-2xs text-on-hero"
         >
           <Shirt className="size-3" aria-hidden />
           {t("home.character.workshop")}
@@ -395,7 +395,7 @@ function StageSprites({ scene }: { scene: CharacterScene }) {
           {RAIN.map((drop) => (
             <span
               key={drop.left}
-              className="lumi-rain-drop absolute top-0 block h-2.5 w-px rounded-full opacity-0"
+              className="lumi-rain-drop absolute top-0 block h-2.5 w-px rounded-pill opacity-0"
               style={
                 {
                   left: `${drop.left}%`,

@@ -70,7 +70,7 @@ export function AccentPicker({
                 }));
               }}
               style={accentStyle(swatch.hue, swatch.chroma)}
-              className={`accent-scope relative grid size-9 place-items-center rounded-icon bg-accent text-on-accent transition-[transform,box-shadow] duration-(--motion-press) active:scale-95 ${
+              className={`accent-scope relative grid size-9 place-items-center rounded-pill bg-accent text-on-accent transition-[transform,box-shadow] duration-(--motion-press) active:scale-95 ${
                 selected
                   ? "scale-105 shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--accent),0_6px_16px_-3px_var(--glow)]"
                   : "lumi-image-lift hover:scale-110"
@@ -87,7 +87,7 @@ export function AccentPicker({
         className="flex flex-wrap items-center justify-between gap-3 rounded-row lumi-mat-well px-3.5 py-2.5"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="size-2.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_var(--glow)]" />
+          <span className="size-2.5 shrink-0 rounded-pill bg-accent shadow-[0_0_8px_var(--glow)]" />
           <span className="truncate font-medium text-accent-text text-xs">
             {t("accent.previewSample")}
           </span>
@@ -101,7 +101,7 @@ export function AccentPicker({
           <span className="rounded-badge border border-line-accent/35 bg-accent-soft px-2.5 py-1 font-medium text-2xs text-accent-text">
             {t("accent.previewTag")}
           </span>
-          <span className="rounded-control bg-accent px-3 py-1 font-medium text-2xs text-on-accent shadow-cta">
+          <span className="rounded-pill bg-accent px-3 py-1 font-medium text-2xs text-on-accent shadow-cta">
             {t("accent.previewCta")}
           </span>
         </div>

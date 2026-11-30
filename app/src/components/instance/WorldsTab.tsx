@@ -157,7 +157,7 @@ function WorldCard({
               type="button"
               onClick={onNotes}
               aria-label={t("notes.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-icon lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
               <NotebookPen className="size-3.5" aria-hidden />
             </button>
@@ -167,7 +167,7 @@ function WorldCard({
               type="button"
               onClick={onBackups}
               aria-label={t("backup.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-icon lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
               <Archive className="size-3.5" aria-hidden />
             </button>
@@ -177,7 +177,7 @@ function WorldCard({
               type="button"
               onClick={onShareCard}
               aria-label={t("shareCard.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-icon lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
             >
               <Share2 className="size-3.5" aria-hidden />
             </button>
@@ -241,7 +241,7 @@ function ServerRow({
   const { t } = useTranslation();
   const status = useServerStatus(server.address, refresh);
   return (
-    <div className="flex items-center gap-3 rounded-item px-2 py-2 transition-colors duration-(--motion-press) hover:bg-surface-hover">
+    <div className="flex items-center gap-3 rounded-panel-inner px-2 py-2 transition-colors duration-(--motion-press) hover:bg-surface-hover">
       <ServerIcon status={status} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{server.name || server.address}</p>

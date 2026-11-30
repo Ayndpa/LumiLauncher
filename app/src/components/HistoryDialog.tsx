@@ -291,7 +291,7 @@ export function HistoryDialog({
                       <li key={`snap:${entry.id}`} className="relative">
                         <span
                           aria-hidden
-                          className={`absolute top-3.5 -left-7 flex size-5 items-center justify-center rounded-icon ${dotClass}`}
+                          className={`absolute top-3.5 -left-7 flex size-5 items-center justify-center rounded-pill ${dotClass}`}
                         >
                           <DotIcon className="size-3.5" />
                         </span>
@@ -427,7 +427,7 @@ export function HistoryDialog({
                     <li key={`launch:${entry.recordId}`} className="relative">
                       <span
                         aria-hidden
-                        className={`absolute top-3 -left-7 flex size-5 items-center justify-center rounded-icon ${dotClass}`}
+                        className={`absolute top-3 -left-7 flex size-5 items-center justify-center rounded-pill ${dotClass}`}
                       >
                         <DotIcon className="size-3" />
                       </span>

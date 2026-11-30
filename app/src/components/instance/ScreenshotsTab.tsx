@@ -91,7 +91,7 @@ export function ScreenshotsTab({ instance }: { instance: InstanceSummary }) {
                 type="button"
                 onClick={() => setViewing(index)}
                 aria-label={t("detail.screenshots.view", { name: shot.name })}
-                className="group relative block aspect-video w-full cursor-pointer overflow-hidden rounded-item lumi-mat-well transition-colors duration-(--motion-press) hover:border-line-accent"
+                className="group relative block aspect-video w-full cursor-pointer overflow-hidden rounded-panel-inner lumi-mat-well transition-colors duration-(--motion-press) hover:border-line-accent"
               >
                 <img
                   src={imageAt(shot.url, 320)}

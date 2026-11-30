@@ -620,7 +620,7 @@ export default function UpdatePackDialog({
                         type="button"
                         disabled={checking}
                         onClick={() => applyVersionFilter(mcFilter, !releaseOnly)}
-                        className={`rounded-control border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
+                        className={`rounded-pill border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
                           releaseOnly
                             ? "border-accent/40 bg-accent-soft font-medium text-accent"
                             : "lumi-mat-card text-fg-muted hover:text-fg"
@@ -700,7 +700,7 @@ export default function UpdatePackDialog({
                             <button
                               type="button"
                               onClick={() => void toggleVersionChangelog(v)}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-fg-muted text-xs transition-colors duration-(--motion-press) hover:bg-surface hover:text-fg"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-fg-muted text-xs transition-colors duration-(--motion-press) hover:bg-surface hover:text-fg"
                             >
                               {t("packUpdate.changelog")}
                               {expanded ? (
@@ -894,7 +894,7 @@ export default function UpdatePackDialog({
                       key={key}
                       type="button"
                       onClick={() => setFilter(key)}
-                      className={`inline-flex items-center gap-1 rounded-control border px-2.5 py-1 text-xs tabular-nums transition-colors duration-(--motion-press) ${
+                      className={`inline-flex items-center gap-1 rounded-pill border px-2.5 py-1 text-xs tabular-nums transition-colors duration-(--motion-press) ${
                         active
                           ? "border-accent/40 bg-accent-soft font-medium text-accent"
                           : "lumi-mat-card text-fg-muted hover:text-fg"

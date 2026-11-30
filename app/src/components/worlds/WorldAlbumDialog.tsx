@@ -387,7 +387,7 @@ export function WorldAlbumDialog({
                       if (idx < afterIdx) setBeforeIdx(idx);
                       else setAfterIdx(idx);
                     }}
-                    className={`group relative w-32 shrink-0 cursor-pointer overflow-hidden rounded-item border text-left transition-colors duration-(--motion-press) ${
+                    className={`group relative w-32 shrink-0 cursor-pointer overflow-hidden rounded-panel-inner border text-left transition-colors duration-(--motion-press) ${
                       isLeft || isRight
                         ? "border-accent ring-1 ring-accent"
                         : "border-line hover:border-line-accent"

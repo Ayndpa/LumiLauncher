@@ -67,7 +67,7 @@ export function ServerStatusLine({
     return (
       <span className={`inline-flex items-center gap-1.5 ${textTone} ${className}`}>
         <span
-          className={`size-2 shrink-0 lumi-skeleton rounded-full ${pulseTone} motion-reduce:animate-none`}
+          className={`size-2 shrink-0 lumi-skeleton rounded-pill ${pulseTone} motion-reduce:animate-none`}
         />
         {t("server.checking")}
       </span>
@@ -79,7 +79,7 @@ export function ServerStatusLine({
         hint={`${address}\n${t(`server.reason.${status.reason}`)}`}
         className={`inline-flex items-center gap-1.5 ${textTone} ${className}`}
       >
-        <span className={`size-2 shrink-0 rounded-full border ${ringTone}`} />
+        <span className={`size-2 shrink-0 rounded-pill border ${ringTone}`} />
         {t("server.offline")}
       </HoverHint>
     );
@@ -96,7 +96,7 @@ export function ServerStatusLine({
       hint={hint}
       className={`inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap ${textTone} tabular-nums ${className}`}
     >
-      <span className={`size-2 shrink-0 rounded-full ${latencyTone(status.latencyMs)}`} />
+      <span className={`size-2 shrink-0 rounded-pill ${latencyTone(status.latencyMs)}`} />
       <span className="min-w-0 truncate">{line}</span>
     </HoverHint>
   );

@@ -183,7 +183,7 @@ export function Menu({
                         setAnchor(null);
                         onSelect();
                       }}
-                      className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-item px-2.5 py-2 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
+                      className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-panel-inner px-2.5 py-2 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
                         (separated || (danger && !items[index - 1]?.danger)) && index > 0
                           ? "relative mt-2 before:absolute before:inset-x-1 before:-top-1 before:h-px before:bg-line"
                           : ""

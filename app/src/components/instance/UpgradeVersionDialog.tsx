@@ -171,7 +171,7 @@ function ActionButton({
       type="button"
       onClick={nextAction}
       title={t("upgrade.action.cycleHint")}
-      className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-control border px-2 text-xs transition-colors duration-(--motion-press) hover:brightness-110 ${tone} ${
+      className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-pill border px-2 text-xs transition-colors duration-(--motion-press) hover:brightness-110 ${tone} ${
         overridden ? "font-medium ring-1 ring-accent/30" : ""
       }`}
     >
@@ -244,10 +244,10 @@ function ModCompatibilityList({
                     src={item.iconUrl}
                     alt=""
                     loading="lazy"
-                    className="size-7 shrink-0 rounded-icon object-cover"
+                    className="size-7 shrink-0 rounded-pill object-cover"
                   />
                 ) : (
-                  <span className="grid size-7 shrink-0 place-items-center rounded-icon bg-bg text-fg-muted">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-pill bg-bg text-fg-muted">
                     <Package className="size-3.5" aria-hidden />
                   </span>
                 )}
@@ -284,7 +284,7 @@ function ModCompatibilityList({
                     onClick={() => {
                       if (item.pageUrl) void openUrl(item.pageUrl);
                     }}
-                    className="grid size-6 place-items-center rounded-control border border-line text-fg-muted transition-colors duration-(--motion-press) hover:text-fg"
+                    className="grid size-6 place-items-center rounded-pill border border-line text-fg-muted transition-colors duration-(--motion-press) hover:text-fg"
                   >
                     <ExternalLink className="size-3" aria-hidden />
                   </button>
@@ -729,7 +729,7 @@ export default function UpgradeVersionDialog({
                         setLoader((prev) => fallbackLoaderChoice(prev, first));
                       }
                     }}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-pill px-3 text-sm transition-[background-color,border-color,color,scale] duration-(--motion-press) active:scale-97 ${
                       active
                         ? "border border-line-accent bg-accent-soft font-medium text-accent-text"
                         : "lumi-mat-card text-fg-muted hover:text-fg"
@@ -784,7 +784,7 @@ export default function UpgradeVersionDialog({
                       setCatalog(null);
                       setLoader(item.id);
                     }}
-                    className={`inline-flex h-8 items-center gap-1 rounded-control border px-2.5 text-xs transition-colors duration-(--motion-press) ${
+                    className={`inline-flex h-8 items-center gap-1 rounded-pill border px-2.5 text-xs transition-colors duration-(--motion-press) ${
                       selected
                         ? "border-accent/45 bg-accent-soft font-medium text-accent"
                         : compatible
@@ -909,7 +909,7 @@ export default function UpgradeVersionDialog({
                       key={chip.key}
                       type="button"
                       onClick={() => setStatusFilter(chip.key)}
-                      className={`rounded-control border px-2.5 py-1 transition-colors duration-(--motion-press) ${
+                      className={`rounded-pill border px-2.5 py-1 transition-colors duration-(--motion-press) ${
                         active
                           ? "border-accent/40 bg-accent-soft font-medium text-accent"
                           : chip.danger
@@ -934,7 +934,7 @@ export default function UpgradeVersionDialog({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t("upgrade.filter.searchPlaceholder")}
-                    className="h-8 w-full rounded-control lumi-mat-well pr-3 pl-8 text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
+                    className="h-8 w-full rounded-pill lumi-mat-well pr-3 pl-8 text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
                   />
                 </div>
                 {hasFilteredEditable && (

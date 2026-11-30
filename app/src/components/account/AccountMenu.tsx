@@ -112,7 +112,7 @@ export function AccountMenu({
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
-      className={`lumi-melted-icon group/avatar relative grid size-9 place-items-center rounded-icon ${
+      className={`lumi-melted-icon group/avatar relative grid size-9 place-items-center rounded-pill ${
         open ? "is-active" : ""
       } ${
         current
@@ -125,7 +125,7 @@ export function AccountMenu({
       {current ? (
         <span className="lumi-avatar-tilt relative inline-flex shrink-0">
           <span
-            className={`block size-[30px] overflow-hidden rounded-full ring-1 ${
+            className={`block size-[30px] overflow-hidden rounded-pill ring-1 ${
               needsAttention
                 ? "ring-warning"
                 : immersive
@@ -137,7 +137,7 @@ export function AccountMenu({
           </span>
           <span
             aria-hidden
-            className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ${
+            className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-pill ring-2 ${
               immersive ? "ring-hero-scrim/90" : "ring-surface"
             } ${healthDotClass(healthStatus)}`}
           />
@@ -154,7 +154,7 @@ export function AccountMenu({
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
-      className={`relative flex h-9 items-center rounded-control transition-[background-color,border-color,color,box-shadow] duration-(--motion-press) ${
+      className={`relative flex h-9 items-center rounded-pill transition-[background-color,border-color,color,box-shadow] duration-(--motion-press) ${
         current
           ? immersive
             ? `lumi-mat-float gap-2 pr-3 pl-1 text-on-hero text-sm ${
@@ -171,10 +171,10 @@ export function AccountMenu({
       {current ? (
         <>
           <span className="relative inline-flex shrink-0">
-            <PlayerHead name={current.name} skin={skin} className="size-[30px] rounded-icon" />
+            <PlayerHead name={current.name} skin={skin} className="size-[30px] rounded-pill" />
             <span
               aria-hidden
-              className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ${
+              className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-pill ring-2 ${
                 immersive ? "ring-hero-scrim/90" : "ring-surface"
               } ${healthDotClass(healthStatus)}`}
             />
@@ -270,7 +270,7 @@ function CurrentCard({ account, skin }: { account: AccountView; skin: string | n
         <p className="w-full truncate font-semibold text-base">{account.name}</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <Tag className="flex items-center gap-1">
-            <span className={`size-1.5 rounded-full ${healthDotClass(healthStatus)}`} aria-hidden />
+            <span className={`size-1.5 rounded-pill ${healthDotClass(healthStatus)}`} aria-hidden />
             {t("account.microsoft.label")}
           </Tag>
         </div>
@@ -364,13 +364,13 @@ function AccountRow({
         >
           {account.name}
         </span>
-        <span className={`size-1.5 shrink-0 rounded-full ${healthDotClass(status)}`} aria-hidden />
+        <span className={`size-1.5 shrink-0 rounded-pill ${healthDotClass(status)}`} aria-hidden />
       </button>
       {confirming ? (
         <button
           type="button"
           onClick={onConfirmRemove}
-          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-control bg-danger px-2 font-medium text-2xs text-on-danger"
+          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-pill bg-danger px-2 font-medium text-2xs text-on-danger"
         >
           <Check className="size-3" aria-hidden />
           {t("account.confirmSignOut")}

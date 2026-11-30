@@ -95,9 +95,9 @@ export function LaunchCapsule() {
             {kind === "inWorld" && (
               <span aria-hidden className="lumi-launch-light pointer-events-none absolute inset-0">
                 <span className="absolute inset-y-0 right-1/2 w-32 bg-linear-to-r from-transparent to-accent/20" />
-                <span className="absolute right-1/2 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-accent" />
-                <span className="absolute right-[calc(50%+20px)] top-1/2 size-1 rounded-full bg-accent/75" />
-                <span className="absolute right-[calc(50%+42px)] top-[45%] size-1 rounded-full bg-accent/50" />
+                <span className="absolute right-1/2 top-1/2 size-1.5 -translate-y-1/2 rounded-pill bg-accent" />
+                <span className="absolute right-[calc(50%+20px)] top-1/2 size-1 rounded-pill bg-accent/75" />
+                <span className="absolute right-[calc(50%+42px)] top-[45%] size-1 rounded-pill bg-accent/50" />
               </span>
             )}
             <div className="relative flex items-center gap-3">

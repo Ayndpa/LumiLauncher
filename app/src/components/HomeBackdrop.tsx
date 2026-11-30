@@ -126,13 +126,14 @@ function blurredUrl(url: string): string {
 export function HomeBackdrop({
   backdrop,
   ready,
-  heroTone = "bright-photo",
+  heroTone = null,
   launching = false,
   receded = false,
 }: {
   backdrop: Backdrop | null;
   ready: boolean;
-  heroTone?: HeroTone;
+  /** 首页舞台上这张图偏亮还是偏暗；离开首页（receded）时不用，背景只是模糊的底 */
+  heroTone?: HeroTone | null;
   launching?: boolean;
   receded?: boolean;
 }) {
@@ -200,7 +201,7 @@ export function HomeBackdrop({
       aria-hidden
       className="pointer-events-none absolute inset-0 overflow-hidden"
       data-home-backdrop={effectiveBackdrop?.kind ?? "default"}
-      data-hero-tone={hasPhoto ? heroTone : "bright-photo"}
+      data-hero-tone={!receded && hasPhoto && heroTone ? heroTone : undefined}
       initial={animated ? { opacity: 0 } : false}
       animate={{
         opacity: 1,

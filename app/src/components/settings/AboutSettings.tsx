@@ -111,7 +111,7 @@ export function AboutSettings({
               alt={AUTHOR.name}
               width={40}
               height={40}
-              className="size-10 shrink-0 rounded-full border border-line object-cover select-none"
+              className="size-10 shrink-0 rounded-pill border border-line object-cover select-none"
             />
             <div className="min-w-0">
               <p className="truncate font-semibold text-sm text-fg transition-colors duration-(--motion-press) group-hover:text-accent">

@@ -117,7 +117,7 @@ export function AuthProgressPanel({
           return (
             <li key={step} className="flex flex-col gap-1">
               <span
-                className={`h-1.5 rounded-full transition-colors ${
+                className={`h-1.5 rounded-pill transition-colors ${
                   done ? "bg-success" : current ? "bg-accent" : "bg-line"
                 }`}
               />

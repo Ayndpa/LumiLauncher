@@ -34,7 +34,7 @@ export function Checkbox({
         playLumiSound("tick");
         onChange(!checked, event.shiftKey);
       }}
-      className={`grid size-5 shrink-0 place-items-center rounded-icon border transition-[background-color,border-color,opacity,scale] duration-(--motion-toggle) active:scale-92 disabled:pointer-events-none disabled:opacity-40 ${
+      className={`grid size-5 shrink-0 place-items-center rounded-pill border transition-[background-color,border-color,opacity,scale] duration-(--motion-toggle) active:scale-92 disabled:pointer-events-none disabled:opacity-40 ${
         on
           ? "border-accent bg-accent text-on-accent"
           : "border-fg-muted/45 bg-surface hover:border-accent"

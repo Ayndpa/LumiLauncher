@@ -73,7 +73,7 @@ function took(job: JobSnapshot, t: TFunction) {
 function Dot({ tone, children }: { tone: string; children: string }) {
   return (
     <span className={`flex shrink-0 items-center gap-1.5 text-xs ${tone}`}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      <span aria-hidden className="size-1.5 rounded-pill bg-current" />
       {children}
     </span>
   );
@@ -382,7 +382,7 @@ export function DownloadHistory() {
               onChange={(event) => setFilter((f) => ({ ...f, query: event.target.value }))}
               placeholder={t("downloads.search")}
               aria-label={t("downloads.search")}
-              className="h-9 w-full rounded-control lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
+              className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
             />
           </div>
           <div className="w-36 shrink-0">

@@ -170,7 +170,7 @@ function SkinDialog() {
             <div className="flex min-w-0 items-center gap-3">
               <span
                 aria-hidden
-                className="size-2.5 shrink-0 rounded-full bg-accent shadow-[0_0_12px_var(--glow)]"
+                className="size-2.5 shrink-0 rounded-pill bg-accent shadow-[0_0_12px_var(--glow)]"
               />
               <h2 className="truncate font-semibold text-fg text-lg tracking-tight">
                 {t("skin.title", { name: account.name })}
@@ -208,7 +208,7 @@ function SkinDialog() {
 
               <div className="flex items-center justify-between gap-2 rounded-row lumi-mat-well px-3 py-2">
                 <span className="flex min-w-0 items-center gap-2 text-xs">
-                  <span aria-hidden className={`size-2 shrink-0 rounded-full ${healthTone}`} />
+                  <span aria-hidden className={`size-2 shrink-0 rounded-pill ${healthTone}`} />
                   <span className="truncate text-fg">{healthLabel}</span>
                 </span>
                 <button
@@ -216,7 +216,7 @@ function SkinDialog() {
                   onClick={() => void handleRefresh()}
                   disabled={refreshing}
                   aria-label={t("account.refreshSession")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-97 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-97 disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -232,7 +232,7 @@ function SkinDialog() {
                   <button
                     type="button"
                     onClick={() => setAddOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-control px-2 py-0.5 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-97"
+                    className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-accent-text text-xs transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-97"
                   >
                     <Plus className="size-3.5" aria-hidden />
                     {t("account.add")}

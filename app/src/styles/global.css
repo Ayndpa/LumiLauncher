@@ -28,10 +28,6 @@
   --color-overlay-card: var(--overlay-card);
   --color-surface-hover: var(--surface-hover);
   --color-surface-chip: var(--surface-chip);
-  --color-control-track: var(--control-track);
-  --color-control-thumb-active: var(--control-thumb-active);
-  --color-surface-hud: var(--surface-hud);
-  --color-glass-hud: var(--glass-hud);
   /* 材质派生的纯底色：只有一边有边框的子面板（侧栏、页头、列表脚）、粘性页头用；占位底色给还没加载的图和图标格 */
   --color-mat-panel: var(--mat-panel-bg);
   --color-mat-card: var(--mat-card-bg);
@@ -49,6 +45,11 @@
   --color-accent-text: var(--accent-text);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
+  /* 组件层：选中（bg-sel / text-sel-fg / border-sel-edge）、移到（bg-hover） */
+  --color-sel: var(--sel-bg);
+  --color-sel-fg: var(--sel-fg);
+  --color-sel-edge: var(--sel-edge);
+  --color-hover: var(--hover-bg);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
@@ -73,29 +74,22 @@
   --font-sans: var(--font-ui);
   --font-mono: var(--font-code);
 
-  /* 圆角分级（tokens.css）：rounded-badge / row / control / panel / dialog / cta / icon / tag / inner / item / dialog-inner */
+  /* 圆角五档（tokens.css）：rounded-badge / row / panel / dialog / pill，加像素头像 rounded-pixel 和同心内层 rounded-panel-inner */
   --radius-badge: var(--r-badge);
   --radius-row: var(--r-row);
-  --radius-control: var(--r-control);
   --radius-panel: var(--r-panel);
   --radius-dialog: var(--r-dialog);
-  --radius-cta: var(--r-cta);
-  --radius-icon: var(--r-icon);
-  --radius-tag: var(--r-tag);
-  --radius-inner: var(--r-inner);
-  --radius-item: var(--r-item);
-  --radius-dialog-inner: var(--r-dialog-inner);
+  --radius-pill: var(--r-pill);
+  --radius-pixel: var(--r-pixel);
+  --radius-panel-inner: var(--r-panel-inner);
 
   --ease-out: var(--motion-ease-out);
   --ease-in: var(--motion-ease-in);
   --ease-in-out: var(--motion-ease-in-out);
 
   --shadow-raised: var(--shadow-raised);
-  --shadow-recessed: var(--shadow-recessed);
   --shadow-card-hover: var(--shadow-card-hover);
   --shadow-overlay: var(--shadow-overlay);
-  --shadow-dialog: var(--shadow-dialog);
-  --shadow-floating-glow: var(--shadow-floating-glow);
   --shadow-cta: var(--shadow-cta);
 }
 
@@ -107,7 +101,7 @@
  * ── Lumi Glass 3.3：全站唯一的四层材质 ──
  * 用 @utility 定义（在工具类层），不会再被组件上的 bg-* / shadow-* 悄悄盖掉；反过来，材质类自己负责
  * 背景、边框、阴影，同一元素上不许再叠这些类（scripts/check-ui-consistency.mjs 检查）。
- * 色调由上下文决定（tokens.css）：深色 = 黑曜石、浅色 = 白瓷，data-mat="obsidian" 区域里一律黑曜石。
+ * 色调由上下文决定（tokens.css）：深色 = 黑曜石、浅色 = 白瓷，不混搭。
  * 能点的材质（按钮、链接、菜单项）悬停时只换变量，不另写底色。
  */
 @utility lumi-mat-float {
@@ -336,7 +330,7 @@
     position: absolute;
     inset: -5px;
     z-index: -1;
-    border-radius: var(--r-icon);
+    border-radius: var(--r-pill);
     background: radial-gradient(circle, var(--glow) 0%, transparent 72%);
     opacity: 0;
     transform: scale(0.75);
@@ -430,7 +424,7 @@
   }
   .ui-slider::-webkit-slider-runnable-track {
     height: 6px;
-    border-radius: var(--r-control);
+    border-radius: var(--r-pill);
     background: linear-gradient(
       to right,
       var(--accent) var(--fill, 0%),
@@ -443,7 +437,7 @@
     height: 18px;
     margin-top: -6px;
     border: 2px solid var(--accent);
-    border-radius: var(--r-icon);
+    border-radius: var(--r-pill);
     background: var(--surface);
     box-shadow: var(--shadow-raised);
     transition: transform var(--motion-press) var(--motion-ease-out);
@@ -772,10 +766,6 @@
         animation: lumi-skeleton-pulse 1.6s var(--motion-ease-in-out) infinite;
       }
 
-      & .lumi-rail-active {
-        animation: lumi-pulse var(--motion-toggle) var(--motion-ease-out);
-      }
-
       & .lumi-spinner-dot {
         animation: lumi-orbit 1.2s linear infinite;
       }
@@ -892,16 +882,6 @@
   to {
     opacity: 0;
     transform: translateX(54px) scale(0.45);
-  }
-}
-
-@keyframes lumi-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  55% {
-    transform: scale(1.16);
   }
 }
 
@@ -1088,28 +1068,6 @@
   }
 }
 
-@keyframes lumi-play-dot-idle {
-  0%,
-  100% {
-    opacity: 0.85;
-    transform: translateX(0) scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: translateX(1.3px) scale(1.22);
-  }
-}
-
-@keyframes lumi-play-dot-hover {
-  0%,
-  100% {
-    transform: translateX(1px) scale(1.08);
-  }
-  50% {
-    transform: translateX(2.4px) scale(1.3);
-  }
-}
-
 @keyframes lumi-avatar-tilt {
   0% {
     transform: rotate(0deg) scale(1);
@@ -1148,16 +1106,6 @@
   }
   100% {
     transform: scale(1);
-  }
-}
-
-@keyframes lumi-download-dip {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  45% {
-    transform: translateY(2.5px);
   }
 }
 
@@ -1229,28 +1177,6 @@
   }
   50% {
     opacity: 0.8;
-  }
-}
-
-@keyframes lumi-hearth-glow {
-  0%,
-  100% {
-    opacity: 0.82;
-    transform: scale(0.95);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.28);
-  }
-}
-
-@keyframes lumi-download-arrow {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  45% {
-    transform: translateY(2.6px);
   }
 }
 

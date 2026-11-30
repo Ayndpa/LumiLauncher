@@ -231,9 +231,13 @@ export function useCoverTransparent(
   return result?.transparent ?? false;
 }
 
-/** 区域亮度探针输出：决定首页遮罩采取亮图或暗图护眼策略（零额外图像解码） */
-export function useHeroTone(url: string | null | undefined): HeroTone {
+/**
+ * 区域亮度探针输出：决定首页遮罩采取亮图或暗图护眼策略（零额外图像解码）。
+ * 没有图时返回 null（不挂 data-hero-tone，用主题默认值）；有图还在算时先按暗图处理，保证字看得清。
+ */
+export function useHeroTone(url: string | null | undefined): HeroTone | null {
   const result = useCoverSample(url, false);
+  if (!url) return null;
   return result?.heroTone ?? "dark-photo";
 }
 

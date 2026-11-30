@@ -186,7 +186,7 @@ function Row({
         )}
       </div>
       {alreadyLinked(item) ? (
-        <span className="flex shrink-0 items-center gap-1 rounded-tag bg-accent-soft px-2 py-0.5 text-accent text-xs">
+        <span className="flex shrink-0 items-center gap-1 rounded-badge bg-accent-soft px-2 py-0.5 text-accent text-xs">
           <CircleCheck className="size-3.5" aria-hidden />
           {t("drop.folder.linked")}
         </span>
@@ -200,7 +200,7 @@ function Row({
           {t("drop.importPack")}
         </Button>
       ) : same ? (
-        <span className="flex shrink-0 items-center gap-1 rounded-tag bg-accent-soft px-2 py-0.5 text-accent text-xs">
+        <span className="flex shrink-0 items-center gap-1 rounded-badge bg-accent-soft px-2 py-0.5 text-accent text-xs">
           <CircleCheck className="size-3.5" aria-hidden />
           {t("drop.same")}
         </span>

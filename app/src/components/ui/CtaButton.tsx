@@ -73,7 +73,7 @@ export function CtaButton({
       transition={spring.ritual}
       onPointerMove={magnetic.handlers.onPointerMove}
       onPointerLeave={magnetic.handlers.onPointerLeave}
-      className={`lumi-cta group/cta relative isolate inline-flex shrink-0 items-center overflow-visible whitespace-nowrap rounded-cta font-semibold transition-[background-color,color,opacity] duration-(--motion-press) ease-out disabled:pointer-events-none disabled:opacity-45 ${s.button} ${v.button} ${className}`}
+      className={`lumi-cta group/cta relative isolate inline-flex shrink-0 items-center overflow-visible whitespace-nowrap rounded-pill font-semibold transition-[background-color,color,opacity] duration-(--motion-press) ease-out disabled:pointer-events-none disabled:opacity-45 ${s.button} ${v.button} ${className}`}
       {...(props as Record<string, unknown>)}
       onClick={(event) => {
         if (variant === "accent") {
@@ -89,7 +89,7 @@ export function CtaButton({
           aria-hidden
           className="lumi-cta-press pointer-events-none absolute inset-0"
         >
-          <span className="lumi-cta-ring absolute inset-0 rounded-cta border border-accent" />
+          <span className="lumi-cta-ring absolute inset-0 rounded-pill border border-accent" />
           {press.burst &&
             burstAngles.map((angle) => (
               <span
@@ -97,24 +97,24 @@ export function CtaButton({
                 className="lumi-cta-ray absolute top-1/2 left-7"
                 style={{ transform: `rotate(${angle}deg)` }}
               >
-                <span className="lumi-cta-particle block size-2 rounded-full" />
+                <span className="lumi-cta-particle block size-2 rounded-pill" />
               </span>
             ))}
         </span>
       )}
 
       <span
-        className={`lumi-cta-core relative grid shrink-0 place-items-center rounded-cta ${s.icon} ${v.icon}`}
+        className={`lumi-cta-core relative grid shrink-0 place-items-center rounded-pill ${s.icon} ${v.icon}`}
       >
         {variant === "accent" && (
           <>
             <span
               aria-hidden
-              className="lumi-cta-breath absolute inset-0 rounded-cta bg-on-accent/15"
+              className="lumi-cta-breath absolute inset-0 rounded-pill bg-on-accent/15"
             />
             <span
               aria-hidden
-              className="lumi-cta-orbit pointer-events-none absolute -inset-1 rounded-cta border border-dashed border-on-accent/35 opacity-0"
+              className="lumi-cta-orbit pointer-events-none absolute -inset-1 rounded-pill border border-dashed border-on-accent/35 opacity-0"
             />
           </>
         )}

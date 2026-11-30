@@ -1091,7 +1091,7 @@ export function InstanceDefaultCover({
       {!bare && (
         <div className="relative grid size-full place-items-center">
           <div
-            className="grid place-items-center rounded-full p-2.5 transition-transform duration-(--motion-enter) ease-out group-hover:scale-105"
+            className="grid place-items-center rounded-pill p-2.5 transition-transform duration-(--motion-enter) ease-out group-hover:scale-105"
             style={{
               background: `radial-gradient(circle, color-mix(in oklch, ${glow} 22%, transparent) 0%, transparent 72%)`,
             }}

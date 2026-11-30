@@ -10,11 +10,11 @@ export function MiniHome({ small = false }: { small?: boolean }) {
       className={`${size} overflow-hidden rounded-panel border border-line bg-bg text-left shadow-overlay`}
     >
       <div className={`flex items-center justify-between ${small ? "h-4 px-1.5" : "h-7 px-2.5"}`}>
-        <span className={`rounded-icon bg-accent ${small ? "size-1.5" : "size-2.5"}`} />
-        <span className={`rounded-control lumi-mat-card ${small ? "h-1.5 w-10" : "h-3 w-28"}`} />
+        <span className={`rounded-pill bg-accent ${small ? "size-1.5" : "size-2.5"}`} />
+        <span className={`rounded-pill lumi-mat-card ${small ? "h-1.5 w-10" : "h-3 w-28"}`} />
         <span className="flex items-center gap-1">
           {[0, 1, 2].map((i) => (
-            <span key={i} className={`rounded-icon bg-line ${small ? "size-1" : "size-1.5"}`} />
+            <span key={i} className={`rounded-pill bg-line ${small ? "size-1" : "size-1.5"}`} />
           ))}
         </span>
       </div>
@@ -25,7 +25,7 @@ export function MiniHome({ small = false }: { small?: boolean }) {
           }`}
         >
           <div
-            className={`flex flex-col items-center rounded-control lumi-mat-card ${
+            className={`flex flex-col items-center rounded-pill lumi-mat-card ${
               small ? "gap-0.5 p-0.5" : "gap-1.5 p-1"
             }`}
           >
@@ -38,11 +38,11 @@ export function MiniHome({ small = false }: { small?: boolean }) {
               />
             ))}
           </div>
-          <span className={`rounded-icon bg-surface-hover ${small ? "size-1.5" : "size-3"}`} />
+          <span className={`rounded-pill bg-surface-hover ${small ? "size-1.5" : "size-3"}`} />
         </div>
         <div className="relative flex-1 overflow-hidden rounded-tl-panel border-line-subtle border-t border-l bg-linear-to-b from-sky-top to-sky-bottom">
           <span
-            className={`absolute rounded-icon bg-radial from-glow to-transparent to-70% ${
+            className={`absolute rounded-pill bg-radial from-glow to-transparent to-70% ${
               small ? "-top-3 -right-3 size-12" : "-top-6 -right-6 size-32"
             }`}
           />
@@ -51,8 +51,8 @@ export function MiniHome({ small = false }: { small?: boolean }) {
               small ? "bottom-3.5 left-1.5 gap-0.5" : "bottom-11 left-3.5 gap-1"
             }`}
           >
-            <span className={`rounded-tag bg-fg/80 ${small ? "h-1.5 w-10" : "h-3 w-24"}`} />
-            <span className={`rounded-tag bg-fg-muted/50 ${small ? "h-1 w-6" : "h-1.5 w-14"}`} />
+            <span className={`rounded-badge bg-fg/80 ${small ? "h-1.5 w-10" : "h-3 w-24"}`} />
+            <span className={`rounded-badge bg-fg-muted/50 ${small ? "h-1 w-6" : "h-1.5 w-14"}`} />
           </div>
           <div
             className={`absolute flex items-center ${
@@ -60,9 +60,9 @@ export function MiniHome({ small = false }: { small?: boolean }) {
             }`}
           >
             <span
-              className={`rounded-cta bg-accent shadow-cta ${small ? "h-2.5 w-6" : "h-6 w-16"}`}
+              className={`rounded-pill bg-accent shadow-cta ${small ? "h-2.5 w-6" : "h-6 w-16"}`}
             />
-            <span className={`rounded-icon bg-surface ${small ? "size-2.5" : "size-6"}`} />
+            <span className={`rounded-pill bg-surface ${small ? "size-2.5" : "size-6"}`} />
           </div>
           {!small && (
             <div className="absolute right-3.5 bottom-2 left-3.5 grid grid-cols-3 gap-1.5">

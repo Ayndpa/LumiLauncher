@@ -415,7 +415,7 @@ export function CommandPalette() {
                     setScope(s);
                     setActive(0);
                   }}
-                  className={`cursor-pointer rounded-control px-2.5 py-1 font-medium text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
+                  className={`cursor-pointer rounded-pill px-2.5 py-1 font-medium text-xs transition-[background-color,color,scale] duration-(--motion-press) active:scale-97 ${
                     scope === s
                       ? "bg-accent-soft text-accent-text"
                       : "text-fg-muted hover:bg-surface-hover hover:text-fg"
@@ -450,7 +450,7 @@ export function CommandPalette() {
                         data-index={index}
                         onMouseMove={() => setActive(index)}
                         onClick={() => runAt(index)}
-                        className={`relative flex w-full cursor-pointer items-center gap-3 rounded-item py-2 pr-3 pl-3.5 text-left text-fg text-sm transition-[background-color,scale] duration-(--motion-press) active:scale-[0.99] ${
+                        className={`relative flex w-full cursor-pointer items-center gap-3 rounded-panel-inner py-2 pr-3 pl-3.5 text-left text-fg text-sm transition-[background-color,scale] duration-(--motion-press) active:scale-[0.99] ${
                           isActive ? "bg-surface-hover" : ""
                         }`}
                       >
@@ -458,7 +458,7 @@ export function CommandPalette() {
                           <motion.span
                             layoutId="palette-active-bar"
                             transition={spring.snap}
-                            className="absolute top-2 bottom-2 left-1.5 w-[3px] rounded-control bg-accent"
+                            className="absolute top-2 bottom-2 left-1.5 w-[3px] rounded-pill bg-accent"
                             aria-hidden
                           />
                         )}

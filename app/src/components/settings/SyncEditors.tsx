@@ -106,7 +106,7 @@ function OptionRow({
                 : t("settings.syncPage.optionsEditor.syncOff")
             }`}
             onClick={onToggleSync}
-            className={`grid size-8 shrink-0 place-items-center rounded-control border transition-colors duration-(--motion-press) ${
+            className={`grid size-8 shrink-0 place-items-center rounded-pill border transition-colors duration-(--motion-press) ${
               synced
                 ? "border-accent bg-accent-soft text-accent"
                 : "lumi-mat-card text-fg-muted hover:text-fg"
@@ -577,7 +577,7 @@ export function SharedOptionsEditorDialog({
                             <button
                               type="button"
                               onClick={() => setRecordingKey(recording ? null : kb.key)}
-                              className={`inline-flex h-8 min-w-28 items-center justify-center rounded-control border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
+                              className={`inline-flex h-8 min-w-28 items-center justify-center rounded-pill border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
                                 recording
                                   ? "border-accent bg-accent-soft font-medium text-accent"
                                   : "lumi-mat-card text-fg"
@@ -616,7 +616,7 @@ export function SharedOptionsEditorDialog({
                             <button
                               type="button"
                               onClick={() => setRecordingKey(recording ? null : key)}
-                              className={`inline-flex h-8 min-w-28 items-center justify-center rounded-control border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
+                              className={`inline-flex h-8 min-w-28 items-center justify-center rounded-pill border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
                                 recording
                                   ? "border-accent bg-accent-soft font-medium text-accent"
                                   : "lumi-mat-card text-fg"

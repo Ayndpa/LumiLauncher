@@ -87,7 +87,7 @@ export function InstallButton({
       // 颜色角色（docs/DESIGN.md 第 5 节）：每张卡上的「安装」是反复出现的操作——主色描边 + 主色字，悬停才铺浅底；
       // 「已安装」是好消息——主色浅底 + 主色字 + 勾，再加一道主色发丝边（深色里像黑曜石胶囊那样有一圈细亮边），
       // 两种一眼分得开。整页只有一个的「安装」（prominent）才是实心主色。
-      className={`relative inline-flex h-9 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-control border font-medium text-sm transition-[background-color,color,border-color,opacity,transform] duration-(--motion-toggle) active:scale-97 disabled:cursor-default ${
+      className={`relative inline-flex h-9 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-pill border font-medium text-sm transition-[background-color,color,border-color,opacity,transform] duration-(--motion-toggle) active:scale-97 disabled:cursor-default ${
         idle
           ? prominent
             ? "border-transparent bg-accent text-on-accent shadow-cta hover:bg-accent-hover disabled:bg-surface disabled:text-fg-muted disabled:opacity-60"

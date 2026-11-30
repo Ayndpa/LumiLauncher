@@ -93,7 +93,7 @@ export function SettingsShell<T extends string>({
             )}
           </div>
           {searchItems && searchItems.length > 0 && (
-            <div className="mb-3 flex h-8 items-center gap-2 rounded-control lumi-mat-well px-3 transition-colors duration-(--motion-press) focus-within:border-line-accent focus-within:bg-overlay-card">
+            <div className="mb-3 flex h-8 items-center gap-2 rounded-pill lumi-mat-well px-3 transition-colors duration-(--motion-press) focus-within:border-line-accent focus-within:bg-overlay-card">
               <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
               <input
                 type="text"
@@ -108,7 +108,7 @@ export function SettingsShell<T extends string>({
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label={t("content.clearFilter")}
-                  className="grid size-4 shrink-0 place-items-center rounded-icon text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-hover hover:text-fg"
+                  className="grid size-4 shrink-0 place-items-center rounded-pill text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-hover hover:text-fg"
                 >
                   <X className="size-3" aria-hidden />
                 </button>
@@ -165,7 +165,7 @@ export function SettingsShell<T extends string>({
                       <motion.span
                         layoutId={`settings-nav-rail-${navId}`}
                         aria-hidden
-                        className="absolute top-1.5 bottom-1.5 left-1 w-[2.5px] rounded-control bg-accent"
+                        className="absolute top-1.5 bottom-1.5 left-1 w-[2.5px] rounded-pill bg-accent"
                         transition={spring.snap}
                       />
                     )}

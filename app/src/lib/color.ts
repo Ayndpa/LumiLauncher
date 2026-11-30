@@ -63,10 +63,30 @@ export function contrast(a: Oklch, b: Oklch): number {
 export const MIN_CONTRAST = 4.5;
 
 export const WHITE: Oklch = { l: 1, c: 0, h: 0 };
-/** 最严苛浅色背景：--surface-2（L = 0.946） */
-export const LIGHT_SURFACE_STRICT: Oklch = { l: 0.946, c: 0.008, h: 0 };
-/** 最严苛深色背景：弹窗内卡片 --overlay-card（L = 0.238） */
-export const DARK_SURFACE_STRICT: Oklch = { l: 0.238, c: 0.03, h: 268 };
+
+/**
+ * 主色字、主色底实际会碰到的底色（和 styles/tokens.css 里的值一致，color.test.ts 逐个对着文件核对）。
+ * 浅色里越暗越苛刻，深色里越亮越苛刻；求解时取其中对比度最低的那个。
+ */
+export const STRICT_SURFACES = {
+  light: {
+    "--surface-2": { l: 0.944, c: 0.007, h: 248 },
+    "--surface-hover": { l: 0.914, c: 0.008, h: 248 },
+    "--mat-well-bg": { l: 0.954, c: 0.007, h: 248 },
+  },
+  dark: {
+    "--overlay-card": { l: 0.238, c: 0.03, h: 268 },
+    "--surface-hover": { l: 0.265, c: 0.032, h: 268 },
+    "--mat-card-bg-hover": { l: 0.245, c: 0.033, h: 268 },
+  },
+} as const satisfies Record<"light" | "dark", Record<string, Oklch>>;
+
+const lightSurfaces: Oklch[] = Object.values(STRICT_SURFACES.light);
+const darkSurfaces: Oklch[] = Object.values(STRICT_SURFACES.dark);
+/** 最苛刻的浅色底（最暗的那个，现在是悬停底 --surface-hover） */
+export const LIGHT_SURFACE_STRICT: Oklch = lightSurfaces.reduce((a, b) => (b.l < a.l ? b : a));
+/** 最苛刻的深色底（最亮的那个，现在是悬停底 --surface-hover） */
+export const DARK_SURFACE_STRICT: Oklch = darkSurfaces.reduce((a, b) => (b.l > a.l ? b : a));
 const darkOnAccent = (h: number): Oklch => ({ l: 0.2, c: 0.03, h });
 
 /** 在线性 sRGB 中将前景色按透明度叠到底色上，用于校核 --accent-soft 等半透明软底 */
@@ -81,11 +101,11 @@ export function blendOnSurface(bg: Oklch, fg: Oklch, alpha: number): number {
 
 export interface SolvedAccent {
   hue: number;
-  /** 浅色主题的主色亮度（0–1）：白字在上面看得清，主色字在最严苛浅底（--surface-2）上也看得清 */
+  /** 浅色主题的主色亮度（0–1）：白字在上面看得清，主色字在最苛刻的浅色底（STRICT_SURFACES.light）上也看得清 */
   lightL: number;
   /** 浅色主题实际用的彩度（这个亮度下 sRGB 显示不了时会降一点） */
   lightC: number;
-  /** 深色主题的主色亮度：深色字在上面看得清，主色字在最严苛深底（--overlay-card）上也看得清 */
+  /** 深色主题的主色亮度：深色字在上面看得清，主色字在最苛刻的深色底（STRICT_SURFACES.dark）上也看得清 */
   darkL: number;
   darkC: number;
   /** 两套主题里实际做到的最低对比度 */
@@ -100,9 +120,9 @@ export function solveAccent(hue: number, chroma: number): SolvedAccent {
   const h = ((hue % 360) + 360) % 360;
   const at = (l: number): Oklch => ({ l, c: fitChroma(l, h, chroma), h });
   const lightScore = (l: number) =>
-    Math.min(contrast(at(l), WHITE), contrast(at(l), LIGHT_SURFACE_STRICT));
+    Math.min(contrast(at(l), WHITE), ...lightSurfaces.map((bg) => contrast(at(l), bg)));
   const darkScore = (l: number) =>
-    Math.min(contrast(at(l), darkOnAccent(h)), contrast(at(l), DARK_SURFACE_STRICT));
+    Math.min(contrast(at(l), darkOnAccent(h)), ...darkSurfaces.map((bg) => contrast(at(l), bg)));
 
   let lightL = 0.58;
   while (lightScore(lightL) < MIN_CONTRAST && lightL > 0.25) lightL -= STEP;

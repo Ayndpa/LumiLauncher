@@ -475,7 +475,7 @@ export default function TaskCenterCockpit({
           <div className="lumi-num flex flex-wrap gap-1.5 text-2xs text-fg-muted">
             <span className="inline-flex items-center gap-1.5 rounded-badge lumi-mat-card px-2 py-0.5">
               <span
-                className={`size-1.5 rounded-full ${speedBps > 0 ? "bg-success" : "bg-accent"}`}
+                className={`size-1.5 rounded-pill ${speedBps > 0 ? "bg-success" : "bg-accent"}`}
                 aria-hidden
               />
               <Gauge className="size-3 text-accent" aria-hidden />

@@ -205,7 +205,7 @@ function Torch({ arm }: { arm: number }) {
       style={{ left: pct(x, 16), top: pct(13, 32), width: pct(1, 16), height: pct(7, 32) }}
     >
       <div
-        className="lumi-torch-glow absolute rounded-full"
+        className="lumi-torch-glow absolute rounded-pill"
         style={{
           left: "-450%",
           top: "-140%",

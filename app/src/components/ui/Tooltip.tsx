@@ -154,7 +154,7 @@ export function TooltipLayer() {
           <motion.span
             role="tooltip"
             data-mat={tip.tone}
-            className={`lumi-mat-float block whitespace-nowrap rounded-control px-2.5 py-1 text-sm ${grow[tip.side]}`}
+            className={`lumi-mat-float block whitespace-nowrap rounded-pill px-2.5 py-1 text-sm ${grow[tip.side]}`}
             initial={{ opacity: 0, scale: 0.96, ...enterFrom[tip.side] }}
             animate={{
               opacity: 1,

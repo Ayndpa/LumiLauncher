@@ -31,7 +31,7 @@ interface SegmentedProps<T extends string> {
 }
 
 /**
- * 3.0 高对比二级筛选拨片（独立控件令牌 --control-track + --control-thumb-active）：
+ * 3.0 高对比二级筛选拨片（凹槽 lumi-mat-well + 卡片材质的凸起滑块）：
  * 彻底解耦于弹窗 --surface 覆写，深色 Mica 模式下依然边界锐利、滑块清透且对比度 ≥ 7:1。
  */
 export function Segmented<T extends string>({
@@ -60,7 +60,7 @@ export function Segmented<T extends string>({
                 if (!active) playLumiSound("tick");
                 onChange(option.value);
               }}
-              className={`relative inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control px-3.5 text-sm transition-[color,transform] duration-(--motion-press) active:scale-97 disabled:cursor-default disabled:opacity-45 ${
+              className={`relative inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-pill px-3.5 text-sm transition-[color,transform] duration-(--motion-press) active:scale-97 disabled:cursor-default disabled:opacity-45 ${
                 active
                   ? "font-medium text-accent-text"
                   : "text-fg-muted hover:bg-surface-hover hover:text-fg"
@@ -70,7 +70,7 @@ export function Segmented<T extends string>({
                 <motion.span
                   layoutId={`segmented-${id}`}
                   aria-hidden
-                  className="absolute inset-0 rounded-control bg-accent-soft ring-1 ring-line-accent/35 ring-inset"
+                  className="absolute inset-0 rounded-pill bg-accent-soft ring-1 ring-line-accent/35 ring-inset"
                   transition={spring.snap}
                 />
               )}
@@ -96,7 +96,7 @@ export function Segmented<T extends string>({
 
   return (
     <fieldset
-      className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} ${trackH} items-center rounded-control lumi-mat-well p-[3px]`}
+      className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} ${trackH} items-center rounded-pill lumi-mat-well p-[3px]`}
     >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => {
@@ -112,7 +112,7 @@ export function Segmented<T extends string>({
               if (!active) playLumiSound("tick");
               onChange(option.value);
             }}
-            className={`relative inline-flex items-center justify-center gap-1.5 ${btnH} whitespace-nowrap rounded-inner transition-[color,scale] duration-(--motion-press) active:scale-97 disabled:cursor-default disabled:opacity-45 ${
+            className={`relative inline-flex items-center justify-center gap-1.5 ${btnH} whitespace-nowrap rounded-pill transition-[color,scale] duration-(--motion-press) active:scale-97 disabled:cursor-default disabled:opacity-45 ${
               iconOnly
                 ? size === "sm"
                   ? "w-7 px-0"
@@ -127,7 +127,7 @@ export function Segmented<T extends string>({
             {active && (
               <motion.span
                 layoutId={`segmented-${id}`}
-                className="lumi-mat-card absolute inset-0 rounded-inner"
+                className="lumi-mat-card absolute inset-0 rounded-pill"
                 transition={spring.snap}
               />
             )}

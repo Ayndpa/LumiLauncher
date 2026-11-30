@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   blendOnSurface,
@@ -10,10 +12,20 @@ import {
   oklchToLinearSrgb,
   pickAccent,
   relativeLuminance,
+  STRICT_SURFACES,
   solveAccent,
   srgbToOklch,
   WHITE,
 } from "./color";
+import { oklchLightness, parseCssRules, tokensFor } from "./cssTokens";
+
+// 测试环境不处理 CSS（`?raw` 会读成空串），直接读文件
+const rules = parseCssRules(readFileSync(new URL("../styles/tokens.css", import.meta.url), "utf8"));
+const themeTokens = {
+  light: tokensFor(rules, '[data-theme="light"]'),
+  dark: tokensFor(rules, '[data-theme="dark"]'),
+};
+const rootTokens = tokensFor(rules, ":root");
 
 describe("oklch 换算", () => {
   it("白和黑是 sRGB 的两端", () => {
@@ -37,7 +49,7 @@ describe("oklch 换算", () => {
 });
 
 describe("solveAccent", () => {
-  it("全 360° 色相在双最严苛表面（--surface-2 与 --overlay-card）对比度均达到 WCAG AA", () => {
+  it("全 360° 色相在两种主题最苛刻的实际底色上对比度都达到 WCAG AA", () => {
     for (let hue = 0; hue < 360; hue += 5) {
       for (const chroma of [0.06, 0.08, 0.15, 0.22, 0.3]) {
         const solved = solveAccent(hue, chroma);
@@ -87,12 +99,33 @@ describe("solveAccent", () => {
     expect(solveAccent(100, 0.15).lightL).toBeLessThan(0.58);
   });
 
-  it("默认的天空蓝和 tokens.css 里写的初始值一致", () => {
+  it("默认的天空蓝和 tokens.css 里写的初始值一致（:root 和 @property 两处）", () => {
     const sky = solveAccent(245, 0.15);
-    expect(Math.round(sky.lightL * 1000) / 10).toBe(52.5);
-    expect(sky.lightC).toBeCloseTo(0.1323, 3);
-    expect(Math.round(sky.darkL * 1000) / 10).toBe(76);
-    expect(sky.darkC).toBeCloseTo(0.1319, 3);
+    const expected: Record<string, string> = {
+      "--accent-h": "245",
+      "--accent-l-light": `${Math.round(sky.lightL * 1000) / 10}%`,
+      "--accent-c-light": sky.lightC.toFixed(4),
+      "--accent-l-dark": `${Math.round(sky.darkL * 1000) / 10}%`,
+      "--accent-c-dark": sky.darkC.toFixed(4),
+    };
+    for (const [name, value] of Object.entries(expected)) {
+      expect(rootTokens.get(name), `:root ${name}`).toBe(value);
+      const property = rules.find((rule) => rule.selectors[0] === `@property ${name}`);
+      const initial = property?.declarations.find(([key]) => key === "initial-value")?.[1];
+      expect(initial, `@property ${name}`).toBe(value);
+    }
+  });
+
+  it("求解用的底色就是 tokens.css 里的那几个值", () => {
+    for (const theme of ["light", "dark"] as const) {
+      for (const [name, surface] of Object.entries(STRICT_SURFACES[theme])) {
+        const value = themeTokens[theme].get(name);
+        expect(value, `${theme} ${name}`).toBeDefined();
+        const parsed = oklchLightness(value ?? "");
+        expect(parsed?.l, `${theme} ${name} 亮度`).toBeCloseTo(surface.l, 3);
+        expect(parsed?.c, `${theme} ${name} 彩度`).toBeCloseTo(surface.c, 3);
+      }
+    }
   });
 
   it("浅色、深色各自用自己亮度下能显示的最大彩度", () => {

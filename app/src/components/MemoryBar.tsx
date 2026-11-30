@@ -31,7 +31,7 @@ export function MemoryBar({ totalMb, availableMb, gameMb, gameIsMax = false }: M
           free: gb(parts.freeMb),
           total: gb(totalMb),
         })}
-        className="relative h-3 overflow-hidden rounded-control lumi-mat-well"
+        className="relative h-3 overflow-hidden rounded-pill lumi-mat-well"
       >
         <motion.div
           className={`absolute inset-0 origin-left ${parts.over ? "bg-warning" : "bg-accent"}`}
@@ -73,7 +73,7 @@ export function MemoryBar({ totalMb, availableMb, gameMb, gameIsMax = false }: M
 function Legend({ dot, text }: { dot: string; text: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 tabular-nums">
-      <span className={`size-2 rounded-tag ${dot}`} aria-hidden />
+      <span className={`size-2 rounded-badge ${dot}`} aria-hidden />
       {text}
     </span>
   );

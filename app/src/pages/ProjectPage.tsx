@@ -293,7 +293,7 @@ export function ProjectPage() {
         />
         <div
           aria-hidden
-          className="-z-10 pointer-events-none absolute -top-24 -left-16 size-80 rounded-icon opacity-70"
+          className="-z-10 pointer-events-none absolute -top-24 -left-16 size-80 rounded-pill opacity-70"
           style={{
             background:
               "radial-gradient(circle, color-mix(in oklch, var(--accent) 16%, transparent) 0%, transparent 70%)",
@@ -334,7 +334,7 @@ export function ProjectPage() {
           </div>
 
           {/* 液态光学玻璃悬浮操作集群（收藏 + 更多 + 单页唯一实心主行动） */}
-          <div className="lumi-mat-float flex shrink-0 items-center gap-1.5 rounded-control p-1.5">
+          <div className="lumi-mat-float flex shrink-0 items-center gap-1.5 rounded-pill p-1.5">
             <FavoriteButton entry={entry} kind={kind} />
             <Menu label={t("discover.menu")} items={menu} />
             <InstallButton
@@ -424,7 +424,7 @@ export function ProjectPage() {
                   key={image.url}
                   type="button"
                   onClick={() => setViewing(i)}
-                  className="group relative aspect-video overflow-hidden rounded-item lumi-mat-well transition-[border-color,scale] duration-(--motion-press) hover:border-line-accent active:scale-[0.99]"
+                  className="group relative aspect-video overflow-hidden rounded-panel-inner lumi-mat-well transition-[border-color,scale] duration-(--motion-press) hover:border-line-accent active:scale-[0.99]"
                 >
                   <img
                     src={image.thumbUrl}
@@ -608,17 +608,17 @@ export function ProjectPage() {
                   type="button"
                   disabled={!member.url}
                   onClick={() => member.url && open(member.url, "打开作者主页")}
-                  className="flex items-center gap-2.5 rounded-item px-2 py-1.5 text-left transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover enabled:active:scale-[0.99] disabled:hover:bg-transparent"
+                  className="flex items-center gap-2.5 rounded-panel-inner px-2 py-1.5 text-left transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover enabled:active:scale-[0.99] disabled:hover:bg-transparent"
                 >
                   {member.avatarUrl ? (
                     <img
                       src={member.avatarUrl}
                       alt=""
                       loading="lazy"
-                      className="size-8 shrink-0 rounded-icon bg-placeholder object-cover"
+                      className="size-8 shrink-0 rounded-pill bg-placeholder object-cover"
                     />
                   ) : (
-                    <span className="grid size-8 shrink-0 place-items-center rounded-icon bg-accent-soft font-medium text-accent-text text-xs">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-pill bg-accent-soft font-medium text-accent-text text-xs">
                       {Array.from(member.name)[0]?.toUpperCase() ?? "?"}
                     </span>
                   )}
@@ -647,7 +647,7 @@ export function ProjectPage() {
                   key={link.url}
                   type="button"
                   onClick={() => open(link.url, "打开项目链接")}
-                  className="flex items-center gap-2.5 rounded-item px-2 py-2 text-left text-fg text-sm transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-[0.99]"
+                  className="flex items-center gap-2.5 rounded-panel-inner px-2 py-2 text-left text-fg text-sm transition-[background-color,scale] duration-(--motion-press) hover:bg-surface-hover active:scale-[0.99]"
                 >
                   <ExternalLink className="size-4 shrink-0 text-fg-muted" aria-hidden />
                   <span className="truncate">{t(`discover.project.link.${link.kind}`)}</span>
