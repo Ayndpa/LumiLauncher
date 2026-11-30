@@ -32,10 +32,9 @@ const api = {
     return app.settings !== null && app.info !== null && useGameStore.getState().instancesLoaded;
   },
 
-  /** 截图前的准备：让页面以为窗口在前台（失焦会挂 data-lumi-paused 停掉动效），关掉减少动效 */
+  /** 截图前的准备：关掉减少动效（失焦已经不会停动效，3.4 起只在窗口看不见时停） */
   prepare(): void {
     patchAppearance({ reduceMotion: false });
-    window.dispatchEvent(new Event("focus"));
   },
 
   async setTheme(theme: "light" | "dark"): Promise<void> {

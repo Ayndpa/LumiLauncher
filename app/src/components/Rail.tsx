@@ -266,7 +266,6 @@ export function SideRail({
         ref={asideRef}
         style={top === null ? undefined : { top }}
         aria-label={t("nav.home")}
-        data-mat={immersive ? "obsidian" : undefined}
         className={`pointer-events-none absolute left-3.5 z-(--z-chrome) flex flex-col items-center gap-3.5 transition-opacity duration-(--motion-enter) ${
           top === null ? "top-1/2 -translate-y-1/2" : ""
         } ${immersive && launching ? "opacity-0" : "opacity-100"}`}

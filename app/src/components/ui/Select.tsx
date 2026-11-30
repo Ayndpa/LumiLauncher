@@ -2,7 +2,6 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { matToneOf } from "@/lib/matTone";
 import { duration, ease } from "@/lib/motion";
 import { VirtualList } from "../VirtualList";
 
@@ -222,7 +221,6 @@ export function Select({
                 ref={listRef}
                 role="listbox"
                 aria-label={label}
-                data-mat={matToneOf(buttonRef.current)}
                 className="lumi-mat-float fixed z-(--z-portal-menu) overflow-hidden rounded-panel p-1.5"
                 style={{
                   left: placement.left,

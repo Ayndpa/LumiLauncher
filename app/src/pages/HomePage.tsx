@@ -252,7 +252,7 @@ export function HomePage() {
   const subtitle = hero && (automaticName ? hero.loader : instanceSubtitle(hero));
 
   return (
-    <section data-mat="obsidian" className={HOME_STAGE}>
+    <section className={HOME_STAGE}>
       <div className={HOME_STAGE_CONTENT}>
         <Stagger key={hero?.id ?? "empty"} className="min-w-0 flex-1 text-on-hero">
           {subtitle && (

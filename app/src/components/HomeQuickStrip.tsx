@@ -231,7 +231,6 @@ export function HomeWorldSwitcher({
             <motion.div
               ref={popRef}
               role="listbox"
-              data-mat="obsidian"
               style={{ left: place.left, bottom: place.bottom, width: place.width }}
               aria-label={t("home.world.pickTitle")}
               initial={{ opacity: 0, scale: 0.97, y: 8 }}

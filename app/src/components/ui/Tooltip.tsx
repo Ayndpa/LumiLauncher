@@ -1,7 +1,6 @@
 import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { type MatTone, matToneOf } from "@/lib/matTone";
 
 type Side = "right" | "bottom" | "top";
 
@@ -24,7 +23,6 @@ interface TipState {
   /** 提示框贴着的点（视口坐标）；配合 side 决定往哪边长 */
   x: number;
   y: number;
-  tone: MatTone | undefined;
   /** 这次是从别的按钮滑过来的（不是重新出现） */
   slide: boolean;
 }
@@ -50,7 +48,7 @@ function showTip(element: Element, label: string, side: Side) {
   window.clearTimeout(showTimer);
   const open = () => {
     const point = anchorPoint(element.getBoundingClientRect(), side);
-    current = { label, side, ...point, tone: matToneOf(element), slide: current !== null };
+    current = { label, side, ...point, slide: current !== null };
     emit();
   };
   const warm = current !== null || performance.now() - lastHiddenAt < WARM_WINDOW;
@@ -153,7 +151,6 @@ export function TooltipLayer() {
         >
           <motion.span
             role="tooltip"
-            data-mat={tip.tone}
             className={`lumi-mat-float block whitespace-nowrap rounded-pill px-2.5 py-1 text-sm ${grow[tip.side]}`}
             initial={{ opacity: 0, scale: 0.96, ...enterFrom[tip.side] }}
             animate={{

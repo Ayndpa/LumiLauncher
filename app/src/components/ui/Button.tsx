@@ -4,12 +4,13 @@ type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type Size = "sm" | "md";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-on-accent shadow-raised hover:bg-accent-hover",
+  primary: "lumi-btn-solid bg-accent text-on-accent hover:bg-accent-hover",
   secondary: "lumi-mat-card text-fg",
-  /** 反复出现的操作（每个世界上的「进入」、每行的「更新」）：主色描边 + 主色字，悬停才铺浅底 */
-  outline: "border border-line-accent bg-surface text-accent-text hover:bg-accent-soft",
-  ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg",
-  danger: "bg-danger text-on-danger hover:bg-danger/90",
+  /** 反复出现的操作（每个世界上的「进入」、每行的「更新」）：主色描边 + 主色字，悬停才铺浅底（材质在 lumi-btn-line） */
+  outline: "lumi-btn-line",
+  /** 静止无底，悬停浮出卡片材质（lumi-btn-ghost） */
+  ghost: "lumi-btn-ghost text-fg-muted hover:text-fg",
+  danger: "lumi-btn-solid-danger bg-danger text-on-danger hover:bg-danger/90",
 };
 
 const sizes: Record<Size, string> = {
@@ -32,7 +33,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-pill font-medium transition-[background-color,color,scale,opacity] duration-(--motion-press) ease-out active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${sizes[size]} ${variants[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-pill font-medium transition-[background-color,border-color,color,scale,opacity] duration-(--motion-press) ease-out active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${sizes[size]} ${variants[variant]} ${className}`}
       {...props}
     />
   );

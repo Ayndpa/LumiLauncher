@@ -202,6 +202,8 @@ export function HomeBackdrop({
       className="pointer-events-none absolute inset-0 overflow-hidden"
       data-home-backdrop={effectiveBackdrop?.kind ?? "default"}
       data-hero-tone={!receded && hasPhoto && heroTone ? heroTone : undefined}
+      // 离开首页：光点和封面呼吸停在当前一帧（不跳回原位），内容板的模糊不必每帧重算
+      data-receded={receded || undefined}
       initial={animated ? { opacity: 0 } : false}
       animate={{
         opacity: 1,
@@ -283,8 +285,8 @@ export function HomeBackdrop({
               )}
             </div>
             {/*
-              离开首页时内容浮板后面的世界背景：用后端预先模糊好的小图（图片协议 ?blur=1）盖在清晰图上淡入，
-              运行时不再做 CSS 模糊；视频封面没有预模糊版本，只压暗
+              离开首页时内容浮板后面的世界背景：用后端预先模糊、提过饱和的小图（图片协议 ?blur=1）盖在清晰图上淡入，
+              运行时不再做 CSS 模糊和滤镜；视频封面没有预模糊版本，只压暗
             */}
             {/* 外层后退时缩到 97%：这几层各往外多铺 3%，窗口边上不会露出一圈没模糊、没压色的图 */}
             {!activeLayer.isVideo && (receded || blurMounted) && (
@@ -292,15 +294,16 @@ export function HomeBackdrop({
                 alt=""
                 src={blurredUrl(activeLayer.url)}
                 onLoad={() => setBlurLoaded(true)}
-                className={`absolute -inset-[3%] h-[106%] w-[106%] max-w-none object-cover saturate-[1.35] transition-opacity duration-(--motion-page) ease-out ${
+                className={`absolute -inset-[3%] h-[106%] w-[106%] max-w-none object-cover transition-opacity duration-(--motion-page) ease-out ${
                   receded && blurLoaded ? "opacity-100" : "opacity-0"
                 }`}
               />
             )}
-            <div className="absolute -inset-[3%] bg-hero-tint" />
             {ready && animated && (
               <div
-                className="absolute inset-0"
+                className={`absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+                  receded ? "opacity-0" : "opacity-100"
+                }`}
                 style={{
                   transform:
                     "translate3d(calc(var(--cam-x, 0) * 20px), calc(var(--cam-y, 0) * 14px), 0)",
@@ -342,7 +345,9 @@ export function HomeBackdrop({
             )}
             {ready && animated && (
               <div
-                className="absolute inset-0"
+                className={`absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+                  receded ? "opacity-0" : "opacity-100"
+                }`}
                 style={{
                   transform:
                     "translate3d(calc(var(--cam-x, 0) * 22px), calc(var(--cam-y, 0) * 14px), 0)",
@@ -371,19 +376,15 @@ export function HomeBackdrop({
         style={{ background: "var(--backdrop-veil)" }}
       />
 
-      {/* 首页才要的电影暗角（托字用）：离开首页时淡掉，不在白瓷的标题栏、侧栏上留暗边 */}
+      {/*
+        首页托字的纱（3.4）：只在字和按钮后面——左下托世界名、右下托开始游戏，再加标题栏、侧栏那两条窄边；
+        不横贯全宽、不整幅压色，画面中间保持原图的亮度和颜色。离开首页时淡掉。
+      */}
       <div
-        className={`absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+        className={`lumi-hero-scrim absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
           receded ? "opacity-0" : "opacity-100"
         }`}
-      >
-        {/* 极轻顶部与左侧电影暗角，让顶栏与隐形纵轨无缝融景，释放 72%+ 纯净画面 */}
-        <div className="absolute inset-x-0 top-0 h-20 bg-linear-to-b from-hero-scrim/52 via-hero-scrim/16 via-60% to-transparent" />
-        <div className="absolute inset-y-0 left-0 w-28 bg-linear-to-r from-hero-scrim/42 via-hero-scrim/12 via-60% to-transparent" />
-
-        {/* 底部非线性电影托字暗角：自然托起无框标题、主按钮与底部胶片光轨 */}
-        <div className="absolute inset-x-0 bottom-0 h-[42%] bg-linear-to-t from-hero-scrim/92 from-0% via-hero-scrim/48 via-32% via-hero-scrim/12 via-68% to-transparent" />
-      </div>
+      />
 
       {/* 右下角主色氛围微光渗出 */}
       <div

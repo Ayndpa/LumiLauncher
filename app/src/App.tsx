@@ -204,20 +204,13 @@ export function App() {
     return () => cancelIdleCallback(id);
   }, [effects, effectsMode, info, setLowEnd]);
 
-  // 监听窗口焦点/可见性与游戏运行态，游戏入局或失焦时自动挂 data-lumi-paused="true" 零 GPU 抢帧
+  // 窗口看不见（最小化、被别的窗口完全挡住——WebView2 被挡住时也报 hidden）或游戏运行中，
+  // 挂 data-lumi-paused="true"，零 GPU 抢帧。只是点到别的窗口（失焦）照常播放：首页视频、人物、光点
+  // 像游戏启动器那样一直在动（3.4，CLAUDE.md 第 6 节）
   useEffect(() => {
-    const updateActive = () =>
-      setWindowActive(document.visibilityState === "visible" && document.hasFocus());
-    const onBlur = () => setWindowActive(false);
-    const onFocus = () => setWindowActive(document.visibilityState === "visible");
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("focus", onFocus);
+    const updateActive = () => setWindowActive(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", updateActive);
-    return () => {
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", updateActive);
-    };
+    return () => document.removeEventListener("visibilitychange", updateActive);
   }, []);
 
   useEffect(() => {

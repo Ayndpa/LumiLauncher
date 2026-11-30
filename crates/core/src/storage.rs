@@ -573,7 +573,8 @@ mod tests {
     #[test]
     fn finds_and_cleans_only_unreferenced_versions_preserving_parents() {
         let root = tempfile::tempdir().unwrap();
-        let game = GameDir::new(root.path());
+        // 多套一层：游戏目录的上一级是这个干净的临时文件夹，不受系统临时目录里别家启动器文件夹（比如 PCL 自己的 %TEMP%\PCL）影响
+        let game = GameDir::new(root.path().join("game"));
 
         // 实例引用 neoforge-1.21.1，后者 inheritsFrom 1.21.1；1.19.4 无人引用
         let inst = game.instances().join("my-pack");
@@ -619,7 +620,8 @@ mod tests {
     #[test]
     fn never_lists_or_cleans_versions_holding_other_files() {
         let root = tempfile::tempdir().unwrap();
-        let game = GameDir::new(root.path());
+        // 多套一层：游戏目录的上一级是这个干净的临时文件夹，不受系统临时目录里别家启动器文件夹（比如 PCL 自己的 %TEMP%\PCL）影响
+        let game = GameDir::new(root.path().join("game"));
         let version = |id: &str, extra: &[&str]| {
             let vdir = game.versions().join(id);
             std::fs::create_dir_all(vdir.join("natives-windows-x86_64")).unwrap();

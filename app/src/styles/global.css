@@ -59,7 +59,6 @@
   --color-success-soft: var(--success-soft);
   --color-scrim: var(--scrim);
   --color-hero-scrim: var(--hero-scrim);
-  --color-hero-tint: var(--hero-tint);
   --color-on-hero: var(--on-hero);
   --color-on-hero-muted: var(--on-hero-muted);
   --color-hero-chip: var(--hero-chip);
@@ -107,10 +106,14 @@
 @utility lumi-mat-float {
   color: var(--fg);
   background-color: var(--mat-float-bg);
+  /* 极淡的斜向光泽：左上受光，到 38% 处消失 */
+  background-image: linear-gradient(150deg, var(--mat-float-specular) 0%, transparent 38%);
+  /* 发丝边上亮下暗：上沿受光、两侧中间、下沿压暗 */
   border: 1px solid var(--mat-float-edge);
+  border-top-color: var(--mat-float-edge-top);
+  border-bottom-color: var(--mat-float-edge-bottom);
   box-shadow:
     inset 0 1px 0 var(--mat-float-sheen),
-    inset 0 -1px 0 var(--mat-edge-shade),
     var(--mat-float-shadow);
   transition:
     background-color var(--motion-press) var(--motion-ease-out),
@@ -124,10 +127,12 @@
     --mat-float-glass: var(--mat-float-glass-hover);
     --mat-float-glass-balanced: var(--mat-float-bg-hover);
     --mat-float-edge: var(--mat-float-edge-hover);
+    --mat-float-edge-top: var(--mat-float-edge-top-hover);
   }
   /*
-   * 玻璃只在游戏运行时退回不透明（让出 GPU）。窗口失焦只停动画、不撤玻璃：
-   * 背后静止时模糊不会持续重算，失焦也撤的话截图、切到别的窗口时黑曜石会突然变成实心平板。
+   * 玻璃只在游戏运行时退回不透明（让出 GPU）。窗口失焦不撤玻璃（也不停动画）：
+   * 撤了的话截图、切到别的窗口时黑曜石会突然变成实心平板。
+   * 提饱和只留在浮层上（它压在清晰的世界截图上）；面板压在已经提过饱和的预模糊图上，不再叠。
    */
   :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-state="playing"]) & {
     background-color: var(--mat-float-glass-balanced);
@@ -138,7 +143,6 @@
     backdrop-filter: blur(22px) saturate(1.45);
     box-shadow:
       inset 0 1px 0 var(--mat-float-sheen),
-      inset 0 -1px 0 var(--mat-edge-shade),
       var(--mat-float-shadow),
       var(--mat-float-glow);
   }
@@ -151,8 +155,9 @@
 
 /*
  * 面板（内容板、弹窗、设置外壳）：一块压在电影画面上的玻璃。
- * 高配：半透 + 实时模糊 + 提饱和——板外是轻模糊的世界（预模糊图），板后再糊一层，出景深；
- * 中配：不模糊，靠半透的底和预模糊背景；流畅、游戏运行中：接近不透明（让出 GPU）。
+ * 高配：半透 + 实时模糊，只为出景深、不再提饱和（预模糊图在后端已经提过一次）：
+ * 内容板 14px，弹窗 24px；弹窗开着时内容板退回不透明（根节点 data-dialog-open），
+ * 大面积同时开着的模糊最多两层。中配：不模糊，靠半透的底和预模糊背景；流畅、游戏运行中：接近不透明。
  * 左上一道斜向镜面高光 + 顶脊光 + 上亮下暗的发丝边，是「玻璃」而不是「蒙板」。
  */
 @utility lumi-mat-panel {
@@ -160,23 +165,36 @@
   background-color: var(--mat-panel-solid);
   background-image: linear-gradient(145deg, var(--mat-panel-specular) 0%, transparent 42%);
   border: 1px solid var(--mat-panel-edge);
+  border-top-color: var(--mat-panel-edge-top);
+  border-bottom-color: var(--mat-panel-edge-bottom);
   box-shadow:
     inset 0 1px 0 var(--mat-panel-sheen),
-    inset 0 -1px 0 var(--mat-edge-shade),
     var(--mat-panel-shadow);
   :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-state="playing"]) & {
     background-color: var(--mat-panel-bg);
   }
   :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"]) & {
     background-color: var(--mat-panel-glass);
-    backdrop-filter: blur(28px) saturate(1.4);
+    backdrop-filter: blur(14px);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"])
+    &:where([role="dialog"]) {
+    backdrop-filter: blur(24px);
+  }
+  :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-state="playing"])[data-dialog-open]
+    &:where([data-board]) {
+    background-color: var(--mat-panel-solid);
+    backdrop-filter: none;
   }
 }
 
 @utility lumi-mat-card {
   color: var(--fg);
   background-color: var(--mat-card-bg);
+  background-image: linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
   border: 1px solid var(--mat-card-edge);
+  border-top-color: var(--mat-card-edge-top);
+  border-bottom-color: var(--mat-card-edge-bottom);
   box-shadow:
     inset 0 1px 0 var(--mat-card-sheen),
     var(--mat-card-shadow);
@@ -217,6 +235,56 @@
   background: radial-gradient(circle, oklch(76% 0.12 var(--cover-h) / 0.22) 0%, transparent 72%);
 }
 
+/*
+ * 首页托字的纱（3.4）：局部形状，只在字和按钮后面。左下一大团托世界名、游玩数据和资讯胶囊，
+ * 右下一小团托开始游戏，顶边、左边两条窄带托标题栏和侧栏的图标；画面中间不压。
+ * 浓淡由 --hero-scrim-text / --hero-scrim-edge 决定（亮图更重，tokens.css 里按 data-hero-tone 换）。
+ * 侧栏、标题栏右上那一块截图太亮或太花时（data-hero-rail / data-hero-bar），只在那一小块再叠一团暗角，
+ * 图标照旧直接压在画面上；平时这两团是 0（透明）。
+ */
+@utility lumi-hero-scrim {
+  background-image:
+    radial-gradient(
+      ellipse 140px 38% at 0% 50%,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-rail, 0%), transparent) 0%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 30% 120px at 82% 0%,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-bar, 0%), transparent) 0%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 85% 75% at 0% 100%,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-text), transparent) 0%,
+      color-mix(in oklch, var(--hero-scrim) calc(var(--hero-scrim-text) * 0.78), transparent) 40%,
+      color-mix(in oklch, var(--hero-scrim) calc(var(--hero-scrim-text) * 0.22), transparent) 75%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 40% 36% at 100% 100%,
+      color-mix(in oklch, var(--hero-scrim) calc(var(--hero-scrim-text) * 0.62), transparent) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-edge), transparent) 0,
+      transparent 76px
+    ),
+    linear-gradient(
+      to right,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-edge), transparent) 0,
+      transparent 100px
+    );
+}
+
+/* 直接压在截图上的字（首页世界名、游玩数据）：一圈很淡的同色晕，纱变轻以后亮图上也托得住 */
+@utility lumi-hero-text {
+  text-shadow:
+    0 1px 2px color-mix(in oklch, var(--hero-scrim) 40%, transparent),
+    0 2px 18px color-mix(in oklch, var(--hero-scrim) 50%, transparent);
+}
+
 /* 浮在截图或面板上的缩略图、图标格：一圈材质细边 + 浮层投影（图片自己不用材质底色） */
 @utility lumi-image-lift {
   box-shadow:
@@ -227,12 +295,103 @@
 @utility lumi-mat-well {
   color: var(--fg);
   background-color: var(--mat-well-bg);
+  /* 凹下去的井：上沿压暗、下沿受光，和凸起的材质反过来 */
   border: 1px solid var(--mat-well-edge);
+  border-top-color: var(--mat-well-edge-top);
+  border-bottom-color: var(--mat-well-edge-bottom);
   box-shadow: var(--mat-well-shadow);
   transition: border-color var(--motion-press) var(--motion-ease-out);
   &:where(input, textarea):focus,
   &:where(:not(input, textarea)):focus-within:has(:where(input, textarea):focus) {
     border-color: var(--accent);
+  }
+}
+
+/*
+ * ── 按钮质感（3.4）：三种按钮语言，原语只挂这几个类，组件里不写阴影 ──
+ * 实心（primary / danger / 图标 primary）：釉面——顶部 1px 高光、极淡上亮下暗、带颜色的投影。
+ * 底色由原语自己给（bg-accent / bg-danger），这里只叠光泽和投影。
+ */
+@utility lumi-btn-solid {
+  background-image: linear-gradient(
+    180deg,
+    var(--btn-solid-gloss) 0%,
+    transparent 55%,
+    var(--btn-solid-shade) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 var(--btn-solid-ridge),
+    inset 0 -1px 0 var(--btn-solid-floor),
+    var(--btn-solid-shadow);
+}
+@utility lumi-btn-solid-danger {
+  background-image: linear-gradient(
+    180deg,
+    var(--btn-solid-gloss) 0%,
+    transparent 55%,
+    var(--btn-solid-shade) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 var(--btn-solid-ridge),
+    inset 0 -1px 0 var(--btn-solid-floor),
+    var(--btn-danger-shadow);
+}
+/* 描边（outline）：和卡片同一套边线语言——卡片底、主色发丝边下沿更深、顶脊光；悬停铺主色浅底 */
+@utility lumi-btn-line {
+  color: var(--accent-text);
+  background-color: var(--mat-card-bg);
+  border: 1px solid var(--line-accent);
+  border-bottom-color: var(--btn-line-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-card-sheen),
+    var(--mat-card-shadow);
+  &:where(:not(:disabled, [aria-disabled="true"])):hover {
+    background-color: var(--accent-soft);
+  }
+}
+/*
+ * 卡片上的主操作（实例卡片的开始游戏）：平时是描边那一套；移到卡片（外面有 group）或按钮上才铺满主色，
+ * 铺满时换成实心釉面
+ */
+@utility lumi-btn-card {
+  color: var(--accent-text);
+  background-color: var(--mat-card-bg);
+  border: 1px solid var(--line-accent);
+  border-bottom-color: var(--btn-line-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-card-sheen),
+    var(--mat-card-shadow);
+  &:where(:not(:disabled)):hover,
+  :where(.group):hover &,
+  :where(.group):focus-within & {
+    color: var(--on-accent);
+    background-color: var(--accent);
+    background-image: linear-gradient(
+      180deg,
+      var(--btn-solid-gloss) 0%,
+      transparent 55%,
+      var(--btn-solid-shade) 100%
+    );
+    border-color: var(--accent);
+    box-shadow:
+      inset 0 1px 0 var(--btn-solid-ridge),
+      inset 0 -1px 0 var(--btn-solid-floor),
+      var(--btn-solid-shadow);
+  }
+}
+/* 幽灵（ghost）：静止时什么都没有；悬停、按下不放、菜单开着时浮出卡片材质（不再只是一块灰底） */
+@utility lumi-btn-ghost {
+  border: 1px solid transparent;
+  &:where(:not(:disabled, [aria-disabled="true"])):hover,
+  &:where([aria-pressed="true"], [aria-expanded="true"]) {
+    background-color: var(--mat-card-bg-hover);
+    background-image: linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+    border-color: var(--mat-card-edge);
+    border-top-color: var(--mat-card-edge-top);
+    border-bottom-color: var(--mat-card-edge-bottom);
+    box-shadow:
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow);
   }
 }
 
@@ -376,7 +535,10 @@
   :root[data-lumi-paused="true"] .lumi-progress-shimmer,
   :root[data-lumi-paused="true"] .lumi-skeleton,
   :root[data-lumi-paused="true"] .animate-ping,
-  :root[data-lumi-state="playing"] .animate-ping {
+  :root[data-lumi-state="playing"] .animate-ping,
+  /* 离开首页：世界背景上的光点和封面呼吸停住（光点同时淡出），内容板后面不再有东西在动 */
+  [data-receded] .mote,
+  [data-receded] .lumi-hero-breathe {
     animation-play-state: paused !important;
   }
   /* 唯一允许的 Tailwind 自带循环（运行中的绿点、雷达脉冲）：流畅模式、减少动效下也停住 */

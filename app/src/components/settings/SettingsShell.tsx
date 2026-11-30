@@ -200,7 +200,7 @@ export function SettingsShell<T extends string>({
           )}
         </nav>
         {/* 粘性顶栏：当前分栏图标 + 标题与关闭「×」始终贴顶，不随右侧设置长内容滚走 */}
-        <div className="relative flex min-h-0 min-w-0 flex-col lumi-mat-float">
+        <div className="relative flex min-h-0 min-w-0 flex-col">
           <div className="sticky top-0 z-(--z-sticky) flex min-h-14 shrink-0 items-center justify-between gap-4 border-line-hairline border-b bg-mat-panel px-7 pr-14">
             <div className="flex min-w-0 items-center gap-2.5">
               {ActiveIcon && (

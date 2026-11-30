@@ -275,13 +275,13 @@ export function HomeHero({
       : t("home.portal.preparing", { name: targetTitle });
 
   return (
-    <section data-mat="obsidian" className={`relative ${HOME_STAGE}`}>
+    <section className={`relative ${HOME_STAGE}`}>
       <Suspense fallback={null}>
         <HomeCharacterStage dimmed={launching} world={world} />
       </Suspense>
 
       <div className={HOME_STAGE_CONTENT}>
-        <div className="min-w-0 flex-1 text-on-hero">
+        <div className="lumi-hero-text min-w-0 flex-1 text-on-hero">
           <div
             className={`mb-4 hidden min-[680px]:block transition-opacity duration-(--motion-toggle) ${
               launching ? "pointer-events-none opacity-25" : "opacity-100"

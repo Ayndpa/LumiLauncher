@@ -39,7 +39,6 @@ export function CardCoverStage({
 
   return (
     <div
-      data-mat="obsidian"
       data-mat-flat
       className="lumi-cover-stage relative aspect-[16/9] w-full overflow-hidden"
       style={{ "--cover-h": String(hue) } as CSSProperties}

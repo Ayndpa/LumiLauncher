@@ -9,7 +9,7 @@ import { LaunchCapsule } from "@/components/LaunchCapsule";
 import { SideRail } from "@/components/Rail";
 import { TitleBar } from "@/components/TitleBar";
 import { events } from "@/lib/bindings";
-import { useHeroTone } from "@/lib/cover";
+import { useHeroChrome, useHeroTone } from "@/lib/cover";
 import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
 import {
   attachWindowShell,
@@ -181,7 +181,10 @@ export function AppShell() {
       ),
   );
   // 明暗跟着首页那张图算；只在首页舞台（immersive）挂到外壳上，离开首页不再给模糊背景压暗调
-  const heroTone = useHeroTone(backdrop && backdrop.kind !== "icon" ? backdrop.url : null);
+  const heroUrl = backdrop && backdrop.kind !== "icon" ? backdrop.url : null;
+  const heroTone = useHeroTone(heroUrl);
+  // 截图在侧栏、标题栏右上那一块太亮或太花时，那一小块的暗角压重一点（3.4，图标照旧直接压在画面上）
+  const heroChrome = useHeroChrome(heroUrl);
   const previousPath = useRef(location.pathname);
   const direction = routeDirection(previousPath.current, location.pathname);
   useEffect(() => {
@@ -306,6 +309,8 @@ export function AppShell() {
       ref={attachWindowShell}
       className={`relative flex size-full flex-col overflow-hidden bg-bg ${windowShellClass} ${windowMotionClass}`}
       data-hero-tone={immersive && heroTone ? heroTone : undefined}
+      data-hero-rail={immersive && heroTone && heroChrome.rail === "bright" ? "bright" : undefined}
+      data-hero-bar={immersive && heroTone && heroChrome.bar === "bright" ? "bright" : undefined}
     >
       <AnimatePresence>
         {!onboarding && (
@@ -350,6 +355,7 @@ export function AppShell() {
             }`}
           >
             <div
+              data-board
               className={
                 immersive
                   ? "relative size-full"

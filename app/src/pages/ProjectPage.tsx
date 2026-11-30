@@ -262,7 +262,7 @@ export function ProjectPage() {
   return (
     <div className="flex flex-col pb-10">
       {/* 满出血沉浸氛围横幅：无方框硬边界，平滑溶入页面 surface-2 画布 */}
-      <header data-mat="obsidian" className="relative isolate w-full overflow-hidden">
+      <header className="relative isolate w-full overflow-hidden">
         {banner ? (
           <img
             src={banner}

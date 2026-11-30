@@ -50,6 +50,24 @@ export function resolveCoverUrl(url: string, cssWidth: number): string {
 
 export type HeroTone = "bright-photo" | "dark-photo";
 
+/**
+ * 首页侧栏、标题栏右上那组图标后面这一块截图亮不亮、花不花（3.4）：
+ * 太亮或太花（`bright`）时那一小块的暗角压重一点（tokens.css 的 data-hero-rail / data-hero-bar），
+ * 图标照旧直接压在画面上，不加底（沉浸感和镜面通透感是这么设计的）。
+ */
+export interface HeroChrome {
+  rail: "calm" | "bright";
+  bar: "calm" | "bright";
+}
+
+/** 一块区域的平均亮度和起伏：平均很亮，或者亮的地方很多（平均 + 1.5 倍起伏），白图标就托不住了 */
+function stripIsBright(sum: number, sumSq: number, count: number): boolean {
+  if (count === 0) return false;
+  const mean = sum / count;
+  const spread = Math.sqrt(Math.max(0, sumSq / count - mean * mean));
+  return mean >= 0.6 || mean + 1.5 * spread >= 0.85;
+}
+
 /** 一张封面采样一次得到的四样东西 */
 interface CoverSample {
   /** 主色；整张很灰、挑不出来时是 null */
@@ -58,8 +76,10 @@ interface CoverSample {
   soft: string | null;
   /** 有一块地方是透明的（透明底的立绘）：后面不垫它自己的颜色格，不然会多出一个糊掉的影子 */
   transparent: boolean;
-  /** 左下角主视觉区与顶部区域平均亮度，决定首页遮罩使用通透微光还是防刺眼收窄渐变 */
+  /** 左下角主视觉区与顶部区域平均亮度，决定首页托字的纱轻一点还是重一点 */
   heroTone: HeroTone;
+  /** 侧栏那一竖条、标题栏右上那一块是不是太亮、太花 */
+  chrome: HeroChrome;
 }
 
 const cache = new Map<string, CoverSample>();
@@ -72,6 +92,7 @@ const EMPTY: CoverSample = {
   soft: null,
   transparent: false,
   heroTone: "dark-photo",
+  chrome: { rail: "calm", bar: "calm" },
 };
 /** 透明的像素超过这么多算「透明底」 */
 const TRANSPARENT_SHARE = 0.05;
@@ -112,6 +133,9 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
         let bottomCount = 0;
         let topLumaSum = 0;
         let topCount = 0;
+        // 侧栏：最左边 3 格（约 9% 宽）、中间那一段高；标题栏右边：最上面 3 格、右边那组图标的位置
+        const rail = { sum: 0, sq: 0, n: 0 };
+        const bar = { sum: 0, sq: 0, n: 0 };
         for (let y = 0; y < SAMPLE; y += 1) {
           for (let x = 0; x < SAMPLE; x += 1) {
             const idx = (y * SAMPLE + x) * 4;
@@ -133,6 +157,16 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
               topLumaSum += luma;
               topCount += 1;
             }
+            if (x < 3 && y >= 9 && y < 23) {
+              rail.sum += luma;
+              rail.sq += luma * luma;
+              rail.n += 1;
+            }
+            if (y < 3 && x >= 20 && x < 30) {
+              bar.sum += luma;
+              bar.sq += luma * luma;
+              bar.n += 1;
+            }
           }
         }
         const transparent = clear / (SAMPLE * SAMPLE) > TRANSPARENT_SHARE;
@@ -151,7 +185,11 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
           smallCtx.drawImage(canvas, 0, 0, SOFT, SOFT);
           soft = small.toDataURL("image/png");
         }
-        resolve({ accent, soft, transparent, heroTone });
+        const chrome: HeroChrome = {
+          rail: stripIsBright(rail.sum, rail.sq, rail.n) ? "bright" : "calm",
+          bar: stripIsBright(bar.sum, bar.sq, bar.n) ? "bright" : "calm",
+        };
+        resolve({ accent, soft, transparent, heroTone, chrome });
       } catch (error) {
         logError(error, "从截图取色");
         resolve(EMPTY);
@@ -239,6 +277,12 @@ export function useHeroTone(url: string | null | undefined): HeroTone | null {
   const result = useCoverSample(url, false);
   if (!url) return null;
   return result?.heroTone ?? "dark-photo";
+}
+
+/** 侧栏、标题栏右上那一块是不是太亮、太花（和亮度探针是同一次采样）；没有图时都算不亮 */
+export function useHeroChrome(url: string | null | undefined): HeroChrome {
+  const result = useCoverSample(url, false);
+  return (url && result?.chrome) || EMPTY.chrome;
 }
 
 /**

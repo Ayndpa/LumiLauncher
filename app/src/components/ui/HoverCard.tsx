@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getUiLanguage } from "@/lib/i18n";
-import { type MatTone, matToneOf } from "@/lib/matTone";
 import { duration, ease } from "@/lib/motion";
 import { Tag } from "./Tag";
 
@@ -15,14 +14,13 @@ const ROOM = 180;
 /** 离窗口边缘至少留这么多 */
 const EDGE = 8;
 
-/** 浮层贴着谁放：位置，加上触发元素所在区域的材质色调（截图上弹出的用黑曜石） */
+/** 浮层贴着谁放：触发元素的位置 */
 export interface HoverAnchor {
   left: number;
   right: number;
   top: number;
   bottom: number;
   width: number;
-  tone: MatTone | undefined;
 }
 
 function anchorOf(el: Element): HoverAnchor {
@@ -33,7 +31,6 @@ function anchorOf(el: Element): HoverAnchor {
     top: r.top,
     bottom: r.bottom,
     width: r.width,
-    tone: matToneOf(el),
   };
 }
 
@@ -122,7 +119,6 @@ function Floating({
       {anchor && (
         <motion.div
           role="tooltip"
-          data-mat={anchor.tone}
           className="lumi-mat-float pointer-events-none fixed z-(--z-toast) w-max rounded-panel p-2"
           style={style}
           initial={{ opacity: 0, y: upward ? 4 : -4 }}

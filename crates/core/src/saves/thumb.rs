@@ -70,11 +70,27 @@ pub const BLUR_WIDTH: u32 = 480;
 /// 在 480 宽的图上做的高斯模糊半径；铺满 1440–1920 宽的窗口时观感约等于 CSS 的 `blur(8px)`–`blur(10px)`。
 /// 内容板自己的玻璃（高配档实时模糊）再在这上面糊一层，板里板外就有了景深
 const BLUR_SIGMA: f32 = 2.6;
+/// 模糊后提一次饱和（和 CSS `saturate(1.35)` 同一个矩阵）：糊开的颜色会发灰，在这里补回来，
+/// 界面上就不用再给这张图挂 CSS 滤镜，面板的实时模糊也不再叠一层提饱和（以前是 1.35 × 1.4 叠两次）
+const BLUR_SATURATE: f32 = 1.35;
 
-/// 非首页铺在内容浮板后面的世界背景：缩到 [`BLUR_WIDTH`] 宽再做一次高斯模糊，存成 JPEG 缓存。
-/// 界面直接铺这张小图，运行时不再叠加 CSS 模糊（docs/DESIGN.md 第 5 节「模糊只许出现在材质类里」）。
+/// 按 CSS / SVG `saturate` 的矩阵（Rec.709 亮度系数）给一个 sRGB 像素提饱和；灰色不变
+fn saturate_pixel(pixel: &mut image::Rgb<u8>, amount: f32) {
+    let [r, g, b] = pixel.0.map(f32::from);
+    let s = amount;
+    let channel = |v: f32| v.round().clamp(0.0, 255.0) as u8;
+    pixel.0 = [
+        channel((0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b),
+        channel((0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b),
+        channel((0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b),
+    ];
+}
+
+/// 非首页铺在内容浮板后面的世界背景：缩到 [`BLUR_WIDTH`] 宽、做一次高斯模糊、提一次饱和，存成 JPEG 缓存。
+/// 界面直接铺这张小图，运行时不再叠加 CSS 模糊和滤镜（docs/DESIGN.md 第 5 节「模糊只许出现在材质类里」）。
 pub fn blurred_backdrop(source: &Path, cache_dir: &Path) -> Result<PathBuf, ThumbError> {
-    let stem = format!("{}-blur{BLUR_WIDTH}", source_key(source)?);
+    // 文件名里带上「sat」：做法变了，旧的（没提饱和的）缓存不会被拿来用
+    let stem = format!("{}-blur{BLUR_WIDTH}-sat", source_key(source)?);
     let cached = cache_dir.join(format!("{stem}.jpg"));
     if cached.is_file() {
         return Ok(cached);
@@ -92,7 +108,10 @@ pub fn blurred_backdrop(source: &Path, cache_dir: &Path) -> Result<PathBuf, Thum
     let small = picture
         .resize(BLUR_WIDTH, u32::MAX, FilterType::Triangle)
         .into_rgb8();
-    let soft = image::imageops::blur(&small, BLUR_SIGMA);
+    let mut soft = image::imageops::blur(&small, BLUR_SIGMA);
+    for pixel in soft.pixels_mut() {
+        saturate_pixel(pixel, BLUR_SATURATE);
+    }
     let mut bytes = Vec::new();
     soft.write_with_encoder(JpegEncoder::new_with_quality(
         &mut Cursor::new(&mut bytes),
@@ -203,6 +222,25 @@ mod tests {
         assert!(max_step < 120, "应该被柔化，最大相邻差 {max_step}");
         // 第二次直接用缓存
         assert_eq!(blurred_backdrop(&shot, &cache).unwrap(), first);
+    }
+
+    #[test]
+    fn saturate_keeps_gray_and_spreads_color() {
+        let mut gray = Rgb([128, 128, 128]);
+        saturate_pixel(&mut gray, BLUR_SATURATE);
+        assert_eq!(gray, Rgb([128, 128, 128]), "灰色不该被染色");
+        // 偏红的灰粉：提饱和后红更红、绿蓝更低，亮度大致不变
+        let mut pink = Rgb([180, 120, 120]);
+        saturate_pixel(&mut pink, BLUR_SATURATE);
+        assert!(pink[0] > 180 && pink[1] < 120 && pink[2] < 120, "{pink:?}");
+        let luma = |p: Rgb<u8>| {
+            0.213 * f32::from(p[0]) + 0.715 * f32::from(p[1]) + 0.072 * f32::from(p[2])
+        };
+        assert!((luma(pink) - luma(Rgb([180, 120, 120]))).abs() < 1.5);
+        // 饱和的颜色不会溢出
+        let mut red = Rgb([250, 10, 10]);
+        saturate_pixel(&mut red, BLUR_SATURATE);
+        assert_eq!(red[0], 255);
     }
 
     fn screenshot(path: &Path, width: u32, height: u32) {

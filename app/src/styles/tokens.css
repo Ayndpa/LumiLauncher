@@ -262,14 +262,16 @@
 
   /* 首页舞台（直接压在世界截图上的字和遮罩）；夜景截图的暗调在下面 data-hero-tone 里覆盖 */
   --hero-scrim: oklch(97.6% 0.004 var(--day-h));
-  --hero-tint: oklch(100% 0 0 / 0);
+  /* 首页托字的纱有多重（lumi-hero-scrim）：字后面那一团的核心、标题栏和侧栏那一条 */
+  --hero-scrim-text: 70%;
+  --hero-scrim-edge: 34%;
   --on-hero: var(--fg);
   --on-hero-muted: var(--fg-muted);
   --hero-chip: oklch(93.8% 0.008 var(--day-h) / 0.84);
   --hero-chip-hover: oklch(91.5% 0.009 var(--day-h) / 0.95);
   --hero-chip-line: oklch(20% 0.012 var(--day-h) / 0.18);
   /* 离开首页时盖在模糊世界上的纱：浅色一层亮白瓷 */
-  --backdrop-veil: oklch(97.8% 0.004 var(--day-h) / 0.4);
+  --backdrop-veil: oklch(97.8% 0.004 var(--day-h) / 0.55);
   --sky-top: oklch(98.5% 0.008 230);
   --sky-bottom: oklch(89% 0.045 232);
   --scene-hill-far: oklch(91.5% 0.02 var(--day-h) / 0.65);
@@ -295,41 +297,62 @@
   --report-fg: #151923;
   --report-muted: #5e6879;
 
-  /* 材质层 · 白瓷：悬停时由材质类自己把变量换成 *-hover，组件里不写底色和阴影 */
+  /*
+   * 材质层 · 白瓷（3.4）：更通透的亮白半透 + 冷灰发丝边（上沿是白的「受光边」、下沿略深）+ 柔和冷调投影。
+   * 悬停时由材质类自己把变量换成 *-hover，组件里不写底色和阴影。
+   */
   --mat-float-bg: oklch(99% 0.003 var(--day-h) / 0.97);
   --mat-float-bg-hover: oklch(97.4% 0.005 var(--day-h) / 0.98);
-  --mat-float-glass: oklch(99.2% 0.004 var(--day-h) / 0.74);
-  --mat-float-glass-hover: oklch(97.6% 0.006 var(--day-h) / 0.84);
-  --mat-float-glass-balanced: oklch(99% 0.003 var(--day-h) / 0.88);
-  --mat-float-edge: oklch(22% 0.012 var(--day-h) / 0.13);
-  --mat-float-edge-hover: oklch(22% 0.012 var(--day-h) / 0.2);
+  --mat-float-glass: oklch(99.2% 0.004 var(--day-h) / 0.68);
+  --mat-float-glass-hover: oklch(97.6% 0.006 var(--day-h) / 0.8);
+  --mat-float-glass-balanced: oklch(99% 0.003 var(--day-h) / 0.86);
+  --mat-float-edge: oklch(34% 0.02 var(--day-h) / 0.12);
+  --mat-float-edge-top: oklch(100% 0 0 / 0.75);
+  --mat-float-edge-bottom: oklch(30% 0.024 var(--day-h) / 0.2);
+  --mat-float-edge-hover: oklch(34% 0.02 var(--day-h) / 0.2);
+  --mat-float-edge-top-hover: oklch(100% 0 0 / 0.9);
   --mat-float-sheen: oklch(100% 0 0 / 0.95);
+  --mat-float-specular: oklch(100% 0 0 / 0.5);
   --mat-float-shadow:
-    0 14px 36px -12px oklch(18% 0.01 var(--day-h) / 0.2),
-    0 3px 10px -4px oklch(18% 0.01 var(--day-h) / 0.09);
+    0 14px 36px -12px oklch(28% 0.03 var(--day-h) / 0.18),
+    0 3px 10px -4px oklch(28% 0.03 var(--day-h) / 0.08);
   --mat-panel-solid: oklch(99.3% 0.003 var(--day-h) / 0.97);
-  --mat-panel-bg: oklch(99.3% 0.003 var(--day-h) / 0.9);
-  --mat-panel-glass: oklch(99.4% 0.003 var(--day-h) / 0.7);
-  --mat-panel-specular: oklch(100% 0 0 / 0.55);
-  --mat-panel-edge: oklch(22% 0.012 var(--day-h) / 0.12);
+  --mat-panel-bg: oklch(99.3% 0.003 var(--day-h) / 0.88);
+  --mat-panel-glass: oklch(99.4% 0.003 var(--day-h) / 0.45);
+  --mat-panel-specular: oklch(100% 0 0 / 0.5);
+  --mat-panel-edge: oklch(34% 0.02 var(--day-h) / 0.1);
+  --mat-panel-edge-top: oklch(100% 0 0 / 0.85);
+  --mat-panel-edge-bottom: oklch(30% 0.024 var(--day-h) / 0.16);
   --mat-panel-sheen: oklch(100% 0 0 / 0.95);
   --mat-panel-shadow:
-    0 28px 72px -20px oklch(15% 0.01 var(--day-h) / 0.26),
-    0 4px 16px -6px oklch(15% 0.01 var(--day-h) / 0.09);
+    0 28px 72px -20px oklch(26% 0.03 var(--day-h) / 0.22),
+    0 4px 16px -6px oklch(26% 0.03 var(--day-h) / 0.08);
   --mat-card-bg: oklch(99.6% 0.002 var(--day-h));
   --mat-card-bg-hover: oklch(100% 0 0);
-  --mat-card-edge: oklch(22% 0.012 var(--day-h) / 0.11);
+  --mat-card-edge: oklch(34% 0.02 var(--day-h) / 0.1);
+  --mat-card-edge-top: oklch(100% 0 0 / 0.9);
+  --mat-card-edge-bottom: oklch(30% 0.024 var(--day-h) / 0.17);
   --mat-card-sheen: oklch(100% 0 0 / 0.9);
+  --mat-card-specular: oklch(100% 0 0 / 0.6);
   --mat-card-shadow:
-    0 1px 2px oklch(20% 0.01 var(--day-h) / 0.08),
-    0 3px 8px -3px oklch(20% 0.01 var(--day-h) / 0.06);
+    0 1px 2px oklch(26% 0.03 var(--day-h) / 0.07),
+    0 3px 8px -3px oklch(26% 0.03 var(--day-h) / 0.06);
   --mat-card-shadow-hover:
-    0 10px 24px -8px oklch(20% 0.01 var(--day-h) / 0.16),
-    0 2px 5px oklch(20% 0.01 var(--day-h) / 0.07);
+    0 10px 24px -8px oklch(26% 0.03 var(--day-h) / 0.15),
+    0 2px 5px oklch(26% 0.03 var(--day-h) / 0.06);
   --mat-well-bg: oklch(95.4% 0.007 var(--day-h));
-  --mat-well-edge: oklch(22% 0.012 var(--day-h) / 0.1);
-  --mat-well-shadow: inset 0 1px 2px oklch(20% 0.008 var(--day-h) / 0.1);
-  --mat-edge-shade: oklch(22% 0.012 var(--day-h) / 0.05);
+  --mat-well-edge: oklch(34% 0.02 var(--day-h) / 0.1);
+  --mat-well-edge-top: oklch(30% 0.024 var(--day-h) / 0.16);
+  --mat-well-edge-bottom: oklch(100% 0 0 / 0.9);
+  --mat-well-shadow: inset 0 1px 2px oklch(26% 0.03 var(--day-h) / 0.1);
+  /* 按钮质感（3.4）：实心类釉面 = 顶部 1px 高光 + 极淡上亮下暗渐变 + 着色投影（主色投影在主色派生块） */
+  --btn-solid-ridge: oklch(100% 0 0 / 0.42);
+  --btn-solid-floor: oklch(0% 0 0 / 0.12);
+  --btn-solid-gloss: oklch(100% 0 0 / 0.16);
+  --btn-solid-shade: oklch(0% 0 0 / 0.06);
+  --btn-danger-shadow:
+    0 1px 2px color-mix(in oklch, var(--danger) 30%, transparent),
+    0 8px 18px -8px color-mix(in oklch, var(--danger) 55%, transparent);
 }
 
 /* 浅色 · 主色派生（整页和局部换主色的区域都在这里重算） */
@@ -353,6 +376,10 @@
   --mat-float-glow: 0 16px 40px -16px
     oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.24);
   --mat-card-edge-hover: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.42);
+  --btn-solid-shadow:
+    0 1px 2px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.28),
+    0 8px 18px -8px oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.5);
+  --btn-line-edge-bottom: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.72);
   --mote: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.7);
   --mote-core: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.28);
   --glow: oklch(var(--accent-l-light) var(--accent-c-light) var(--accent-h) / 0.28);
@@ -364,10 +391,12 @@
   --art-line: oklch(54% 0.045 var(--accent-h) / 0.28);
 }
 
-/* 浅色配夜景截图（首页舞台局部去雾）：底部微暗护眼遮罩 + 浅色文字与暗透芯片，只在首页舞台挂 */
-[data-theme="light"] [data-hero-tone="dark-photo"] {
+/*
+ * 浅色主题里首页铺着世界截图（亮图、暗图都一样，3.4）：字后面是一小团局部暗纱 + 浅色字，
+ * 不再给亮图盖一层白雾（白雾会把整张图洗灰）。只在首页舞台挂；截图上的白瓷胶囊里照旧是正文颜色（下面那条）。
+ */
+[data-theme="light"] [data-hero-tone] {
   --hero-scrim: oklch(14% 0.022 var(--night-h));
-  --hero-tint: oklch(16% 0.03 var(--night-h) / 0.14);
   --on-hero: oklch(96.5% 0.006 var(--night-h));
   --on-hero-muted: oklch(82% 0.012 var(--night-h));
   --hero-chip: oklch(18% 0.024 var(--night-h) / 0.72);
@@ -382,6 +411,20 @@
   --hero-chip: oklch(93.8% 0.008 var(--day-h) / 0.84);
   --hero-chip-hover: oklch(91.5% 0.009 var(--day-h) / 0.95);
   --hero-chip-line: oklch(20% 0.012 var(--day-h) / 0.18);
+}
+
+/* 亮的截图上白字要更重一点的纱才托得住（两种主题一样） */
+[data-theme] [data-hero-tone="bright-photo"] {
+  --hero-scrim-text: 78%;
+  --hero-scrim-edge: 40%;
+}
+
+/* 侧栏、标题栏右上那一块截图太亮或太花（lib/cover.ts 的 HeroChrome）：那一小块的暗角压重一点，不加底 */
+[data-theme] [data-hero-rail="bright"] {
+  --hero-scrim-rail: 52%;
+}
+[data-theme] [data-hero-bar="bright"] {
+  --hero-scrim-bar: 50%;
 }
 
 /* ── 2 + 3. 语义层与材质层 · 深色：黑曜石 ── */
@@ -423,14 +466,15 @@
   --shadow-overlay: inset 0 1px 0 oklch(100% 0 0 / 0.12), 0 14px 36px -8px oklch(0% 0 0 / 0.56);
 
   --hero-scrim: oklch(14.5% 0.024 var(--night-h));
-  --hero-tint: oklch(20% 0.06 var(--night-h) / 0.32);
+  --hero-scrim-text: 68%;
+  --hero-scrim-edge: 32%;
   --on-hero: oklch(97% 0.006 var(--night-h));
   --on-hero-muted: oklch(84% 0.015 var(--night-h));
   --hero-chip: oklch(100% 0 0 / 0.12);
   --hero-chip-hover: oklch(100% 0 0 / 0.2);
   --hero-chip-line: oklch(100% 0 0 / 0.2);
   /* 离开首页时盖在模糊世界上的纱：深色压暗成夜色 */
-  --backdrop-veil: oklch(10% 0.02 var(--night-h) / 0.3);
+  --backdrop-veil: oklch(10% 0.02 var(--night-h) / 0.5);
   --sky-top: oklch(13% 0.03 var(--night-h));
   --sky-bottom: oklch(25% 0.06 var(--night-h));
   --scene-hill-far: oklch(25% 0.048 var(--night-h) / 0.78);
@@ -455,33 +499,55 @@
   --report-fg: #f3f5f9;
   --report-muted: #98a2b3;
 
-  /* 材质层 · 黑曜石（以首页「资讯与灵感」胶囊为母本：近黑夜空蓝 + 细亮边 + 强顶脊） */
-  --mat-float-bg: oklch(16.5% 0.026 var(--night-h) / 0.95);
-  --mat-float-bg-hover: oklch(21% 0.03 var(--night-h) / 0.96);
-  --mat-float-glass: oklch(16.5% 0.028 var(--night-h) / 0.58);
-  --mat-float-glass-hover: oklch(22% 0.032 var(--night-h) / 0.68);
-  --mat-float-glass-balanced: oklch(16.5% 0.026 var(--night-h) / 0.8);
-  --mat-float-edge: oklch(100% 0 0 / 0.15);
-  --mat-float-edge-hover: oklch(100% 0 0 / 0.24);
-  --mat-float-sheen: oklch(100% 0 0 / 0.2);
+  /*
+   * 材质层 · 黑曜石（3.4，以首页「资讯与灵感」胶囊为母本）：近黑、低彩度的半透玻璃（亮度 13–15%），
+   * 1px 发丝边上亮（白 0.16–0.2）下暗（黑 0.3），顶部 1px 高光 + 极淡斜向光泽，深投影；
+   * 卡片不再用石板蓝填充，只比面板亮 2%，靠亮边和光泽分层；凹槽是更深的井，上沿压暗、下沿受光。
+   */
+  --mat-float-bg: oklch(14.5% 0.022 var(--night-h) / 0.95);
+  --mat-float-bg-hover: oklch(18.5% 0.026 var(--night-h) / 0.96);
+  --mat-float-glass: oklch(13.5% 0.022 var(--night-h) / 0.56);
+  --mat-float-glass-hover: oklch(18% 0.026 var(--night-h) / 0.66);
+  --mat-float-glass-balanced: oklch(14% 0.022 var(--night-h) / 0.8);
+  --mat-float-edge: oklch(100% 0 0 / 0.12);
+  --mat-float-edge-top: oklch(100% 0 0 / 0.2);
+  --mat-float-edge-bottom: oklch(0% 0 0 / 0.3);
+  --mat-float-edge-hover: oklch(100% 0 0 / 0.2);
+  --mat-float-edge-top-hover: oklch(100% 0 0 / 0.28);
+  --mat-float-sheen: oklch(100% 0 0 / 0.12);
+  --mat-float-specular: oklch(100% 0 0 / 0.06);
   --mat-float-shadow: 0 18px 44px -14px oklch(0% 0 0 / 0.62), 0 4px 14px -6px oklch(0% 0 0 / 0.42);
-  --mat-panel-solid: oklch(15.5% 0.026 var(--night-h) / 0.96);
-  --mat-panel-bg: oklch(15.5% 0.026 var(--night-h) / 0.86);
-  --mat-panel-glass: oklch(15% 0.026 var(--night-h) / 0.56);
-  --mat-panel-specular: oklch(100% 0 0 / 0.065);
-  --mat-panel-edge: oklch(100% 0 0 / 0.11);
-  --mat-panel-sheen: oklch(100% 0 0 / 0.16);
+  --mat-panel-solid: oklch(13.5% 0.022 var(--night-h) / 0.97);
+  --mat-panel-bg: oklch(13.5% 0.022 var(--night-h) / 0.88);
+  --mat-panel-glass: oklch(13% 0.022 var(--night-h) / 0.55);
+  --mat-panel-specular: oklch(100% 0 0 / 0.05);
+  --mat-panel-edge: oklch(100% 0 0 / 0.1);
+  --mat-panel-edge-top: oklch(100% 0 0 / 0.18);
+  --mat-panel-edge-bottom: oklch(0% 0 0 / 0.35);
+  --mat-panel-sheen: oklch(100% 0 0 / 0.1);
   --mat-panel-shadow: 0 32px 84px -20px oklch(0% 0 0 / 0.72), 0 6px 18px -6px oklch(0% 0 0 / 0.4);
-  --mat-card-bg: oklch(21% 0.03 var(--night-h) / 0.8);
-  --mat-card-bg-hover: oklch(24.5% 0.033 var(--night-h) / 0.88);
-  --mat-card-edge: oklch(100% 0 0 / 0.1);
-  --mat-card-sheen: oklch(100% 0 0 / 0.13);
+  --mat-card-bg: oklch(16% 0.024 var(--night-h) / 0.7);
+  --mat-card-bg-hover: oklch(18.5% 0.026 var(--night-h) / 0.78);
+  --mat-card-edge: oklch(100% 0 0 / 0.085);
+  --mat-card-edge-top: oklch(100% 0 0 / 0.16);
+  --mat-card-edge-bottom: oklch(0% 0 0 / 0.3);
+  --mat-card-sheen: oklch(100% 0 0 / 0.08);
+  --mat-card-specular: oklch(100% 0 0 / 0.04);
   --mat-card-shadow: 0 2px 6px oklch(0% 0 0 / 0.3);
   --mat-card-shadow-hover: 0 12px 28px -10px oklch(0% 0 0 / 0.55), 0 2px 6px oklch(0% 0 0 / 0.3);
-  --mat-well-bg: oklch(12.5% 0.022 var(--night-h));
-  --mat-well-edge: oklch(100% 0 0 / 0.06);
-  --mat-well-shadow: inset 0 1px 3px oklch(0% 0 0 / 0.45);
-  --mat-edge-shade: oklch(0% 0 0 / 0.32);
+  --mat-well-bg: oklch(10.5% 0.02 var(--night-h));
+  --mat-well-edge: oklch(100% 0 0 / 0.05);
+  --mat-well-edge-top: oklch(0% 0 0 / 0.45);
+  --mat-well-edge-bottom: oklch(100% 0 0 / 0.08);
+  --mat-well-shadow: inset 0 2px 4px oklch(0% 0 0 / 0.5);
+  /* 按钮质感（3.4）：实心类釉面，深色下高光收一点、底边压得更深 */
+  --btn-solid-ridge: oklch(100% 0 0 / 0.3);
+  --btn-solid-floor: oklch(0% 0 0 / 0.22);
+  --btn-solid-gloss: oklch(100% 0 0 / 0.12);
+  --btn-solid-shade: oklch(0% 0 0 / 0.1);
+  --btn-danger-shadow:
+    0 1px 2px oklch(0% 0 0 / 0.4),
+    0 8px 20px -8px color-mix(in oklch, var(--danger) 45%, transparent);
 }
 
 /* 深色 · 主色派生 */
@@ -505,6 +571,10 @@
   --mat-float-glow: 0 18px 46px -16px
     oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.26);
   --mat-card-edge-hover: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.45);
+  --btn-solid-shadow:
+    0 1px 2px oklch(0% 0 0 / 0.4),
+    0 8px 20px -8px oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.45);
+  --btn-line-edge-bottom: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.7);
   --mote: oklch(97% 0.03 var(--accent-h));
   --mote-core: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.75);
   --glow: oklch(var(--accent-l-dark) var(--accent-c-dark) var(--accent-h) / 0.32);

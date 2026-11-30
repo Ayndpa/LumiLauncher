@@ -77,7 +77,7 @@ export const STRICT_SURFACES = {
   dark: {
     "--overlay-card": { l: 0.238, c: 0.03, h: 268 },
     "--surface-hover": { l: 0.265, c: 0.032, h: 268 },
-    "--mat-card-bg-hover": { l: 0.245, c: 0.033, h: 268 },
+    "--mat-card-bg-hover": { l: 0.185, c: 0.026, h: 268 },
   },
 } as const satisfies Record<"light" | "dark", Record<string, Oklch>>;
 

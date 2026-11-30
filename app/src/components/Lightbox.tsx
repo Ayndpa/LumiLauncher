@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { duration, ease, spring } from "@/lib/motion";
 import { IconButton } from "./ui/IconButton";
@@ -11,7 +12,7 @@ export interface LightboxImage {
   title?: string | null;
 }
 
-/** 点开一张图：铺满窗口看大图，左右切换，Esc 或点空白处关掉 */
+/** 点开一张图：铺满窗口看大图，左右切换，Esc 或点空白处关掉。挂到 body 上，不会被开着模糊的内容板困住 */
 export function Lightbox({
   images,
   index,
@@ -35,7 +36,7 @@ export function Lightbox({
     return () => window.removeEventListener("keydown", onKey);
   }, [index, images.length, onIndex, onClose]);
   const image = index === null ? undefined : images[index];
-  return (
+  return createPortal(
     <AnimatePresence>
       {image && index !== null && (
         <motion.div
@@ -127,6 +128,7 @@ export function Lightbox({
           )}
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

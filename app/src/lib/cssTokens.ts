@@ -95,3 +95,19 @@ export function oklchLightness(value: string): { l: number; c: number } | null {
   const l = Number(match[1]) / (match[2] === "%" ? 100 : 1);
   return { l, c: Number(match[3]) };
 }
+
+/** 颜色值末尾的不透明度（`oklch(… / 0.55)` → 0.55）；没写就是 1 */
+export function alphaOf(value: string): number {
+  const match = value.match(/\/\s*([\d.]+)(%?)\s*\)\s*$/);
+  if (!match) return 1;
+  const n = Number(match[1]);
+  return match[2] === "%" ? n / 100 : n;
+}
+
+/**
+ * 几层半透明叠起来一共遮住了多少背后的世界（遮盖率）：1 − Π(1 − αᵢ)。
+ * 非首页：整窗的纱（--backdrop-veil）+ 内容板的玻璃（--mat-panel-glass，高配档）。
+ */
+export function coverageOf(alphas: number[]): number {
+  return 1 - alphas.reduce((rest, a) => rest * (1 - a), 1);
+}
