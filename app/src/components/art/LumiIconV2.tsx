@@ -13,16 +13,43 @@ import type { ReactNode } from "react";
  * 实例库试过箱子（拟物感不够）、书架（太重）、侧面看的 V 字书，最后按用户的草图画成平摊着的翻开的书。
  */
 
-export type LumiIconV2Name = "home" | "library" | "lab";
-export type LumiIconV2Size = 16 | 20;
+export const LUMI_ICON_V2_NAMES = [
+  "home",
+  "library",
+  "lab",
+  "discover",
+  "add",
+  "settings",
+  "download",
+  "search",
+  "sun",
+  "moon",
+  "palette",
+  "play",
+  "coffee",
+  "skin",
+  "screenshot",
+  "log",
+  "notes",
+  "world",
+] as const;
 
-export const LUMI_ICON_V2_NAMES: readonly LumiIconV2Name[] = ["home", "library", "lab"];
+export type LumiIconV2Name = (typeof LUMI_ICON_V2_NAMES)[number];
+export type LumiIconV2Size = 16 | 20;
 
 interface Shape {
   layers: (dot: ReactNode) => ReactNode;
   /** 微光点的圆心 */
   dot: [x: number, y: number];
+  /** 微光点半径（不写时 20 网格 1.5、16 网格 1.15） */
+  r?: number;
 }
+
+/** 6 齿齿轮（scripts 里按齿顶平、齿根圆弧算出来的；正上、正下两个齿的齿顶是平的，落在整数 / .5 坐标上） */
+const GEAR_20 =
+  "M8.7 4.66L8.8 2L11.2 2L11.3 4.66A5.5 5.5 0 0 1 13.98 6.2L16.33 4.96L17.53 7.04L15.28 8.45A5.5 5.5 0 0 1 15.28 11.55L17.53 12.96L16.33 15.04L13.98 13.8A5.5 5.5 0 0 1 11.3 15.34L11.2 18L8.8 18L8.7 15.34A5.5 5.5 0 0 1 6.02 13.8L3.67 15.04L2.47 12.96L4.72 11.55A5.5 5.5 0 0 1 4.72 8.45L2.47 7.04L3.67 4.96L6.02 6.2A5.5 5.5 0 0 1 8.7 4.66Z";
+const GEAR_16 =
+  "M7.1 4.1L7.15 2.5L8.85 2.5L8.9 4.1A4 4 0 0 1 10.93 5.27L12.34 4.51L13.19 5.99L11.83 6.83A4 4 0 0 1 11.83 9.17L13.19 10.01L12.34 11.49L10.93 10.73A4 4 0 0 1 8.9 11.9L8.85 13.5L7.15 13.5L7.1 11.9A4 4 0 0 1 5.07 10.73L3.66 11.49L2.81 10.01L4.17 9.17A4 4 0 0 1 4.17 6.83L2.81 5.99L3.66 4.51L5.07 5.27A4 4 0 0 1 7.1 4.1Z";
 
 /** 平时看不见、只在动作里冒出来的小团（烟、喷出的气） */
 function Wisp({ part, cx, cy, r }: { part: string; cx: number; cy: number; r: number }) {
@@ -90,6 +117,200 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [9, 13.75],
     },
+    // 发现：指南针。指针斜指东北（竖着放会像圆圈里的感叹号），北针大、南针小，表心是微光
+    discover: {
+      layers: (dot) => (
+        <>
+          <circle className="lumi-part-ring" cx={10} cy={10} r={7} />
+          <g className="lumi-part-needle" fill="currentColor" stroke="none">
+            <path d="M13.89 6.11 12.97 10.28 9.72 7.03Z" />
+            <path d="M6.75 13.25 10 12.69 7.31 10Z" />
+          </g>
+          {dot}
+        </>
+      ),
+      dot: [10, 10],
+    },
+    // 新建：一个方块（里面一颗微光）+ 右上角的加号
+    add: {
+      layers: (dot) => (
+        <>
+          <g className="lumi-part-block">
+            <path d="M3 8a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
+            {dot}
+          </g>
+          <path className="lumi-part-plus" d="M16 1v6M13 4h6" />
+        </>
+      ),
+      dot: [8, 12],
+    },
+    // 设置：6 齿粗壮齿轮，轴心是微光
+    settings: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-gear" d={GEAR_20} />
+          {dot}
+        </>
+      ),
+      dot: [10, 10],
+      r: 2,
+    },
+    // 下载：箭头往下落进一只敞口箱子，箱底亮着微光
+    download: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-arrow" d="M10 2v8.5M6.5 7 10 10.5 13.5 7" />
+          <path className="lumi-part-box" d="M3 12v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" />
+          {dot}
+        </>
+      ),
+      dot: [10, 14],
+    },
+    // 搜索：放大镜，镜片左上角的高光是微光
+    search: {
+      layers: (dot) => (
+        <g className="lumi-part-lens">
+          <circle cx={9} cy={9} r={6} />
+          <path d="m13.5 13.5 4 4" />
+          {dot}
+        </g>
+      ),
+      dot: [7, 7],
+      r: 1.25,
+    },
+    // 太阳：Minecraft 的方太阳，四正四斜八道光，中间是微光
+    sun: {
+      layers: (dot) => (
+        <>
+          <path
+            className="lumi-part-rays"
+            d="M10 1.5V3M10 17v1.5M1.5 10H3M17 10h1.5M3.5 3.5l1 1M15.5 15.5l1 1M3.5 16.5l1-1M15.5 4.5l1-1"
+          />
+          <path
+            className="lumi-part-core"
+            d="M6 7a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1Z"
+          />
+          {dot}
+        </>
+      ),
+      dot: [10, 10],
+    },
+    // 月亮：月牙，缺口里一颗微光（星）
+    moon: {
+      layers: (dot) => (
+        <>
+          <path
+            className="lumi-part-crescent"
+            d="M16 12.5A7 7 0 1 1 7.5 4a5.5 5.5 0 0 0 8.5 8.5Z"
+          />
+          {dot}
+        </>
+      ),
+      dot: [15.5, 5],
+    },
+    // 调色盘：调色板 + 三点颜料，第四点是微光
+    palette: {
+      layers: (dot) => (
+        <g className="lumi-part-board">
+          <path d="M10 2.5a7.5 7.5 0 0 0 0 15c1.1 0 1.6-.8 1.4-1.8l-.3-.7c-.4-1.1.4-2.3 1.5-2.3h1.6a3.3 3.3 0 0 0 3.3-3.3C17.5 5.7 14.1 2.5 10 2.5Z" />
+          <g className="lumi-part-paints" fill="currentColor" stroke="none">
+            <circle cx={6.5} cy={10.5} r={1.25} />
+            <circle cx={7.5} cy={6.5} r={1.25} />
+            <circle cx={11.5} cy={5.75} r={1.25} />
+          </g>
+          {dot}
+        </g>
+      ),
+      dot: [14, 8.75],
+    },
+    // 开始游戏：圆角三角，里面一颗微光
+    play: {
+      layers: (dot) => (
+        <g className="lumi-part-primary">
+          <path d="M6 4.8v10.4a1 1 0 0 0 1.5.9l8.2-5.2a1 1 0 0 0 0-1.8L7.5 3.9A1 1 0 0 0 6 4.8Z" />
+          {dot}
+        </g>
+      ),
+      dot: [9.25, 10],
+      r: 1.25,
+    },
+    // 咖啡：一杯咖啡，两缕热气，杯里是微光
+    coffee: {
+      layers: (dot) => (
+        <>
+          <path d="M3 8h10v4.5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+          <path d="M13 9.5h1.5a2.5 2.5 0 0 1 0 5H13" />
+          <path className="lumi-part-steam-1" d="M6.5 6c-.8-.8-.8-1.6 0-2.4s.8-1.6 0-2.4" />
+          <path className="lumi-part-steam-2" d="M9.5 6c-.8-.8-.8-1.6 0-2.4s.8-1.6 0-2.4" />
+          {dot}
+        </>
+      ),
+      dot: [8, 12],
+    },
+    // 皮肤：Minecraft 的胸甲（短袖、V 领），胸口一颗微光宝石。盔甲架缩小后像个「主」字，换成了胸甲
+    skin: {
+      layers: (dot) => (
+        <g className="lumi-part-armor">
+          <path d="M7.5 3 10 5.5 12.5 3H16l2 2v3h-3v9H5V8H2V5l2-2Z" />
+          {dot}
+        </g>
+      ),
+      dot: [10, 11],
+    },
+    // 截图：画框里一幅方块山丘，太阳是微光
+    screenshot: {
+      layers: (dot) => (
+        <g className="lumi-part-frame">
+          <path d="M2 4a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z" />
+          <path className="lumi-part-hills" d="M2 14h3v-2h3v-2h3v2h3v2h4" />
+          {dot}
+        </g>
+      ),
+      dot: [6, 7.5],
+    },
+    // 日志：上下两根卷轴，中间一条记录，记录前面的圆点是微光
+    log: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-roll-top" d="M4 3a1.5 1.5 0 0 0 0 3h12a1.5 1.5 0 0 0 0-3Z" />
+          <path
+            className="lumi-part-roll-bottom"
+            d="M4 14a1.5 1.5 0 0 0 0 3h12a1.5 1.5 0 0 0 0-3Z"
+          />
+          <path d="M5 6v8M15 6v8M11 10h2" />
+          {dot}
+        </>
+      ),
+      dot: [8, 10],
+    },
+    // 笔记：一张纸（两行字）+ 一支羽毛笔，笔尖的墨点是微光
+    notes: {
+      layers: (dot) => (
+        <>
+          <path d="M4 3h8a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+          <path className="lumi-part-lines" d="M6 7h4M6 10h3" />
+          <g className="lumi-part-quill">
+            <path d="M18 2c-4.5 1-7.5 4.5-8.5 9.5 3-1 6.5-4 8.5-9.5Z" />
+            <path d="M9.5 11.5 8.25 13.75" />
+          </g>
+          {dot}
+        </>
+      ),
+      dot: [7.6, 14.75],
+      r: 1.25,
+    },
+    // 世界：草方块（等轴视角的方块，侧面一道草皮线），顶面中间是微光
+    world: {
+      layers: (dot) => (
+        <g className="lumi-part-cube">
+          <path d="M10 2.5 17 6v8l-7 3.5L3 14V6Z" />
+          <path d="m3 6 7 3.5L17 6M10 9.5v8" />
+          <path d="m3 9.5 7 3.5 7-3.5" />
+          {dot}
+        </g>
+      ),
+      dot: [10, 6],
+    },
   },
   16: {
     home: {
@@ -137,6 +358,181 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [7.25, 10.75],
     },
+    discover: {
+      layers: (dot) => (
+        <>
+          <circle className="lumi-part-ring" cx={8} cy={8} r={5.5} />
+          <g className="lumi-part-needle" fill="currentColor" stroke="none">
+            <path d="M11.04 4.96 10.26 8.14 7.86 5.74Z" />
+            <path d="M5.45 10.55 7.93 10.05 5.95 8.07Z" />
+          </g>
+          {dot}
+        </>
+      ),
+      dot: [8, 8],
+    },
+    add: {
+      layers: (dot) => (
+        <>
+          <g className="lumi-part-block">
+            <path d="M2.5 7.5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z" />
+            {dot}
+          </g>
+          <path className="lumi-part-plus" d="M12.5 1v5M10 3.5h5" />
+        </>
+      ),
+      dot: [6.5, 10.5],
+    },
+    settings: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-gear" d={GEAR_16} />
+          {dot}
+        </>
+      ),
+      dot: [8, 8],
+      r: 1.5,
+    },
+    // 有居中竖线的图标以 8.5 为中轴，竖线落在 .5 上才锐利
+    download: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-arrow" d="M8.5 1.5V8M6 5.5l2.5 2.5L11 5.5" />
+          <path className="lumi-part-box" d="M2.5 9.5v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-3" />
+          {dot}
+        </>
+      ),
+      dot: [8.5, 11],
+    },
+    search: {
+      layers: (dot) => (
+        <g className="lumi-part-lens">
+          <circle cx={7} cy={7} r={4.5} />
+          <path d="M10.5 10.5 14 14" />
+          {dot}
+        </g>
+      ),
+      dot: [5.5, 5.5],
+      r: 1,
+    },
+    sun: {
+      layers: (dot) => (
+        <>
+          <path
+            className="lumi-part-rays"
+            d="M8.5 1.5v1M8.5 14.5v1M1.5 8.5h1M14.5 8.5h1M3 3l.8.8M13.2 13.2l.8.8M3 14l.8-.8M13.2 3.8 14 3"
+          />
+          <path
+            className="lumi-part-core"
+            d="M4.5 5.5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z"
+          />
+          {dot}
+        </>
+      ),
+      dot: [8.5, 8.5],
+    },
+    moon: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-crescent" d="M13 10A5.5 5.5 0 1 1 6 3a4.3 4.3 0 0 0 7 7Z" />
+          {dot}
+        </>
+      ),
+      dot: [12.5, 4],
+    },
+    palette: {
+      layers: (dot) => (
+        <g className="lumi-part-board">
+          <path d="M8 2.5a5.5 5.5 0 0 0 0 11c.8 0 1.2-.6 1-1.3l-.2-.5c-.3-.8.3-1.7 1.1-1.7h1.2a2.4 2.4 0 0 0 2.4-2.4C13.5 4.8 11 2.5 8 2.5Z" />
+          <g className="lumi-part-paints" fill="currentColor" stroke="none">
+            <circle cx={5.25} cy={8.25} r={1} />
+            <circle cx={6} cy={5.25} r={1} />
+            <circle cx={9.25} cy={4.75} r={1} />
+          </g>
+          {dot}
+        </g>
+      ),
+      dot: [11, 7.25],
+      r: 1,
+    },
+    play: {
+      layers: (dot) => (
+        <g className="lumi-part-primary">
+          <path d="M4.5 3.8v8.4a.8.8 0 0 0 1.2.7l6.6-4.2a.8.8 0 0 0 0-1.4L5.7 3.1a.8.8 0 0 0-1.2.7Z" />
+          {dot}
+        </g>
+      ),
+      dot: [7.1, 8],
+      r: 1,
+    },
+    coffee: {
+      layers: (dot) => (
+        <>
+          <path d="M2.5 6.5h8V10a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3Z" />
+          <path d="M10.5 7.5h1a2 2 0 0 1 0 4h-1" />
+          <path className="lumi-part-steam-1" d="M4.5 4.5c-.5-.5-.5-1 0-1.5s.5-1 0-1.5" />
+          <path className="lumi-part-steam-2" d="M7.5 4.5c-.5-.5-.5-1 0-1.5s.5-1 0-1.5" />
+          {dot}
+        </>
+      ),
+      dot: [6.5, 9.5],
+    },
+    skin: {
+      layers: (dot) => (
+        <g className="lumi-part-armor">
+          <path d="M6 2.5 8 4.5l2-2h2.5l2 2v2h-2v7h-9v-7h-2v-2l2-2Z" />
+          {dot}
+        </g>
+      ),
+      dot: [8, 9],
+    },
+    screenshot: {
+      layers: (dot) => (
+        <g className="lumi-part-frame">
+          <path d="M1.5 3.5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z" />
+          <path className="lumi-part-hills" d="M1.5 11.5h3v-2h2v-2h3v2h2v2h3" />
+          {dot}
+        </g>
+      ),
+      dot: [4.25, 5.75],
+    },
+    log: {
+      layers: (dot) => (
+        <>
+          <path className="lumi-part-roll-top" d="M3.5 2.5a1 1 0 0 0 0 2h9a1 1 0 0 0 0-2Z" />
+          <path className="lumi-part-roll-bottom" d="M3.5 11.5a1 1 0 0 0 0 2h9a1 1 0 0 0 0-2Z" />
+          <path d="M4.5 4.5v7M11.5 4.5v7M9 8.5h1.5" />
+          {dot}
+        </>
+      ),
+      dot: [6.5, 8.5],
+    },
+    notes: {
+      layers: (dot) => (
+        <>
+          <path d="M3.5 2.5h6a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z" />
+          <path className="lumi-part-lines" d="M4.5 5.5h3M4.5 7.5h2" />
+          <g className="lumi-part-quill">
+            <path d="M14.5 1.5c-3.5.8-6 3.5-6.8 7.5 2.4-.8 5.2-3.2 6.8-7.5Z" />
+            <path d="M7.7 9 6.6 11" />
+          </g>
+          {dot}
+        </>
+      ),
+      dot: [6.2, 11.6],
+      r: 1,
+    },
+    world: {
+      layers: (dot) => (
+        <g className="lumi-part-cube">
+          <path d="M8.5 1.5 14.5 4.5V11l-6 3-6-3V4.5Z" />
+          <path d="m2.5 4.5 6 3 6-3M8.5 7.5V14" />
+          <path d="m2.5 7 6 3 6-3" />
+          {dot}
+        </g>
+      ),
+      dot: [8.5, 4.5],
+    },
   },
 };
 
@@ -156,7 +552,7 @@ export function LumiIconV2({
   className?: string;
 }) {
   const shape = SHAPES[size][name];
-  const r = size === 20 ? 1.5 : 1.15;
+  const r = shape.r ?? (size === 20 ? 1.5 : 1.15);
   const [cx, cy] = shape.dot;
   const dot = (
     <g className={`lumi-icon-dot ${active ? "text-accent" : ""}`} fill="currentColor" stroke="none">

@@ -224,6 +224,64 @@ function pageFlip(turn: number): Keyframe[] {
   ];
 }
 
+/** 镜片上的高光扫过：从原处滑到对角、淡掉，看不见时跳回原处再淡回来 */
+function sweep(distance: number): Keyframe[] {
+  return [
+    { offset: 0, opacity: 1, transform: "translate(0px, 0px)", easing: "ease-in-out" },
+    { offset: 0.45, opacity: 1, transform: `translate(${distance}px, ${distance}px)` },
+    {
+      offset: 0.55,
+      opacity: 0,
+      transform: `translate(${distance * 1.1}px, ${distance * 1.1}px)`,
+    },
+    { offset: 0.56, opacity: 0, transform: "translate(0px, 0px)", easing: "ease-out" },
+    { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
+  ];
+}
+
+/** 接住东西：先不动，接住那一下压扁，再回弹 */
+function land(): Keyframe[] {
+  return frames("transform", [
+    [0, "scale(1, 1)"],
+    [0.32, "scale(1, 1)"],
+    [0.46, "scale(1.08, 0.86)"],
+    [0.68, "scale(0.98, 1.04)"],
+    [1, "scale(1, 1)"],
+  ]);
+}
+
+/** 原地转一圈展示：水平压扁翻到背面，再翻回正面 */
+function turnaround(): Keyframe[] {
+  return frames("transform", [
+    [0, "scaleX(1)", "ease-in"],
+    [0.25, "scaleX(0)", "ease-out"],
+    [0.5, "scaleX(-1)", "ease-in"],
+    [0.75, "scaleX(0)", "ease-out"],
+    [1, "scaleX(1)"],
+  ]);
+}
+
+/** 太阳沉下去再升起来（带一点过冲） */
+function sunrise(): Keyframe[] {
+  return frames("transform", [
+    [0, ty(0), "ease-in"],
+    [0.25, ty(2)],
+    [0.6, ty(-1.2), "ease-in-out"],
+    [0.8, ty(0.3)],
+    [1, ty(0)],
+  ]);
+}
+
+/** 字从左往右写出来：先缩到左端，再伸展开 */
+function writeOut(): Keyframe[] {
+  return frames("transform", [
+    [0, "scaleX(1)", "ease-in"],
+    [0.18, "scaleX(0.15)", "ease-out"],
+    [0.7, "scaleX(1.04)"],
+    [1, "scaleX(1)"],
+  ]);
+}
+
 /** 书页扫过中间时微光被带起来：往左上飘、往右打个旋、再落回原处 */
 function drift(): Keyframe[] {
   return frames("transform", [
@@ -817,10 +875,381 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
+  // 发现 v2（指南针）：指针转两圈、长长地减速停在正北，表心的微光一亮；点击再转一圈、表圈一鼓。
+  "v2-discover": {
+    parts: {
+      ".lumi-part-needle": {
+        enter: clip(spin(720), 1000),
+        activate: clip(spin(360), 720),
+      },
+      ".lumi-part-ring": {
+        activate: clip(pop(1.08), 480),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.6), 520, 560),
+        idle: clip(
+          bob((s) => sc(s), 1.3, 1),
+          1200,
+          1000,
+        ),
+        activate: clip(burst(1.8), 520),
+      },
+    },
+  },
+  // 新建 v2：方块跳起来、落地压扁（里面的微光跟着），加号转四分之一圈；点击方块盖章、加号迸开。
+  "v2-add": {
+    origins: { ".lumi-part-block": "50% 100%" },
+    parts: {
+      ".lumi-part-block": {
+        enter: clip(jump(3), 680),
+        idle: clip(
+          bob((y) => ty(y), -0.6),
+          1200,
+          700,
+        ),
+        activate: clip(stamp(), 600),
+      },
+      ".lumi-part-plus": {
+        enter: clip(spin(90), 700, 120),
+        activate: clip(burst(1.25, 90), 560),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.7), 520, 420),
+        activate: clip(burst(1.9), 520, 80),
+      },
+    },
+  },
+  // 设置 v2（6 齿齿轮）：转一整圈、过一点再卡回到位，停留时慢慢转（每圈 60°，和静止时一样），轴心微光一亮；点击再转两齿。
+  "v2-settings": {
+    parts: {
+      ".lumi-part-gear": {
+        enter: clip(spin(360), 900),
+        idle: clip(turnLoop(60), 1600, 900),
+        activate: clip(spin(120), 640),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.5), 480, 520),
+        activate: clip(burst(1.7), 520),
+      },
+    },
+  },
+  // 下载 v2：箭头往下落进箱子，箱子接住时压扁一下，箱底的微光一亮；停留时箭头一下一下往下点；点击落得更深。
+  "v2-download": {
+    origins: { ".lumi-part-box": "50% 100%" },
+    parts: {
+      ".lumi-part-arrow": {
+        enter: clip(dart(0, 2.5), 560),
+        idle: clip(
+          bob((y) => ty(y), 1),
+          1000,
+          560,
+        ),
+        activate: clip(dart(0, 3.5), 480),
+      },
+      ".lumi-part-box": {
+        enter: clip(land(), 600),
+        activate: clip(land(), 520, 60),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.6), 480, 220),
+        activate: clip(burst(1.8), 520, 120),
+      },
+    },
+  },
+  // 搜索 v2：放大镜歪一下，镜片上的高光（微光）从左上扫到右下；停留时隔一会儿扫一次；点击放大镜一鼓、高光再扫一次。
+  "v2-search": {
+    origins: { ".lumi-part-lens": "40% 40%" },
+    parts: {
+      ".lumi-part-lens": {
+        enter: clip(tip(-12), 600),
+        idle: clip(
+          bob((d) => rot(d), -4),
+          1400,
+          600,
+        ),
+        activate: clip(burst(1.15), 520),
+      },
+      ".lumi-icon-dot": {
+        enter: replaceClip(sweep(3.5), 820, 120),
+        idle: replaceClip(sweep(3.5), 1800, 1000),
+        activate: replaceClip(sweep(3.5), 520),
+      },
+    },
+  },
+  // 太阳 v2：光芒转 45°（和静止一样）、方日一鼓，中间微光一亮；停留时光芒慢慢转；点击光芒迸开。
+  "v2-sun": {
+    parts: {
+      ".lumi-part-rays": {
+        enter: clip(spin(45), 760),
+        idle: clip(turnLoop(45), 2400, 760),
+        activate: clip(burst(1.2, 45), 560),
+      },
+      ".lumi-part-core": {
+        enter: clip(pop(1.12), 520, 60),
+        activate: clip(stamp(), 560),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.6), 520, 160),
+        idle: clip(
+          bob((s) => sc(s), 1.3, 1),
+          1200,
+          900,
+        ),
+        activate: clip(burst(1.8), 520),
+      },
+    },
+  },
+  // 月亮 v2：月牙歪一下回正，缺口里的星（微光）一闪；停留时月牙轻轻摆、星呼吸；点击星抛起来。
+  "v2-moon": {
+    parts: {
+      ".lumi-part-crescent": {
+        enter: clip(tip(-16), 640),
+        idle: clip(
+          bob((d) => rot(d), -5),
+          1400,
+          640,
+        ),
+        activate: clip(burst(1.15), 520),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.8), 560, 160),
+        idle: clip(
+          bob((s) => sc(s), 1.35, 1),
+          1100,
+          760,
+        ),
+        activate: clip(toss(2.5), 520),
+      },
+    },
+  },
+  // 调色盘 v2：调色板歪一下（颜料和微光跟着），三点颜料一起弹起，微光一亮；点击颜料蹦高、微光迸开。
+  "v2-palette": {
+    parts: {
+      ".lumi-part-board": {
+        enter: clip(tip(-14), 640),
+        idle: clip(
+          bob((d) => rot(d), -4),
+          1400,
+          640,
+        ),
+        activate: clip(burst(1.12), 560),
+      },
+      ".lumi-part-paints": {
+        enter: clip(pop(1.4), 480, 100),
+        activate: clip(toss(2.2), 500),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.7), 520, 200),
+        idle: clip(
+          bob((s) => sc(s), 1.3, 1),
+          1200,
+          900,
+        ),
+        activate: clip(burst(1.8), 520),
+      },
+    },
+  },
+  // 开始游戏 v2：三角往前一顶（里面的微光跟着），微光一亮；停留时轻轻往前送；点击一记重击。
+  "v2-play": {
+    origins: { ".lumi-part-primary": "30% 50%" },
+    parts: {
+      ".lumi-part-primary": {
+        enter: clip(dart(2.2, 0), 520),
+        idle: clip(
+          bob((x) => `translateX(${x}px)`, 0.8),
+          1000,
+          520,
+        ),
+        activate: clip(burst(1.2), 520),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.6), 480, 140),
+        activate: clip(burst(1.8), 520),
+      },
+    },
+  },
+  // 咖啡 v2：两缕热气错开着往上冒，杯里的微光一亮；停留时热气一直冒；点击热气一下子蹿高。
+  "v2-coffee": {
+    origins: {
+      ".lumi-part-steam-1": "50% 100%",
+      ".lumi-part-steam-2": "50% 100%",
+    },
+    parts: {
+      ".lumi-part-steam-1": {
+        enter: clip(toss(1.8), 560, 60),
+        idle: clip(
+          bob((y) => `translateY(${y}px) scaleY(${1 - y * 0.08})`, -1.4),
+          1200,
+          560,
+        ),
+        activate: clip(toss(3), 520, 60),
+      },
+      ".lumi-part-steam-2": {
+        enter: clip(toss(1.8), 560, 180),
+        idle: clip(
+          bob((y) => `translateY(${y}px) scaleY(${1 - y * 0.08})`, -1.4),
+          1200,
+          800,
+        ),
+        activate: clip(toss(3), 520, 140),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.5), 480, 120),
+        activate: clip(burst(1.7), 520),
+      },
+    },
+  },
+  // 皮肤 v2（胸甲）：胸甲跳一下，胸口的宝石（微光）一亮；停留时轻轻浮；点击在原地转一圈展示（水平翻过去再翻回来）。
+  "v2-skin": {
+    origins: { ".lumi-part-armor": "50% 100%" },
+    parts: {
+      ".lumi-part-armor": {
+        enter: clip(jump(2.5), 640),
+        idle: clip(
+          bob((y) => ty(y), -0.6),
+          1200,
+          640,
+        ),
+        activate: clip(turnaround(), 720),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.7), 520, 220),
+        idle: clip(
+          bob((s) => sc(s), 1.25, 1),
+          1200,
+          900,
+        ),
+        activate: clip(pop(1.7), 520, 200),
+      },
+    },
+  },
+  // 截图 v2：画框一鼓，山丘从地里长出来，太阳（微光）沉下去再升起来；停留时太阳呼吸；点击像闪光灯一样一鼓、太阳迸开。
+  "v2-screenshot": {
+    origins: { ".lumi-part-hills": "50% 100%" },
+    parts: {
+      ".lumi-part-frame": {
+        enter: clip(pop(1.06), 520),
+        activate: clip(burst(1.1), 520),
+      },
+      ".lumi-part-hills": {
+        enter: clip(
+          frames("transform", [
+            [0, "scaleY(1)"],
+            [0.2, "scaleY(0.6)", "ease-in"],
+            [0.55, "scaleY(1.12)"],
+            [0.8, "scaleY(0.97)"],
+            [1, "scaleY(1)"],
+          ]),
+          680,
+          60,
+        ),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(sunrise(), 760, 160),
+        idle: clip(
+          bob((s) => sc(s), 1.3, 1),
+          1200,
+          960,
+        ),
+        activate: clip(burst(2), 560),
+      },
+    },
+  },
+  // 日志 v2（卷轴）：上下两根卷轴往外一拉（像把卷轴展开），记录前的圆点（微光）一亮；停留时圆点呼吸；点击拉得更开。
+  "v2-log": {
+    parts: {
+      ".lumi-part-roll-top": {
+        enter: clip(dart(0, -1.5), 560),
+        activate: clip(dart(0, -2.5), 480),
+      },
+      ".lumi-part-roll-bottom": {
+        enter: clip(dart(0, 1.5), 560),
+        activate: clip(dart(0, 2.5), 480),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.7), 520, 220),
+        idle: clip(
+          bob((s) => sc(s), 1.3, 1),
+          1200,
+          900,
+        ),
+        activate: clip(burst(1.8), 520, 80),
+      },
+    },
+  },
+  // 笔记 v2：羽毛笔绕笔尖歪一下，纸上两行字从左往右「写」出来，笔尖的墨点（微光）一亮；停留时笔轻轻摆；点击笔往上一提再点下。
+  "v2-notes": {
+    origins: {
+      ".lumi-part-quill": "0% 100%",
+      ".lumi-part-lines": "0% 50%",
+    },
+    parts: {
+      ".lumi-part-quill": {
+        enter: clip(tip(-10), 600),
+        idle: clip(
+          bob((d) => rot(d), -4),
+          1300,
+          600,
+        ),
+        activate: clip(dart(1.2, -1.2), 460),
+      },
+      ".lumi-part-lines": {
+        enter: clip(writeOut(), 700, 120),
+        activate: clip(writeOut(), 560),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.7), 520, 320),
+        activate: clip(burst(1.8), 520, 100),
+      },
+    },
+  },
+  // 世界 v2（草方块）：方块跳起来落地压扁，顶上的微光一亮；停留时方块轻轻浮；点击盖章、微光抛起来。
+  "v2-world": {
+    origins: { ".lumi-part-cube": "50% 100%" },
+    parts: {
+      ".lumi-part-cube": {
+        enter: clip(jump(2.5), 640),
+        idle: clip(
+          bob((y) => ty(y), -0.8),
+          1200,
+          640,
+        ),
+        activate: clip(stamp(), 600),
+      },
+      ".lumi-icon-dot": {
+        enter: clip(pop(1.7), 520, 220),
+        idle: clip(
+          bob((s) => sc(s), 1.3, 1),
+          1200,
+          900,
+        ),
+        activate: clip(toss(3), 560, 60),
+      },
+    },
+  },
 };
 
-/** v2 样张的名字（单测检查部件都画了） */
-export const LUMI_ICON_V2_MOTIONS = ["v2-home", "v2-library", "v2-lab"] as const;
+/** v2 图标的名字（单测检查部件都画了） */
+export const LUMI_ICON_V2_MOTIONS = [
+  "v2-home",
+  "v2-library",
+  "v2-lab",
+  "v2-discover",
+  "v2-add",
+  "v2-settings",
+  "v2-download",
+  "v2-search",
+  "v2-sun",
+  "v2-moon",
+  "v2-palette",
+  "v2-play",
+  "v2-coffee",
+  "v2-skin",
+  "v2-screenshot",
+  "v2-log",
+  "v2-notes",
+  "v2-world",
+] as const;
 
 /** 自绘图标的全部名字（单测检查每个都登记了动作） */
 export const LUMI_ICON_NAMES = [

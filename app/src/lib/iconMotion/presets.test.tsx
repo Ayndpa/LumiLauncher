@@ -13,7 +13,7 @@ import {
   motionFor,
 } from "./presets";
 
-/** 从一个 transform 里读出各函数的数值，判断它是不是「静止」：平移 0、缩放 1、转角是 45° 的倍数 */
+/** 从一个 transform 里读出各函数的数值，判断它是不是「静止」：平移 0、缩放 1、转角是 15° 的倍数（6 齿齿轮停在 60°、八道光停在 45°，看起来都和静止一样） */
 function restState(transform: string, allowTurned: boolean): boolean {
   for (const [, fn, args] of transform.matchAll(/([a-zA-Z]+)\(([^)]*)\)/g)) {
     const values = (args ?? "")
@@ -24,7 +24,7 @@ function restState(transform: string, allowTurned: boolean): boolean {
     if (fn?.startsWith("scale") && values.some((v) => v !== 1)) return false;
     if (fn === "rotate") {
       const deg = values[0] ?? 0;
-      if (allowTurned ? deg % 45 !== 0 : deg !== 0) return false;
+      if (allowTurned ? deg % 15 !== 0 : deg !== 0) return false;
     }
   }
   return true;

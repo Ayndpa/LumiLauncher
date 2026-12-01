@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { LumiIcon } from "@/components/art/LumiIcon";
+import { hasGrid20, LumiIcon } from "@/components/art/LumiIcon";
 import { LUMI_ICON_V2_NAMES, LumiIconV2, type LumiIconV2Name } from "@/components/art/LumiIconV2";
 import { ActionChip } from "@/components/ui/ActionChip";
 import { Button } from "@/components/ui/Button";
@@ -840,6 +840,42 @@ function IconSection() {
 const V2_OLD: Partial<Record<LumiIconV2Name, (typeof LUMI_ICON_NAMES)[number]>> = {
   home: "home",
   library: "library",
+  discover: "discover",
+  add: "add",
+  settings: "settings",
+  download: "download",
+  search: "search",
+  sun: "sun",
+  moon: "moon",
+  palette: "palette",
+  play: "play",
+  coffee: "coffee",
+};
+
+/** 放在真实位置上看：侧栏、标题栏、菜单各放哪些 */
+const V2_RAIL: LumiIconV2Name[] = ["home", "library", "discover", "lab", "add"];
+const V2_TITLEBAR: LumiIconV2Name[] = ["search", "download", "sun", "moon", "palette", "settings"];
+const V2_MENU: LumiIconV2Name[] = ["skin", "screenshot", "log", "notes", "world", "play", "coffee"];
+
+const V2_LABEL: Record<LumiIconV2Name, string> = {
+  home: "首页",
+  library: "实例库",
+  lab: "实验室",
+  discover: "发现",
+  add: "新建",
+  settings: "设置",
+  download: "下载",
+  search: "搜索",
+  sun: "太阳",
+  moon: "月亮",
+  palette: "调色盘",
+  play: "开始游戏",
+  coffee: "咖啡",
+  skin: "皮肤",
+  screenshot: "截图",
+  log: "日志",
+  notes: "笔记",
+  world: "世界",
 };
 
 /** 侧栏那种 40px 融景按钮（和 Rail 同一套类），选中时浅底 + 主色微光点 */
@@ -868,14 +904,17 @@ function IconV2Row({ name }: { name: LumiIconV2Name }) {
   };
   return (
     <tr ref={row} className="border-line-subtle border-t">
-      <td className="px-3 py-2 font-mono text-xs">{name}</td>
+      <td className="px-3 py-2 text-xs">
+        <span className="font-mono">{name}</span>
+        <span className="ml-1.5 text-fg-muted">{V2_LABEL[name]}</span>
+      </td>
       <td className="px-3 py-2">
-        {old ? (
+        {old && hasGrid20(old) ? (
           <RailSample>
             <LumiIcon name={old} size={20} />
           </RailSample>
         ) : (
-          <span className="px-3 text-fg-muted text-xs">新</span>
+          <span className="px-3 text-fg-muted text-xs">{old ? "无" : "新"}</span>
         )}
       </td>
       <td className="px-3 py-2">
@@ -928,7 +967,7 @@ function IconV2Section() {
     <Section
       id="icons-v2"
       title="图标 v2 样张"
-      note="Minecraft 拟物 + 一颗微光点：首页是方块小屋（窗里一颗微光，烟囱会冒烟），实例库是平摊着的翻开的书（微光悬在上方，鼠标移上去一直翻页），实验室是圆底长颈药水瓶（气泡就是微光）。左边是旧图标，鼠标移上去播入场和停留，点一下播点击。"
+      note="Minecraft 拟物 + 一颗微光点，全套 18 个。左边是旧图标（旧图标只有 16 网格的，「旧 20」一栏写「无」），鼠标移上去播入场和停留，点一下播点击；下面的分帧把入场动作按时间摆成 8 帧。"
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {THEMES.map((theme) => (
@@ -957,29 +996,49 @@ function IconV2Section() {
                 ))}
               </tbody>
             </table>
-            {/* 放在一起看：侧栏一列、命令面板一行 */}
-            <div className="mt-2 flex items-start gap-6 border-line-subtle border-t px-3 py-3">
+            {/* 放在真实位置上看：侧栏一列（40px 按钮 + 20 网格）、标题栏一排（32px 按钮 + 20 网格）、菜单几行（16 网格 + 字） */}
+            <div
+              data-capture="icons-v2-context"
+              className="mt-2 flex items-start gap-6 border-line-subtle border-t px-3 py-3"
+            >
               <div className="flex flex-col gap-3.5">
-                {LUMI_ICON_V2_NAMES.map((name, index) => (
+                {V2_RAIL.map((name, index) => (
                   <RailSample key={name} active={index === 0}>
                     <LumiIconV2 name={name} size={20} active={index === 0} />
                   </RailSample>
                 ))}
               </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                {LUMI_ICON_V2_NAMES.map((name) => (
-                  <div
-                    key={name}
-                    className="flex h-9 items-center gap-3 rounded-panel-inner px-3 text-sm hover:bg-hover"
-                  >
-                    <LumiIconV2 name={name} size={16} />
-                    {name === "home" ? "首页" : name === "library" ? "实例库" : "实验室"}
-                  </div>
-                ))}
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <div className="flex items-center gap-1">
+                  {V2_TITLEBAR.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-label={V2_LABEL[name]}
+                      className="lumi-btn-ghost lumi-press grid size-8 place-items-center rounded-pill text-fg-muted hover:text-fg"
+                    >
+                      <LumiIconV2 name={name} size={20} />
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  {V2_MENU.map((name) => (
+                    <div
+                      key={name}
+                      className="flex h-9 items-center gap-3 rounded-panel-inner px-3 text-sm hover:bg-hover"
+                    >
+                      <LumiIconV2 name={name} size={16} />
+                      {V2_LABEL[name]}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
             {/* 入场动作按时间摆成 8 帧静止画面（截图看得到动作）；整体弹跳不进分帧，只看部件 */}
-            <div className="flex flex-col gap-2 border-line-subtle border-t px-3 py-3">
+            <div
+              data-capture="icons-v2-film"
+              className="flex flex-col gap-2 border-line-subtle border-t px-3 py-3"
+            >
               <p className="text-fg-muted text-xs">入场动作分帧（每帧间隔按动作总长平分）</p>
               {LUMI_ICON_V2_NAMES.map((name) => (
                 <MotionFilmstrip key={name} name={name} />
