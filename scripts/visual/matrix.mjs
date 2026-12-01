@@ -655,6 +655,11 @@ async function startPreview(options, port, outRoot, cleanup) {
       `--user-data-dir=${profile}`,
       "--no-first-run",
       "--no-default-browser-check",
+      // 不登录、不同步、不装扩展：新建的配置会被 Edge 自动登录系统账号、同步下扩展，扩展弹出的「已更新」页
+      // 和同步确认框会把预览页挤到后台，后台页不再出新帧，每张截图都要干等几十秒
+      "--disable-sync",
+      "--disable-extensions",
+      "--disable-component-extensions-with-background-pages",
       "--hide-scrollbars",
       `--window-size=${options.width},${options.height}`,
       "about:blank",
@@ -796,6 +801,8 @@ const THAW_LOOPS = `(() => { for (const a of window.__lumiFrozen ?? []) a.play()
 /** 截一张图；截到的整张透明（窗口最小化、停止绘制）就让页面重画再截，三次都不行算失败 */
 async function captureVisible(cdp) {
   for (let attempt = 1; ; attempt++) {
+    // 先把预览页提到最前：别的标签页抢到前台时，后台页不出新帧，截图会一直等下一帧
+    await cdp.send("Page.bringToFront").catch(() => undefined);
     const { data } = await cdp.send("Page.captureScreenshot", { format: "png" }, 60_000);
     const png = Buffer.from(data, "base64");
     if (blankRatio(png) < 0.5) return png;
