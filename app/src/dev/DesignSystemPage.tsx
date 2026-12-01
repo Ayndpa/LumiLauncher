@@ -42,7 +42,7 @@ import { Tag } from "@/components/ui/Tag";
 import { ToggleIconButton } from "@/components/ui/ToggleIconButton";
 import type { GpuTier } from "@/lib/effects";
 import { type IconPhase, replayIconMotion } from "@/lib/iconMotion/director";
-import { LUMI_ICON_NAMES } from "@/lib/iconMotion/presets";
+import { ALL_MOTIONS, LUMI_ICON_NAMES } from "@/lib/iconMotion/presets";
 import worldShot from "./fixtures/world-shot.jpg";
 
 type Theme = "light" | "dark";
@@ -928,7 +928,7 @@ function IconV2Section() {
     <Section
       id="icons-v2"
       title="图标 v2 样张"
-      note="Minecraft 拟物 + 一颗微光点：首页是方块小屋（窗里一颗微光，烟囱会冒烟），实例库是 Minecraft 书架（上层摆着一颗微光），实验室是圆底长颈药水瓶（气泡就是微光）。左边是旧图标，鼠标移上去播入场和停留，点一下播点击。"
+      note="Minecraft 拟物 + 一颗微光点：首页是方块小屋（窗里一颗微光，烟囱会冒烟），实例库是从侧面看的翻开的书（V 字，微光悬在中间，鼠标移上去一直翻页），实验室是圆底长颈药水瓶（气泡就是微光）。左边是旧图标，鼠标移上去播入场和停留，点一下播点击。"
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {THEMES.map((theme) => (
@@ -978,10 +978,120 @@ function IconV2Section() {
                 ))}
               </div>
             </div>
+            {/* 入场动作按时间摆成 8 帧静止画面（截图看得到动作）；整体弹跳不进分帧，只看部件 */}
+            <div className="flex flex-col gap-2 border-line-subtle border-t px-3 py-3">
+              <p className="text-fg-muted text-xs">入场动作分帧（每帧间隔按动作总长平分）</p>
+              {LUMI_ICON_V2_NAMES.map((name) => (
+                <MotionFilmstrip key={name} name={name} />
+              ))}
+            </div>
+            {/* 实例库的备选画法：封面粗线、书页三条细线、V 开得更平 */}
+            <div className="flex items-center gap-4 border-line-subtle border-t px-3 py-3">
+              <span className="text-fg-muted text-xs">实例库备选：细线书页</span>
+              <RailSample>
+                <LibraryFanIcon />
+              </RailSample>
+              <RailSample active>
+                <LibraryFanIcon active />
+              </RailSample>
+              <RailSample>
+                <LumiIconV2 name="library" size={20} />
+              </RailSample>
+            </div>
           </div>
         ))}
       </div>
     </Section>
+  );
+}
+
+const FILMSTRIP_FRAMES = 8;
+
+/** 一个 v2 图标的入场动作摆成几帧：每帧一份图标，部件的动画暂停在对应时刻 */
+function MotionFilmstrip({ name }: { name: LumiIconV2Name }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const motion = ALL_MOTIONS[`v2-${name}`];
+    if (!motion || motion === "none" || !strip.current) return;
+    const clips = Object.entries(motion.parts).flatMap(([selector, part]) =>
+      part.enter ? [{ selector, clip: part.enter }] : [],
+    );
+    const total = Math.max(...clips.map(({ clip }) => (clip.delay ?? 0) + clip.duration));
+    const started: Animation[] = [];
+    strip.current.querySelectorAll<SVGElement>("svg").forEach((svg, index) => {
+      const at = (total * index) / (FILMSTRIP_FRAMES - 1);
+      for (const { selector, clip } of clips) {
+        const targets = selector === ":scope" ? [svg] : [...svg.querySelectorAll(selector)];
+        for (const target of targets) {
+          if (target !== svg && target instanceof SVGElement) {
+            target.style.transformBox = "fill-box";
+            target.style.transformOrigin = motion.origins?.[selector] ?? "50% 50%";
+          }
+          const animation = target.animate(clip.keyframes, {
+            duration: clip.duration,
+            delay: clip.delay ?? 0,
+            composite: clip.composite ?? "add",
+            fill: "both",
+          });
+          animation.pause();
+          animation.currentTime = at;
+          started.push(animation);
+        }
+      }
+    });
+    return () => {
+      for (const animation of started) animation.cancel();
+    };
+  }, [name]);
+  return (
+    <div ref={strip} className="flex items-center gap-2" data-icon-still>
+      <span className="w-14 shrink-0 font-mono text-2xs text-fg-muted">{name}</span>
+      {Array.from({ length: FILMSTRIP_FRAMES }, (_, index) => (
+        <span
+          key={index}
+          className="grid size-10 place-items-center rounded-row border border-line-subtle"
+        >
+          <LumiIconV2 name={name} size={20} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 实例库备选：封面两条粗线，书页三条细线（--lumi-stroke-16）从书脊张开，V 开得更平 */
+function LibraryFanIcon({ active = false }: { active?: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="lumi-icon shrink-0 overflow-visible"
+      style={{ strokeWidth: "var(--lumi-stroke-20, 2px)" }}
+    >
+      <path d="M10 15 2 9M10 15l8-6" />
+      <path
+        d="M10 15 3.5 6.5M10 15 5.5 5M10 15l6.5-8.5M10 15l4.5-10"
+        style={{ strokeWidth: "var(--lumi-stroke-16, 1px)" }}
+      />
+      <g
+        className={`lumi-icon-dot ${active ? "text-accent" : ""}`}
+        fill="currentColor"
+        stroke="none"
+      >
+        {active && (
+          <>
+            <circle cx={10} cy={9.5} r={3.6} opacity="0.16" />
+            <circle cx={10} cy={9.5} r={2.475} opacity="0.3" />
+          </>
+        )}
+        <circle cx={10} cy={9.5} r={1.5} />
+      </g>
+    </svg>
   );
 }
 

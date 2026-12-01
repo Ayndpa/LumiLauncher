@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /*
- * 图标系统 v2 样张（3.4 阶段 4）：Minecraft 拟物 + 一颗「微光点」作签名，先画首页、实例库（书架）、药水瓶三个，
+ * 图标系统 v2 样张（3.4 阶段 4）：Minecraft 拟物 + 一颗「微光点」作签名，先画首页、实例库（翻开的书）、药水瓶三个，
  * 在开发版设计系统页里和旧图标并排看；风格定了再出全套、替换 LumiIcon。
  *
  * 像素对齐（docs/DESIGN.md 第 5 节「图标」）：
@@ -9,8 +9,8 @@ import type { ReactNode } from "react";
  * - 16 网格：线宽 1 个物理像素（--lumi-stroke-16），直线落在 .5 坐标上，以 8 为中轴（32px 按钮的正中）；
  * - 两条平行线之间至少空 1 个像素，不糊成一块；曲线、斜线本来就要抗锯齿，不强求。
  * 部件（lumi-part-*）由图标动效导演按 lib/iconMotion/presets.ts 里的 `v2-<名字>` 播放，每个图标最多 3 个部件在动；
- * 平时看不见的部件（烟、喷出的那一团）透明度是 0，只在动作里出现。
- * 实例库试过箱子（拟物感不够），又比过附魔书、世界卡片，用户定了书架。
+ * 平时看不见的部件（烟、喷出的那一团、正在翻的那一页）透明度是 0，只在动作里出现。
+ * 实例库试过箱子（拟物感不够）、书架（太重），最后用用户自己的主意：从侧面看的翻开的书（V 字）。
  */
 
 export type LumiIconV2Name = "home" | "library" | "lab";
@@ -56,19 +56,18 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [10, 13],
     },
-    // 实例库：Minecraft 的书架方块，上下两层书竖着放，上层右边摆着一颗微光
+    // 实例库：从侧面看的一本翻开的书，从书脊那一点张开成 V 字，每边一条封面、一条书页；微光落在 V 的正中间。
+    // 翻动的那一页平时看不见（和右边书页叠在一起），动作里绕书脊从右翻到左，扫过微光
     library: {
       layers: (dot) => (
         <>
-          <path d="M3 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
-          <path d="M3 10h14" />
-          <path d="M6 6v3" />
-          <path className="lumi-part-book" d="M9 7v2" />
-          <path className="lumi-part-row" d="M6 13v3M9 13.5v2.5M12 13v3" />
+          <path d="M10 14.5 2.5 8M10 14.5 4.5 5" />
+          <path d="m10 14.5 7.5-6.5M10 14.5 15.5 5" />
+          <path className="lumi-part-page" d="M10 14.5 15.5 5" opacity="0" />
           {dot}
         </>
       ),
-      dot: [13.5, 6.5],
+      dot: [10, 9],
     },
     // 实验室：圆底长颈药水瓶，瓶里的气泡就是微光
     lab: {
@@ -109,15 +108,13 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
     library: {
       layers: (dot) => (
         <>
-          <path d="M2.5 3.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1Z" />
-          <path d="M2.5 8.5h11" />
-          <path d="M4.5 5v3" />
-          <path className="lumi-part-book" d="M6.5 5.5V8" />
-          <path className="lumi-part-row" d="M4.5 10.5V13M6.5 11v2M8.5 10.5V13" />
+          <path d="M8 12 2 6.5M8 12 3.5 4" />
+          <path d="m8 12 6-5.5M8 12l4.5-8" />
+          <path className="lumi-part-page" d="m8 12 4.5-8" opacity="0" />
           {dot}
         </>
       ),
-      dot: [10.5, 5.5],
+      dot: [8, 6.75],
     },
     lab: {
       layers: (dot) => (

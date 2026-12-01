@@ -206,15 +206,33 @@ function rise(height: number): Keyframe[] {
   ];
 }
 
-/** 从书架上抽出来一截、停一下、推回去（落位时轻轻一磕） */
-function pull(height: number): Keyframe[] {
+/** 翻一页要多久（入场翻一页，停留时一页接一页） */
+const PAGE_MS = 900;
+
+/**
+ * 翻一页：这一页平时看不见（和右边书页叠在一起），浮出来、绕书脊从右翻到左、和左边书页叠上以后淡掉，
+ * 看不见的时候跳回右边。首尾都是静止姿态、透明度 0，一页接一页循环也不跳。
+ */
+function pageFlip(turn: number): Keyframe[] {
+  return [
+    { offset: 0, opacity: 0, transform: rot(0) },
+    { offset: 0.06, opacity: 1, transform: rot(0), easing: "cubic-bezier(0.45, 0, 0.25, 1)" },
+    { offset: 0.62, opacity: 1, transform: rot(turn) },
+    { offset: 0.72, opacity: 0, transform: rot(turn) },
+    { offset: 0.98, opacity: 0, transform: rot(turn) },
+    { offset: 1, opacity: 0, transform: rot(0) },
+  ];
+}
+
+/** 书页扫过中间时微光被带起来：往左上飘、往右打个旋、再落回原处 */
+function drift(): Keyframe[] {
   return frames("transform", [
-    [0, ty(0), "cubic-bezier(0.2, 0.8, 0.35, 1)"],
-    [0.3, ty(height)],
-    [0.52, ty(height), "ease-in"],
-    [0.74, ty(-height * 0.12)],
-    [0.88, ty(height * 0.05)],
-    [1, ty(0)],
+    [0, "translate(0px, 0px)"],
+    [0.28, "translate(0px, 0px)", "ease-out"],
+    [0.46, "translate(-1.2px, -2.6px)", "ease-in-out"],
+    [0.62, "translate(1.2px, -2px)", "ease-in-out"],
+    [0.8, "translate(-0.4px, -0.6px)", "ease-in"],
+    [1, "translate(0px, 0px)"],
   ]);
 }
 
@@ -755,35 +773,20 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 实例库 v2（书架）：上层那本书被抽出来一截、停一下、再推回去（落位时轻轻一磕），下层那排书跟着一跳，微光一亮；
-  // 停留时那本书轻轻浮、微光呼吸；点击书抽得更高、下层那排盖一下章、微光迸开。
+  // 实例库 v2（侧面看的翻开的书）：鼠标一移上来就一页一页地翻（入场翻第一页，停留接着一直翻），
+  // 书页扫过中间时微光被带起来：往上飘、打个旋、再落回原处；移开时翻完这一页就停。点击快速翻一页，微光迸开。
   "v2-library": {
-    origins: {
-      ".lumi-part-book": "50% 100%",
-      ".lumi-part-row": "50% 100%",
-    },
+    origins: { ".lumi-part-page": "0% 100%" },
     parts: {
-      ".lumi-part-book": {
-        enter: clip(pull(-2), 760, 60),
-        idle: clip(
-          bob((y) => ty(y), -0.6),
-          1300,
-          860,
-        ),
-        activate: clip(pull(-2.6), 640),
-      },
-      ".lumi-part-row": {
-        enter: clip(jump(1.2), 560, 220),
-        activate: clip(stamp(), 560, 120),
+      ".lumi-part-page": {
+        enter: replaceClip(pageFlip(-60), PAGE_MS),
+        idle: replaceClip(pageFlip(-60), PAGE_MS, PAGE_MS),
+        activate: replaceClip(pageFlip(-60), 520),
       },
       ".lumi-icon-dot": {
-        enter: clip(pop(1.6), 520, 300),
-        idle: clip(
-          bob((s) => sc(s), 1.3, 1),
-          1200,
-          900,
-        ),
-        activate: clip(burst(1.9), 560, 140),
+        enter: clip(drift(), PAGE_MS),
+        idle: clip(drift(), PAGE_MS, PAGE_MS),
+        activate: clip(burst(1.9), 560),
       },
     },
   },
