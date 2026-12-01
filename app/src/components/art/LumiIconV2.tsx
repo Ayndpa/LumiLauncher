@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
  * - 两条平行线之间至少空 1 个像素，不糊成一块；曲线、斜线本来就要抗锯齿，不强求。
  * 部件（lumi-part-*）由图标动效导演按 lib/iconMotion/presets.ts 里的 `v2-<名字>` 播放，每个图标最多 3 个部件在动；
  * 平时看不见的部件（烟、喷出的那一团、正在翻的那一页）透明度是 0，只在动作里出现。
- * 实例库试过箱子（拟物感不够）、书架（太重），最后用用户自己的主意：从侧面看的翻开的书（V 字）。
+ * 实例库试过箱子（拟物感不够）、书架（太重）、侧面看的 V 字书，最后按用户的草图画成平摊着的翻开的书。
  */
 
 export type LumiIconV2Name = "home" | "library" | "lab";
@@ -56,18 +56,19 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [10, 13],
     },
-    // 实例库：从侧面看的一本翻开的书，从书脊那一点张开成 V 字，每边一条封面、一条书页；微光落在 V 的正中间。
-    // 翻动的那一页平时看不见（和右边书页叠在一起），动作里绕书脊从右翻到左，扫过微光
+    // 实例库：平摊着的一本翻开的书（用户画的草图）：两边书页上沿往上弯，两头竖着的书口和底下收向书脊的封面
+    // 让它像有厚度的一块；微光悬在书的上方。翻动的那一页平时和右页上沿叠在一起，动作里绕书沟从右翻到左，翻到正中间时托起微光
     library: {
       layers: (dot) => (
         <>
-          <path d="M10 14.5 2.5 8M10 14.5 4.5 5" />
-          <path d="m10 14.5 7.5-6.5M10 14.5 15.5 5" />
-          <path className="lumi-part-page" d="M10 14.5 15.5 5" opacity="0" />
+          <path d="M10 13C8.5 10.5 5.5 9 3 9.5V13l7 3.5" />
+          <path d="M10 13c1.5-2.5 4.5-4 7-3.5V13l-7 3.5" />
+          <path d="M10 13v3.5" />
+          <path className="lumi-part-page" d="M10 13c1.5-2.5 4.5-4 7-3.5" opacity="0" />
           {dot}
         </>
       ),
-      dot: [10, 9],
+      dot: [10, 4],
     },
     // 实验室：圆底长颈药水瓶，瓶里的气泡就是微光
     lab: {
@@ -108,13 +109,14 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
     library: {
       layers: (dot) => (
         <>
-          <path d="M8 12 2 6.5M8 12 3.5 4" />
-          <path d="m8 12 6-5.5M8 12l4.5-8" />
-          <path className="lumi-part-page" d="m8 12 4.5-8" opacity="0" />
+          <path d="M8 10.5C6.8 8.5 4.5 7.3 2.5 7.7v2.8l5.5 3" />
+          <path d="M8 10.5c1.2-2 3.5-3.2 5.5-2.8v2.8L8 13.5" />
+          <path d="M8 10.5v3" />
+          <path className="lumi-part-page" d="M8 10.5c1.2-2 3.5-3.2 5.5-2.8" opacity="0" />
           {dot}
         </>
       ),
-      dot: [8, 6.75],
+      dot: [8, 3],
     },
     lab: {
       layers: (dot) => (

@@ -928,7 +928,7 @@ function IconV2Section() {
     <Section
       id="icons-v2"
       title="图标 v2 样张"
-      note="Minecraft 拟物 + 一颗微光点：首页是方块小屋（窗里一颗微光，烟囱会冒烟），实例库是从侧面看的翻开的书（V 字，微光悬在中间，鼠标移上去一直翻页），实验室是圆底长颈药水瓶（气泡就是微光）。左边是旧图标，鼠标移上去播入场和停留，点一下播点击。"
+      note="Minecraft 拟物 + 一颗微光点：首页是方块小屋（窗里一颗微光，烟囱会冒烟），实例库是平摊着的翻开的书（微光悬在上方，鼠标移上去一直翻页），实验室是圆底长颈药水瓶（气泡就是微光）。左边是旧图标，鼠标移上去播入场和停留，点一下播点击。"
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {THEMES.map((theme) => (
@@ -984,19 +984,6 @@ function IconV2Section() {
               {LUMI_ICON_V2_NAMES.map((name) => (
                 <MotionFilmstrip key={name} name={name} />
               ))}
-            </div>
-            {/* 实例库的备选画法：封面粗线、书页三条细线、V 开得更平 */}
-            <div className="flex items-center gap-4 border-line-subtle border-t px-3 py-3">
-              <span className="text-fg-muted text-xs">实例库备选：细线书页</span>
-              <RailSample>
-                <LibraryFanIcon />
-              </RailSample>
-              <RailSample active>
-                <LibraryFanIcon active />
-              </RailSample>
-              <RailSample>
-                <LumiIconV2 name="library" size={20} />
-              </RailSample>
             </div>
           </div>
         ))}
@@ -1055,43 +1042,6 @@ function MotionFilmstrip({ name }: { name: LumiIconV2Name }) {
         </span>
       ))}
     </div>
-  );
-}
-
-/** 实例库备选：封面两条粗线，书页三条细线（--lumi-stroke-16）从书脊张开，V 开得更平 */
-function LibraryFanIcon({ active = false }: { active?: boolean }) {
-  return (
-    <svg
-      aria-hidden
-      width={20}
-      height={20}
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="lumi-icon shrink-0 overflow-visible"
-      style={{ strokeWidth: "var(--lumi-stroke-20, 2px)" }}
-    >
-      <path d="M10 15 2 9M10 15l8-6" />
-      <path
-        d="M10 15 3.5 6.5M10 15 5.5 5M10 15l6.5-8.5M10 15l4.5-10"
-        style={{ strokeWidth: "var(--lumi-stroke-16, 1px)" }}
-      />
-      <g
-        className={`lumi-icon-dot ${active ? "text-accent" : ""}`}
-        fill="currentColor"
-        stroke="none"
-      >
-        {active && (
-          <>
-            <circle cx={10} cy={9.5} r={3.6} opacity="0.16" />
-            <circle cx={10} cy={9.5} r={2.475} opacity="0.3" />
-          </>
-        )}
-        <circle cx={10} cy={9.5} r={1.5} />
-      </g>
-    </svg>
   );
 }
 

@@ -773,15 +773,15 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 实例库 v2（侧面看的翻开的书）：鼠标一移上来就一页一页地翻（入场翻第一页，停留接着一直翻），
-  // 书页扫过中间时微光被带起来：往上飘、打个旋、再落回原处；移开时翻完这一页就停。点击快速翻一页，微光迸开。
+  // 实例库 v2（平摊着的翻开的书）：鼠标一移上来就一页一页地翻（入场翻第一页，停留接着一直翻），右页掀起来、
+  // 翻到正中间时托起上方的微光：往上飘、打个旋、再落回原处；移开时翻完这一页就停。点击快速翻一页，微光迸开。
   "v2-library": {
     origins: { ".lumi-part-page": "0% 100%" },
     parts: {
       ".lumi-part-page": {
-        enter: replaceClip(pageFlip(-60), PAGE_MS),
-        idle: replaceClip(pageFlip(-60), PAGE_MS, PAGE_MS),
-        activate: replaceClip(pageFlip(-60), 520),
+        enter: replaceClip(pageFlip(-126), PAGE_MS),
+        idle: replaceClip(pageFlip(-126), PAGE_MS, PAGE_MS),
+        activate: replaceClip(pageFlip(-126), 520),
       },
       ".lumi-icon-dot": {
         enter: clip(drift(), PAGE_MS),
