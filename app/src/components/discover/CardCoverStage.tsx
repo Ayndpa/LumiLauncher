@@ -79,7 +79,7 @@ export function CardCoverStage({
                 className="size-16 rounded-panel object-cover lumi-image-lift"
               />
             ) : (
-              <div className="grid size-16 place-items-center rounded-panel bg-accent-soft font-semibold text-2xl text-accent lumi-image-lift">
+              <div className="grid size-16 place-items-center rounded-panel bg-accent-soft font-semibold text-2xl text-accent-text lumi-image-lift">
                 {Array.from(hit.title.trim())[0]?.toUpperCase() ?? "?"}
               </div>
             )}

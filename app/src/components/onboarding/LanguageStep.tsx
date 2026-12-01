@@ -1,6 +1,7 @@
 import { Globe2, Monitor } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { IconTile } from "@/components/ui/IconTile";
 import {
   getLanguagePreference,
   type LanguagePreference,
@@ -62,9 +63,7 @@ export function LanguageStep({ onNext }: { onNext: () => void }) {
             onClick={() => void choose(value)}
             className="flex items-center gap-4 p-4 pr-8"
           >
-            <span className="grid size-10 shrink-0 place-items-center rounded-row bg-accent-soft text-accent-text">
-              <Icon className="size-5" aria-hidden />
-            </span>
+            <IconTile icon={Icon} />
             <span
               lang={value === "system" ? undefined : value}
               className="min-w-0 flex-1 font-medium text-sm"

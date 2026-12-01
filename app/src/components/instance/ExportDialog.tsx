@@ -40,7 +40,9 @@ import { Checkbox } from "../ui/Checkbox";
 import { ChoiceCard } from "../ui/ChoiceCard";
 import { Dialog } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
+import { Notice } from "../ui/Notice";
 import { Segmented } from "../ui/Segmented";
+import { Tag } from "../ui/Tag";
 
 type ViewMode = "semantic" | "tree";
 
@@ -266,9 +268,9 @@ function SemanticGroupRow({
                   {group === "modConfigs" || group === "other" ? item.key : item.label}
                 </span>
                 {linked && (
-                  <span className="shrink-0 rounded-badge bg-accent-soft px-1.5 py-0.5 text-2xs text-accent">
+                  <Tag tone="accent">
                     {format === "modrinth" ? t("export.tagModrinth") : t("export.tagCurseForge")}
-                  </span>
+                  </Tag>
                 )}
                 {item.disabled && (
                   <span className="shrink-0 rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
@@ -396,9 +398,9 @@ function TreeBranch({
               {node.name}
             </span>
             {linked && (
-              <span className="shrink-0 rounded-badge bg-accent-soft px-1.5 py-0.5 text-2xs text-accent">
+              <Tag tone="accent">
                 {format === "modrinth" ? t("export.tagModrinth") : t("export.tagCurseForge")}
-              </span>
+              </Tag>
             )}
             {item.group === "privacy" && (
               <span className="shrink-0 rounded-badge bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
@@ -725,11 +727,7 @@ export function ExportDialog({
                           <span className="shrink-0 rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
                             {t(`export.formats.${fmt}.ext`)}
                           </span>
-                          {fmt === "modrinth" && (
-                            <span className="shrink-0 rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent">
-                              {t("export.recommended")}
-                            </span>
-                          )}
+                          {fmt === "modrinth" && <Tag tone="accent">{t("export.recommended")}</Tag>}
                         </div>
                       </div>
                       <p className="text-fg-muted text-xs leading-snug">
@@ -762,10 +760,7 @@ export function ExportDialog({
               )}
 
               {format === "fullOffline" && (
-                <div className="flex items-start gap-2 rounded-panel border border-line bg-warning-soft px-3 py-2 text-warning text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                  <span>{t("export.offlineNotice")}</span>
-                </div>
+                <Notice tone="warning">{t("export.offlineNotice")}</Notice>
               )}
             </section>
 

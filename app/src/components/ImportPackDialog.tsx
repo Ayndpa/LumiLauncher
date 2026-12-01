@@ -28,6 +28,7 @@ import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { Field, TextInput } from "./ui/Field";
 import { HoverHint, Truncated } from "./ui/HoverCard";
+import { IconTile } from "./ui/IconTile";
 import { LightSpinner } from "./ui/LightSpinner";
 import { Select } from "./ui/Select";
 
@@ -549,9 +550,7 @@ export function ImportPackDialog({
         {p && choice && (
           <>
             <div className="flex items-start gap-3">
-              <div className="grid size-11 shrink-0 place-items-center rounded-row bg-accent-soft text-accent">
-                <Package className="size-5" aria-hidden />
-              </div>
+              <IconTile icon={Package} />
               <div className="min-w-0">
                 <p className="font-medium">
                   {p.name} <span className="font-normal text-fg-muted text-sm">{p.version}</span>

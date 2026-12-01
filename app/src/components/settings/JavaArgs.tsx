@@ -77,7 +77,7 @@ export function JavaArgsRows({
 
 /** 「做完了」的样子：主色浅底 + 主色字 + 勾（docs/DESIGN.md 第 5 节） */
 const DONE =
-  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill bg-accent-soft px-3 font-medium text-accent text-xs";
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill bg-accent-soft px-3 font-medium text-accent-text text-xs";
 
 /** 预设里的一行：名字 + 一句说明（+ 参数原文），右边一个按钮 */
 function PresetRow({

@@ -37,7 +37,7 @@ export function Slider({
       {dragging && !disabled && (
         <span
           aria-hidden
-          className="lumi-num pointer-events-none absolute -top-7 -translate-x-1/2 rounded-badge border border-line bg-overlay px-2 py-0.5 text-2xs font-medium text-fg shadow-raised"
+          className="lumi-num pointer-events-none absolute -top-7 -translate-x-1/2 rounded-badge lumi-mat-float px-2 py-0.5 text-2xs font-medium"
           style={{ left: `calc(${fill}% + ${9 - ratio * 18}px)` }}
         >
           {valueText ?? value}

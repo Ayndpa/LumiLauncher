@@ -20,6 +20,8 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { LightSpinner } from "@/components/ui/LightSpinner";
+import { Notice } from "@/components/ui/Notice";
+import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -159,40 +161,43 @@ function DiagnosisCard({
   };
 
   return (
-    <div className="mx-3 mt-2 rounded-panel border border-warning/40 bg-warning-soft p-3 text-xs">
-      <div className="flex items-start gap-2">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="font-medium text-fg">
-            {diagnosis.summary}
-            {diagnosis.host && (
-              <span className="ml-1.5 font-mono text-2xs text-fg-muted">· {diagnosis.host}</span>
-            )}
-          </p>
-          <p className="mt-0.5 text-fg-muted leading-relaxed">{diagnosis.explanation}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+    <Notice
+      tone="warning"
+      icon={ShieldAlert}
+      className="mx-3 mt-2"
+      title={
+        <>
+          {diagnosis.summary}
+          {diagnosis.host && (
+            <span className="ml-1.5 font-mono text-2xs text-fg-muted">· {diagnosis.host}</span>
+          )}
+        </>
+      }
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => void runFix(diagnosis.primaryFix)}
+          >
+            {fixActionLabel(diagnosis.primaryFix, t)}
+          </Button>
+          {diagnosis.secondaryFix && (
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => void runFix(diagnosis.primaryFix)}
+              onClick={() => void runFix(diagnosis.secondaryFix as QuickFixAction)}
             >
-              {fixActionLabel(diagnosis.primaryFix, t)}
+              {fixActionLabel(diagnosis.secondaryFix, t)}
             </Button>
-            {diagnosis.secondaryFix && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => void runFix(diagnosis.secondaryFix as QuickFixAction)}
-              >
-                {fixActionLabel(diagnosis.secondaryFix, t)}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+          )}
+        </>
+      }
+    >
+      {diagnosis.explanation}
+    </Notice>
   );
 }
 
@@ -258,7 +263,7 @@ function JobCard({ job }: { job: JobSnapshot }) {
         </p>
         {pace && <p className="text-fg-muted text-xs tabular-nums">{pace}</p>}
         {(job.reusedBytes ?? 0) > 0 && (
-          <p className="text-accent text-2xs tabular-nums">
+          <p className="text-accent-text text-2xs tabular-nums">
             {t("tasks.reusedInline", {
               size: formatSize(job.reusedBytes ?? 0),
               n: job.reusedFiles,
@@ -439,15 +444,18 @@ export default function TaskCenterCockpit({
       </div>
 
       {metrics?.metered && settings?.download.meteredPolicy === "warn" && (
-        <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-panel border border-warning/40 bg-warning-soft px-3 py-2 text-xs">
-          <span className="flex min-w-0 items-center gap-1.5 text-fg">
-            <Wifi className="size-4 shrink-0 text-warning" aria-hidden />
-            <span className="truncate">{t("tasks.meteredBanner")}</span>
-          </span>
-          <Button variant="secondary" size="sm" onClick={enableMeteredThrottle}>
-            {t("tasks.meteredThrottleNow")}
-          </Button>
-        </div>
+        <Notice
+          tone="warning"
+          icon={Wifi}
+          className="mx-3 mt-2"
+          action={
+            <Button variant="secondary" size="sm" onClick={enableMeteredThrottle}>
+              {t("tasks.meteredThrottleNow")}
+            </Button>
+          }
+        >
+          <p className="truncate">{t("tasks.meteredBanner")}</p>
+        </Notice>
       )}
 
       {showMetricsBlock && metrics && (
@@ -494,15 +502,15 @@ export default function TaskCenterCockpit({
           </div>
 
           {(metrics.reusedBytes ?? 0) > 0 && (
-            <div className="flex items-center gap-1.5 rounded-panel bg-accent-soft px-2.5 py-1 text-2xs text-accent-text tabular-nums">
-              <Sparkles className="size-4 shrink-0" aria-hidden />
+            <Tag tone="accent" className="gap-1.5 self-start tabular-nums">
+              <Sparkles className="size-3 shrink-0" aria-hidden />
               <span>
                 {t("tasks.reusedBanner", {
                   size: formatSize(metrics.reusedBytes ?? 0),
                   n: metrics.reusedFiles,
                 })}
               </span>
-            </div>
+            </Tag>
           )}
 
           {latestEvent && (

@@ -35,6 +35,7 @@ import { Button } from "./ui/Button";
 import { Checkbox } from "./ui/Checkbox";
 import { Dialog } from "./ui/Dialog";
 import { Select } from "./ui/Select";
+import { Tag } from "./ui/Tag";
 import { VirtualList } from "./VirtualList";
 
 const KIND_ICON: Record<
@@ -186,10 +187,10 @@ function Row({
         )}
       </div>
       {alreadyLinked(item) ? (
-        <span className="flex shrink-0 items-center gap-1 rounded-badge bg-accent-soft px-2 py-0.5 text-accent text-xs">
-          <CircleCheck className="size-4" aria-hidden />
+        <Tag tone="accent" className="gap-1">
+          <CircleCheck className="size-3" aria-hidden />
           {t("drop.folder.linked")}
-        </span>
+        </Tag>
       ) : item.folder ? (
         <Button variant="secondary" size="sm" onClick={onFolder}>
           {item.folder.kind === "gameRoot" ? t("drop.folder.add") : t("drop.folder.import")}
@@ -200,10 +201,10 @@ function Row({
           {t("drop.importPack")}
         </Button>
       ) : same ? (
-        <span className="flex shrink-0 items-center gap-1 rounded-badge bg-accent-soft px-2 py-0.5 text-accent text-xs">
-          <CircleCheck className="size-4" aria-hidden />
+        <Tag tone="accent" className="gap-1">
+          <CircleCheck className="size-3" aria-hidden />
           {t("drop.same")}
-        </span>
+        </Tag>
       ) : installable(item) ? (
         <Checkbox checked={checked} onChange={onToggle} label={t("drop.pick", { name: title })} />
       ) : null}

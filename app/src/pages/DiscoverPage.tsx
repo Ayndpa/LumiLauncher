@@ -1,7 +1,6 @@
 import {
   ArrowUp,
   Boxes,
-  CircleAlert,
   Compass,
   Heart,
   Layers,
@@ -38,6 +37,7 @@ import {
 import { ActionChip } from "@/components/ui/ActionChip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
+import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
 import { Tabs } from "@/components/ui/Tabs";
@@ -834,12 +834,7 @@ export function DiscoverPage() {
             </div>
           ) : null}
 
-          {cfNotice && kind !== "favorites" && (
-            <div className="flex items-start gap-2 rounded-panel border border-warning/35 bg-warning-soft p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-              <p className="min-w-0 flex-1">{cfNotice}</p>
-            </div>
-          )}
+          {cfNotice && kind !== "favorites" && <Notice tone="warning">{cfNotice}</Notice>}
           {kind === "datapack" && instance && (
             <div className="flex flex-wrap items-center gap-3 rounded-panel lumi-mat-card px-3 py-2 text-xs">
               <span className="shrink-0 text-fg-muted">{t("datapacks.targetWorld")}</span>

@@ -8,6 +8,7 @@ import { duration, ease } from "@/lib/motion";
 import { isComplete, useClaimStore } from "@/stores/claims";
 import { useDropStore } from "@/stores/drops";
 import { useGameStore } from "@/stores/game";
+import { IconTile } from "./ui/IconTile";
 
 /**
  * 拖进来的文件默认装进哪个实例：在实例页（或从实例进的资源中心）就是那个实例，
@@ -62,13 +63,7 @@ export function DropOverlay() {
           exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
         >
           <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-dialog border-2 border-accent border-dashed bg-mat-panel px-8 py-10 text-center">
-            <div className="grid size-14 place-items-center rounded-row bg-accent-soft text-accent">
-              {waiting ? (
-                <LightSpinner className="size-7" />
-              ) : (
-                <FileDown className="size-7" aria-hidden />
-              )}
-            </div>
+            <IconTile size={48} icon={waiting ? <LightSpinner className="size-6" /> : FileDown} />
             <p className="font-semibold text-lg">
               {waiting ? t("drop.reading") : t("drop.overlayTitle")}
             </p>

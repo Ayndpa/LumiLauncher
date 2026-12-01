@@ -1,7 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  AlertTriangle,
   ArrowRight,
   ArrowUpCircle,
   CircleAlert,
@@ -41,6 +40,7 @@ import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
 import { HoverHint, Truncated } from "../ui/HoverCard";
+import { Notice } from "../ui/Notice";
 import { Segmented } from "../ui/Segmented";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
@@ -269,7 +269,7 @@ function ModCompatibilityList({
                       </span>
                     )}
                     {item.delivery === "manual" && (
-                      <span className="shrink-0 text-accent">{t("upgrade.manualBadge")}</span>
+                      <span className="shrink-0 text-accent-text">{t("upgrade.manualBadge")}</span>
                     )}
                   </div>
                 </div>
@@ -830,62 +830,35 @@ export default function UpgradeVersionDialog({
               {p.currentGameVersion} · {formatLoader(p.currentLoader, t("create.vanilla"))}
             </span>
             <ArrowRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
-            <span className="font-medium text-accent tabular-nums">
+            <span className="font-medium text-accent-text tabular-nums">
               {p.targetGameVersion} · {formatLoader(p.targetLoader, t("create.vanilla"))}
             </span>
           </div>
 
-          {p.isDowngrade && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-danger/40 bg-danger/5 p-3 text-sm">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-              <p className="text-fg">{t("upgrade.risk.downgrade")}</p>
-            </div>
-          )}
+          {p.isDowngrade && <Notice tone="danger">{t("upgrade.risk.downgrade")}</Notice>}
 
           {!p.sameGameVersion && !p.isDowngrade && p.hasWorlds && (
-            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-              <p className="text-fg-muted">{t("upgrade.risk.worldMigration")}</p>
-            </div>
+            <Notice tone="warning">{t("upgrade.risk.worldMigration")}</Notice>
           )}
 
           {p.hasPatches && (!p.sameGameVersion || !p.sameLoaderKind) && (
-            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-              <p className="text-fg-muted">
-                {t("upgrade.risk.patches", { names: p.patchNames.join("、") })}
-              </p>
-            </div>
+            <Notice tone="warning">
+              {t("upgrade.risk.patches", { names: p.patchNames.join("、") })}
+            </Notice>
           )}
 
-          {p.hasCustomJava && (
-            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-              <p className="text-fg-muted">{t("upgrade.risk.customJava")}</p>
-            </div>
-          )}
+          {p.hasCustomJava && <Notice tone="info">{t("upgrade.risk.customJava")}</Notice>}
 
           {p.managedPackName && (!p.sameGameVersion || !p.sameLoaderKind) && (
-            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />
-              <p className="text-fg-muted">
-                {t("upgrade.risk.managedPack", { name: p.managedPackName })}
-              </p>
-            </div>
+            <Notice tone="info">
+              {t("upgrade.risk.managedPack", { name: p.managedPackName })}
+            </Notice>
           )}
 
-          {p.lookupFailed && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-              <p className="text-fg-muted">{t("upgrade.lookupFailed")}</p>
-            </div>
-          )}
+          {p.lookupFailed && <Notice tone="danger">{t("upgrade.lookupFailed")}</Notice>}
 
           {p.manualCount > 0 && (
-            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-card p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-              <p className="text-fg-muted">{t("upgrade.manualHint", { n: p.manualCount })}</p>
-            </div>
+            <Notice tone="warning">{t("upgrade.manualHint", { n: p.manualCount })}</Notice>
           )}
 
           {p.mods.length > 0 ? (

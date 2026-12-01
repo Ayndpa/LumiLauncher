@@ -1,9 +1,9 @@
-// UI consistency gate (docs/DESIGN.md §5–§7, "One material: Lumi Glass", 3.4 interaction primitives).
+// UI consistency gate (docs/DESIGN.md §5–§7: §5.8 lists what it checks).
 // Fails when components outside `components/ui/` reintroduce the patterns that made the UI
 // fragmented: raw surface backgrounds used as containers, shadows stacked on materials,
 // runtime blur, color literals, unmanaged infinite animations, ad-hoc z-index, hand-rolled tablists,
-// hand-written selected states, ad-hoc press scales, raw radii, layout-property transitions and off-tier icon sizes
-// (only 12 / 16 / 20 / 24 px).
+// hand-written selected states, ad-hoc press scales, raw radii, layout-property transitions, off-tier icon sizes
+// (only 12 / 16 / 20 / 24 px), and (3.4 stage 6) hand-made notices, accent badges, icon tiles, solid buttons and font sizes.
 //
 // A line can opt out of one rule with a trailing comment: `// ui-allow: <rule>` (JS) or
 // `{/* ui-allow: <rule> */}` (JSX), and must say why next to it.
@@ -83,7 +83,51 @@ const RULES = [
   {
     id: "layout-transition",
     why: "only transform and opacity animate; use Motion layout / scale instead of width, height or padding",
-    test: (line) => /transition-\[[^\]]*\b(width|height|padding)\b/.test(line),
+    test: (line) =>
+      /transition-\[[^\]]*\b(width|height|padding|box-shadow|border-radius)\b/.test(line),
+  },
+  {
+    id: "hand-notice",
+    why: "a tinted box with padding is a notice; use ui/Notice (info / success / warning / danger)",
+    test: (line) =>
+      strings(line).some(
+        (cls) =>
+          /(?<![\w:-])bg-(accent|warning|danger|success)(-soft|\/\d+)(?![\w-])/.test(cls) &&
+          /(?<![\w-])rounded-(panel|row)(?![\w-])/.test(cls) &&
+          /(?<![\w-])(p|px|py)-\d/.test(cls),
+      ),
+  },
+  {
+    id: "hand-icon-tile",
+    why: "an accent square holding an icon is ui/IconTile (32 / 40 / 48)",
+    test: (line) =>
+      strings(line).some(
+        (cls) =>
+          /(?<![\w:-])bg-accent-soft(?![\w-])/.test(cls) &&
+          /(?<![\w-])place-items-center(?![\w-])/.test(cls) &&
+          /(?<![\w-])size-\d+(?![\w.-])/.test(cls) &&
+          !/(?<![\w-])font-/.test(cls),
+      ),
+  },
+  {
+    id: "accent-badge",
+    why: 'accent text on an accent-soft badge is too faint; use ui/Tag tone="accent" (or text-accent-text)',
+    test: (line) =>
+      strings(line).some(
+        (cls) =>
+          /(?<![\w:-])bg-accent-soft(?![\w-])/.test(cls) &&
+          /(?<![\w:-])text-accent(?![\w-])/.test(cls),
+      ),
+  },
+  {
+    id: "hand-solid-button",
+    why: "solid buttons come from ui/Button / IconButton / CtaButton (glaze: lumi-btn-solid), not shadow-cta by hand",
+    test: (line) => /(?<![\w:/-])shadow-cta(?![\w-])/.test(line),
+  },
+  {
+    id: "font-size-literal",
+    why: "font sizes are the scale only (text-2xs / xs / sm / base / lg / xl / 2xl / 3xl / hero)",
+    test: (line) => /(?<![\w-])text-\[\d/.test(line),
   },
   {
     id: "placeholder-container",
@@ -153,7 +197,7 @@ function walk(dir) {
 }
 
 /**
- * Icon sizes are 12 / 16 / 20 / 24 px (size-3 / 4 / 5 / 6, docs/DESIGN.md §5 "Icons"). The old 10 / 14 / 18 px sizes
+ * Icon sizes are 12 / 16 / 20 / 24 px (size-3 / 4 / 5 / 6, docs/DESIGN.md §5.6). The old 10 / 14 / 18 px sizes
  * moved to the four tiers in 3.4 stage 4; a component tag (`<Check … />`, `<LumiIcon … />`, may span several lines)
  * must not bring them back. Components in ui/ count too; only the dev-only pages are skipped.
  */

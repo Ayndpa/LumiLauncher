@@ -122,7 +122,7 @@ export function ServerIcon({
   }
   return (
     <div
-      className={`${className} grid shrink-0 place-items-center rounded-row bg-accent-soft text-accent`}
+      className={`${className} grid shrink-0 place-items-center rounded-row bg-accent-soft text-accent-text`}
     >
       <Server className="size-4" aria-hidden />
     </div>

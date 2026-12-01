@@ -10,14 +10,17 @@ import {
   Check,
   ChevronDown,
   Download,
+  FileDown,
   Folder,
   Heart,
   MoreHorizontal,
+  Package,
   Plus,
   RefreshCw,
   Search,
   Settings,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -30,8 +33,10 @@ import { ChoiceCard } from "@/components/ui/ChoiceCard";
 import { CtaButton } from "@/components/ui/CtaButton";
 import { TextInput } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
+import { IconTile } from "@/components/ui/IconTile";
 import { ListOption } from "@/components/ui/ListOption";
 import { NavItem } from "@/components/ui/NavItem";
+import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
 import { Swatch } from "@/components/ui/Swatch";
@@ -1021,6 +1026,49 @@ function MotionFilmstrip({ name }: { name: LumiIconName }) {
 
 // ---------- 页面 ----------
 
+/** 3.4 阶段 6：提示框四种语气 + 主色图标方块三档，两种主题并排 */
+function NoticeSection() {
+  return (
+    <Section
+      id="notices"
+      title="提示框 · 图标方块"
+      note="ui/Notice 四种语气（信息 / 好消息 / 注意 / 出错），字一律正文颜色，语气只看底、边和图标；ui/IconTile 32 / 40 / 48 装 16 / 20 / 24 的图标。"
+    >
+      <div className="grid grid-cols-2 gap-4" data-capture="notices">
+        {THEMES.map((theme) => (
+          <div
+            key={theme}
+            data-theme={theme}
+            className="flex flex-col gap-3 rounded-panel bg-bg p-5 text-fg"
+          >
+            <Notice tone="info">整合包会先备份当前实例，更新失败可以一键回到原来的版本。</Notice>
+            <Notice
+              tone="success"
+              title="最近一次能玩的快照"
+              action={
+                <Button size="sm" variant="primary">
+                  回到这里
+                </Button>
+              }
+            >
+              改动之后还没进过游戏，确认能玩再继续。
+            </Notice>
+            <Notice tone="warning" footer={<Button size="sm">打开官方帮助</Button>}>
+              这个账户没有 Java 版的游玩权，购买后重新登录即可。
+            </Notice>
+            <Notice tone="danger">降级可能损坏存档，建议先备份世界。</Notice>
+            <div className="flex items-center gap-3">
+              <IconTile icon={Upload} size={32} />
+              <IconTile icon={Package} />
+              <IconTile icon={FileDown} size={48} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function Section({
   id,
   title,
@@ -1125,6 +1173,7 @@ export function DesignSystemPage() {
         <MaterialSection />
         <StateSection />
         <IconSection />
+        <NoticeSection />
       </div>
     </div>
   );

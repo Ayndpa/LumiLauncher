@@ -15,6 +15,7 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { IconTile } from "@/components/ui/IconTile";
 import { unwrap } from "@/lib/api";
 import { type AccountView, commands, type SkinModel } from "@/lib/bindings";
 import { logError, reportError } from "@/lib/report";
@@ -473,9 +474,7 @@ export function SkinControls({ account }: { account?: AccountView | null }) {
         data-dragging={dragActive || undefined}
         className="lumi-dropzone lumi-press-wide flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-panel px-3.5 py-3 text-center disabled:pointer-events-none disabled:opacity-45"
       >
-        <span className="grid size-8 place-items-center rounded-row bg-accent-soft text-accent-text">
-          <Upload className="size-4" aria-hidden />
-        </span>
+        <IconTile icon={Upload} size={32} />
         <span className="font-medium text-xs text-fg">{t("skin.upload")}</span>
         <span className="text-2xs text-fg-muted leading-snug">{t("skin.uploadHint")}</span>
       </button>

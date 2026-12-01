@@ -1,6 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  AlertTriangle,
   ArrowRight,
   ChevronDown,
   ChevronUp,
@@ -44,6 +43,7 @@ import { Dialog } from "../ui/Dialog";
 import { TextInput } from "../ui/Field";
 import { HoverHint, Truncated } from "../ui/HoverCard";
 import { LightSpinner } from "../ui/LightSpinner";
+import { Notice } from "../ui/Notice";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
@@ -525,40 +525,38 @@ export default function UpdatePackDialog({
     >
       <div className="flex flex-col gap-4">
         {instance.packRollback && !preview && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-accent/35 bg-accent-soft px-3.5 py-2.5 text-sm">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <RotateCcw className="size-4 shrink-0 text-accent" aria-hidden />
-              <div className="min-w-0">
-                <p className="font-medium text-fg">{t("packUpdate.rollbackAvailable")}</p>
-                <p className="text-fg-muted text-xs">
-                  {t("packUpdate.rollbackHint", {
-                    from: instance.packRollback.fromVersion,
-                    to: instance.packRollback.toVersion,
-                  })}
-                </p>
-              </div>
-            </div>
-            {confirmRollback ? (
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setConfirmRollback(false)}
-                  disabled={rollingBack}
-                >
-                  {t("common.cancel")}
+          <Notice
+            tone="info"
+            icon={RotateCcw}
+            title={t("packUpdate.rollbackAvailable")}
+            action={
+              confirmRollback ? (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirmRollback(false)}
+                    disabled={rollingBack}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={runRollback} disabled={rollingBack}>
+                    {rollingBack ? t("packUpdate.rollingBack") : t("packUpdate.rollbackConfirm")}
+                  </Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="secondary" onClick={() => setConfirmRollback(true)}>
+                  <RotateCcw className="size-4" aria-hidden />
+                  {t("packUpdate.rollbackAction")}
                 </Button>
-                <Button size="sm" variant="primary" onClick={runRollback} disabled={rollingBack}>
-                  {rollingBack ? t("packUpdate.rollingBack") : t("packUpdate.rollbackConfirm")}
-                </Button>
-              </div>
-            ) : (
-              <Button size="sm" variant="secondary" onClick={() => setConfirmRollback(true)}>
-                <RotateCcw className="size-4" aria-hidden />
-                {t("packUpdate.rollbackAction")}
-              </Button>
-            )}
-          </div>
+              )
+            }
+          >
+            {t("packUpdate.rollbackHint", {
+              from: instance.packRollback.fromVersion,
+              to: instance.packRollback.toVersion,
+            })}
+          </Notice>
         )}
 
         {!preview ? (
@@ -632,13 +630,17 @@ export default function UpdatePackDialog({
                 )}
 
                 {versionsError ? (
-                  <div className="flex items-center justify-between gap-3 rounded-panel border border-danger/35 bg-danger-soft px-3.5 py-3 text-sm">
-                    <span className="text-danger">{versionsError}</span>
-                    <Button size="sm" variant="secondary" onClick={previewLocalFile}>
-                      <FolderOpen className="size-4" aria-hidden />
-                      {t("packUpdate.pickLocal")}
-                    </Button>
-                  </div>
+                  <Notice
+                    tone="danger"
+                    action={
+                      <Button size="sm" variant="secondary" onClick={previewLocalFile}>
+                        <FolderOpen className="size-4" aria-hidden />
+                        {t("packUpdate.pickLocal")}
+                      </Button>
+                    }
+                  >
+                    {versionsError}
+                  </Notice>
                 ) : versions === null ? (
                   <div className="flex items-center justify-center gap-2 rounded-row lumi-mat-card py-10 text-fg-muted text-sm">
                     <LightSpinner className="size-4" />
@@ -768,7 +770,7 @@ export default function UpdatePackDialog({
                   {preview.currentPackVersion ?? preview.currentGameVersion}
                 </span>
                 <ArrowRight className="size-4 text-fg-muted" aria-hidden />
-                <span className="font-semibold text-accent tabular-nums">
+                <span className="font-semibold text-accent-text tabular-nums">
                   {preview.targetPackVersion}
                 </span>
               </div>
@@ -795,52 +797,39 @@ export default function UpdatePackDialog({
 
             {/* 安心保护提示 & 风险提示 */}
             <div className="space-y-2">
-              <div className="flex items-start gap-2 rounded-panel border border-accent/30 bg-accent-soft px-3 py-2 text-xs">
-                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-                <p className="text-fg">
-                  {preview.playerAddedCount > 0 && preview.playerModifiedCount > 0
-                    ? t("packUpdate.losslessGuarantee", {
+              <Notice tone="info" icon={ShieldCheck}>
+                {preview.playerAddedCount > 0 && preview.playerModifiedCount > 0
+                  ? t("packUpdate.losslessGuarantee", {
+                      playerAdded: preview.playerAddedCount,
+                      playerModified: preview.playerModifiedCount,
+                    })
+                  : preview.playerAddedCount > 0
+                    ? t("packUpdate.losslessGuaranteeAddedOnly", {
                         playerAdded: preview.playerAddedCount,
-                        playerModified: preview.playerModifiedCount,
                       })
-                    : preview.playerAddedCount > 0
-                      ? t("packUpdate.losslessGuaranteeAddedOnly", {
-                          playerAdded: preview.playerAddedCount,
+                    : preview.playerModifiedCount > 0
+                      ? t("packUpdate.losslessGuaranteeModifiedOnly", {
+                          playerModified: preview.playerModifiedCount,
                         })
-                      : preview.playerModifiedCount > 0
-                        ? t("packUpdate.losslessGuaranteeModifiedOnly", {
-                            playerModified: preview.playerModifiedCount,
-                          })
-                        : t("packUpdate.losslessGuaranteeNone")}
-                </p>
-              </div>
+                      : t("packUpdate.losslessGuaranteeNone")}
+              </Notice>
 
               {!preview.hasOriginBaseline && (
-                <div className="flex items-start gap-2 rounded-panel border border-warning/40 bg-warning/10 px-3 py-2 text-fg text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                  <p>{t("packUpdate.noOriginHint")}</p>
-                </div>
+                <Notice tone="warning">{t("packUpdate.noOriginHint")}</Notice>
               )}
 
               {preview.isDowngrade && (
-                <div className="flex items-start gap-2 rounded-panel border border-danger/35 bg-danger-soft px-3 py-2 text-danger text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <p>{t("packUpdate.downgradeWarning")}</p>
-                </div>
+                <Notice tone="danger">{t("packUpdate.downgradeWarning")}</Notice>
               )}
 
               {preview.mcVersionChanged && preview.hasWorlds && !preview.isDowngrade && (
-                <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3 py-2 text-fg-muted text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-                  <p>{t("packUpdate.worldVersionHint")}</p>
-                </div>
+                <Notice tone="warning">{t("packUpdate.worldVersionHint")}</Notice>
               )}
 
               {preview.manualFiles.length > 0 && (
-                <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3 py-2 text-fg-muted text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-                  <p>{t("packUpdate.manualHint", { n: preview.manualFiles.length })}</p>
-                </div>
+                <Notice tone="warning">
+                  {t("packUpdate.manualHint", { n: preview.manualFiles.length })}
+                </Notice>
               )}
             </div>
 

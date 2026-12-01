@@ -90,7 +90,7 @@ export function InstallButton({
       className={`relative inline-flex h-9 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-pill border font-medium text-sm lumi-press transition-[background-color,color,border-color,opacity,scale] duration-(--motion-toggle) disabled:cursor-default ${
         idle
           ? prominent
-            ? "border-transparent bg-accent text-on-accent shadow-cta hover:bg-accent-hover disabled:bg-hover disabled:text-fg-muted disabled:opacity-60"
+            ? "lumi-btn-solid border-transparent bg-accent text-on-accent hover:bg-accent-hover disabled:bg-hover disabled:text-fg-muted disabled:opacity-60"
             : "border-line-accent bg-transparent text-accent-text hover:bg-accent-soft disabled:border-line disabled:text-fg-muted disabled:opacity-55"
           : state.kind === "joined"
             ? /* ui-allow: hand-selection 「已加入」是做完了的好消息，不是选中 */ "border-line-accent bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent"

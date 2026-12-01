@@ -81,7 +81,7 @@ function ScopedGroup({
       title={title}
       badge={
         own ? (
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-badge bg-accent-soft py-0.5 pr-0.5 pl-2 text-accent text-xs">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-badge bg-accent-soft py-0.5 pr-0.5 pl-2 font-medium text-accent-text text-xs">
             <Pencil className="size-3" aria-hidden />
             {t("instanceSettings.ownTag")}
             <HoverHint hint={t("instanceSettings.resetToGlobal")}>

@@ -12,6 +12,7 @@ import {
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { IconTile } from "@/components/ui/IconTile";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -342,9 +343,7 @@ export function FindStep({
         <section>
           <Caption>{t("onboarding.find.own")}</Caption>
           <div className="flex items-center gap-3 rounded-panel lumi-mat-card px-4 py-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-row bg-accent-soft text-accent">
-              <FolderOpen className="size-4" aria-hidden />
-            </span>
+            <IconTile icon={FolderOpen} />
             <p className="min-w-0 flex-1 wrap-anywhere text-sm">
               {info?.path ?? t("common.loading")}
             </p>
@@ -566,9 +565,7 @@ function ReadyOption({
       onClick={onSelect}
       className="flex items-center gap-4 p-4 pr-8"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-row bg-accent-soft text-accent-text">
-        <Icon className="size-5" aria-hidden />
-      </span>
+      <IconTile icon={Icon} />
       <span className="min-w-0 flex-1">
         <span className="block font-medium text-sm">{title}</span>
         <span className="block text-fg-muted text-xs">{hint}</span>

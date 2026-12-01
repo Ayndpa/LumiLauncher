@@ -512,7 +512,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
           {immersive ? (
             <span
               data-tauri-drag-region
-              className="font-semibold text-[15px] text-on-hero tracking-tight"
+              className="font-semibold text-base text-on-hero tracking-tight"
             >
               {t("app.name")}
             </span>
@@ -520,7 +520,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="rounded-pill px-1 py-0.5 font-semibold text-[15px] text-fg tracking-tight transition-opacity duration-(--motion-press) hover:opacity-80"
+              className="rounded-pill px-1 py-0.5 font-semibold text-base text-fg tracking-tight transition-opacity duration-(--motion-press) hover:opacity-80"
             >
               {t("app.name")}
             </button>

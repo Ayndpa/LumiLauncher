@@ -1,17 +1,10 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import {
-  AlertTriangle,
-  Check,
-  Copy,
-  ExternalLink,
-  LogIn,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
+import { Check, Copy, ExternalLink, LogIn, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { LightSpinner } from "@/components/ui/LightSpinner";
+import { Notice } from "@/components/ui/Notice";
 import { CommandError } from "@/lib/api";
 import { type AuthStage, commands } from "@/lib/bindings";
 import { logError, reportError, userMessage } from "@/lib/report";
@@ -252,10 +245,11 @@ export function AccountForm({
         {t(hasAccount ? "account.microsoft.browser" : "account.microsoft.signedOut")}
       </p>
       {reasonKey && reason !== "auth.no_account" && reason !== "auth.app_unavailable" && !error && (
-        <div className="flex w-full flex-col gap-2 rounded-panel border border-warning/35 bg-warning-soft p-3 text-xs">
-          <p className="text-fg leading-relaxed">{t(reasonKey)}</p>
-          {recovery && (
-            <div>
+        <Notice
+          tone="warning"
+          className="w-full"
+          footer={
+            recovery && (
               <Button
                 size="sm"
                 variant="outline"
@@ -268,9 +262,11 @@ export function AccountForm({
                 <ExternalLink className="size-4" aria-hidden />
                 {t(recovery.labelKey)}
               </Button>
-            </div>
-          )}
-        </div>
+            )
+          }
+        >
+          {t(reasonKey)}
+        </Notice>
       )}
       {capabilityHint && (
         <p role="status" className="text-fg-muted text-xs">
@@ -319,16 +315,12 @@ export function AccountForm({
       )}
 
       {error && (
-        <div
+        <Notice
+          tone="danger"
           role="alert"
-          className="flex w-full flex-col gap-2 rounded-panel border border-danger/40 bg-danger-soft p-3 text-xs"
-        >
-          <div className="flex items-start gap-2 text-danger">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <p className="min-w-0 flex-1 leading-relaxed">{error.text}</p>
-          </div>
-          {recovery && (
-            <div>
+          className="w-full"
+          footer={
+            recovery && (
               <Button
                 size="sm"
                 variant="outline"
@@ -341,9 +333,11 @@ export function AccountForm({
                 <ExternalLink className="size-4" aria-hidden />
                 {t(recovery.labelKey)}
               </Button>
-            </div>
-          )}
-        </div>
+            )
+          }
+        >
+          {error.text}
+        </Notice>
       )}
 
       <div className="flex w-full items-center gap-2 pt-1 text-2xs text-fg-muted">

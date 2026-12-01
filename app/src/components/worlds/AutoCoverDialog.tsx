@@ -161,7 +161,7 @@ export function AutoCoverDialog({
                   <span className="truncate text-fg-muted tabular-nums">
                     {item.takenAt ? formatTime(item.takenAt) : ""}
                   </span>
-                  <span className="shrink-0 font-medium text-accent">
+                  <span className="shrink-0 font-medium text-accent-text">
                     {item.locked ? t("background.autoPinned") : t("background.autoUse")}
                   </span>
                 </div>

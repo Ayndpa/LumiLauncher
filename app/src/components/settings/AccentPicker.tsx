@@ -4,6 +4,7 @@ import { ownAccent } from "@/lib/cover";
 import { accentStyle, applyAccent } from "@/lib/themeEngine";
 import { Swatch } from "../ui/Swatch";
 import { Switch } from "../ui/Switch";
+import { Tag } from "../ui/Tag";
 
 /** 可选的主色（色相、彩度）。亮度按对比度自动算，深浅色下字都看得清 */
 export const ACCENT_SWATCHES = [
@@ -89,10 +90,8 @@ export function AccentPicker({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="rounded-badge border border-line-accent/35 bg-accent-soft px-2.5 py-1 font-medium text-2xs text-accent-text">
-            {t("accent.previewTag")}
-          </span>
-          <span className="rounded-pill bg-accent px-3 py-1 font-medium text-2xs text-on-accent shadow-cta">
+          <Tag tone="accent">{t("accent.previewTag")}</Tag>
+          <span className="lumi-btn-solid rounded-pill bg-accent px-3 py-1 font-medium text-2xs text-on-accent">
             {t("accent.previewCta")}
           </span>
         </div>

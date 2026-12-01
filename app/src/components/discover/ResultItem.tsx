@@ -137,7 +137,7 @@ export function ProjectIcon({ entry, className }: { entry: Entry; className: str
     />
   ) : (
     <div
-      className={`grid place-items-center bg-accent-soft font-semibold text-accent ${className}`}
+      className={`grid place-items-center bg-accent-soft font-semibold text-accent-text ${className}`}
     >
       {Array.from(title.trim())[0]?.toUpperCase() ?? "?"}
     </div>

@@ -34,6 +34,7 @@ import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { EmptyState } from "./ui/EmptyState";
 import { HoverHint } from "./ui/HoverCard";
+import { Notice } from "./ui/Notice";
 import { Segmented } from "./ui/Segmented";
 import { Tag } from "./ui/Tag";
 
@@ -208,30 +209,28 @@ export function HistoryDialog({
           <>
             {/* 顶部快捷回退横幅：有已验证可玩节点且当前已偏离时显示 */}
             {view.changedSinceVerified && view.latestVerifiedId && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-success-soft px-4 py-3">
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="font-medium text-fg text-sm">
-                      {t("history.banner.unverifiedTitle")}
-                    </p>
-                    <p className="text-fg-muted text-xs">{t("history.banner.unverifiedHint")}</p>
-                  </div>
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={busyId !== null || running}
-                  onClick={() => {
-                    if (view.latestVerifiedId) {
-                      void restoreNode(view.latestVerifiedId, latestVerifiedSummary);
-                    }
-                  }}
-                >
-                  <RotateCcw className="size-4" aria-hidden />
-                  {t("history.banner.restoreVerified")}
-                </Button>
-              </div>
+              <Notice
+                tone="success"
+                icon={ShieldCheck}
+                title={t("history.banner.unverifiedTitle")}
+                action={
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={busyId !== null || running}
+                    onClick={() => {
+                      if (view.latestVerifiedId) {
+                        void restoreNode(view.latestVerifiedId, latestVerifiedSummary);
+                      }
+                    }}
+                  >
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t("history.banner.restoreVerified")}
+                  </Button>
+                }
+              >
+                {t("history.banner.unverifiedHint")}
+              </Notice>
             )}
 
             {running && (

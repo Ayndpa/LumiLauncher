@@ -184,7 +184,7 @@ export function SettingsShell<T extends string>({
                   initial={{ scale: 0.82, rotate: -10, opacity: 0.6 }}
                   animate={{ scale: 1, rotate: 0, opacity: 1 }}
                   transition={spring.snap}
-                  className="lumi-settings-badge grid size-7 shrink-0 place-items-center rounded-row border border-line-hairline bg-accent-soft text-accent-text"
+                  className="lumi-settings-badge grid size-8 shrink-0 place-items-center rounded-row border border-line-hairline bg-accent-soft text-accent-text" // ui-allow: hand-icon-tile 要入场动画（motion.span），大小和 IconTile 32 一样
                 >
                   <LumiIcon name={activeIcon} active />
                 </motion.span>

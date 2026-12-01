@@ -1,4 +1,4 @@
-import { AlertTriangle, Link2, Search, Sparkles } from "lucide-react";
+import { Link2, Search, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ImpactAction, ModDepInfo, ModImpactReport } from "@/lib/bindings";
@@ -6,6 +6,7 @@ import { formatSize } from "@/lib/format";
 import { Button } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
 import { Dialog } from "../ui/Dialog";
+import { Notice } from "../ui/Notice";
 import { Tag } from "../ui/Tag";
 
 export interface PendingModImpact {
@@ -321,14 +322,11 @@ export function ModImpactDialog({
       {pending && (
         <div className="flex select-text flex-col gap-4">
           {hasWarnings && (
-            <section className="flex flex-col gap-2.5 rounded-panel border border-line bg-warning-soft px-4 py-3">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                <p className="text-fg text-sm">
-                  {t(isRemove ? "content.deps.warnRemoveIntro" : "content.deps.warnDisableIntro")}
-                </p>
-              </div>
-              <ul className="flex flex-col gap-2.5 pl-6">
+            <Notice
+              tone="warning"
+              title={t(isRemove ? "content.deps.warnRemoveIntro" : "content.deps.warnDisableIntro")}
+            >
+              <ul className="mt-2 flex flex-col gap-2.5">
                 {warnings.map((w) => (
                   <li key={w.targetFile} className="flex flex-col gap-1.5">
                     <div className="flex items-center gap-2">
@@ -350,7 +348,7 @@ export function ModImpactDialog({
                   </li>
                 ))}
               </ul>
-            </section>
+            </Notice>
           )}
 
           {hasOrphans && (

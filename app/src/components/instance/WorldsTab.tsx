@@ -84,7 +84,7 @@ function WorldThumb({ world }: { world: WorldView }) {
           )}
         </>
       ) : (
-        <span className="absolute inset-0 grid place-items-center font-semibold text-2xl text-accent">
+        <span className="absolute inset-0 grid place-items-center font-semibold text-2xl text-accent-text">
           {letter}
         </span>
       )}

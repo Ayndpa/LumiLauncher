@@ -75,7 +75,7 @@ function EntryRow({ claim, entry }: { claim: ClaimSnapshot; entry: ClaimEntry })
         )}
       </div>
       {state.kind === "claimed" && (
-        <span className="flex shrink-0 items-center gap-1 text-accent text-sm">
+        <span className="flex shrink-0 items-center gap-1 text-accent-text text-sm">
           <CircleCheck className="size-4" aria-hidden />
           {t("claim.claimed")}
         </span>

@@ -12,6 +12,7 @@ import { Dialog } from "../ui/Dialog";
 import { Truncated } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
 import { ListOption } from "../ui/ListOption";
+import { Notice } from "../ui/Notice";
 import { Tag } from "../ui/Tag";
 import { EnvVarsEditor } from "./EnvVars";
 import { JavaArgsRows } from "./JavaArgs";
@@ -106,11 +107,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
 
   return (
     <>
-      {overview?.systemIgnored && (
-        <p className="rounded-row bg-warning-soft px-3 py-2 text-sm text-warning">
-          {t("java.list.systemIgnored")}
-        </p>
-      )}
+      {overview?.systemIgnored && <Notice tone="warning">{t("java.list.systemIgnored")}</Notice>}
       <Group
         title={t("java.list.title")}
         action={

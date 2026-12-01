@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SkinPuppet } from "@/components/account/SkinPuppet";
 import { PlayerHead } from "@/components/PlayerHead";
+import { Button } from "@/components/ui/Button";
 import { HoverHint } from "@/components/ui/HoverCard";
 import type { AccountView, TimeOfDay, Weather } from "@/lib/bindings";
 import type { CharacterLight, LauncherActivity } from "@/lib/character/brain";
@@ -92,7 +93,7 @@ export function HomeCharacterStage({
             }}
           />
           <div className="relative grid size-16 place-items-center rounded-panel bg-accent/16 ring-1 ring-line-accent/70">
-            <UserRound className="size-8 text-accent" aria-hidden />
+            <UserRound className="size-6 text-accent" aria-hidden />
             <Sparkles
               className="lumi-invite-sparkle absolute -top-1.5 -right-1.5 size-4 text-accent"
               aria-hidden
@@ -104,14 +105,10 @@ export function HomeCharacterStage({
           <p className="relative mt-1 text-on-hero-muted text-xs leading-relaxed">
             {t("home.character.signInHint")}
           </p>
-          <button
-            type="button"
-            onClick={() => setAddOpen(true)}
-            className="relative mt-4 inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-accent px-4 font-medium text-on-accent text-sm shadow-cta transition-[background-color,scale] duration-(--motion-press) hover:bg-accent-hover lumi-press-wide"
-          >
+          <Button variant="primary" className="mt-4 w-full" onClick={() => setAddOpen(true)}>
             <LogIn className="size-4 shrink-0" aria-hidden />
             <span>{t("account.microsoft.signIn")}</span>
-          </button>
+          </Button>
         </div>
       </aside>
     );
