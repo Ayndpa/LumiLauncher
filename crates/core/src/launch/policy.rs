@@ -145,16 +145,26 @@ pub(super) fn validate_version_jvm(
         .ok_or(LaunchParameterError::Version)
 }
 
+fn reject_jvm(flag: &str, version: bool, reason: &'static str) -> bool {
+    let label = if contains_session_placeholder(flag) {
+        "<redacted>"
+    } else {
+        flag.split('=').next().unwrap_or(flag)
+    };
+    tracing::warn!(flag = label, version, reason, "启动参数校验拒绝了 JVM 参数");
+    false
+}
+
 fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> bool {
     let mut args = args;
     while let Some(arg) = args.next() {
         let arg = arg.as_ref();
         if contains_session_placeholder(arg) {
-            return false;
+            return reject_jvm(arg, version, "session_placeholder");
         }
         if let Some(prop) = arg.strip_prefix("-D") {
             if !safe_system_property(prop, version) {
-                return false;
+                return reject_jvm(arg, version, "disallowed_system_property");
             }
             continue;
         }
@@ -168,7 +178,7 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
                 key,
                 "" | "Flags" | "VMOptionsFile" | "OnError" | "OnOutOfMemoryError"
             ) {
-                return false;
+                return reject_jvm(arg, version, "disallowed_xx_option");
             }
             continue;
         }
@@ -190,6 +200,10 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
             | "--add-opens"
             | "--add-reads"
             | "--enable-native-access"
+            | "--enable-final-field-mutation"
+            | "--sun-misc-unsafe-memory-access"
+            | "--illegal-native-access"
+            | "--illegal-access"
             | "--limit-modules" => {}
             "-cp" | "-classpath" | "--class-path" | "-p" | "--module-path" if version => {}
             "--enable-preview" | "-ea" | "-da" | "-esa" | "-dsa" | "-enableassertions"
@@ -204,7 +218,7 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
             {
                 continue;
             }
-            _ => return false,
+            _ => return reject_jvm(flag, version, "disallowed_flag"),
         }
         let valid_value = |value: &str| {
             if value.trim().is_empty()
@@ -214,6 +228,11 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
                 return false;
             }
             match flag {
+                "--sun-misc-unsafe-memory-access" => {
+                    matches!(value, "allow" | "warn" | "debug" | "deny")
+                }
+                "--illegal-native-access" => matches!(value, "allow" | "warn" | "deny"),
+                "--illegal-access" => matches!(value, "permit" | "warn" | "debug" | "deny"),
                 "-cp" | "-classpath" | "--class-path" => value == "${classpath}",
                 "-p" | "--module-path" => value.split("${classpath_separator}").all(|entry| {
                     entry
@@ -231,7 +250,7 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
             || args.next().is_some_and(|arg| valid_value(arg.as_ref())),
             valid_value,
         ) {
-            return false;
+            return reject_jvm(flag, version, "invalid_value");
         }
     }
     true
@@ -439,5 +458,58 @@ mod tests {
             validate_version_jvm(blocked),
             Err(LaunchParameterError::Version)
         );
+    }
+
+    #[test]
+    fn modern_java_25_and_legacy_access_flags_are_allowed_with_strict_values() {
+        let mc_26_2_fabric = [
+            "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump",
+            "--sun-misc-unsafe-memory-access=allow",
+            "--enable-native-access=ALL-UNNAMED",
+            "-Djava.library.path=${natives_directory}/java",
+            "-Djna.tmpdir=${natives_directory}/jna",
+            "-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}/lwjgl",
+            "-Dio.netty.native.workdir=${natives_directory}/netty",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}",
+            "-XX:+UnlockDiagnosticVMOptions",
+            "-XX:-UseBASE64Intrinsics",
+            "-DFabricMcEmu= net.minecraft.client.main.Main ",
+        ];
+        assert!(validate_version_jvm(mc_26_2_fabric.into_iter()).is_ok());
+
+        let mc_26_3 = [
+            "-XX:StackShadowPages=32",
+            "--enable-native-access=ALL-UNNAMED",
+            "--add-exports",
+            "java.base/jdk.internal.misc=ALL-UNNAMED",
+            "--illegal-native-access=warn",
+            "--enable-final-field-mutation=ALL-UNNAMED",
+            "--illegal-access=permit",
+            "-cp",
+            "${classpath}",
+        ];
+        assert!(validate_version_jvm(mc_26_3.into_iter()).is_ok());
+
+        for bad in [
+            "--sun-misc-unsafe-memory-access=evil",
+            "--sun-misc-unsafe-memory-access=",
+            "--illegal-native-access=permit",
+            "--illegal-access=allow",
+            "--enable-final-field-mutation=@opts.txt",
+        ] {
+            assert_eq!(
+                validate_version_jvm([bad].into_iter()),
+                Err(LaunchParameterError::Version),
+                "{bad}"
+            );
+            assert_eq!(
+                validate_custom_jvm(&[bad.to_owned()]),
+                Err(LaunchParameterError::CustomJvm),
+                "{bad}"
+            );
+        }
     }
 }

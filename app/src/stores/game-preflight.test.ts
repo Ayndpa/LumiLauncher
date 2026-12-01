@@ -76,6 +76,49 @@ describe("启动前预检与最近服务器加载", () => {
     expect(useGameStore.getState().preflightAsk).toBeNull();
   });
 
+  it("按实例静音预检后该实例直接启动，且不影响其他实例，可随时恢复", async () => {
+    const preflightSpy = vi.spyOn(commands, "launchPreflight").mockResolvedValue({
+      status: "ok",
+      data: {
+        checkedMods: 5,
+        elapsedMs: 8,
+        issues: [
+          {
+            kind: "missingDependency",
+            modName: "Iris",
+            target: "sodium",
+            detail: "iris.jar",
+          },
+        ],
+      },
+    });
+    vi.spyOn(commands, "memoryCheck").mockResolvedValue({ status: "ok", data: null });
+    const startSpy = vi.spyOn(commands, "launchStart").mockResolvedValue({
+      status: "ok",
+      data: null,
+    });
+
+    // 静音 inst-1
+    useGameStore.getState().mutePreflight("inst-1");
+    const started1 = await useGameStore.getState().launch("inst-1");
+    expect(started1).toBe(true);
+    expect(preflightSpy).not.toHaveBeenCalled();
+    expect(startSpy).toHaveBeenCalledWith("inst-1", null, null, null);
+
+    // 其他实例 inst-2 仍然照常预检弹窗
+    const started2 = await useGameStore.getState().launch("inst-2");
+    expect(started2).toBe(false);
+    expect(preflightSpy).toHaveBeenCalledWith("inst-2");
+    expect(useGameStore.getState().preflightAsk?.instanceId).toBe("inst-2");
+
+    // 恢复 inst-1 后重新触发预检
+    useGameStore.getState().dismissPreflight();
+    useGameStore.getState().unmutePreflight("inst-1");
+    const started1Again = await useGameStore.getState().launch("inst-1");
+    expect(started1Again).toBe(false);
+    expect(useGameStore.getState().preflightAsk?.instanceId).toBe("inst-1");
+  });
+
   it("refreshRecentWorlds 并行拉取世界与服务器，单边失败互不影响", async () => {
     vi.spyOn(commands, "worldsRecent").mockResolvedValue({
       status: "ok",

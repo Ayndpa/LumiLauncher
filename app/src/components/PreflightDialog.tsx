@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { AlertTriangle, Coffee, Package, Play } from "lucide-react";
+import { AlertTriangle, BellOff, Coffee, Package, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { PreflightIssue } from "@/lib/bindings";
@@ -38,6 +38,7 @@ export function PreflightDialog() {
   const openSettings = useAppStore((s) => s.openSettings);
   const ask = useGameStore((s) => s.preflightAsk);
   const dismiss = useGameStore((s) => s.dismissPreflight);
+  const mutePreflight = useGameStore((s) => s.mutePreflight);
   const launch = useGameStore((s) => s.launch);
   const instances = useGameStore((s) => s.instances);
 
@@ -80,6 +81,20 @@ export function PreflightDialog() {
             >
               <Package className="size-4" aria-hidden />
               {t("preflight.openMods")}
+            </Button>
+          )}
+          {ask && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const { instanceId, world, server } = ask;
+                mutePreflight(instanceId);
+                dismiss();
+                void launch(instanceId, world, server, { skipPreflight: true });
+              }}
+            >
+              <BellOff className="size-4" aria-hidden />
+              {t("preflight.muteAndLaunch")}
             </Button>
           )}
           {ask && (

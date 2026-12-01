@@ -44,6 +44,11 @@ fn valid_address(address: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b".-_:[]".contains(&b))
 }
 
+/// 归一化服务器地址（去首尾空白 + ASCII 小写），用于去重与比较。
+pub fn normalize_address(address: &str) -> String {
+    address.trim().to_ascii_lowercase()
+}
+
 fn same_address(a: &str, b: &str) -> bool {
     a.trim().eq_ignore_ascii_case(b.trim())
 }
@@ -61,7 +66,7 @@ fn read_root(path: &Path) -> Result<BTreeMap<String, Value>, ServersError> {
     }
 }
 
-/// 列表里的服务器（读不懂时返回空，只用来显示）
+/// 列表里的服务器（读不懂时返回空，只用来显示；跳过空白地址）
 pub fn list(instance_dir: &Path) -> Vec<ServerEntry> {
     let Ok(root) = read_root(&path_of(instance_dir)) else {
         return Vec::new();
@@ -72,14 +77,31 @@ pub fn list(instance_dir: &Path) -> Vec<ServerEntry> {
     items
         .iter()
         .filter_map(|item| {
-            let address = item.get("ip")?.as_str()?.to_owned();
+            let address = item.get("ip")?.as_str()?.trim();
+            if address.is_empty() {
+                return None;
+            }
             let name = item
                 .get("name")
                 .and_then(Value::as_str)
-                .unwrap_or(&address)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(address)
                 .to_owned();
-            Some(ServerEntry { name, address })
+            Some(ServerEntry {
+                name,
+                address: address.to_owned(),
+            })
         })
+        .collect()
+}
+
+/// 列出实例里的服务器并按地址去重（保留首次出现的顺序）。
+pub fn list_unique(instance_dir: &Path) -> Vec<ServerEntry> {
+    let mut seen = std::collections::HashSet::new();
+    list(instance_dir)
+        .into_iter()
+        .filter(|entry| seen.insert(normalize_address(&entry.address)))
         .collect()
 }
 
@@ -338,5 +360,43 @@ mod tests {
             Err(ServersError::Corrupt(_))
         ));
         assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn list_unique_deduplicates_same_address_case_and_whitespace() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = |name: &str, ip: &str| {
+            let mut map = BTreeMap::new();
+            map.insert("name".to_owned(), Value::String(name.to_owned()));
+            map.insert("ip".to_owned(), Value::String(ip.to_owned()));
+            Value::Compound(map)
+        };
+        let mut root = BTreeMap::new();
+        root.insert(
+            "servers".to_owned(),
+            Value::List(vec![
+                entry("Minecraft服务器", "play.example.com"),
+                entry("Minecraft服务器", " PLAY.EXAMPLE.COM "),
+                entry("空地址", "   "),
+                entry("二服", "play2.example.com:25566"),
+            ]),
+        );
+        let bytes = nbt::write(&Value::Compound(root)).unwrap();
+        std::fs::write(dir.path().join(FILE), bytes).unwrap();
+
+        let unique = list_unique(dir.path());
+        assert_eq!(
+            unique,
+            vec![
+                ServerEntry {
+                    name: "Minecraft服务器".into(),
+                    address: "play.example.com".into(),
+                },
+                ServerEntry {
+                    name: "二服".into(),
+                    address: "play2.example.com:25566".into(),
+                },
+            ]
+        );
     }
 }

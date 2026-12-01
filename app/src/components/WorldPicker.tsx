@@ -13,9 +13,32 @@ export type HomeTarget =
   | { kind: "world"; instanceId: string }
   | { kind: "server"; instanceId: string; address: string };
 
+/** 归一化服务器地址（去首尾空白 + 转小写），保持去重、选中与高亮口径一致。 */
+export function normalizeServerAddress(address: string): string {
+  return address.trim().toLowerCase();
+}
+
+/** 按 (instanceId, 归一化地址) 去重服务器列表并保留首次出现顺序。 */
+export function dedupeRecentServers(servers: RecentServer[]): RecentServer[] {
+  const out: RecentServer[] = [];
+  const seen = new Set<string>();
+  for (const entry of servers) {
+    const addr = normalizeServerAddress(entry.address);
+    if (!addr) continue;
+    const key = `${entry.instanceId}::${addr}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(entry);
+  }
+  return out;
+}
+
 function isSameTarget(a: HomeTarget, b: HomeTarget): boolean {
   if (a.kind !== b.kind || a.instanceId !== b.instanceId) return false;
-  return a.kind === "world" || (b.kind === "server" && a.address === b.address);
+  return (
+    a.kind === "world" ||
+    (b.kind === "server" && normalizeServerAddress(a.address) === normalizeServerAddress(b.address))
+  );
 }
 
 /**
@@ -60,9 +83,10 @@ export function WorldPicker({
     };
   }, [open, setOpen]);
 
-  if (worlds.length + servers.length < 2) return null;
+  const dedupedServers = dedupeRecentServers(servers);
+  if (worlds.length + dedupedServers.length < 2) return null;
   const nameOf = (id: string) => instances.find((i) => i.id === id)?.name ?? id;
-  const hasBoth = worlds.length > 0 && servers.length > 0;
+  const hasBoth = worlds.length > 0 && dedupedServers.length > 0;
 
   return (
     <div ref={rootRef} className="relative">
@@ -149,13 +173,13 @@ export function WorldPicker({
                 </div>
               )}
 
-              {servers.length > 0 && (
+              {dedupedServers.length > 0 && (
                 <div>
                   <p className="px-2 pt-1 pb-1.5 text-fg-muted text-xs">
                     {t("home.world.sectionServers")}
                   </p>
                   <div className="grid grid-cols-2 gap-1">
-                    {servers.slice(0, 12).map((entry) => {
+                    {dedupedServers.slice(0, 12).map((entry) => {
                       const target: HomeTarget = {
                         kind: "server",
                         instanceId: entry.instanceId,
@@ -164,7 +188,7 @@ export function WorldPicker({
                       const selected = isSameTarget(current, target);
                       return (
                         <button
-                          key={`server:${entry.instanceId}:${entry.address}`}
+                          key={`server:${entry.instanceId}:${normalizeServerAddress(entry.address)}`}
                           type="button"
                           role="option"
                           aria-selected={selected}

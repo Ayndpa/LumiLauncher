@@ -2030,7 +2030,11 @@
     "intro": "预检扫描了 {{mods}} 个模组（耗时 {{ms}} ms），发现 {{count}} 项可能导致启动失败的问题：",
     "openJava": "去调整 Java",
     "openMods": "去管理模组",
+    "muteAndLaunch": "此实例不再提示并启动",
     "launchAnyway": "仍然启动",
+    "mutedTitle": "启动前预检",
+    "mutedHint": "已对此实例关闭启动前预检提示；真正启动失败仍会照常诊断。",
+    "restore": "恢复提示",
     "kind": {
       "javaTooOld": "Java 版本过旧",
       "wrongLoader": "加载器不匹配",
