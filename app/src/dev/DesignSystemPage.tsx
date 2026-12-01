@@ -988,7 +988,7 @@ function IconV2Section() {
     <Section
       id="icons-v2"
       title="图标 v2 样张"
-      note="Minecraft 拟物 + 一颗微光点，全套 18 个。左边是旧图标（旧图标只有 16 网格的，「旧 20」一栏写「无」），鼠标移上去播入场和停留，点一下播点击；下面的分帧把入场动作按时间摆成 8 帧。"
+      note="Minecraft 拟物，能自然放的地方放一颗微光点，全套 23 个（含设置左栏用的 5 个）。左边是旧图标（旧图标只有 16 网格的，「旧 20」一栏写「无」），鼠标移上去播入场和停留，点一下播点击；下面的分帧把入场动作按时间摆成 8 帧。"
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {THEMES.map((theme) => (
