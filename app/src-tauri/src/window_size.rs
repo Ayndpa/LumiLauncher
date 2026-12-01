@@ -47,8 +47,9 @@ pub fn remembered(handle: &AppHandle, label: &str) -> bool {
     let Ok(dir) = handle.path().app_config_dir() else {
         return false;
     };
-    // 旧规则下记住的大小不算（那时默认还是 1180×760），按屏幕重算一次
-    if !rule_is_current(&dir) {
+    // 旧规则下记住的大小不算（那时默认还是 1180×760），按屏幕重算一次；
+    // 记下新规则以后窗口还没正常关过（插件还没存下新的大小，比如第一次打开就崩了）也再算一次
+    if !rule_is_current(&dir) || !saved_after_rule(&dir) {
         return false;
     }
     let Ok(text) = std::fs::read_to_string(dir.join(STATE_FILE)) else {
@@ -63,6 +64,12 @@ pub fn remembered(handle: &AppHandle, label: &str) -> bool {
 /// 配置目录里记的规则版本是不是现在这一版
 fn rule_is_current(dir: &Path) -> bool {
     std::fs::read_to_string(dir.join(RULE_FILE)).is_ok_and(|text| text.trim() == RULE_VERSION)
+}
+
+/// 窗口状态文件是不是在记下规则之后才存的（正常关窗口时插件会重存一遍）
+fn saved_after_rule(dir: &Path) -> bool {
+    let modified = |name: &str| std::fs::metadata(dir.join(name)).and_then(|meta| meta.modified());
+    matches!((modified(STATE_FILE), modified(RULE_FILE)), (Ok(state), Ok(rule)) if state >= rule)
 }
 
 /// 按现在这版规则算过大小了，记一笔；之后就照用户自己拖的大小
@@ -133,7 +140,10 @@ pub fn fit_to_screen(window: &WebviewWindow, remembered: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEFAULT, MIN, RULE_FILE, RULE_VERSION, first_size, fits, rule_is_current};
+    use super::{
+        DEFAULT, MIN, RULE_FILE, RULE_VERSION, STATE_FILE, first_size, fits, rule_is_current,
+        saved_after_rule,
+    };
 
     #[test]
     fn a_roomy_screen_gets_the_default_size() {
@@ -170,6 +180,20 @@ mod tests {
         assert!(!rule_is_current(dir.path()));
         std::fs::write(dir.path().join(RULE_FILE), RULE_VERSION)?;
         assert!(rule_is_current(dir.path()));
+        Ok(())
+    }
+
+    #[test]
+    fn the_size_counts_only_once_saved_after_the_rule() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        std::fs::write(dir.path().join(STATE_FILE), "{}")?;
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(dir.path().join(RULE_FILE), RULE_VERSION)?;
+        // 记下规则以后窗口没正常关过：旧的大小还不算
+        assert!(!saved_after_rule(dir.path()));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(dir.path().join(STATE_FILE), "{}")?;
+        assert!(saved_after_rule(dir.path()));
         Ok(())
     }
 
