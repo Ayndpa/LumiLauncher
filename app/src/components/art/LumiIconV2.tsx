@@ -61,14 +61,14 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
     library: {
       layers: (dot) => (
         <>
-          <path d="M10 13C8.5 10.5 5.5 9 3 9.5V13l7 3.5" />
-          <path d="M10 13c1.5-2.5 4.5-4 7-3.5V13l-7 3.5" />
-          <path d="M10 13v3.5" />
-          <path className="lumi-part-page" d="M10 13c1.5-2.5 4.5-4 7-3.5" opacity="0" />
+          <path d="M10 11.5C8.5 8.5 5 7 2 7.5v5l8 4.5" />
+          <path d="M10 11.5c1.5-3 5-4.5 8-4v5L10 17" />
+          <path d="M10 11.5V17" />
+          <path className="lumi-part-page" d="M10 11.5c1.5-3 5-4.5 8-4" opacity="0" />
           {dot}
         </>
       ),
-      dot: [10, 4],
+      dot: [10, 3],
     },
     // 实验室：圆底长颈药水瓶，瓶里的气泡就是微光
     lab: {
@@ -109,14 +109,14 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
     library: {
       layers: (dot) => (
         <>
-          <path d="M8 10.5C6.8 8.5 4.5 7.3 2.5 7.7v2.8l5.5 3" />
-          <path d="M8 10.5c1.2-2 3.5-3.2 5.5-2.8v2.8L8 13.5" />
-          <path d="M8 10.5v3" />
-          <path className="lumi-part-page" d="M8 10.5c1.2-2 3.5-3.2 5.5-2.8" opacity="0" />
+          <path d="M8 9.5C6.8 7.1 4 5.8 1.5 6.1V10L8 13.5" />
+          <path d="M8 9.5c1.2-2.4 4-3.7 6.5-3.4V10L8 13.5" />
+          <path d="M8 9.5v4" />
+          <path className="lumi-part-page" d="M8 9.5c1.2-2.4 4-3.7 6.5-3.4" opacity="0" />
           {dot}
         </>
       ),
-      dot: [8, 3],
+      dot: [8, 2.5],
     },
     lab: {
       layers: (dot) => (
