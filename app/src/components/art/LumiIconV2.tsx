@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /*
- * 图标系统 v2 样张（3.4 阶段 4）：Minecraft 拟物 + 一颗「微光点」作签名，先画首页、实例库（翻开的书）、药水瓶三个，
+ * 图标系统 v2（3.4 阶段 4）：Minecraft 拟物，能自然放的地方放一颗「微光点」作签名（不硬加），先画首页、实例库（翻开的书）、药水瓶三个，
  * 在开发版设计系统页里和旧图标并排看；风格定了再出全套、替换 LumiIcon。
  *
  * 像素对齐（docs/DESIGN.md 第 5 节「图标」）：
@@ -32,6 +32,11 @@ export const LUMI_ICON_V2_NAMES = [
   "log",
   "notes",
   "world",
+  "game",
+  "sync",
+  "storage",
+  "about",
+  "general",
 ] as const;
 
 export type LumiIconV2Name = (typeof LUMI_ICON_V2_NAMES)[number];
@@ -39,8 +44,8 @@ export type LumiIconV2Size = 16 | 20;
 
 interface Shape {
   layers: (dot: ReactNode) => ReactNode;
-  /** 微光点的圆心 */
-  dot: [x: number, y: number];
+  /** 微光点的圆心；放不自然的图标不放（开始游戏、搜索、太阳这些） */
+  dot?: [x: number, y: number];
   /** 微光点半径（不写时 20 网格 1.5、16 网格 1.15） */
   r?: number;
 }
@@ -117,14 +122,18 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [9, 13.75],
     },
-    // 发现：指南针。指针斜指东北（竖着放会像圆圈里的感叹号），北针大、南针小，表心是微光
+    // 发现：四角星 + 旁边一颗小星（用户说原来的好看，沿用旧造型），星心是微光
     discover: {
       layers: (dot) => (
         <>
-          <circle className="lumi-part-ring" cx={10} cy={10} r={7} />
-          <g className="lumi-part-needle" fill="currentColor" stroke="none">
-            <path d="M13.89 6.11 12.97 10.28 9.72 7.03Z" />
-            <path d="M6.75 13.25 10 12.69 7.31 10Z" />
+          <g className="lumi-part-star">
+            <path d="M10 3c.8 3.9 3.1 6.2 7 7-3.9.8-6.2 3.1-7 7-.8-3.9-3.1-6.2-7-7 3.9-.8 6.2-3.1 7-7Z" />
+          </g>
+          <g
+            className="lumi-part-companion"
+            style={{ strokeWidth: "calc(var(--lumi-stroke-20, 2px) * 0.75)" }}
+          >
+            <path d="M16 2.4Q16 4 17.6 4Q16 4 16 5.6Q16 4 14.4 4Q16 4 16 2.4Z" />
           </g>
           {dot}
         </>
@@ -166,86 +175,81 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [10, 14],
     },
-    // 搜索：放大镜，镜片左上角的高光是微光
+    // 搜索：放大镜 + 镜片上一道弧形高光（沿用旧造型，补 20 网格）
     search: {
-      layers: (dot) => (
-        <g className="lumi-part-lens">
-          <circle cx={9} cy={9} r={6} />
-          <path d="m13.5 13.5 4 4" />
-          {dot}
-        </g>
-      ),
-      dot: [7, 7],
-      r: 1.25,
-    },
-    // 太阳：Minecraft 的方太阳，四正四斜八道光，中间是微光
-    sun: {
-      layers: (dot) => (
+      layers: () => (
         <>
-          <path
-            className="lumi-part-rays"
-            d="M10 1.5V3M10 17v1.5M1.5 10H3M17 10h1.5M3.5 3.5l1 1M15.5 15.5l1 1M3.5 16.5l1-1M15.5 4.5l1-1"
-          />
-          <path
-            className="lumi-part-core"
-            d="M6 7a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1Z"
-          />
-          {dot}
-        </>
-      ),
-      dot: [10, 10],
-    },
-    // 月亮：月牙，缺口里一颗微光（星）
-    moon: {
-      layers: (dot) => (
-        <>
-          <path
-            className="lumi-part-crescent"
-            d="M16 12.5A7 7 0 1 1 7.5 4a5.5 5.5 0 0 0 8.5 8.5Z"
-          />
-          {dot}
-        </>
-      ),
-      dot: [15.5, 5],
-    },
-    // 调色盘：调色板 + 三点颜料，第四点是微光
-    palette: {
-      layers: (dot) => (
-        <g className="lumi-part-board">
-          <path d="M10 2.5a7.5 7.5 0 0 0 0 15c1.1 0 1.6-.8 1.4-1.8l-.3-.7c-.4-1.1.4-2.3 1.5-2.3h1.6a3.3 3.3 0 0 0 3.3-3.3C17.5 5.7 14.1 2.5 10 2.5Z" />
-          <g className="lumi-part-paints" fill="currentColor" stroke="none">
-            <circle cx={6.5} cy={10.5} r={1.25} />
-            <circle cx={7.5} cy={6.5} r={1.25} />
-            <circle cx={11.5} cy={5.75} r={1.25} />
+          <g className="lumi-part-lens">
+            <circle cx={9} cy={9} r={6} />
+            <path d="m13.5 13.5 4 4" />
           </g>
-          {dot}
-        </g>
+          <path className="lumi-part-glint" d="M6 9a3 3 0 0 1 3-3" />
+        </>
       ),
-      dot: [14, 8.75],
     },
-    // 开始游戏：圆角三角，里面一颗微光
+    // 太阳：圆日 + 八道光（沿用旧造型，补 20 网格）
+    sun: {
+      layers: () => (
+        <>
+          <circle className="lumi-part-core" cx={10} cy={10} r={3.5} />
+          <g className="lumi-part-rays">
+            <path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6 16 16M4 16l1.4-1.4M14.6 5.4 16 4" />
+          </g>
+        </>
+      ),
+    },
+    // 月亮：月牙 + 一颗小星（沿用旧造型，补 20 网格）
+    moon: {
+      layers: () => (
+        <>
+          <g className="lumi-part-crescent">
+            <path d="M10 2.5a5 5 0 0 0 7.5 7.5 7.5 7.5 0 1 1-7.5-7.5Z" />
+          </g>
+          <g
+            className="lumi-part-companion"
+            style={{ strokeWidth: "calc(var(--lumi-stroke-20, 2px) * 0.75)" }}
+          >
+            <path d="M15.5 2Q15.5 3.6 17.1 3.6Q15.5 3.6 15.5 5.2Q15.5 3.6 13.9 3.6Q15.5 3.6 15.5 2Z" />
+          </g>
+        </>
+      ),
+    },
+    // 调色盘：调色板 + 三点颜料（沿用旧造型，补 20 网格）
+    palette: {
+      layers: () => (
+        <>
+          <g className="lumi-part-board">
+            <path d="M10 2.5a7.5 7.5 0 0 0 0 15c1.1 0 1.6-.8 1.4-1.8l-.3-.7c-.4-1.1.4-2.3 1.5-2.3h1.6a3.3 3.3 0 0 0 3.3-3.3C17.5 5.7 14.1 2.5 10 2.5Z" />
+          </g>
+          <g className="lumi-part-paints" fill="currentColor" stroke="none">
+            <circle cx={6.6} cy={9.3} r={1.3} />
+            <circle cx={9.3} cy={5.9} r={1.3} />
+            <circle cx={13.4} cy={6.6} r={1.3} />
+          </g>
+        </>
+      ),
+    },
+    // 开始游戏：圆角三角（不硬加微光点）
     play: {
-      layers: (dot) => (
+      layers: () => (
         <g className="lumi-part-primary">
           <path d="M6 4.8v10.4a1 1 0 0 0 1.5.9l8.2-5.2a1 1 0 0 0 0-1.8L7.5 3.9A1 1 0 0 0 6 4.8Z" />
-          {dot}
         </g>
       ),
-      dot: [9.25, 10],
-      r: 1.25,
     },
-    // 咖啡：一杯咖啡，两缕热气，杯里是微光
+    // 咖啡：杯子 + 三缕热气（沿用旧造型，补 20 网格）
     coffee: {
-      layers: (dot) => (
+      layers: () => (
         <>
-          <path d="M3 8h10v4.5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
-          <path d="M13 9.5h1.5a2.5 2.5 0 0 1 0 5H13" />
-          <path className="lumi-part-steam-1" d="M6.5 6c-.8-.8-.8-1.6 0-2.4s.8-1.6 0-2.4" />
-          <path className="lumi-part-steam-2" d="M9.5 6c-.8-.8-.8-1.6 0-2.4s.8-1.6 0-2.4" />
-          {dot}
+          <g className="lumi-part-cup">
+            <path d="M3 8h10v4.5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+            <path d="M13 9.5h1.5a2.5 2.5 0 0 1 0 5H13" />
+          </g>
+          <path className="lumi-part-steam-1" d="M5.5 6c-.6-.6-.6-1.2 0-1.8s.6-1.2 0-1.8" />
+          <path className="lumi-part-steam-2" d="M8 6c-.6-.6-.6-1.2 0-1.8s.6-1.2 0-1.8" />
+          <path className="lumi-part-steam-3" d="M10.5 6c-.6-.6-.6-1.2 0-1.8s.6-1.2 0-1.8" />
         </>
       ),
-      dot: [8, 12],
     },
     // 皮肤：Minecraft 的胸甲（短袖、V 领），胸口一颗微光宝石。盔甲架缩小后像个「主」字，换成了胸甲
     skin: {
@@ -311,6 +315,70 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [10, 6],
     },
+    // ── 设置栏目 ──
+    // 游戏：一把 Minecraft 的剑（剑身、护手、剑柄）；平时没有微光，挥一下时剑尖迸出一颗火星。镐子缩小后像斜箭头，换成了剑
+    game: {
+      layers: () => (
+        <>
+          <g className="lumi-part-sword">
+            <path d="M17 3 16.5 6.5 9 14l-3-3 7.5-7.5Z" />
+            <path d="m4 10 6 6M7 13l-3.5 3.5" />
+          </g>
+          <Wisp part="spark" cx={17.5} cy={2.5} r={1.1} />
+        </>
+      ),
+    },
+    // 实例同步：两道箭头绕成一圈，中间是微光（两个实例围着同一份内容同步）
+    sync: {
+      layers: (dot) => (
+        <>
+          <g className="lumi-part-arrows">
+            <path d="M15.5 6A6.5 6.5 0 0 0 4.5 7.5M15.5 2.5V6H12" />
+            <path d="M4.5 14a6.5 6.5 0 0 0 11-1.5M4.5 17.5V14H8" />
+          </g>
+          {dot}
+        </>
+      ),
+      dot: [10, 10],
+    },
+    // 存储与备份：一只横向的扁箱子（方的会像浏览器窗口），箱盖和箱身之间的锁扣是微光
+    storage: {
+      layers: (dot) => (
+        <>
+          <g className="lumi-part-lid">
+            <path d="M2 9V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v3" />
+            <path d="M2 9h6M12 9h6" />
+          </g>
+          <path d="M2 9v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9" />
+          {dot}
+        </>
+      ),
+      dot: [10, 9],
+      r: 1.75,
+    },
+    // 关于：一块告示牌，牌上亮着一颗微光（关于微光）
+    about: {
+      layers: (dot) => (
+        <g className="lumi-part-sign">
+          <path d="M3 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
+          <path d="M10 11v6" />
+          {dot}
+        </g>
+      ),
+      dot: [10, 7],
+    },
+    // 通用（实例设置）：一块命名牌，绳孔是微光，旁边一行名字
+    general: {
+      layers: (dot) => (
+        <g className="lumi-part-tag">
+          <path d="M7 5h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H7l-4.5-5Z" />
+          <path d="M10 10h4" />
+          {dot}
+        </g>
+      ),
+      dot: [6.5, 10],
+      r: 1.25,
+    },
   },
   16: {
     home: {
@@ -361,10 +429,11 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
     discover: {
       layers: (dot) => (
         <>
-          <circle className="lumi-part-ring" cx={8} cy={8} r={5.5} />
-          <g className="lumi-part-needle" fill="currentColor" stroke="none">
-            <path d="M11.04 4.96 10.26 8.14 7.86 5.74Z" />
-            <path d="M5.45 10.55 7.93 10.05 5.95 8.07Z" />
+          <g className="lumi-part-star">
+            <path d="M8 2c.7 3.3 2.7 5.3 6 6-3.3.7-5.3 2.7-6 6-.7-3.3-2.7-5.3-6-6 3.3-.7 5.3-2.7 6-6Z" />
+          </g>
+          <g className="lumi-part-companion">
+            <path d="M13 1.8Q13 3 14.2 3Q13 3 13 4.2Q13 3 11.8 3Q13 3 13 1.8Z" />
           </g>
           {dot}
         </>
@@ -405,77 +474,71 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       dot: [8.5, 11],
     },
     search: {
-      layers: (dot) => (
-        <g className="lumi-part-lens">
-          <circle cx={7} cy={7} r={4.5} />
-          <path d="M10.5 10.5 14 14" />
-          {dot}
-        </g>
+      layers: () => (
+        <>
+          <g className="lumi-part-lens">
+            <circle cx={7} cy={7} r={4.5} />
+            <path d="m10.5 10.5 3.5 3.5" />
+          </g>
+          <path className="lumi-part-glint" d="M5 7a2 2 0 0 1 2-2" />
+        </>
       ),
-      dot: [5.5, 5.5],
-      r: 1,
     },
     sun: {
-      layers: (dot) => (
+      layers: () => (
         <>
-          <path
-            className="lumi-part-rays"
-            d="M8.5 1.5v1M8.5 14.5v1M1.5 8.5h1M14.5 8.5h1M3 3l.8.8M13.2 13.2l.8.8M3 14l.8-.8M13.2 3.8 14 3"
-          />
-          <path
-            className="lumi-part-core"
-            d="M4.5 5.5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z"
-          />
-          {dot}
+          <circle className="lumi-part-core" cx={8.5} cy={8.5} r={2.75} />
+          <g className="lumi-part-rays">
+            <path d="M8.5 1.5V3M8.5 14v1.5M1.5 8.5H3M14 8.5h1.5M3.55 3.55l1.06 1.06M12.39 12.39l1.06 1.06M3.55 13.45l1.06-1.06M12.39 4.61l1.06-1.06" />
+          </g>
         </>
       ),
-      dot: [8.5, 8.5],
     },
     moon: {
-      layers: (dot) => (
+      layers: () => (
         <>
-          <path className="lumi-part-crescent" d="M13 10A5.5 5.5 0 1 1 6 3a4.3 4.3 0 0 0 7 7Z" />
-          {dot}
+          <g className="lumi-part-crescent">
+            <path d="M8 2a4 4 0 0 0 6 6 6 6 0 1 1-6-6Z" />
+          </g>
+          <g className="lumi-part-companion">
+            <path d="M12.5 2Q12.5 3.3 13.8 3.3Q12.5 3.3 12.5 4.6Q12.5 3.3 11.2 3.3Q12.5 3.3 12.5 2Z" />
+          </g>
         </>
       ),
-      dot: [12.5, 4],
     },
     palette: {
-      layers: (dot) => (
-        <g className="lumi-part-board">
-          <path d="M8 2.5a5.5 5.5 0 0 0 0 11c.8 0 1.2-.6 1-1.3l-.2-.5c-.3-.8.3-1.7 1.1-1.7h1.2a2.4 2.4 0 0 0 2.4-2.4C13.5 4.8 11 2.5 8 2.5Z" />
-          <g className="lumi-part-paints" fill="currentColor" stroke="none">
-            <circle cx={5.25} cy={8.25} r={1} />
-            <circle cx={6} cy={5.25} r={1} />
-            <circle cx={9.25} cy={4.75} r={1} />
-          </g>
-          {dot}
-        </g>
-      ),
-      dot: [11, 7.25],
-      r: 1,
-    },
-    play: {
-      layers: (dot) => (
-        <g className="lumi-part-primary">
-          <path d="M4.5 3.8v8.4a.8.8 0 0 0 1.2.7l6.6-4.2a.8.8 0 0 0 0-1.4L5.7 3.1a.8.8 0 0 0-1.2.7Z" />
-          {dot}
-        </g>
-      ),
-      dot: [7.1, 8],
-      r: 1,
-    },
-    coffee: {
-      layers: (dot) => (
+      layers: () => (
         <>
-          <path d="M2.5 6.5h8V10a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3Z" />
-          <path d="M10.5 7.5h1a2 2 0 0 1 0 4h-1" />
-          <path className="lumi-part-steam-1" d="M4.5 4.5c-.5-.5-.5-1 0-1.5s.5-1 0-1.5" />
-          <path className="lumi-part-steam-2" d="M7.5 4.5c-.5-.5-.5-1 0-1.5s.5-1 0-1.5" />
-          {dot}
+          <g className="lumi-part-board">
+            <path d="M8 2.5a5.5 5.5 0 0 0 0 11c.8 0 1.2-.6 1-1.3l-.2-.5c-.3-.8.3-1.7 1.1-1.7h1.2a2.4 2.4 0 0 0 2.4-2.4C13.5 4.8 11 2.5 8 2.5Z" />
+          </g>
+          <g className="lumi-part-paints" fill="currentColor" stroke="none">
+            <circle cx={5.5} cy={7.5} r={1} />
+            <circle cx={7.5} cy={5} r={1} />
+            <circle cx={10.5} cy={5.5} r={1} />
+          </g>
         </>
       ),
-      dot: [6.5, 9.5],
+    },
+    play: {
+      layers: () => (
+        <g className="lumi-part-primary">
+          <path d="M4.5 3.8v8.4a.8.8 0 0 0 1.2.7l6.6-4.2a.8.8 0 0 0 0-1.4L5.7 3.1a.8.8 0 0 0-1.2.7Z" />
+        </g>
+      ),
+    },
+    coffee: {
+      layers: () => (
+        <>
+          <g className="lumi-part-cup">
+            <path d="M2.5 6.5h8V10a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3Z" />
+            <path d="M10.5 7.5h1a2 2 0 0 1 0 4h-1" />
+          </g>
+          <path className="lumi-part-steam-1" d="M4.5 4.5c-.5-.5-.5-1 0-1.5s.5-1 0-1.5" />
+          <path className="lumi-part-steam-2" d="M6.5 4.5c-.5-.5-.5-1 0-1.5s.5-1 0-1.5" />
+          <path className="lumi-part-steam-3" d="M8.5 4.5c-.5-.5-.5-1 0-1.5s.5-1 0-1.5" />
+        </>
+      ),
     },
     skin: {
       layers: (dot) => (
@@ -533,6 +596,65 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [8.5, 4.5],
     },
+    game: {
+      layers: () => (
+        <>
+          <g className="lumi-part-sword">
+            <path d="M13.5 2.5 13 5.5 7.5 11 5 8.5l5.5-5.5Z" />
+            <path d="m3.5 8 5 5M6 10.5l-3 3" />
+          </g>
+          <Wisp part="spark" cx={14} cy={2} r={0.85} />
+        </>
+      ),
+    },
+    sync: {
+      layers: (dot) => (
+        <>
+          <g className="lumi-part-arrows">
+            <path d="M12.5 5.5a5 5 0 0 0-9 1M12.5 2.5v3h-3" />
+            <path d="M3.5 10.5a5 5 0 0 0 9-1M3.5 13.5v-3h3" />
+          </g>
+          {dot}
+        </>
+      ),
+      dot: [8, 8],
+    },
+    storage: {
+      layers: (dot) => (
+        <>
+          <g className="lumi-part-lid">
+            <path d="M1.5 6.5v-2a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v2" />
+            <path d="M1.5 6.5H6M10 6.5h4.5" />
+          </g>
+          <path d="M1.5 6.5v5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-5" />
+          {dot}
+        </>
+      ),
+      dot: [8, 6.5],
+      r: 1.3,
+    },
+    // 告示牌的立杆是居中竖线：以 8.5 为中轴
+    about: {
+      layers: (dot) => (
+        <g className="lumi-part-sign">
+          <path d="M3.5 2.5h10a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z" />
+          <path d="M8.5 8.5v5" />
+          {dot}
+        </g>
+      ),
+      dot: [8.5, 5.5],
+    },
+    general: {
+      layers: (dot) => (
+        <g className="lumi-part-tag">
+          <path d="M5.5 4.5h7a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-7L2 8.5Z" />
+          <path d="M8 8.5h3" />
+          {dot}
+        </g>
+      ),
+      dot: [5.25, 8.5],
+      r: 1,
+    },
   },
 };
 
@@ -553,18 +675,17 @@ export function LumiIconV2({
 }) {
   const shape = SHAPES[size][name];
   const r = shape.r ?? (size === 20 ? 1.5 : 1.15);
-  const [cx, cy] = shape.dot;
-  const dot = (
+  const dot = shape.dot ? (
     <g className={`lumi-icon-dot ${active ? "text-accent" : ""}`} fill="currentColor" stroke="none">
       {active && (
         <>
-          <circle cx={cx} cy={cy} r={r * 2.4} opacity="0.16" />
-          <circle cx={cx} cy={cy} r={r * 1.65} opacity="0.3" />
+          <circle cx={shape.dot[0]} cy={shape.dot[1]} r={r * 2.4} opacity="0.16" />
+          <circle cx={shape.dot[0]} cy={shape.dot[1]} r={r * 1.65} opacity="0.3" />
         </>
       )}
-      <circle cx={cx} cy={cy} r={r} />
+      <circle cx={shape.dot[0]} cy={shape.dot[1]} r={r} />
     </g>
-  );
+  ) : null;
   return (
     <svg
       aria-hidden
