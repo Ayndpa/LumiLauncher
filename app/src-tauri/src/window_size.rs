@@ -2,6 +2,9 @@
 //! 放得下就是默认的 1200×800（3:2）；放不下按 3:2 等比缩到可用区域的 90% 以内；大屏放大到 1350×900；
 //! 都不小于最小尺寸 940×600（1080p、100% 缩放时能左右二分屏）。之后记住用户自己拖的大小（window-state 插件），
 //! 换到更小的显示器、记住的大小放不下时再按这里重算。
+//! 默认大小改过一次（3.4：1180×760 → 1200×800）：升级后第一次打开时，3.4 之前记住的大小不算，按新规则重算一次。
+
+use std::path::Path;
 
 use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow};
 
@@ -16,6 +19,10 @@ pub const MIN: (f64, f64) = (940.0, 600.0);
 const FIT: f64 = 0.9;
 /// window-state 插件记住窗口状态的文件（插件的默认文件名，放在应用配置目录）
 const STATE_FILE: &str = ".window-state.json";
+/// 窗口大小规则的版本：默认大小改了、要让已经记住旧大小的人也按新规则重算一次时改它
+const RULE_VERSION: &str = "3.4";
+/// 记下「已经按哪一版规则算过」的文件（应用配置目录）
+const RULE_FILE: &str = ".window-size-rule";
 
 /// 第一次打开时的大小（逻辑像素）；`work_w` / `work_h` 是显示器可用区域的逻辑尺寸
 pub fn first_size(work_w: f64, work_h: f64) -> (f64, f64) {
@@ -35,11 +42,15 @@ pub fn fits(size: (f64, f64), work: (f64, f64)) -> bool {
     size.0 <= work.0 && size.1 <= work.1
 }
 
-/// window-state 插件有没有记住过主窗口的大小（第一次打开时没有）
+/// window-state 插件有没有按现在这版规则记住过主窗口的大小（第一次打开、刚升级到新规则时都没有）
 pub fn remembered(handle: &AppHandle, label: &str) -> bool {
     let Ok(dir) = handle.path().app_config_dir() else {
         return false;
     };
+    // 旧规则下记住的大小不算（那时默认还是 1180×760），按屏幕重算一次
+    if !rule_is_current(&dir) {
+        return false;
+    }
     let Ok(text) = std::fs::read_to_string(dir.join(STATE_FILE)) else {
         return false;
     };
@@ -47,6 +58,26 @@ pub fn remembered(handle: &AppHandle, label: &str) -> bool {
         .ok()
         .and_then(|states| states.get(label)?.get("width")?.as_u64())
         .is_some_and(|width| width > 0)
+}
+
+/// 配置目录里记的规则版本是不是现在这一版
+fn rule_is_current(dir: &Path) -> bool {
+    std::fs::read_to_string(dir.join(RULE_FILE)).is_ok_and(|text| text.trim() == RULE_VERSION)
+}
+
+/// 按现在这版规则算过大小了，记一笔；之后就照用户自己拖的大小
+pub fn mark_rule_applied(handle: &AppHandle) {
+    let Ok(dir) = handle.path().app_config_dir() else {
+        return;
+    };
+    if rule_is_current(&dir) {
+        return;
+    }
+    if let Err(error) =
+        launcher_core::fs::write_atomic(&dir.join(RULE_FILE), RULE_VERSION.as_bytes())
+    {
+        tracing::warn!(%error, "记不下窗口大小规则的版本，下次打开会再按屏幕算一次");
+    }
 }
 
 /// 第一次打开，或者记住的大小在现在的屏幕上放不下时，按屏幕重算大小并居中；最大化的窗口不动
@@ -102,7 +133,7 @@ pub fn fit_to_screen(window: &WebviewWindow, remembered: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEFAULT, MIN, first_size, fits};
+    use super::{DEFAULT, MIN, RULE_FILE, RULE_VERSION, first_size, fits, rule_is_current};
 
     #[test]
     fn a_roomy_screen_gets_the_default_size() {
@@ -128,6 +159,18 @@ mod tests {
     fn never_smaller_than_the_minimum() {
         let (width, height) = first_size(1024.0, 600.0);
         assert!(width >= MIN.0 && height >= MIN.1, "{width}×{height}");
+    }
+
+    #[test]
+    fn a_size_remembered_under_the_old_rule_is_recomputed_once() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        // 3.4 之前没有这个文件：记住的大小不算
+        assert!(!rule_is_current(dir.path()));
+        std::fs::write(dir.path().join(RULE_FILE), "3.3")?;
+        assert!(!rule_is_current(dir.path()));
+        std::fs::write(dir.path().join(RULE_FILE), RULE_VERSION)?;
+        assert!(rule_is_current(dir.path()));
+        Ok(())
     }
 
     #[test]

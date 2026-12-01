@@ -432,6 +432,7 @@ pub fn run() {
                 &main_window,
                 window_size::remembered(app.handle(), window::MAIN_WINDOW),
             );
+            window_size::mark_rule_applied(app.handle());
             let backdrop = window::apply_backdrop(&main_window);
             window::install_smooth_transitions(app.handle(), &main_window);
 
