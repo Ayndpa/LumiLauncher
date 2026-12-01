@@ -17,7 +17,7 @@
  *   --target app|preview          默认 app
  *   --pages home,instances,...    只截这几页（home instances instance discover settings skin menu）
  *   --themes light,dark           --tiers high,balanced,lite           --scales 1,1.5
- *   --size 1180x760               视口大小（CSS 像素，默认是窗口的默认大小）
+ *   --size 1200x800               视口大小（CSS 像素，默认是窗口的默认大小 1200×800；最小尺寸用 940x600 再跑一组）
  *   --label 名字                  输出文件夹名的后缀
  *   --set-baseline                把这次设成基线，之后每次的总览都和它对比
  *   --no-baseline                 这次不和基线对比
@@ -71,8 +71,8 @@ function parseArgs(argv) {
     themes: THEMES,
     tiers: TIERS,
     scales: [1, 1.5],
-    width: 1180,
-    height: 760,
+    width: 1200,
+    height: 800,
     label: "",
     setBaseline: false,
     useBaseline: true,
@@ -128,7 +128,7 @@ function parseArgs(argv) {
         break;
       case "--size": {
         const match = /^(\d+)x(\d+)$/.exec(next());
-        if (!match) fail("--size 的格式是 宽x高，例如 1180x760");
+        if (!match) fail("--size 的格式是 宽x高，例如 1200x800");
         options.width = Number(match[1]);
         options.height = Number(match[2]);
         break;

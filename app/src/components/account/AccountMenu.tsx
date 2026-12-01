@@ -146,7 +146,7 @@ export function AccountMenu({
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
-      className={`relative flex h-9 items-center rounded-pill transition-[background-color,border-color,color,box-shadow] duration-(--motion-press) ${
+      className={`relative flex h-9 items-center rounded-pill transition-colors duration-(--motion-press) ${
         current
           ? immersive
             ? `lumi-mat-float gap-2 pr-3 pl-1 text-on-hero text-sm ${

@@ -614,7 +614,7 @@ export function DiscoverPage() {
   return (
     <div className="relative flex h-full flex-col">
       <div
-        className={`sticky top-0 z-(--z-sticky) border-b bg-mat-panel pt-7 pb-3 transition-[border-color,box-shadow] duration-(--motion-press) ${
+        className={`sticky top-0 z-(--z-sticky) border-b bg-mat-panel pt-7 pb-3 transition-colors duration-(--motion-press) ${
           scrolled ? "border-line-hairline" : "border-transparent"
         }`}
       >

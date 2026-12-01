@@ -399,6 +399,8 @@ fn rebuild_main(handle: &AppHandle) -> tauri::Result<()> {
         .find(|config| config.label == MAIN_WINDOW)
         .ok_or_else(|| tauri::Error::WindowNotFound)?;
     let window = WebviewWindowBuilder::from_config(handle, config)?.build()?;
+    // 重建时窗口状态插件已经恢复了记住的大小；换了更小的显示器、放不下时按屏幕重算
+    crate::window_size::fit_to_screen(&window, true);
     let backdrop = apply_backdrop(&window);
     install_smooth_transitions(handle, &window);
     *handle

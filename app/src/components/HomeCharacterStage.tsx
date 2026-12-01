@@ -51,7 +51,7 @@ function saveView3d(on: boolean) {
 }
 
 const stagePos =
-  "pointer-events-auto absolute top-[clamp(76px,12vh,124px)] right-[clamp(44px,6.5vw,108px)] z-(--z-sticky) hidden min-[960px]:flex flex-col items-center text-on-hero transition-[opacity,transform] duration-(--motion-enter)";
+  "pointer-events-auto absolute top-[clamp(76px,12vh,124px)] right-[clamp(44px,6.5vw,108px)] z-(--z-sticky) hidden min-[940px]:flex flex-col items-center text-on-hero transition-[opacity,transform] duration-(--motion-enter)";
 
 /**
  * 首页 · 右上宽银幕纯净伴生角色舞台（HomeCharacterStage）：

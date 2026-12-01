@@ -350,16 +350,40 @@ export function AppShell() {
           <TitleBar launching={launching} />
           <SideRail immersive={immersive} launching={launching} />
           <main
-            className={`relative min-h-0 min-w-0 flex-1 overflow-hidden transition-[padding] duration-(--motion-page) ${/* ui-allow: layout-transition 阶段 5 改成不透明度 + 缩放 */ ""} ${
+            className={`relative min-h-0 min-w-0 flex-1 overflow-hidden ${
               immersive ? "" : "pt-14 pr-5 pb-5 pl-[68px]"
             }`}
           >
+            {/*
+              内容板的玻璃单独一层：进出首页时内边距一次到位（不过渡、不重排），
+              只有这层玻璃淡入并从 0.98 放大、淡出时缩回去（减少动效时只淡入淡出）。
+            */}
+            <AnimatePresence initial={false}>
+              {!immersive && (
+                <motion.div
+                  key="board"
+                  data-board
+                  aria-hidden
+                  className="lumi-mat-panel pointer-events-none absolute inset-[56px_20px_20px_68px] rounded-dialog"
+                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.98 }}
+                  animate={{
+                    opacity: 1,
+                    scale: 1,
+                    transition: { duration: duration.page, ease: ease.out },
+                  }}
+                  exit={{
+                    opacity: 0,
+                    scale: reduceMotion ? 1 : 0.98,
+                    transition: { duration: duration.toggle, ease: ease.in },
+                  }}
+                />
+              )}
+            </AnimatePresence>
             <div
-              data-board
               className={
                 immersive
                   ? "relative size-full"
-                  : "lumi-mat-panel relative size-full overflow-hidden rounded-dialog"
+                  : "relative size-full overflow-hidden rounded-dialog border border-transparent"
               }
             >
               {/*

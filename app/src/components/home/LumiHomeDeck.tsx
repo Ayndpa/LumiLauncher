@@ -18,7 +18,7 @@ import {
 } from "@/lib/bindings";
 import { formatDuration } from "@/lib/format";
 import { getUiLanguage } from "@/lib/i18n";
-import { spring } from "@/lib/motion";
+import { duration, ease, spring } from "@/lib/motion";
 import { newsKind, unreadCount } from "@/lib/news";
 import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
@@ -370,12 +370,16 @@ export function LumiHomeDeck({
                         {headlines.map((entry, idx) => {
                           const active = idx === activeSlideIndex;
                           return (
-                            <button
+                            // 宽度变化交给 Motion 的 layout（只动 transform，不重排）
+                            <motion.button
                               key={entry.id}
+                              layout
+                              transition={spring.snap}
                               type="button"
                               aria-label={t("home.deck.newsSlide", { n: idx + 1 })}
                               onClick={() => setNewsIndex(idx)}
-                              className={`h-1.5 cursor-pointer rounded-pill transition-[width,background-color] duration-(--motion-press) ${/* ui-allow: layout-transition 阶段 5 改成 transform */ ""} ${
+                              style={{ borderRadius: 999 }}
+                              className={`h-1.5 cursor-pointer transition-colors duration-(--motion-press) ${
                                 active ? "w-4 bg-accent" : "w-1.5 bg-on-hero/45 hover:bg-on-hero/75"
                               }`}
                             />
@@ -407,9 +411,11 @@ export function LumiHomeDeck({
                             secs > 0 ? Math.max(22, Math.round((secs / maxDaySeconds) * 100)) : 14;
                           return (
                             <div key={day.dateLabel} className="flex h-full flex-1 items-end">
-                              <span
+                              <motion.span
+                                layout
+                                transition={{ duration: duration.enter, ease: ease.out }}
                                 style={{ height: `${pct}%` }}
-                                className={`w-full rounded-t-badge transition-[height] duration-(--motion-enter) ${/* ui-allow: layout-transition 阶段 5 改成 transform */ ""} ${
+                                className={`w-full rounded-t-badge ${
                                   secs > 0 ? "bg-accent" : "bg-hero-chip-line/70"
                                 }`}
                               />

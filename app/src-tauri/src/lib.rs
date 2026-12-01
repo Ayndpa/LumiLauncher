@@ -31,6 +31,7 @@ mod turns;
 mod updates;
 mod window;
 mod window_lifecycle;
+mod window_size;
 mod worlds;
 
 use std::sync::atomic::AtomicBool;
@@ -426,6 +427,11 @@ pub fn run() {
             let main_window = app
                 .get_webview_window(window::MAIN_WINDOW)
                 .ok_or("找不到主窗口")?;
+            // 第一次打开按屏幕算大小；记住的大小在这块屏幕上放不下时也重算（窗口还没显示，看不到跳动）
+            window_size::fit_to_screen(
+                &main_window,
+                window_size::remembered(app.handle(), window::MAIN_WINDOW),
+            );
             let backdrop = window::apply_backdrop(&main_window);
             window::install_smooth_transitions(app.handle(), &main_window);
 
