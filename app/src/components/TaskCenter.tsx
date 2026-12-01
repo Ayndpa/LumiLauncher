@@ -137,7 +137,8 @@ export function TaskCenter({
           ) : (
             <LumiIcon
               name="download"
-              className={`lumi-kinetic-download relative size-4 shrink-0 ${lead ? "text-accent-text" : ""}`}
+              size={lead ? 16 : 20}
+              className={`relative ${lead ? "text-accent-text" : ""}`}
             />
           )}
           <AnimatePresence initial={false} mode="popLayout">

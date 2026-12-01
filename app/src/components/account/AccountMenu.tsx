@@ -1,19 +1,11 @@
-import {
-  Check,
-  LogIn,
-  LogOut,
-  Plus,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Shirt,
-} from "lucide-react";
+import { Check, LogIn, LogOut, Plus, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountHealthStatus, AccountView } from "@/lib/bindings";
 import { duration, ease, spring } from "@/lib/motion";
 import { useAccountStore, useCurrentAccount, useSkin } from "@/stores/accounts";
+import { LumiIcon } from "../art/LumiIcon";
 import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
@@ -276,7 +268,7 @@ function CurrentCard({ account, skin }: { account: AccountView; skin: string | n
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" variant="outline" onClick={() => openSkin(account.id)}>
-            <Shirt className="size-4" aria-hidden />
+            <LumiIcon name="skin" />
             {t("skin.preview")}
           </Button>
           <IconButton label={t("security.open")} size="sm" onClick={() => setSecurityOpen(true)}>

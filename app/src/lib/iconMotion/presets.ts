@@ -357,102 +357,6 @@ export const DEFAULT_MOTION: IconMotion = { parts: {} };
 // ── 自绘图标（LumiIcon）：按部件写，每个一套拟物小戏 ──
 
 const LUMI_MOTIONS: Record<string, IconMotion> = {
-  // 首页：房子起跳、落地压扁；屋身像锅盖一样掀起再落回地基；窗灯一亮。停留时屋身轻轻浮、窗灯呼吸；点击是盖章。
-  home: {
-    origins: {
-      ".lumi-part-house": "50% 100%",
-      ".lumi-part-roof": "50% 100%",
-    },
-    parts: {
-      ".lumi-part-house": {
-        enter: clip(jump(3), 700),
-        idle: clip(
-          bob((y) => ty(y), -1),
-          1100,
-          640,
-        ),
-        activate: clip(stamp(), 600),
-      },
-      ".lumi-part-roof": {
-        enter: clip(toss(1.8), 700, 90),
-        idle: clip(
-          bob((y) => ty(y), -0.8),
-          1100,
-          900,
-        ),
-        activate: clip(toss(3.5), 620),
-      },
-      ".lumi-icon-dot": {
-        enter: clip(pop(1.7), 560, 160),
-        idle: clip(
-          bob((s) => sc(s), 1.35, 1),
-          1100,
-          760,
-        ),
-        activate: clip(burst(2), 560),
-      },
-    },
-  },
-  // 实例库：前面那本跳起来、后面那本往外一翻再靠回去；停留时两本错开半拍地浮；点击把前面那本抽出来再「咚」地放回，后面那本被震一下。
-  library: {
-    origins: {
-      ".lumi-part-front": "50% 100%",
-      ".lumi-part-back": "100% 100%",
-    },
-    parts: {
-      ".lumi-part-front": {
-        enter: clip(jump(3), 620),
-        idle: clip(
-          bob((y) => ty(y), -1.2),
-          1200,
-          560,
-        ),
-        activate: clip(
-          frames("transform", [
-            [0, "translateY(0px) scaleY(1)"],
-            [0.28, "translateY(-5px) scaleY(1)", "ease-in"],
-            [0.5, "translateY(0.6px) scaleY(0.82)"],
-            [0.7, "translateY(-0.5px) scaleY(1.05)"],
-            [1, "translateY(0px) scaleY(1)"],
-          ]),
-          640,
-        ),
-      },
-      ".lumi-part-back": {
-        enter: clip(
-          frames("transform", [
-            [0, rot(0), "cubic-bezier(0.2, 0.8, 0.35, 1)"],
-            [0.24, rot(-14)],
-            [0.4, rot(-14), "ease-in"],
-            [0.62, rot(1.5), "ease-out"],
-            [0.8, rot(-0.6)],
-            [1, rot(0)],
-          ]),
-          820,
-          80,
-        ),
-        idle: clip(
-          bob((y) => ty(y), 0.9),
-          1200,
-          720,
-        ),
-        activate: clip(
-          frames("transform", [
-            [0, "scaleY(1)"],
-            [0.44, "scaleY(1)"],
-            [0.54, "scaleY(0.86)"],
-            [0.74, "scaleY(1.04)"],
-            [1, "scaleY(1)"],
-          ]),
-          640,
-        ),
-      },
-      ".lumi-icon-dot": {
-        enter: clip(pop(1.6), 520, 180),
-        activate: clip(toss(3), 560, 120),
-      },
-    },
-  },
   // 发现：四角星一下子转起来、长长地减速停正；旁边的小星一闪。停留时大星慢慢转、小星忽明忽暗；点击先捏小再弹开。
   discover: {
     parts: {
@@ -535,42 +439,6 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 设置：齿轮一下子转一整圈、咔地卡到位，花心一跳；停留时匀速转；点击像按钮一样被按进去再弹出。
-  settings: {
-    parts: {
-      ".lumi-part-gear": {
-        enter: clip(spin(360), 950),
-        idle: clip(turnLoop(360), 3200, 950),
-        activate: clip(
-          frames("transform", [
-            [0, sc(1)],
-            [0.16, sc(0.8)],
-            [0.42, sc(1.1)],
-            [0.66, sc(0.97)],
-            [1, sc(1)],
-          ]),
-          640,
-        ),
-      },
-      ".lumi-part-hub": {
-        enter: clip(pop(1.5), 640, 120),
-        idle: clip(
-          bob((s) => sc(s), 0.75, 1),
-          900,
-          950,
-        ),
-        activate: clip(
-          frames("transform", [
-            [0, sc(1)],
-            [0.2, sc(0.5)],
-            [0.5, sc(1.3)],
-            [1, sc(1)],
-          ]),
-          640,
-        ),
-      },
-    },
-  },
   // 搜索：放大镜歪头凑近、镜片高光扫过；停留时镜片微微呼吸；点击是「看清了」的一记放大。
   search: {
     origins: { ".lumi-part-lens": "40% 40%" },
@@ -598,70 +466,6 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
           bob((s) => sc(s), 1.4, 1),
           1400,
           800,
-        ),
-      },
-    },
-  },
-  // 下载：箭头落进托盘、托盘被压一下；停留时箭头一下下往下滴；点击是重重砸下。
-  download: {
-    origins: {
-      ".lumi-part-arrow": "50% 100%",
-      ".lumi-part-tray": "50% 100%",
-    },
-    parts: {
-      ".lumi-part-arrow": {
-        enter: clip(toss(-2.6), 600),
-        idle: clip(
-          frames("transform", [
-            [0, ty(0), "ease-in"],
-            [0.45, ty(2)],
-            [0.6, ty(2), "ease-out"],
-            [1, ty(0)],
-          ]),
-          900,
-          600,
-        ),
-        activate: clip(
-          frames("transform", [
-            [0, ty(0), "ease-in"],
-            [0.3, ty(3.5)],
-            [0.55, ty(-0.6), "ease-out"],
-            [1, ty(0)],
-          ]),
-          520,
-        ),
-      },
-      ".lumi-part-tray": {
-        enter: clip(
-          frames("transform", [
-            [0, "scale(1, 1)"],
-            [0.3, "scale(1, 1)"],
-            [0.42, "scale(1.08, 0.8)"],
-            [0.66, "scale(0.98, 1.04)"],
-            [1, "scale(1, 1)"],
-          ]),
-          600,
-        ),
-        idle: clip(
-          frames("transform", [
-            [0, "scale(1, 1)"],
-            [0.45, "scale(1, 1)"],
-            [0.55, "scale(1.05, 0.88)"],
-            [0.75, "scale(1, 1)"],
-            [1, "scale(1, 1)"],
-          ]),
-          900,
-          600,
-        ),
-        activate: clip(
-          frames("transform", [
-            [0, "scale(1, 1)"],
-            [0.3, "scale(1, 1)"],
-            [0.42, "scale(1.14, 0.7)"],
-            [0.68, "scale(0.96, 1.06)"],
-            [1, "scale(1, 1)"],
-          ]),
-          520,
         ),
       },
     },
@@ -797,10 +601,10 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
     },
   },
 
-  // ── 图标系统 v2 样张（components/art/LumiIconV2.tsx，类名 lumi-kinetic-v2-<名字>）──
+  // ── 3.4 阶段 4 新画的（首页小屋、翻开的书、药水瓶、浮空小岛这些）──
 
-  // 首页 v2：屋顶连烟囱掀起再落回，窗灯一亮，烟囱冒一团烟；停留时屋顶轻轻浮、一会儿冒一团烟；点击屋顶掀得更高、烟一下子蹿上去。
-  "v2-home": {
+  // 首页：屋顶连烟囱掀起再落回，窗灯一亮，烟囱冒一团烟；停留时屋顶轻轻浮、一会儿冒一团烟；点击屋顶掀得更高、烟一下子蹿上去。
+  home: {
     origins: { ".lumi-part-roof": "50% 100%" },
     parts: {
       ".lumi-part-roof": {
@@ -828,9 +632,9 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 实例库 v2（平摊着的翻开的书）：鼠标一移上来就一页一页地翻（入场翻第一页，停留接着一直翻），右页掀起来、
+  // 实例库（平摊着的翻开的书）：鼠标一移上来就一页一页地翻（入场翻第一页，停留接着一直翻），右页掀起来、
   // 翻到正中间时托起上方的微光：往上飘、打个旋、再落回原处；移开时翻完这一页就停。点击快速翻一页，微光迸开。
-  "v2-library": {
+  library: {
     origins: { ".lumi-part-page": "0% 100%" },
     parts: {
       ".lumi-part-page": {
@@ -845,8 +649,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 实验室 v2：小气泡从瓶里浮上去、出了瓶口散掉，大气泡（微光）一亮；停留时气泡一上一下；点击瓶口喷出一团气、气泡蹦一下。
-  "v2-lab": {
+  // 实验室：小气泡从瓶里浮上去、出了瓶口散掉，大气泡（微光）一亮；停留时气泡一上一下；点击瓶口喷出一团气、气泡蹦一下。
+  lab: {
     parts: {
       ".lumi-part-bubble": {
         enter: replaceClip(rise(7.5), 900),
@@ -872,8 +676,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 设置 v2（6 齿圆顶齿轮）：转一整圈、过一点再卡回到位，停留时慢慢转（每圈 60°，和静止时一样），中间的轴一鼓；点击再转两齿。
-  "v2-settings": {
+  // 设置（6 齿圆顶齿轮）：转一整圈、过一点再卡回到位，停留时慢慢转（每圈 60°，和静止时一样），中间的轴一鼓；点击再转两齿。
+  settings: {
     parts: {
       ".lumi-part-gear": {
         enter: clip(spin(360), 900),
@@ -886,8 +690,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 下载 v2：箭头往下落进箱子，箱子接住时压扁一下，箱底的微光一亮；停留时箭头一下一下往下点；点击落得更深。
-  "v2-download": {
+  // 下载：箭头往下落进箱子，箱子接住时压扁一下，箱底的微光一亮；停留时箭头一下一下往下点；点击落得更深。
+  download: {
     origins: { ".lumi-part-box": "50% 100%" },
     parts: {
       ".lumi-part-arrow": {
@@ -909,8 +713,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 皮肤 v2（胸甲）：胸甲跳一下，胸口的宝石（微光）一亮；停留时轻轻浮；点击在原地转一圈展示（水平翻过去再翻回来）。
-  "v2-skin": {
+  // 皮肤（胸甲）：胸甲跳一下，胸口的宝石（微光）一亮；停留时轻轻浮；点击在原地转一圈展示（水平翻过去再翻回来）。
+  skin: {
     origins: { ".lumi-part-armor": "50% 100%" },
     parts: {
       ".lumi-part-armor": {
@@ -933,8 +737,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 截图 v2：画框一鼓，山丘从地里长出来，太阳（微光）沉下去再升起来；停留时太阳呼吸；点击像闪光灯一样一鼓、太阳迸开。
-  "v2-screenshot": {
+  // 截图：画框一鼓，山丘从地里长出来，太阳（微光）沉下去再升起来；停留时太阳呼吸；点击像闪光灯一样一鼓、太阳迸开。
+  screenshot: {
     origins: { ".lumi-part-hills": "50% 100%" },
     parts: {
       ".lumi-part-frame": {
@@ -965,8 +769,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 日志 v2（卷轴）：上下两根卷轴往外一拉（像把卷轴展开），记录前的圆点（微光）一亮；停留时圆点呼吸；点击拉得更开。
-  "v2-log": {
+  // 日志（卷轴）：上下两根卷轴往外一拉（像把卷轴展开），记录前的圆点（微光）一亮；停留时圆点呼吸；点击拉得更开。
+  log: {
     parts: {
       ".lumi-part-roll-top": {
         enter: clip(dart(0, -1.5), 560),
@@ -987,8 +791,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 笔记 v2：羽毛笔绕笔尖歪一下，纸上两行字从左往右「写」出来，笔尖的墨点（微光）一亮；停留时笔轻轻摆；点击笔往上一提再点下。
-  "v2-notes": {
+  // 笔记：羽毛笔绕笔尖歪一下，纸上两行字从左往右「写」出来，笔尖的墨点（微光）一亮；停留时笔轻轻摆；点击笔往上一提再点下。
+  notes: {
     origins: {
       ".lumi-part-quill": "0% 100%",
       ".lumi-part-lines": "0% 50%",
@@ -1013,8 +817,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 世界 v2（浮空小岛）：小岛往上一浮再落回原处，太阳（微光）沉下去再升起来；停留时小岛慢慢上下浮、太阳呼吸；点击小岛一颠、太阳迸开。
-  "v2-world": {
+  // 世界（浮空小岛）：小岛往上一浮再落回原处，太阳（微光）沉下去再升起来；停留时小岛慢慢上下浮、太阳呼吸；点击小岛一颠、太阳迸开。
+  world: {
     origins: { ".lumi-part-island": "50% 100%" },
     parts: {
       ".lumi-part-island": {
@@ -1038,8 +842,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
     },
   },
   // ── 设置栏目 ──
-  // 游戏 v2（剑）：绕剑柄末端往上扬一下再落回；点击挥一剑，剑尖迸出一颗火星（平时看不见）。
-  "v2-game": {
+  // 游戏（剑）：绕剑柄末端往上扬一下再落回；点击挥一剑，剑尖迸出一颗火星（平时看不见）。
+  game: {
     origins: { ".lumi-part-sword": "0% 100%" },
     parts: {
       ".lumi-part-sword": {
@@ -1066,8 +870,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 实例同步 v2：两道箭头一起转半圈（转完和静止一样），中间的微光一亮；停留时慢慢转；点击转一整圈。
-  "v2-sync": {
+  // 实例同步：两道箭头一起转半圈（转完和静止一样），中间的微光一亮；停留时慢慢转；点击转一整圈。
+  sync: {
     parts: {
       ".lumi-part-arrows": {
         enter: clip(spin(180), 760),
@@ -1085,8 +889,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 存储与备份 v2（箱子）：箱盖绕左边铰链掀开再合上，锁扣的微光一亮；停留时锁扣呼吸；点击掀得更开。
-  "v2-storage": {
+  // 存储与备份（箱子）：箱盖绕左边铰链掀开再合上，锁扣的微光一亮；停留时锁扣呼吸；点击掀得更开。
+  storage: {
     origins: { ".lumi-part-lid": "0% 100%" },
     parts: {
       ".lumi-part-lid": {
@@ -1104,8 +908,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 关于 v2（告示牌）：牌子跳一下落地，牌上的微光一亮；停留时轻轻浮；点击盖章。
-  "v2-about": {
+  // 关于（告示牌）：牌子跳一下落地，牌上的微光一亮；停留时轻轻浮；点击盖章。
+  about: {
     origins: { ".lumi-part-sign": "50% 100%" },
     parts: {
       ".lumi-part-sign": {
@@ -1128,8 +932,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 通用 v2（命名牌）：绕绳孔歪一下回正，绳孔的微光一亮；停留时轻轻摆一点；点击一鼓。
-  "v2-general": {
+  // 通用（命名牌）：绕绳孔歪一下回正，绳孔的微光一亮；停留时轻轻摆一点；点击一鼓。
+  general: {
     origins: { ".lumi-part-tag": "28% 50%" },
     parts: {
       ".lumi-part-tag": {
@@ -1149,54 +953,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
   },
 };
 
-// 发现、新建（大加号）、搜索、太阳、月亮、调色盘、开始游戏、咖啡沿用旧造型，动作也沿用旧的（阶段 4 第二步并回 LumiIcon 时去掉 v2- 前缀）
-for (const name of ["discover", "add", "search", "sun", "moon", "palette", "play", "coffee"]) {
-  const motion = LUMI_MOTIONS[name];
-  if (motion) LUMI_MOTIONS[`v2-${name}`] = motion;
-}
-
-/** v2 图标的名字（单测检查部件都画了） */
-export const LUMI_ICON_V2_MOTIONS = [
-  "v2-home",
-  "v2-library",
-  "v2-lab",
-  "v2-discover",
-  "v2-add",
-  "v2-settings",
-  "v2-download",
-  "v2-search",
-  "v2-sun",
-  "v2-moon",
-  "v2-palette",
-  "v2-play",
-  "v2-coffee",
-  "v2-skin",
-  "v2-screenshot",
-  "v2-log",
-  "v2-notes",
-  "v2-world",
-  "v2-game",
-  "v2-sync",
-  "v2-storage",
-  "v2-about",
-  "v2-general",
-] as const;
-
-/** 自绘图标的全部名字（单测检查每个都登记了动作） */
-export const LUMI_ICON_NAMES = [
-  "home",
-  "library",
-  "discover",
-  "add",
-  "play",
-  "settings",
-  "search",
-  "download",
-  "sun",
-  "moon",
-  "coffee",
-  "palette",
-] as const;
+/** 登记了动作的自绘图标（单测核对它和 components/art/LumiIcon.tsx 的 LUMI_ICON_NAMES 一一对应） */
+export const LUMI_MOTION_NAMES = Object.keys(LUMI_MOTIONS);
 
 /** lucide 图标（类名 lucide-<名字>）按「性格」归类 */
 const LUCIDE_MOTIONS: Record<string, IconMotionEntry> = {

@@ -1,21 +1,12 @@
 import {
   BarChart3,
-  Coffee,
   CornerDownLeft,
-  Download,
-  HardDrive,
   Heart,
   History,
-  Info,
   type LucideIcon,
   Monitor,
-  Moon,
   Package,
-  Palette,
-  Play,
-  RefreshCw,
   Search,
-  Sun,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -114,7 +105,7 @@ export function CommandPalette() {
             title: t("palette.resume", { world: r.world.name }),
             subtitle: instance?.name,
             keywords: `${r.world.name} ${instance?.name ?? ""}`,
-            icon: iconOf(Play),
+            icon: iconOf("play"),
             preview: instance ? { kind: "instance" as const, instance, world: r.world } : undefined,
             run: () => void launch(r.instanceId, r.world.folder),
           };
@@ -173,7 +164,7 @@ export function CommandPalette() {
         title: t("palette.settings", { section: t("settings.appearance") }),
         keywords:
           "settings theme shezhi waiguan 深色 浅色 主题 主色 自动封面 流畅 精美 动效 音效 sound language 语言",
-        icon: iconOf(Palette),
+        icon: iconOf("palette"),
         run: goSettings("appearance"),
       },
       {
@@ -182,7 +173,7 @@ export function CommandPalette() {
         title: t("palette.settings", { section: t("settings.game") }),
         keywords:
           "settings memory ram gpu maximized shezhi youxi 内存 整理内存 内存优化 显卡 窗口 最大化 游戏语言 最小化 释放界面 聚焦 关联目录 高级 钩子 启动前 退出后 标题 discord",
-        icon: iconOf("settings"),
+        icon: iconOf("game"),
         run: goSettings("game"),
       },
       {
@@ -191,7 +182,7 @@ export function CommandPalette() {
         title: t("palette.settings", { section: t("settings.sync") }),
         keywords:
           "settings sync instance options servers packs command hotbar shezhi tongbu 实例同步 跨实例 同步 按键 服务器 通用资源包 光影 命令记录 创造 物品栏",
-        icon: iconOf(RefreshCw),
+        icon: iconOf("sync"),
         run: goSettings("sync"),
       },
       {
@@ -199,7 +190,7 @@ export function CommandPalette() {
         group: "pages",
         title: t("palette.settings", { section: t("settings.java") }),
         keywords: "settings java jvm gc args shezhi 运行时 参数 垃圾回收 环境变量",
-        icon: iconOf(Coffee),
+        icon: iconOf("coffee"),
         run: goSettings("java"),
       },
       {
@@ -208,7 +199,7 @@ export function CommandPalette() {
         title: t("palette.settings", { section: t("settings.worlds") }),
         keywords:
           "settings worlds storage backup cache shezhi shijie cunchu 存储 存档 自动备份 备份 清理 缓存 游戏目录 闲置版本 导出设置 导入设置",
-        icon: iconOf(HardDrive),
+        icon: iconOf("storage"),
         run: goSettings("worlds"),
       },
       {
@@ -217,7 +208,7 @@ export function CommandPalette() {
         title: t("palette.settings", { section: t("settings.download") }),
         keywords:
           "settings download doh proxy shezhi xiazai 下载 代理 并发 连通性 网络诊断 补件 前置 平台",
-        icon: iconOf(Download),
+        icon: iconOf("download"),
         run: goSettings("download"),
       },
       {
@@ -234,7 +225,7 @@ export function CommandPalette() {
         title: t("palette.settings", { section: t("settings.about") }),
         keywords:
           "about version update onboarding license privacy credits thirdparty kokoa kokoa77 author developer guanyu 更新 检查更新 引导 版本 开源 许可 隐私 致谢 第三方 开发者 作者",
-        icon: iconOf(Info),
+        icon: iconOf("about"),
         run: goSettings("about"),
       },
       {
@@ -258,7 +249,7 @@ export function CommandPalette() {
         group: "actions",
         title: t("palette.themeLight"),
         keywords: "theme light day baitian qianse 浅色 亮色 主题",
-        icon: iconOf(Sun),
+        icon: iconOf("sun"),
         run: setTheme("light"),
       },
       {
@@ -266,7 +257,7 @@ export function CommandPalette() {
         group: "actions",
         title: t("palette.themeDark"),
         keywords: "theme dark night heiye shense 深色 暗色 主题",
-        icon: iconOf(Moon),
+        icon: iconOf("moon"),
         run: setTheme("dark"),
       },
       {
@@ -282,7 +273,7 @@ export function CommandPalette() {
         group: "actions",
         title: t("palette.accentTo", { name: t("accent.swatch.sky") }),
         keywords: "accent color sky blue zhuse 主色 天青",
-        icon: iconOf(Palette),
+        icon: iconOf("palette"),
         preview: { kind: "swatch", hue: 245, chroma: 0.15, label: t("accent.swatch.sky") },
         run: setAccent(245, 0.15),
       },
@@ -291,7 +282,7 @@ export function CommandPalette() {
         group: "actions",
         title: t("palette.accentTo", { name: t("accent.swatch.sakura") }),
         keywords: "accent color sakura pink zhuse 主色 樱绯",
-        icon: iconOf(Palette),
+        icon: iconOf("palette"),
         preview: { kind: "swatch", hue: 355, chroma: 0.13, label: t("accent.swatch.sakura") },
         run: setAccent(355, 0.13),
       },
@@ -301,7 +292,7 @@ export function CommandPalette() {
               id: "search:mod",
               group: "search" as const,
               title: t("palette.searchIn", { q, kind: t("kind.mod") }),
-              icon: iconOf(Search),
+              icon: iconOf("search"),
               run: go(`/discover?kind=mod&q=${encodeURIComponent(q)}`),
             },
             {

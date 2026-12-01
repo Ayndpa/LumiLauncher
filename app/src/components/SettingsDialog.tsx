@@ -1,19 +1,7 @@
-import {
-  ChevronDown,
-  Coffee,
-  Download,
-  Gamepad2,
-  HardDrive,
-  Info,
-  type LucideIcon,
-  Monitor,
-  Moon,
-  Palette,
-  RefreshCw,
-  Sun,
-} from "lucide-react";
+import { ChevronDown, type LucideIcon, Monitor, Moon, Sun } from "lucide-react";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import type { LumiIconName } from "@/components/art/LumiIcon";
 import type {
   AfterLaunchBehavior,
   EffectsMode,
@@ -42,14 +30,14 @@ import { Segmented } from "./ui/Segmented";
 import { Select } from "./ui/Select";
 import { Switch } from "./ui/Switch";
 
-const SECTIONS: { id: SettingsSection; icon: LucideIcon }[] = [
-  { id: "appearance", icon: Palette },
-  { id: "game", icon: Gamepad2 },
-  { id: "sync", icon: RefreshCw },
-  { id: "java", icon: Coffee },
-  { id: "worlds", icon: HardDrive },
-  { id: "download", icon: Download },
-  { id: "about", icon: Info },
+const SECTIONS: { id: SettingsSection; icon: LumiIconName }[] = [
+  { id: "appearance", icon: "palette" },
+  { id: "game", icon: "game" },
+  { id: "sync", icon: "sync" },
+  { id: "java", icon: "coffee" },
+  { id: "worlds", icon: "storage" },
+  { id: "download", icon: "download" },
+  { id: "about", icon: "about" },
 ];
 
 const GAME_LANGUAGES: GameLanguage[] = [

@@ -2,13 +2,9 @@ import {
   ArrowUpCircle,
   ChevronDown,
   ChevronUp,
-  Coffee,
   FolderOpen,
-  Gamepad2,
   Globe,
   Image as ImageIcon,
-  Info,
-  type LucideIcon,
   Pencil,
   RotateCcw,
   Trash2,
@@ -19,6 +15,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import type { LumiIconName } from "@/components/art/LumiIcon";
 import { HoverHint } from "@/components/ui/HoverCard";
 import { unwrap } from "@/lib/api";
 import {
@@ -56,10 +53,10 @@ import { JavaField, JavaPickerDialog } from "./JavaPicker";
 
 export type InstanceSection = "general" | "game" | "java";
 
-const SECTIONS: { id: InstanceSection; icon: LucideIcon }[] = [
-  { id: "general", icon: Info },
-  { id: "game", icon: Gamepad2 },
-  { id: "java", icon: Coffee },
+const SECTIONS: { id: InstanceSection; icon: LumiIconName }[] = [
+  { id: "general", icon: "general" },
+  { id: "game", icon: "game" },
+  { id: "java", icon: "coffee" },
 ];
 
 /**

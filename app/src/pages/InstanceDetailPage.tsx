@@ -2,15 +2,11 @@ import {
   ArrowUpCircle,
   Copy,
   FolderOpen,
-  Globe,
-  Image as ImageIcon,
   Layers,
   MonitorUp,
   MoreHorizontal,
-  NotebookPen,
   PackageCheck,
   PackageOpen,
-  ScrollText,
   Share,
   Wrench,
 } from "lucide-react";
@@ -62,10 +58,10 @@ const KINDS: ContentKind[] = ["mod", "shader", "resourcePack"];
 
 const TAB_ICON = {
   content: Layers,
-  worlds: Globe,
-  screenshots: ImageIcon,
-  log: ScrollText,
-  notes: NotebookPen,
+  worlds: "world",
+  screenshots: "screenshot",
+  log: "log",
+  notes: "notes",
 } as const;
 
 /**
@@ -250,7 +246,7 @@ export function InstanceDetailPage() {
               onClick={() => setSettingsSection("general")}
               className="group/btn"
             >
-              <LumiIcon name="settings" />
+              <LumiIcon name="settings" size={20} />
             </IconButton>
             <Menu
               label={t("detail.more")}

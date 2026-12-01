@@ -1,9 +1,9 @@
-import { type LucideIcon, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { motion } from "motion/react";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { duration, ease, spring } from "@/lib/motion";
-import { LumiIcon } from "../art/LumiIcon";
+import { LumiIcon, type LumiIconName } from "../art/LumiIcon";
 import { Dialog } from "../ui/Dialog";
 import { Truncated } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
@@ -11,7 +11,8 @@ import { NavItem } from "../ui/NavItem";
 
 export interface ShellSection<T extends string> {
   id: T;
-  icon: LucideIcon;
+  /** 栏目图标：每个栏目一个自绘图标（16 网格），选中时微光点亮成主色 */
+  icon: LumiIconName;
   label: string;
 }
 
@@ -80,7 +81,7 @@ export function SettingsShell<T extends string>({
   }, [needle, searchItems, sectionLabels]);
 
   const activeSection = sections.find((s) => s.id === current);
-  const ActiveIcon = activeSection?.icon;
+  const activeIcon = activeSection?.icon;
   const label = activeSection?.label ?? "";
 
   return (
@@ -147,7 +148,7 @@ export function SettingsShell<T extends string>({
                 </p>
               )
             ) : (
-              sections.map(({ id, icon: Icon, label: sectionLabel }) => {
+              sections.map(({ id, icon, label: sectionLabel }) => {
                 const active = id === current;
                 return (
                   <NavItem
@@ -156,17 +157,7 @@ export function SettingsShell<T extends string>({
                     beamId={navId}
                     data-autofocus={active ? true : undefined}
                     onClick={() => onSection(id)}
-                    icon={
-                      id === "java" ? (
-                        <LumiIcon
-                          name="coffee"
-                          active={active}
-                          className="lumi-kinetic-coffee size-4"
-                        />
-                      ) : (
-                        <Icon className="size-4" aria-hidden />
-                      )
-                    }
+                    icon={<LumiIcon name={icon} active={active} />}
                   >
                     {sectionLabel}
                   </NavItem>
@@ -186,7 +177,7 @@ export function SettingsShell<T extends string>({
         <div className="relative flex min-h-0 min-w-0 flex-col">
           <div className="sticky top-0 z-(--z-sticky) flex min-h-14 shrink-0 items-center justify-between gap-4 border-line-hairline border-b bg-mat-panel px-7 pr-14">
             <div className="flex min-w-0 items-center gap-2.5">
-              {ActiveIcon && (
+              {activeIcon && (
                 <motion.span
                   key={current}
                   aria-hidden
@@ -195,11 +186,7 @@ export function SettingsShell<T extends string>({
                   transition={spring.snap}
                   className="lumi-settings-badge grid size-7 shrink-0 place-items-center rounded-row border border-line-hairline bg-accent-soft text-accent-text"
                 >
-                  {activeSection?.id === "java" ? (
-                    <LumiIcon name="coffee" active />
-                  ) : (
-                    <ActiveIcon className="size-4" />
-                  )}
+                  <LumiIcon name={activeIcon} active />
                 </motion.span>
               )}
               <h2 className="truncate font-semibold text-lg tracking-tight text-fg">{label}</h2>

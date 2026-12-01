@@ -3,11 +3,13 @@ import { motion } from "motion/react";
 import { type KeyboardEvent, useId, useRef } from "react";
 import { spring } from "@/lib/motion";
 import { playLumiSound } from "@/lib/sound";
+import { LumiIcon, type LumiIconName } from "../art/LumiIcon";
 
 export interface TabOption<T extends string> {
   value: T;
   label: string;
-  icon?: LucideIcon;
+  /** lucide 图标，或自绘图标的名字（实例页签的世界、截图、日志、笔记） */
+  icon?: LucideIcon | LumiIconName;
   count?: number;
 }
 
@@ -72,7 +74,11 @@ export function Tabs<T extends string>({
               small ? "h-7 gap-1.5 px-1.5 text-xs" : "h-10 gap-2 px-3.5 text-sm"
             } ${active ? "font-medium text-sel-fg" : "text-fg-muted hover:bg-hover hover:text-fg"}`}
           >
-            {Icon && <Icon className="relative size-4 shrink-0" aria-hidden />}
+            {typeof Icon === "string" ? (
+              <LumiIcon name={Icon} active={active} className="relative" />
+            ) : (
+              Icon && <Icon className="relative size-4 shrink-0" aria-hidden />
+            )}
             <span className="relative">{text}</span>
             {count !== undefined && (
               <span

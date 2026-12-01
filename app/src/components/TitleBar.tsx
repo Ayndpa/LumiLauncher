@@ -618,7 +618,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             immersive={immersive}
             onClick={() => setPaletteOpen(true)}
           >
-            <LumiIcon name="search" />
+            <LumiIcon name="search" size={20} />
           </TitleIconButton>
           <TaskCenter immersive={immersive} melted />
           <TitleIconButton
@@ -626,7 +626,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             immersive={immersive}
             onClick={toggleDayNight}
           >
-            {isDark ? <LumiIcon name="sun" /> : <LumiIcon name="moon" />}
+            {isDark ? <LumiIcon name="sun" size={20} /> : <LumiIcon name="moon" size={20} />}
           </TitleIconButton>
           {import.meta.env.DEV && (
             <TitleIconButton
@@ -634,7 +634,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
               immersive={immersive}
               onClick={() => navigate("/dev/components")}
             >
-              <LumiIcon name="palette" />
+              <LumiIcon name="palette" size={20} />
             </TitleIconButton>
           )}
           <TitleIconButton
@@ -642,7 +642,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             immersive={immersive}
             onClick={() => openSettings(hasUpdate ? "about" : undefined)}
           >
-            <LumiIcon name="settings" />
+            <LumiIcon name="settings" size={20} />
             {hasUpdate && (
               <span
                 aria-hidden

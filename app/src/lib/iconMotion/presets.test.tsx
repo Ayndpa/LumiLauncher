@@ -1,15 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { LumiIcon, type LumiIconSize } from "@/components/art/LumiIcon";
-import { LUMI_ICON_V2_NAMES, LumiIconV2, type LumiIconV2Size } from "@/components/art/LumiIconV2";
+import { LUMI_ICON_NAMES, LumiIcon, type LumiIconSize } from "@/components/art/LumiIcon";
 import { POP_SOFT, popFor } from "./director";
 import {
   ALL_MOTIONS,
   DEFAULT_MOTION,
   type IconClip,
   type IconMotion,
-  LUMI_ICON_NAMES,
-  LUMI_ICON_V2_MOTIONS,
+  LUMI_MOTION_NAMES,
   motionFor,
 } from "./presets";
 
@@ -47,12 +45,13 @@ function clips(): [string, IconClip][] {
 }
 
 describe("图标动作表", () => {
-  it("每个自绘图标都登记了按部件的动作", () => {
+  it("每个自绘图标都登记了按部件的动作，动作表里也没有多出来的旧名字", () => {
     for (const name of LUMI_ICON_NAMES) {
       const motion = motionFor([`lumi-kinetic-${name}`]);
-      expect(motion, name).not.toBe("none");
+      expect(motion, name).toBe(ALL_MOTIONS[name]);
       expect(Object.keys((motion as IconMotion).parts).length, name).toBeGreaterThan(0);
     }
+    expect([...LUMI_MOTION_NAMES].sort()).toEqual([...LUMI_ICON_NAMES].sort());
   });
 
   it("每个动作都从静止开始、回到静止结束（叠加播放、随时开始随时停都不跳）", () => {
@@ -99,6 +98,7 @@ describe("图标动作表", () => {
       const motion = motionFor([`lumi-kinetic-${name}`]) as IconMotion;
       for (const size of [16, 20] as LumiIconSize[]) {
         const markup = renderToStaticMarkup(<LumiIcon name={name} size={size} />);
+        expect(markup, `${name}@${size}`).toContain(`viewBox="0 0 ${size} ${size}"`);
         for (const selector of Object.keys(motion.parts)) {
           if (selector === ":scope") continue;
           const cls = selector.replace(/^\./, "");
@@ -108,22 +108,6 @@ describe("图标动作表", () => {
     }
   });
 
-  it("v2 样张：每个都登记了动作，动作里写的部件在 16 / 20 两种网格里都画了", () => {
-    for (const name of LUMI_ICON_V2_NAMES) {
-      const motion = motionFor(["lumi-icon", `lumi-kinetic-v2-${name}`]);
-      expect(motion, name).toBe(ALL_MOTIONS[`v2-${name}`]);
-      for (const size of [16, 20] as LumiIconV2Size[]) {
-        const markup = renderToStaticMarkup(<LumiIconV2 name={name} size={size} />);
-        expect(markup, `${name}@${size}`).toContain(`viewBox="0 0 ${size} ${size}"`);
-        for (const selector of Object.keys((motion as IconMotion).parts)) {
-          const cls = selector.replace(/^\./, "");
-          expect(markup.includes(cls), `${name}@${size} 缺少 ${selector}`).toBe(true);
-        }
-      }
-    }
-    expect(LUMI_ICON_V2_MOTIONS.map((name) => name.slice(3))).toEqual([...LUMI_ICON_V2_NAMES]);
-  });
-
   it("自绘图标按网格画：宽高等于网格、带涟漪；选中时用两圈矢量光晕而不是滤镜", () => {
     const rail = renderToStaticMarkup(<LumiIcon name="home" size={20} active />);
     expect(rail).toContain('width="20"');
@@ -131,9 +115,9 @@ describe("图标动作表", () => {
     expect(rail).toContain("lumi-icon-ripple");
     expect(rail).not.toContain("drop-shadow");
     expect((rail.match(/<circle/g) ?? []).length).toBeGreaterThanOrEqual(4);
-    // 没有 20 网格版本的图标退回 16 网格，不会被拉伸
+    // 标题栏的 20px 用 20 网格画的那一版，不是把 16 网格拉大
     const tool = renderToStaticMarkup(<LumiIcon name="settings" size={20} />);
-    expect(tool).toContain('viewBox="0 0 16 16"');
+    expect(tool).toContain('viewBox="0 0 20 20"');
   });
 
   it("按类名认出图标；标题栏前进后退、窗口按钮保留自己的样子", () => {
