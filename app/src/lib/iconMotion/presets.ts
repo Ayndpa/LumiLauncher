@@ -872,30 +872,7 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 新建 v2：方块跳起来、落地压扁（里面的微光跟着），加号转四分之一圈；点击方块盖章、加号迸开。
-  "v2-add": {
-    origins: { ".lumi-part-block": "50% 100%" },
-    parts: {
-      ".lumi-part-block": {
-        enter: clip(jump(3), 680),
-        idle: clip(
-          bob((y) => ty(y), -0.6),
-          1200,
-          700,
-        ),
-        activate: clip(stamp(), 600),
-      },
-      ".lumi-part-plus": {
-        enter: clip(spin(90), 700, 120),
-        activate: clip(burst(1.25, 90), 560),
-      },
-      ".lumi-icon-dot": {
-        enter: clip(pop(1.7), 520, 420),
-        activate: clip(burst(1.9), 520, 80),
-      },
-    },
-  },
-  // 设置 v2（6 齿齿轮）：转一整圈、过一点再卡回到位，停留时慢慢转（每圈 60°，和静止时一样），轴心微光一亮；点击再转两齿。
+  // 设置 v2（6 齿圆顶齿轮）：转一整圈、过一点再卡回到位，停留时慢慢转（每圈 60°，和静止时一样），中间的轴一鼓；点击再转两齿。
   "v2-settings": {
     parts: {
       ".lumi-part-gear": {
@@ -903,9 +880,9 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
         idle: clip(turnLoop(60), 1600, 900),
         activate: clip(spin(120), 640),
       },
-      ".lumi-icon-dot": {
-        enter: clip(pop(1.5), 480, 520),
-        activate: clip(burst(1.7), 520),
+      ".lumi-part-hub": {
+        enter: clip(pop(1.3), 480, 520),
+        activate: clip(burst(1.4), 520),
       },
     },
   },
@@ -1036,27 +1013,27 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
       },
     },
   },
-  // 世界 v2（草方块）：方块跳起来落地压扁，顶上的微光一亮；停留时方块轻轻浮；点击盖章、微光抛起来。
+  // 世界 v2（浮空小岛）：小岛往上一浮再落回原处，太阳（微光）沉下去再升起来；停留时小岛慢慢上下浮、太阳呼吸；点击小岛一颠、太阳迸开。
   "v2-world": {
-    origins: { ".lumi-part-cube": "50% 100%" },
+    origins: { ".lumi-part-island": "50% 100%" },
     parts: {
-      ".lumi-part-cube": {
-        enter: clip(jump(2.5), 640),
+      ".lumi-part-island": {
+        enter: clip(toss(1.8), 700),
         idle: clip(
           bob((y) => ty(y), -0.8),
-          1200,
-          640,
+          1400,
+          700,
         ),
         activate: clip(stamp(), 600),
       },
       ".lumi-icon-dot": {
-        enter: clip(pop(1.7), 520, 220),
+        enter: clip(sunrise(), 760, 160),
         idle: clip(
           bob((s) => sc(s), 1.3, 1),
           1200,
-          900,
+          960,
         ),
-        activate: clip(toss(3), 560, 60),
+        activate: clip(burst(2), 560),
       },
     },
   },
@@ -1172,8 +1149,8 @@ const LUMI_MOTIONS: Record<string, IconMotion> = {
   },
 };
 
-// 发现、搜索、太阳、月亮、调色盘、开始游戏、咖啡沿用旧造型，动作也沿用旧的（阶段 4 第二步并回 LumiIcon 时去掉 v2- 前缀）
-for (const name of ["discover", "search", "sun", "moon", "palette", "play", "coffee"]) {
+// 发现、新建（大加号）、搜索、太阳、月亮、调色盘、开始游戏、咖啡沿用旧造型，动作也沿用旧的（阶段 4 第二步并回 LumiIcon 时去掉 v2- 前缀）
+for (const name of ["discover", "add", "search", "sun", "moon", "palette", "play", "coffee"]) {
   const motion = LUMI_MOTIONS[name];
   if (motion) LUMI_MOTIONS[`v2-${name}`] = motion;
 }

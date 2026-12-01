@@ -50,11 +50,11 @@ interface Shape {
   r?: number;
 }
 
-/** 6 齿齿轮（scripts 里按齿顶平、齿根圆弧算出来的；正上、正下两个齿的齿顶是平的，落在整数 / .5 坐标上） */
+/** 6 齿圆顶齿轮：齿浅（外圆 8 / 内圆 6.2，16 网格 6 / 4.6），齿顶、齿根都是圆弧，不扎手；用脚本按角度算出来的 */
 const GEAR_20 =
-  "M8.7 4.66L8.8 2L11.2 2L11.3 4.66A5.5 5.5 0 0 1 13.98 6.2L16.33 4.96L17.53 7.04L15.28 8.45A5.5 5.5 0 0 1 15.28 11.55L17.53 12.96L16.33 15.04L13.98 13.8A5.5 5.5 0 0 1 11.3 15.34L11.2 18L8.8 18L8.7 15.34A5.5 5.5 0 0 1 6.02 13.8L3.67 15.04L2.47 12.96L4.72 11.55A5.5 5.5 0 0 1 4.72 8.45L2.47 7.04L3.67 4.96L6.02 6.2A5.5 5.5 0 0 1 8.7 4.66Z";
+  "M7.98 4.14L8.2 2.21A8 8 0 0 1 11.8 2.21L12.02 4.14A6.2 6.2 0 0 1 14.07 5.32L15.85 4.54A8 8 0 0 1 17.65 7.66L16.09 8.82A6.2 6.2 0 0 1 16.09 11.18L17.65 12.34A8 8 0 0 1 15.85 15.46L14.07 14.68A6.2 6.2 0 0 1 12.02 15.86L11.8 17.79A8 8 0 0 1 8.2 17.79L7.98 15.86A6.2 6.2 0 0 1 5.93 14.68L4.15 15.46A8 8 0 0 1 2.35 12.34L3.91 11.18A6.2 6.2 0 0 1 3.91 8.82L2.35 7.66A8 8 0 0 1 4.15 4.54L5.93 5.32A6.2 6.2 0 0 1 7.98 4.14Z";
 const GEAR_16 =
-  "M7.1 4.1L7.15 2.5L8.85 2.5L8.9 4.1A4 4 0 0 1 10.93 5.27L12.34 4.51L13.19 5.99L11.83 6.83A4 4 0 0 1 11.83 9.17L13.19 10.01L12.34 11.49L10.93 10.73A4 4 0 0 1 8.9 11.9L8.85 13.5L7.15 13.5L7.1 11.9A4 4 0 0 1 5.07 10.73L3.66 11.49L2.81 10.01L4.17 9.17A4 4 0 0 1 4.17 6.83L2.81 5.99L3.66 4.51L5.07 5.27A4 4 0 0 1 7.1 4.1Z";
+  "M6.5 3.65L6.65 2.15A6 6 0 0 1 9.35 2.15L9.5 3.65A4.6 4.6 0 0 1 11.02 4.53L12.39 3.91A6 6 0 0 1 13.74 6.25L12.52 7.12A4.6 4.6 0 0 1 12.52 8.88L13.74 9.75A6 6 0 0 1 12.39 12.09L11.02 11.47A4.6 4.6 0 0 1 9.5 12.35L9.35 13.85A6 6 0 0 1 6.65 13.85L6.5 12.35A4.6 4.6 0 0 1 4.98 11.47L3.61 12.09A6 6 0 0 1 2.26 9.75L3.48 8.88A4.6 4.6 0 0 1 3.48 7.12L2.26 6.25A6 6 0 0 1 3.61 3.91L4.98 4.53A4.6 4.6 0 0 1 6.5 3.65Z";
 
 /** 平时看不见、只在动作里冒出来的小团（烟、喷出的气） */
 function Wisp({ part, cx, cy, r }: { part: string; cx: number; cy: number; r: number }) {
@@ -140,29 +140,22 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       ),
       dot: [10, 10],
     },
-    // 新建：一个方块（里面一颗微光）+ 右上角的加号
+    // 新建：一个大加号（用户要最开始那个简单直观的，不带微光点）
     add: {
-      layers: (dot) => (
-        <>
-          <g className="lumi-part-block">
-            <path d="M3 8a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
-            {dot}
-          </g>
-          <path className="lumi-part-plus" d="M16 1v6M13 4h6" />
-        </>
+      layers: () => (
+        <g className="lumi-part-cross">
+          <path d="M10 3v14M3 10h14" />
+        </g>
       ),
-      dot: [8, 12],
     },
-    // 设置：6 齿粗壮齿轮，轴心是微光
+    // 设置：6 齿圆顶齿轮（齿浅、齿顶是圆弧，没有锯齿感），中间一圈空心轴
     settings: {
-      layers: (dot) => (
+      layers: () => (
         <>
           <path className="lumi-part-gear" d={GEAR_20} />
-          {dot}
+          <circle className="lumi-part-hub" cx={10} cy={10} r={2.5} />
         </>
       ),
-      dot: [10, 10],
-      r: 2,
     },
     // 下载：箭头往下落进一只敞口箱子，箱底亮着微光
     download: {
@@ -303,17 +296,19 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       dot: [7.6, 14.75],
       r: 1.25,
     },
-    // 世界：草方块（等轴视角的方块，侧面一道草皮线），顶面中间是微光
+    // 世界：一座浮空小岛（平顶、台阶状的土底），岛上一棵方块树，天上的太阳是微光
     world: {
       layers: (dot) => (
-        <g className="lumi-part-cube">
-          <path d="M10 2.5 17 6v8l-7 3.5L3 14V6Z" />
-          <path d="m3 6 7 3.5L17 6M10 9.5v8" />
-          <path d="m3 9.5 7 3.5 7-3.5" />
+        <>
+          <g className="lumi-part-island">
+            <path d="M2.5 10h15L15 13h-2l-1.5 3h-3L7 13H5Z" />
+            <path d="M7 7v3" />
+            <path d="M4 4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z" />
+          </g>
           {dot}
-        </g>
+        </>
       ),
-      dot: [10, 6],
+      dot: [14, 5],
     },
     // ── 设置栏目 ──
     // 游戏：一把 Minecraft 的剑（剑身、护手、剑柄）；平时没有微光，挥一下时剑尖迸出一颗火星。镐子缩小后像斜箭头，换成了剑
@@ -441,26 +436,19 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
       dot: [8, 8],
     },
     add: {
-      layers: (dot) => (
-        <>
-          <g className="lumi-part-block">
-            <path d="M2.5 7.5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z" />
-            {dot}
-          </g>
-          <path className="lumi-part-plus" d="M12.5 1v5M10 3.5h5" />
-        </>
+      layers: () => (
+        <g className="lumi-part-cross">
+          <path d="M8.5 2.5v12M2.5 8.5h12" />
+        </g>
       ),
-      dot: [6.5, 10.5],
     },
     settings: {
-      layers: (dot) => (
+      layers: () => (
         <>
           <path className="lumi-part-gear" d={GEAR_16} />
-          {dot}
+          <circle className="lumi-part-hub" cx={8} cy={8} r={1.9} />
         </>
       ),
-      dot: [8, 8],
-      r: 1.5,
     },
     // 有居中竖线的图标以 8.5 为中轴，竖线落在 .5 上才锐利
     download: {
@@ -587,14 +575,16 @@ const SHAPES: Record<LumiIconV2Size, Record<LumiIconV2Name, Shape>> = {
     },
     world: {
       layers: (dot) => (
-        <g className="lumi-part-cube">
-          <path d="M8.5 1.5 14.5 4.5V11l-6 3-6-3V4.5Z" />
-          <path d="m2.5 4.5 6 3 6-3M8.5 7.5V14" />
-          <path d="m2.5 7 6 3 6-3" />
+        <>
+          <g className="lumi-part-island">
+            <path d="M1.5 8.5h13l-2 2H11l-1 2H6l-1-2H3.5Z" />
+            <path d="M5.5 5.5v3" />
+            <path d="M3.5 3.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1Z" />
+          </g>
           {dot}
-        </g>
+        </>
       ),
-      dot: [8.5, 4.5],
+      dot: [11.5, 4],
     },
     game: {
       layers: () => (
