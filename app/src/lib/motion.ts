@@ -18,6 +18,8 @@ export const ease = {
   out: [0.22, 1, 0.36, 1],
   in: [0.4, 0, 1, 1],
   inOut: [0.65, 0, 0.35, 1],
+  /** 切页与大面积缩放专用柔和曲线：起步柔不假快、中段稳稳铺开、尾段绵长落位 */
+  smooth: [0.22, 0.88, 0.32, 1],
   /**
    * 昼夜虹膜（正弦缓出）：圆的面积按半径平方长，这条曲线让面积接近匀速铺开、起步柔、收尾长，
    * 不会像强缓出那样一下冲满（原来 360ms 的「假快感」），也不会中段炸开
@@ -58,7 +60,7 @@ export function routeDirection(from: string, to: string): RouteDirection {
 }
 
 /**
- * 页面切换：使用完整 transform 驱动合成器位移，退场首帧立即阻断点击。
+ * 页面切换：使用完整 transform 驱动合成器缩放与位移，起步柔和不假快，退场首帧立即阻断点击。
  */
 export const pageVariants = (reduceMotion: boolean | null) => ({
   initial: (direction: RouteDirection = "peer") => ({
@@ -66,15 +68,15 @@ export const pageVariants = (reduceMotion: boolean | null) => ({
     transform: reduceMotion
       ? "none"
       : direction === "forward"
-        ? "translateX(14px)"
+        ? "translateX(24px) scale(0.98)"
         : direction === "back"
-          ? "translateX(-14px)"
-          : "translateY(10px)",
+          ? "translateX(-24px) scale(0.98)"
+          : "translateY(14px) scale(0.96)",
   }),
   animate: {
     opacity: 1,
     transform: "none",
-    transition: { duration: duration.page, ease: ease.out },
+    transition: reduceMotion ? { duration: 0 } : { duration: 0.38, ease: ease.smooth },
   },
   exit: (direction: RouteDirection = "peer") => ({
     opacity: 0,
@@ -82,12 +84,12 @@ export const pageVariants = (reduceMotion: boolean | null) => ({
     transform: reduceMotion
       ? "none"
       : direction === "forward"
-        ? "translateX(-8px)"
+        ? "translateX(-12px) scale(0.985)"
         : direction === "back"
-          ? "translateX(8px)"
-          : "none",
+          ? "translateX(12px) scale(0.985)"
+          : "scale(0.98)",
     transition: {
-      duration: direction === "peer" ? duration.press : duration.toggle,
+      duration: direction === "peer" ? 0.2 : duration.toggle,
       ease: ease.in,
     },
   }),

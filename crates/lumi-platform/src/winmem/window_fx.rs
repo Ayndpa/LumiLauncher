@@ -90,11 +90,7 @@ fn set_dwm_transitions_disabled(hwnd: HWND, disabled: bool) {
     let _ = unsafe { DwmSetWindowAttribute(hwnd, attr, (&raw const flag).cast(), size) };
 }
 
-/// 挂载任务栏最小化拦截与恢复监听。
-///
-/// 不再常驻关闭 `DWMWA_TRANSITIONS_FORCEDISABLED`：Windows 11 点击任务栏图标可能直接走
-/// `ShowWindowAsync(SW_MINIMIZE)` 绕过 `WM_SYSCOMMAND`，常态保留 DWM 过渡可确保任务栏点击仍有平滑动画；
-/// 仅在前端播完柔雾淡出后调用 [`minimize_window_immediate`] 的瞬间临时关闭 DWM 过渡避免双重动画。
+/// 关闭窗口默认 DWM 缩放/飞入动画（保持鹰角风纯渐隐渐入），并挂载任务栏最小化拦截与恢复监听。
 pub fn install_smooth_window_transitions(
     hwnd: isize,
     on_minimize_request: Arc<dyn Fn() + Send + Sync>,
@@ -104,6 +100,7 @@ pub fn install_smooth_window_transitions(
         return false;
     }
     let raw_hwnd = hwnd as HWND;
+    set_dwm_transitions_disabled(raw_hwnd, true);
 
     let state = Box::new(SubclassState {
         on_minimize_request,
@@ -124,17 +121,14 @@ pub fn install_smooth_window_transitions(
     true
 }
 
-/// 前端播完自定义柔雾淡出后，临时关闭 DWM 过渡并调用 `ShowWindow(SW_MINIMIZE)` 完成零双重动画入栏，
-/// 随后立刻恢复 DWM 过渡，保证 Windows 11 任务栏直接点击最小化/还原依然平滑。
+/// 前端播完自定义柔雾淡出后，直接调用 `ShowWindow(SW_MINIMIZE)` 完成零 DWM 飞入动画的静默入栏。
 pub fn minimize_window_immediate(hwnd: isize) -> bool {
     if hwnd == 0 {
         return false;
     }
     let raw_hwnd = hwnd as HWND;
-    set_dwm_transitions_disabled(raw_hwnd, true);
     // SAFETY: raw_hwnd 非零且为上层传入的顶层窗口句柄，SW_MINIMIZE 仅变更窗口最小化状态。
     let _ = unsafe { ShowWindow(raw_hwnd, SW_MINIMIZE) };
-    set_dwm_transitions_disabled(raw_hwnd, false);
     true
 }
 

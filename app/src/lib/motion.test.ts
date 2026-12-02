@@ -56,13 +56,13 @@ describe("页面过渡方向与减少动效", () => {
   });
 
   it("精美模式下给出对应方向的合成器 transform", () => {
-    expect(pageTransition(false, "peer").initial.transform).toBe("translateY(10px)");
-    expect(pageTransition(false, "forward").initial.transform).toBe("translateX(14px)");
-    expect(pageTransition(false, "back").initial.transform).toBe("translateX(-14px)");
+    expect(pageTransition(false, "peer").initial.transform).toBe("translateY(14px) scale(0.96)");
+    expect(pageTransition(false, "forward").initial.transform).toBe("translateX(24px) scale(0.98)");
+    expect(pageTransition(false, "back").initial.transform).toBe("translateX(-24px) scale(0.98)");
 
     const variants = pageVariants(false);
-    expect(variants.exit("forward").transform).toBe("translateX(-8px)");
-    expect(variants.exit("back").transform).toBe("translateX(8px)");
-    expect(variants.exit("peer").transform).toBe("none");
+    expect(variants.exit("forward").transform).toBe("translateX(-12px) scale(0.985)");
+    expect(variants.exit("back").transform).toBe("translateX(12px) scale(0.985)");
+    expect(variants.exit("peer").transform).toBe("scale(0.98)");
   });
 });

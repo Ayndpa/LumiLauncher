@@ -9,7 +9,7 @@ import { SideRail } from "@/components/Rail";
 import { TitleBar } from "@/components/TitleBar";
 import { events } from "@/lib/bindings";
 import { useHeroChrome, useHeroTone } from "@/lib/cover";
-import { duration, ease, pageVariants, routeDirection, spring } from "@/lib/motion";
+import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
 import {
   attachWindowShell,
   getWindowMotion,
@@ -192,16 +192,20 @@ export function AppShell() {
               {immersive && (
                 <motion.div
                   key="home-stage"
-                  className="absolute inset-0 overflow-hidden"
-                  initial={{ opacity: 0 }}
+                  className="absolute inset-0 origin-center overflow-hidden"
+                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 1.03 }}
                   animate={{
                     opacity: 1,
-                    transition: { duration: duration.page, ease: ease.out },
+                    scale: 1,
+                    transition: reduceMotion
+                      ? { duration: 0 }
+                      : { duration: 0.4, ease: ease.smooth },
                   }}
                   exit={{
                     opacity: 0,
+                    scale: reduceMotion ? 1 : 1.04,
                     pointerEvents: "none",
-                    transition: { duration: duration.toggle, ease: ease.in },
+                    transition: reduceMotion ? { duration: 0 } : { duration: 0.28, ease: ease.in },
                   }}
                 >
                   {outlet}
@@ -215,22 +219,22 @@ export function AppShell() {
                   ref={stageRef}
                   key="content-stage"
                   className="absolute inset-[56px_20px_20px_68px] origin-center"
-                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.96 }}
+                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.88 }}
                   animate={{
                     opacity: 1,
                     scale: 1,
                     transition: reduceMotion
                       ? { duration: 0 }
                       : {
-                          opacity: { duration: duration.enter, ease: ease.out },
-                          scale: spring.silky,
+                          opacity: { duration: 0.32, ease: ease.smooth },
+                          scale: { duration: 0.42, ease: ease.smooth },
                         },
                   }}
                   exit={{
                     opacity: 0,
-                    scale: reduceMotion ? 1 : 0.97,
+                    scale: reduceMotion ? 1 : 0.9,
                     pointerEvents: "none",
-                    transition: { duration: duration.toggle, ease: ease.in },
+                    transition: reduceMotion ? { duration: 0 } : { duration: 0.28, ease: ease.in },
                   }}
                   onAnimationStart={() => {
                     if (stageRef.current) stageRef.current.dataset.stageAnimating = "true";

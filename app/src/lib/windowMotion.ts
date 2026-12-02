@@ -91,10 +91,15 @@ function frame(v: Visual): Keyframe {
   return { opacity: v.opacity, transform: `scale(${v.scale})`, filter: `blur(${v.blur}px)` };
 }
 
-/** 从当前样子动到目标；被新的过渡打断时返回 false */
-function animateTo(target: Visual, fullMs: number, easing: string): Promise<boolean> {
+/** 从当前样子（或指定起点）动到目标；被新的过渡打断时返回 false */
+function animateTo(
+  target: Visual,
+  fullMs: number,
+  easing: string,
+  fromOverride?: Visual,
+): Promise<boolean> {
   if (!shell) return Promise.resolve(true);
-  const from = readVisual();
+  const from = fromOverride ?? readVisual();
   animation?.cancel();
   const distance = Math.min(1, Math.abs(target.opacity - from.opacity));
   const own = shell.animate([frame(from), frame(target)], {
@@ -198,12 +203,13 @@ export function closeWindowWithMotion(): Promise<void> {
 
 /** 任务栏、托盘唤起窗口，或淡出被取消时：从当前样子柔雾渐清晰回来 */
 export function triggerWindowRestore(force = false): void {
+  const prevState = currentState;
   if (
     !force &&
     !wasMinimized &&
-    currentState !== "minimized" &&
-    currentState !== "minimizing" &&
-    currentState !== "closing"
+    prevState !== "minimized" &&
+    prevState !== "minimizing" &&
+    prevState !== "closing"
   ) {
     return;
   }
@@ -215,8 +221,15 @@ export function triggerWindowRestore(force = false): void {
     setState("idle");
     return;
   }
+  // 若窗口经由 Windows 11 任务栏直接最小化（未经过前端淡出），还原瞬间当前不透明度仍为 1；
+  // 此时显式从 MINIMIZED 态起播柔雾渐入，确保每次任务栏唤起都有完整的鹰角风淡入动画。
+  const currentVisual = readVisual();
+  const fromOverride =
+    prevState !== "minimizing" && prevState !== "closing" && currentVisual.opacity > 0.92
+      ? MINIMIZED
+      : undefined;
   setState("restoring");
-  void animateTo(REST, RESTORE_MS, EASE_BACK).then((done) => {
+  void animateTo(REST, RESTORE_MS, EASE_BACK, fromOverride).then((done) => {
     if (!done || own !== generation) return;
     settleAtRest();
     setState("idle");
