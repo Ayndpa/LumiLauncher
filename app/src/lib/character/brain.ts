@@ -83,7 +83,7 @@ const BLINK_GAP_MAX = 6000;
 const BLINK_MS = 120;
 const DOUBLE_BLINK_CHANCE = 0.2;
 const WAVE_COOLDOWN = 4000;
-/** 连点能量：每次 +1，最多 5，每秒衰减 2（参考了 Axolotl 的手感参数，代码自己写） */
+/** 连点能量：每次 +1，最多 5，每秒衰减 2 */
 const ENERGY_MAX = 5;
 const ENERGY_DECAY = 2;
 /** 点击之间能量也在衰减：连点 5 下（间隔约 100 毫秒内）就算满 */

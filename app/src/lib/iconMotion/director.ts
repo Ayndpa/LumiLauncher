@@ -9,7 +9,6 @@
 // 所有动作都从静止开始、回到静止结束，用 composite: add 叠加，随时开始随时停都不跳，
 // 播完就从元素上移除（不留 transform，图标回到普通矢量绘制，不糊）。
 // 流畅模式、减少动效下什么都不播；游戏运行或窗口失焦时循环收尾、不再开新的循环。
-// 思路参考 Axolotl 新版导航图标（GPL，只借思路与参数，代码自己写）。
 import { DEFAULT_MOTION, frames, type IconClip, type IconMotion, motionFor } from "./presets";
 
 /** 能触发图标动作的「宿主」 */
