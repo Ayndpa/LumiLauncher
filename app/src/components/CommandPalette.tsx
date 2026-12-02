@@ -366,7 +366,7 @@ export function CommandPalette() {
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-(--z-dialog) flex justify-center bg-scrim pt-[13vh]"
+          className="fixed inset-0 z-(--z-dialog) flex justify-center bg-scrim pt-[13vh] lumi-window-clip"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
           exit={{

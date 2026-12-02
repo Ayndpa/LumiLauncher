@@ -96,6 +96,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 全屏遮罩（弹窗、命令面板、拖拽层、大图灯箱）与无边框透明窗口同圆角裁切，避免四角露暗角；最大化时归零 */
+@utility lumi-window-clip {
+  border-radius: var(--r-dialog);
+  overflow: hidden;
+  :root[data-maximized="true"] & {
+    border-radius: 0;
+  }
+}
+
+/* 右侧贴边抽屉（日志抽屉）：右下角随窗口外框同圆角裁切 */
+@utility lumi-window-clip-br {
+  border-bottom-right-radius: var(--r-dialog);
+  :root[data-maximized="true"] & {
+    border-bottom-right-radius: 0;
+  }
+}
+
 /*
  * ── Lumi Glass：全站统一的四层表面材质 ──
  * 用 @utility 定义（在工具类层），不会再被组件上的 bg-* / shadow-* 悄悄盖掉；反过来，材质类自己负责

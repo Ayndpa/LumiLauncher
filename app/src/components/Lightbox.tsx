@@ -40,7 +40,7 @@ export function Lightbox({
     <AnimatePresence>
       {image && index !== null && (
         <motion.div
-          className="fixed inset-0 z-(--z-lightbox) flex flex-col items-center justify-center gap-3 bg-scrim px-10 pt-8 pb-6"
+          className="fixed inset-0 z-(--z-lightbox) flex flex-col items-center justify-center gap-3 bg-scrim px-10 pt-8 pb-6 lumi-window-clip"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
           exit={{

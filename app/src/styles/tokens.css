@@ -23,10 +23,10 @@
    * 圆角五档：越密越小，装东西的越外层越圆，能点的控件一律胶囊。
    * badge 静态微章 → row 列表行、小图标、内联芯片 → panel 面板、卡片、菜单 → dialog 弹窗、内容板 → pill 控件、按钮、头像
    */
-  --r-badge: 6px;
-  --r-row: 14px;
-  --r-panel: 22px;
-  --r-dialog: 28px;
+  --r-badge: 8px;
+  --r-row: 16px;
+  --r-panel: 26px;
+  --r-dialog: 34px;
   --r-pill: 999px;
   /* 像素头像（玩家头）：只留一点点圆，保住 8×8 像素的方块感 */
   --r-pixel: 3px;

@@ -259,6 +259,15 @@ export function AppShell() {
   const windowMotion = useSyncExternalStore(subscribeWindowMotion, getWindowMotion);
 
   useEffect(() => {
+    const root = document.documentElement.dataset;
+    if (maximized) root.maximized = "true";
+    else delete root.maximized;
+    return () => {
+      delete root.maximized;
+    };
+  }, [maximized]);
+
+  useEffect(() => {
     let active = true;
     const sync = () => {
       appWindow

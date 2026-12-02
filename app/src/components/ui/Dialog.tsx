@@ -131,7 +131,7 @@ export function Dialog({
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-6"
+          className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-6 lumi-window-clip"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
           exit={{

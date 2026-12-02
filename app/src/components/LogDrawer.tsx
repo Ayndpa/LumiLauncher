@@ -50,7 +50,7 @@ export function LogDrawer() {
     <AnimatePresence>
       {instanceId && (
         <motion.aside
-          className="fixed top-12 right-0 bottom-0 z-(--z-dock) flex w-[min(640px,100%)] flex-col lumi-mat-panel"
+          className="fixed top-12 right-0 bottom-0 z-(--z-dock) flex w-[min(640px,100%)] flex-col rounded-tl-panel lumi-mat-panel lumi-window-clip-br"
           initial={{ opacity: 0, x: 48 }}
           animate={{ opacity: 1, x: 0, transition: spring.gentle }}
           exit={{ opacity: 0, x: 48, transition: { duration: duration.overlay, ease: ease.in } }}
