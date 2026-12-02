@@ -84,6 +84,31 @@ struct ParsedMod {
     provides: Vec<String>,
     required_deps: Vec<String>,
     embedded_ids: Vec<String>,
+    min_java: Option<u32>,
+}
+
+/// 扫描实例 `mods/` 中已启用模组（含 Fabric 嵌套 JiJ）声明的最高最低 Java 主版本要求（例如 `java >= 25`）。
+pub fn mods_required_java(instance_dir: &Path) -> Option<u32> {
+    let mods_dir = instance_dir.join("mods");
+    let overrides = load_fabric_dep_overrides(instance_dir);
+    let (_, parsed) = scan_mods_dir(&mods_dir);
+    highest_mod_java(&parsed, &overrides).map(|(major, _)| major)
+}
+
+fn highest_mod_java(parsed: &[ParsedMod], overrides: &FabricDepOverrides) -> Option<(u32, String)> {
+    let mut best: Option<(u32, String)> = None;
+    for m in parsed {
+        let Some(major) = m.min_java else {
+            continue;
+        };
+        if overrides.is_ignored(&m.mod_ids, "java") {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(cur, _)| major > *cur) {
+            best = Some((major, m.display_name.clone()));
+        }
+    }
+    best
 }
 
 /// 对一个实例做本地快速启动预检。
@@ -96,25 +121,8 @@ pub fn check(
     let started = Instant::now();
     let mut issues = Vec::new();
 
-    // 1. Java 主版本预检（仅在本地版本 JSON 可读且用户显式指定了更低版本 Java 时提示）
+    // 1. 扫描实例 `mods/` 中已启用的 .jar（同时提取模组声明的 Java 主版本要求）
     let instance_dir = instance.game_dir(game).ok();
-    if let Some(actual_major) = selected_java_major
-        && let Some(required_major) = local_required_java(
-            &instance.files(game),
-            &instance.version_id(),
-            instance_dir.as_deref(),
-        )
-        && actual_major < required_major
-    {
-        issues.push(PreflightIssue {
-            kind: PreflightIssueKind::JavaTooOld,
-            mod_name: None,
-            target: format!("Java {required_major}"),
-            detail: format!("Java {actual_major}"),
-        });
-    }
-
-    // 2. 扫描实例 `mods/` 中已启用的 .jar
     let loader_kind = instance.config.loader.as_ref().map(|l| l.kind);
     let mods_dir = instance_dir
         .as_deref()
@@ -124,8 +132,35 @@ pub fn check(
         .as_deref()
         .map(load_fabric_dep_overrides)
         .unwrap_or_default();
-    let (checked_mods, mod_issues) =
-        check_mods_dir_with_overrides(&mods_dir, loader_kind, &fabric_overrides);
+    let (checked_mods, parsed) = scan_mods_dir(&mods_dir);
+
+    // 2. Java 主版本预检（结合版本 JSON 与模组声明的最低 Java 要求，取更高者）
+    if let Some(actual_major) = selected_java_major {
+        let version_major = local_required_java(
+            &instance.files(game),
+            &instance.version_id(),
+            instance_dir.as_deref(),
+        );
+        let mod_major = highest_mod_java(&parsed, &fabric_overrides);
+        let effective = match (version_major, mod_major) {
+            (Some(v), Some((m, name))) if m > v => Some((m, Some(name))),
+            (Some(v), _) => Some((v, None)),
+            (None, Some((m, name))) => Some((m, Some(name))),
+            (None, None) => None,
+        };
+        if let Some((required_major, mod_name)) = effective
+            && actual_major < required_major
+        {
+            issues.push(PreflightIssue {
+                kind: PreflightIssueKind::JavaTooOld,
+                mod_name,
+                target: format!("Java {required_major}"),
+                detail: format!("Java {actual_major}"),
+            });
+        }
+    }
+
+    let mod_issues = evaluate_mods(&parsed, loader_kind, &fabric_overrides);
     issues.extend(mod_issues);
 
     let elapsed_ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
@@ -166,11 +201,7 @@ pub fn check_mods_dir(
     check_mods_dir_with_overrides(mods_dir, instance_loader, &FabricDepOverrides::default())
 }
 
-fn check_mods_dir_with_overrides(
-    mods_dir: &Path,
-    instance_loader: Option<LoaderKind>,
-    overrides: &FabricDepOverrides,
-) -> (u32, Vec<PreflightIssue>) {
+fn scan_mods_dir(mods_dir: &Path) -> (u32, Vec<ParsedMod>) {
     let Ok(entries) = std::fs::read_dir(mods_dir) else {
         return (0, Vec::new());
     };
@@ -194,6 +225,15 @@ fn check_mods_dir_with_overrides(
         }
     }
     let checked = u32::try_from(jars.len()).unwrap_or(u32::MAX);
+    (checked, parsed)
+}
+
+fn check_mods_dir_with_overrides(
+    mods_dir: &Path,
+    instance_loader: Option<LoaderKind>,
+    overrides: &FabricDepOverrides,
+) -> (u32, Vec<PreflightIssue>) {
+    let (checked, parsed) = scan_mods_dir(mods_dir);
     let issues = evaluate_mods(&parsed, instance_loader, overrides);
     (checked, issues)
 }
@@ -440,6 +480,7 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
     let mut provides = Vec::new();
     let mut required_deps = Vec::new();
     let mut embedded_ids = Vec::new();
+    let mut min_java: Option<u32> = None;
 
     if let Some(bytes) = fabric_raw {
         ecos.push(ModEco::Fabric);
@@ -457,18 +498,27 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
             }
             collect_fabric_provides(&json, &mut provides);
             if let Some(deps) = json["depends"].as_object() {
-                for dep_id in deps.keys() {
+                for (dep_id, dep_spec) in deps {
                     let dep_id = dep_id.trim();
+                    if dep_id.eq_ignore_ascii_case("java") {
+                        merge_min_java(&mut min_java, parse_fabric_java_requirement(dep_spec));
+                    }
                     if !dep_id.is_empty() {
                         required_deps.push(dep_id.to_owned());
                     }
                 }
             }
-            // Fabric JiJ 嵌套模组：读取嵌套 jar 的 fabric.mod.json 中的 id、provides 与二层嵌套
+            // Fabric JiJ 嵌套模组：读取嵌套 jar 的 fabric.mod.json 中的 id、provides、java 要求与二层嵌套
             if let Some(jars) = json["jars"].as_array() {
                 for item in jars {
                     if let Some(nested) = item["file"].as_str() {
-                        collect_nested_jar_ids(&mut archive, nested, 2, &mut embedded_ids);
+                        collect_nested_jar_ids(
+                            &mut archive,
+                            nested,
+                            2,
+                            &mut embedded_ids,
+                            &mut min_java,
+                        );
                         if let Some(stem) = jar_file_stem_id(nested) {
                             embedded_ids.push(stem);
                         }
@@ -502,6 +552,20 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(str::to_owned);
+        }
+        if let Some(deps) = json["quilt_loader"]["depends"].as_array() {
+            for dep in deps {
+                let is_java = dep["id"]
+                    .as_str()
+                    .is_some_and(|id| id.trim().eq_ignore_ascii_case("java"));
+                let optional = dep["optional"].as_bool().unwrap_or(false);
+                if is_java && !optional {
+                    merge_min_java(
+                        &mut min_java,
+                        parse_fabric_java_requirement(&dep["versions"]),
+                    );
+                }
+            }
         }
     }
 
@@ -539,7 +603,7 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
                 embedded_ids.push(artifact.to_owned());
             }
             if let Some(nested) = item["path"].as_str() {
-                collect_nested_jar_ids(&mut archive, nested, 1, &mut embedded_ids);
+                collect_nested_jar_ids(&mut archive, nested, 1, &mut embedded_ids, &mut min_java);
             }
         }
     }
@@ -556,7 +620,95 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
         provides,
         required_deps,
         embedded_ids,
+        min_java,
     })
+}
+
+fn merge_min_java(slot: &mut Option<u32>, candidate: Option<u32>) {
+    if let Some(major) = candidate
+        && slot.is_none_or(|cur| major > cur)
+    {
+        *slot = Some(major);
+    }
+}
+
+/// 解析 Fabric / Quilt 模组声明的 `depends.java` 最低主版本要求。
+/// - 字符串内空格分隔为「与（AND）」条件，取最高下界；
+/// - JSON 数组为「或（OR）」分支，所有分支均带下界时取最低下界，含通配符或无下界分支时返回 `None`。
+fn parse_fabric_java_requirement(val: &serde_json::Value) -> Option<u32> {
+    if let Some(s) = val.as_str() {
+        return parse_java_version_range(s);
+    }
+    if let Some(arr) = val.as_array() {
+        if arr.is_empty() {
+            return None;
+        }
+        let mut branch_min: Option<u32> = None;
+        for item in arr {
+            let major = item.as_str().and_then(parse_java_version_range)?;
+            branch_min = Some(branch_min.map_or(major, |cur| cur.min(major)));
+        }
+        return branch_min;
+    }
+    None
+}
+
+fn parse_java_version_range(spec: &str) -> Option<u32> {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() || trimmed == "*" {
+        return None;
+    }
+    // 兼容 Maven 范围写法，如 `[25,)`、`(24,)`
+    if (trimmed.starts_with('[') || trimmed.starts_with('('))
+        && let Some((left, _)) = trimmed.split_once(',')
+    {
+        let exclusive = left.starts_with('(');
+        let bound = left[1..].trim();
+        let major = parse_java_major(bound)?;
+        let eff = if exclusive {
+            major.saturating_add(1)
+        } else {
+            major
+        };
+        return (8..=99).contains(&eff).then_some(eff);
+    }
+
+    let mut min_req: Option<u32> = None;
+    for token in trimmed.split_whitespace() {
+        let lower = if let Some(rest) = token.strip_prefix(">=") {
+            parse_java_major(rest)
+        } else if let Some(rest) = token.strip_prefix('>') {
+            parse_java_major(rest).map(|v| v.saturating_add(1))
+        } else if let Some(rest) = token.strip_prefix('^') {
+            parse_java_major(rest)
+        } else if let Some(rest) = token.strip_prefix('~') {
+            parse_java_major(rest)
+        } else if let Some(rest) = token.strip_prefix('=') {
+            parse_java_major(rest)
+        } else if token.starts_with('<') || token.starts_with('!') || token == "*" {
+            None
+        } else {
+            parse_java_major(token)
+        };
+        if let Some(v) = lower
+            && (8..=99).contains(&v)
+        {
+            min_req = Some(min_req.map_or(v, |cur| cur.max(v)));
+        }
+    }
+    min_req
+}
+
+fn parse_java_major(raw: &str) -> Option<u32> {
+    let s = raw.trim().trim_start_matches(['v', 'V']);
+    let mut parts = s.split(['.', '-', '+']);
+    let first: u32 = parts.next()?.parse().ok()?;
+    let major = if first == 1 {
+        parts.next()?.parse().ok()?
+    } else {
+        first
+    };
+    (8..=99).contains(&major).then_some(major)
 }
 
 /// 单层嵌套 JiJ 读取上限（防恶意压缩包）
@@ -717,6 +869,7 @@ fn collect_nested_jar_ids<R: Read + std::io::Seek>(
     nested_path: &str,
     depth: u8,
     out: &mut Vec<String>,
+    min_java: &mut Option<u32>,
 ) {
     if depth == 0 {
         return;
@@ -748,6 +901,10 @@ fn collect_nested_jar_ids<R: Read + std::io::Seek>(
                     out.push(id.to_owned());
                 }
                 collect_fabric_provides(&v, out);
+                if let Some(java_spec) = v["depends"].as_object().and_then(|deps| deps.get("java"))
+                {
+                    merge_min_java(min_java, parse_fabric_java_requirement(java_spec));
+                }
                 if depth > 1
                     && let Some(jars) = v["jars"].as_array()
                 {
@@ -765,7 +922,7 @@ fn collect_nested_jar_ids<R: Read + std::io::Seek>(
         }
     }
     for child in nested_children {
-        collect_nested_jar_ids(&mut inner, &child, depth - 1, out);
+        collect_nested_jar_ids(&mut inner, &child, depth - 1, out, min_java);
         if let Some(stem) = jar_file_stem_id(&child) {
             out.push(stem);
         }
@@ -1216,5 +1373,103 @@ displayName="Sinytra Connector"
             issues.is_empty(),
             "fabric_loader_dependencies.json 解除的依赖不应误报：{issues:?}"
         );
+    }
+
+    #[test]
+    fn parses_mod_java_requirements_including_nested_jij_and_or_ranges() {
+        assert_eq!(parse_java_version_range(">=25"), Some(25));
+        assert_eq!(parse_java_version_range(">24"), Some(25));
+        assert_eq!(parse_java_version_range(">=21 <26"), Some(21));
+        assert_eq!(parse_java_version_range(">=1.8"), Some(8));
+        assert_eq!(parse_java_version_range("[25,)"), Some(25));
+        assert_eq!(parse_java_version_range("(24,)"), Some(25));
+        assert_eq!(parse_java_version_range("*"), None);
+        assert_eq!(parse_java_version_range("<25"), None);
+        assert_eq!(
+            parse_fabric_java_requirement(&serde_json::json!([">=21", ">=25"])),
+            Some(21)
+        );
+        assert_eq!(
+            parse_fabric_java_requirement(&serde_json::json!(["*", ">=25"])),
+            None
+        );
+
+        let dir = tempfile::tempdir().unwrap();
+        let mods = dir.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+
+        // 模拟 C2ME 嵌套子模组 c2me-opts-natives-math 要求 java >= 25
+        let mut nested_buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut nested_buf);
+            z.start_file("fabric.mod.json", SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(
+                br#"{"schemaVersion":1,"id":"c2me-opts-natives-math","depends":{"java":">=25"}}"#,
+            )
+            .unwrap();
+            z.finish().unwrap();
+        }
+        write_jar(
+            &mods.join("c2me-1.21.11.jar"),
+            &[
+                (
+                    "fabric.mod.json",
+                    br#"{"schemaVersion":1,"id":"c2me","name":"C2ME","depends":{"java":">=21"},"jars":[{"file":"META-INF/jars/c2me-opts-natives-math.jar"}]}"#,
+                ),
+                (
+                    "META-INF/jars/c2me-opts-natives-math.jar",
+                    nested_buf.get_ref(),
+                ),
+            ],
+        );
+
+        assert_eq!(mods_required_java(dir.path()), Some(25));
+
+        // 若 fabric_loader_dependencies.json 显式屏蔽了 java 依赖，则不再强制抬升
+        let cfg = dir.path().join("config");
+        std::fs::create_dir_all(&cfg).unwrap();
+        std::fs::write(
+            cfg.join("fabric_loader_dependencies.json"),
+            br#"{"version":1,"overrides":{"c2me":{"-depends":{"java":"*"}}}}"#,
+        )
+        .unwrap();
+        assert_eq!(mods_required_java(dir.path()), None);
+    }
+
+    #[test]
+    fn preflight_flags_java_too_old_when_mod_requires_newer_java_than_mc() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = GameDir::new(dir.path().to_path_buf());
+        let ver_dir = game.version_dir("1.21.11").unwrap();
+        std::fs::create_dir_all(&ver_dir).unwrap();
+        std::fs::write(
+            ver_dir.join("1.21.11.json"),
+            r#"{"id":"1.21.11","type":"release","mainClass":"net.minecraft.client.main.Main","javaVersion":{"component":"java-runtime-delta","majorVersion":21},"libraries":[]}"#,
+        )
+        .unwrap();
+        let inst_dir = game.instance_dir("cpvp-1.21.11").unwrap();
+        let mods = inst_dir.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        write_jar(
+            &mods.join("my-addon.jar"),
+            &[(
+                "fabric.mod.json",
+                br#"{"schemaVersion":1,"id":"my-addon","name":"Catnip","depends":{"java":">=25"}}"#,
+            )],
+        );
+        let config = crate::instance::InstanceConfig::new("CPVP 1.21.11", "1.21.11", None);
+        let instance = crate::instance::register(&game, "cpvp-1.21.11", &config).unwrap();
+
+        let report = check(&game, &instance, Some(21));
+        assert!(report.issues.iter().any(|i| {
+            i.kind == PreflightIssueKind::JavaTooOld
+                && i.target == "Java 25"
+                && i.detail == "Java 21"
+                && i.mod_name.as_deref() == Some("Catnip")
+        }));
+
+        let ok = check(&game, &instance, Some(25));
+        assert!(ok.issues.is_empty());
     }
 }

@@ -213,7 +213,7 @@ pub async fn worlds_recent_servers(
                 .entry(key)
                 .or_insert_with(|| saves::servers::list_unique(&dir));
             let quick_play = saves::supports_quick_play(&instance.config.game_version);
-            for entry in entries.iter().take(6) {
+            for entry in entries.iter().take(12) {
                 out.push(RecentServer {
                     instance_id: instance.id.clone(),
                     quick_play,

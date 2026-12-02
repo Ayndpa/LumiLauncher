@@ -147,7 +147,7 @@ export function HomeWorldSwitcher({
     }
 
     const sList: SwitcherItem[] = [];
-    for (const s of dedupedServers.slice(0, 10)) {
+    for (const s of dedupedServers.slice(0, 30)) {
       const trimmed = (s.name || "").trim();
       const isGenericOrDup =
         !trimmed ||

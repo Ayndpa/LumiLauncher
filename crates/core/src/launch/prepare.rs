@@ -397,8 +397,13 @@ where
             .await
             .map_err(|e| LaunchError::Process(std::io::Error::other(e)))??;
     }
-    let java_request =
-        java_request_for(&installed.version, instance_patches.as_ref(), ctx.java).await;
+    let java_request = java_request_for(
+        &installed.version,
+        instance_patches.as_ref(),
+        &game_dir,
+        ctx.java,
+    )
+    .await;
     let java = pick_game_java(ctx, &java_request, &on_progress).await?;
 
     let recommended = instance
@@ -444,38 +449,57 @@ where
     })
 }
 
-/// 结合实例补丁声明的 `compatibleJavaMajors` 生成 Java 需求：
-/// 如果本机已经安装了补丁兼容列表里的某个主版本，优先使用它，避免重复下载。
+/// 结合实例补丁声明的 `compatibleJavaMajors` 以及已启用模组声明的 `depends.java` 生成 Java 需求：
+/// - 若有补丁兼容列表且本机已安装其中主版本，优先使用以避免重复下载；
+/// - 若已启用模组（含 Fabric 嵌套 JiJ）声明了更高的最低 Java 主版本（如 `java >= 25`），自动抬升需求并清除旧组件名。
 async fn java_request_for(
     version: &crate::meta::VersionJson,
     patches: Option<&crate::meta::patches::InstancePatches>,
+    game_dir: &Path,
     locator: &JavaLocator,
 ) -> JavaRequest {
     let mut request = JavaRequest::of(version);
-    let Some(bundle) = patches else {
-        return request;
-    };
-    let majors = bundle.compatible_java_majors();
-    if majors.is_empty() {
-        return request;
-    }
-    let scan_locator = locator.clone();
-    let installs = tokio::task::spawn_blocking(move || scan_locator.scan())
-        .await
-        .unwrap_or_default();
-    for preferred in [21, 17, 8] {
-        if majors.contains(&preferred) && java::select(&installs, preferred).is_some() {
-            request.major = preferred;
-            request.component = None;
-            return request;
+    if let Some(bundle) = patches {
+        let majors = bundle.compatible_java_majors();
+        if !majors.is_empty() {
+            let scan_locator = locator.clone();
+            let installs = tokio::task::spawn_blocking(move || scan_locator.scan())
+                .await
+                .unwrap_or_default();
+            let mut matched = None;
+            for preferred in [21, 17, 8] {
+                if majors.contains(&preferred) && java::select(&installs, preferred).is_some() {
+                    matched = Some(preferred);
+                    break;
+                }
+            }
+            if matched.is_none() {
+                matched = majors
+                    .iter()
+                    .copied()
+                    .find(|&m| java::select(&installs, m).is_some());
+            }
+            if let Some(found) = matched {
+                request.major = found;
+                request.component = None;
+            }
         }
     }
-    if let Some(found) = majors
-        .iter()
-        .copied()
-        .find(|&m| java::select(&installs, m).is_some())
+
+    let dir = game_dir.to_path_buf();
+    let mod_major = tokio::task::spawn_blocking(move || super::preflight::mods_required_java(&dir))
+        .await
+        .ok()
+        .flatten();
+    if let Some(required) = mod_major
+        && required > request.major
     {
-        request.major = found;
+        tracing::info!(
+            base_major = request.major,
+            mod_required_major = required,
+            "检测到已启用模组要求更高版本 Java，自动抬升运行环境需求"
+        );
+        request.major = required;
         request.component = None;
     }
     request

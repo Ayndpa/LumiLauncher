@@ -37,8 +37,9 @@ async fn settings_view(
     instance: launcher_core::instance::Instance,
 ) -> InstanceSettingsView {
     // 挂上的别家版本：版本描述在别家的 .minecraft 里
-    let required_java = match launcher_core::install::load_or_fetch_version(
-        &instance.files(&state.game()),
+    let game = state.game();
+    let base_required_java = match launcher_core::install::load_or_fetch_version(
+        &instance.files(&game),
         &instance.version_id(),
         &state.http_client(),
     )
@@ -49,6 +50,21 @@ async fn settings_view(
             tracing::warn!(instance = %instance.id, %error, "读不到版本描述，不知道要哪个 Java");
             None
         }
+    };
+    let mod_required_java = match instance.game_dir(&game) {
+        Ok(dir) => tauri::async_runtime::spawn_blocking(move || {
+            launcher_core::launch::preflight::mods_required_java(&dir)
+        })
+        .await
+        .ok()
+        .flatten(),
+        Err(_) => None,
+    };
+    let required_java = match (base_required_java, mod_required_java) {
+        (Some(v), Some(m)) => Some(v.max(m)),
+        (Some(v), None) => Some(v),
+        (None, Some(m)) => Some(m),
+        (None, None) => None,
     };
     let auto_java_id = match required_java {
         Some(required) => {
