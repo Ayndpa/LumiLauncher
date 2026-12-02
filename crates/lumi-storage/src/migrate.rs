@@ -1,4 +1,4 @@
-//! 五步零丢失无痛迁徙引擎（`v0.7.x → v2.0`）：
+//! 五步零丢失无痛迁徙引擎（`v1 → v2`）：
 //!
 //! 1. 迁徙前强制打包现有实例与元数据 JSON 为 `.mcl-store/migration-backups/pre-v2-<ts>.zip`；
 //! 2. 影子构建 `.mcl-store/v2/lumi.db.building`，导入已有 `instances/*/Lumi/instance.json` 与基础元数据；

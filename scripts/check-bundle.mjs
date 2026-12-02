@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// First-screen bundle budget (docs/DESIGN.md §12 / Lumi 3.4): the JS that index.html loads
+// First-screen bundle budget: the JS that index.html loads
 // before anything is lazily imported defaults to 320 KiB after gzip (override with LUMI_BUNDLE_BUDGET_KIB).
 // Run after `pnpm --dir app build`. Exits with 1 when the budget is exceeded.
 

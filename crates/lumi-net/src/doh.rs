@@ -530,7 +530,7 @@ impl Doh {
         }
     }
 
-    /// 异步收集最多 `max_subnets` 个不同 `/24`（或 IPv6 `/48`）的干净公网边缘 IP（供 Phase 4 比测）。
+    /// 异步收集最多 `max_subnets` 个不同 `/24`（或 IPv6 `/48`）的干净公网边缘 IP，供边缘节点优选使用。
     pub async fn discover_distinct_pop_ips(&self, host: &str, max_subnets: usize) -> Vec<IpAddr> {
         let key = normalize_host(host);
         if !self.is_enabled()

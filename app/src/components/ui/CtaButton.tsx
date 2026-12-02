@@ -41,7 +41,7 @@ interface CtaButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "
 }
 
 /**
- * 2.0 招牌主按钮「微光点火仪式」：
+ * 主行动按钮（CTA）：
  * - 主色星晕（--shadow-cta）+ 1px 顶脊光取代浑浊 4px 灰白外环；
  * - 半透明微光内腔核取代沉闷深斑圆盘；
  * - 悬停 25° 光学折射扫光 + 轻磁吸（high 档）+ 按下统一的 lumi-press，缩放走「仪式」弹簧曲线 --motion-spring-ritual（松手回弹）+ 8 颗微尘迸发。

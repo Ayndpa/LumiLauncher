@@ -620,7 +620,7 @@ export type Appearance = {
 	effects: EffectsMode,
 	/**  自动封面：玩的时候悄悄截游戏画面当这个世界的封面（默认开） */
 	autoCover: boolean,
-	/**  主色跟着世界变（招牌 2，默认开）：进到有截图的世界时换成世界的颜色；关掉就一直用下面选的颜色 */
+	/**  随世界封面动态切换主色（默认开启）；关闭后固定使用下方选定主色。 */
 	accentFollowWorld: boolean,
 	/**
 	 *  自己选的主色：色相 0–360、彩度 0–0.3，亮度按对比度自动算。
@@ -663,7 +663,7 @@ export type AutoCoverView = {
 };
 
 export type Backdrop = 
-/**  Windows 11 云母（1A R28 透明大圆角下停用，保留联合类型以兼容前端检测） */
+/**  Windows 11 云母（透明圆角窗口方案下停用，保留枚举项以兼容前端类型） */
 "mica" | 
 /**  实心背景 */
 "solid";

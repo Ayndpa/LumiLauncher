@@ -35,7 +35,7 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/01-home-dark.png" alt="Lumi 3.4 沉浸式首页与直达世界" width="100%" />
+      <img src="docs/screenshots/01-home-dark.png" alt="Lumi 沉浸式首页与直达世界" width="100%" />
       <p align="center"><sub><strong>沉浸式首页</strong> · 自动世界封面、随世界取色与 Quick Play 一键直达</sub></p>
     </td>
     <td width="50%">
@@ -97,7 +97,7 @@
 - **校验文件完整性**：下载后可与同一发布页的 `SHA256SUMS.txt` 核对：
 
 ```powershell
-Get-FileHash .\LumiLauncher_0.8.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\LumiLauncher_0.8.1_x64-setup.exe -Algorithm SHA256
 ```
 
 输出的值应与 `SHA256SUMS.txt` 中对应文件的那一行完全一致。

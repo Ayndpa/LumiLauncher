@@ -44,7 +44,7 @@ pub fn next_release_id() -> u64 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum Backdrop {
-    /// Windows 11 云母（1A R28 透明大圆角下停用，保留联合类型以兼容前端检测）
+    /// Windows 11 云母（透明圆角窗口方案下停用，保留枚举项以兼容前端类型）
     #[expect(dead_code, reason = "保留给前端 Backdrop 类型与兼容判断")]
     Mica,
     /// 实心背景
@@ -52,8 +52,7 @@ pub enum Backdrop {
 }
 
 pub fn apply_backdrop(_window: &WebviewWindow) -> Backdrop {
-    // 1A R28 外窗口圆角方案：由透明无边框 WebView2 容器承担 28px 抗锯齿圆角与光学边缘，
-    // 不启用会画出 8px 系统方框的 Win11 DWM Mica 材质。
+    // 透明无边框 WebView2 容器负责外圆角与边缘渲染，不启用会覆盖出 8px 系统方框的 DWM Mica
     Backdrop::Solid
 }
 

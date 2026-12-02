@@ -730,7 +730,7 @@ function MiniWindowMockup({ mode }: { mode: "light" | "dark" }) {
   );
 }
 
-/** 3.0 三联微缩窗口主题选择卡（跟随系统 / 浅色 / 深色）：实时反映当前主色与昼夜表面层次 */
+/** 三联微缩窗口主题选择卡（跟随系统 / 浅色 / 深色）：实时反映当前主色与昼夜表面层次。 */
 function ThemePreviewCards({
   value,
   onChange,

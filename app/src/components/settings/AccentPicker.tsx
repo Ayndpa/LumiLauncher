@@ -26,7 +26,7 @@ function same(a: { hue: number; chroma: number }, b: { hue: number; chroma: numb
 }
 
 /**
- * 3.0 主色色板工作室：带光晕选中环的色珠阵列 + 光学对比样张带 + 「跟着世界变」。
+ * 主色选择器：色珠阵列、对比度预览条与「跟随世界封面切换主色」开关。
  * 选了马上换（整套界面平滑换色）；设置弹窗「外观」与首次运行引导共用。
  */
 export function AccentPicker({

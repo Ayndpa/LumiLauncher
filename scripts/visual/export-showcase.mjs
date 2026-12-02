@@ -331,7 +331,7 @@ async function captureLocale(cdp, lang, outDir) {
 }
 
 /**
- * 截取 1200×800 (2x) Lumi 3.4 英文深色首页，按真实 3:2 窗口比例合成至 social-preview.png 右侧
+ * 截取 1200×800 (2x) 英文深色首页，按真实 3:2 窗口比例合成至 social-preview.png 右侧
  * （保留左侧品牌 Logo、字标与蓝白波点底纹不动，重绘精准 3:2 窗口白边与柔和投影）。
  */
 async function updateSocialPreview(cdp, websiteDir) {

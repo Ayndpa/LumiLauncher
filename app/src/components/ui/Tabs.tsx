@@ -14,7 +14,7 @@ export interface TabOption<T extends string> {
 }
 
 /**
- * 2.0 一级页签（Tier 2 形态语义：去胶囊化为光学微光底线轨）：
+ * 一级页签组件：底部主色滑动指示条与柔和上浮光晕。
  * 底部 2.5px 主色 layoutId 光轨 + 8px 向上淡泛光，释放纵深并与 L2 Segmented 筛选彻底分权。
  * 键盘：左右方向键切换。
  */

@@ -11,7 +11,7 @@ import { isActive, useGameStore } from "@/stores/game";
 
 /**
  * 从实例进来添加内容时，页面底下的小胶囊：「装好了 3 个 · 进世界试试」。
- * 2.0 升级：展示目标实例徽章并支持点击展开已队列明细，直接悬浮于 z-(--z-dock)。
+ * 展示目标实例徽章并支持点击展开已队列明细，直接悬浮于 z-(--z-dock)。
  */
 export function InstallTray({
   instanceId,

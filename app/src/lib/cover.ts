@@ -1,4 +1,4 @@
-// 世界封面：按需要的宽度取缩小版的截图，从截图里挑主色（招牌 2「随实例变色」），
+// 世界封面处理：按需缩放截图并提取动态主色，
 // 只有小图标的世界再做一张顺滑的颜色背景。
 import { useEffect, useState } from "react";
 import { resolveDefaultCover } from "@/components/art/InstanceDefaultCover";
@@ -51,7 +51,7 @@ export function resolveCoverUrl(url: string, cssWidth: number): string {
 export type HeroTone = "bright-photo" | "dark-photo";
 
 /**
- * 首页侧栏、标题栏右上那组图标后面这一块截图亮不亮、花不花（3.4）：
+ * 检测首页侧栏与右上角图标后方区域的背景亮度与复杂度：
  * 太亮或太花（`bright`）时那一小块的暗角压重一点（tokens.css 的 data-hero-rail / data-hero-bar），
  * 图标照旧直接压在画面上，不加底（沉浸感和镜面通透感是这么设计的）。
  */
@@ -286,7 +286,7 @@ export function useHeroChrome(url: string | null | undefined): HeroChrome {
 }
 
 /**
- * 整套界面换成这个世界的颜色（招牌 2）。算不出颜色（整张很灰、还没有世界）时用自己选的主色；还在算时不动。
+ * 按当前世界封面动态切换界面主色；无法采样或尚未进入世界时回退至默认主色。
  * 设置里关了「跟着世界变」时一直用自己选的主色。
  */
 export function useWorldAccent(color: AccentColor | null | undefined): void {

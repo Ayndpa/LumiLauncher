@@ -35,7 +35,7 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/01-home-dark.png" alt="Lumi 3.4 immersive home stage and Quick Play" width="100%" />
+      <img src="docs/screenshots/01-home-dark.png" alt="Lumi immersive home stage and Quick Play" width="100%" />
       <p align="center"><sub><strong>Immersive Home</strong> · Auto world covers, dynamic accent color &amp; Quick Play launch</sub></p>
     </td>
     <td width="50%">
@@ -97,7 +97,7 @@ Download the latest version from the **[Official Website](https://lumilauncher.o
 - **Verify integrity:** compare the file's SHA-256 hash against `SHA256SUMS.txt` on the same release page:
 
 ```powershell
-Get-FileHash .\LumiLauncher_0.8.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\LumiLauncher_0.8.1_x64-setup.exe -Algorithm SHA256
 ```
 
 The output must match the line for that file in `SHA256SUMS.txt`.

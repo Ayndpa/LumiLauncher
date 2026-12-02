@@ -4,7 +4,7 @@
 //! - [`cas`]：双哈希 CAS v2（`BLAKE3` 主键 + `SHA-1`/`SHA-256` 映射 + 惰性 v1 兼容 + 三级 CoW/只读硬链接 + 在线 GC）；
 //! - [`packfile`]：`FastCDC + BLAKE3 + Zstd` 增量分块包引擎（供微光时光机复用）；
 //! - [`hydrator`]：基于 SQLite 倒排索引与安全物化的跨实例零流量水合器（实现 `lumi_foundation::hydrator::Hydrator`）；
-//! - [`migrate`]：`v0.7.x → v2.0` 五步零丢失迁徙（全量元数据备份 + 影子构建 + `quick_check` 原子切换）；
+//! - [`migrate`]：`v1 → v2` 五步零丢失迁徙（全量元数据备份 + 影子构建 + `quick_check` 原子切换）；
 //! - [`fts`]：零依赖纯 Rust CJK 2-gram 分词与 FTS5 专用安全转义；
 //! - [`modrinth_reader`]：只读解析本机 Modrinth App SQLite 数据库。
 

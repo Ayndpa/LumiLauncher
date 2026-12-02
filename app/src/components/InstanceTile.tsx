@@ -101,7 +101,7 @@ export function InstanceCover({
 
 export type InstanceViewMode = "grid" | "list";
 
-/** 3.0 杂志级满出血实例卡（画廊）与对齐横向列表项。 */
+/** 实例画廊卡片与对齐横向列表项。 */
 export const InstanceTile = memo(function InstanceTile({
   instance,
   world,

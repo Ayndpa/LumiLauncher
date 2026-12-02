@@ -11,7 +11,7 @@ interface SwitchProps {
   disabled?: boolean;
 }
 
-/** 2.0 触感开关：按压蓄力微拉长（scaleX 1.22），松手以 spring.snap 弹射至目标态。 */
+/** 触感开关：按压微伸展，松手弹性切换至目标态。 */
 export function Switch({ checked, onChange, label, disabled = false }: SwitchProps) {
   const [pressing, setPressing] = useState(false);
 

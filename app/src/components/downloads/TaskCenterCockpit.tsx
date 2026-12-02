@@ -56,7 +56,7 @@ const W = 384;
 const H = 56;
 const PAD_Y = 6;
 
-/** 纯 SVG 60 点实时速率发光折线图 2.0（末端呼吸光珠，React.memo 隔离主线程零抖动）。 */
+/** 纯 SVG 60 点实时速率折线图（末端呼吸光点，React.memo 减少重绘）。 */
 const SpeedSparkline = memo(function SpeedSparkline({
   samples,
   limitBps,

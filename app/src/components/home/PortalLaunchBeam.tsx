@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { duration, ease } from "@/lib/motion";
 
 /**
- * 首页 3.0 · PS6 三段式启动充能光带（Portal Launch Beam）：
+ * 首页三段式启动充能光带（Portal Launch Beam）：
  * 点击主按钮进入「收束 → 充能 → 跃迁」仪式：底部极细 GPU scaleX 微光能量带 + 单行低噪阶段字幕，
  * 不弹生硬模态进度窗打断电影沉浸感。
  */

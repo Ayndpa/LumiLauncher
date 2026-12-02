@@ -1,30 +1,29 @@
-//! 主窗口第一次打开时的大小（3.4 阶段 5）：按当前显示器的可用区域（去掉任务栏）算。
-//! 放得下就是默认的 1200×800（3:2）；放不下按 3:2 等比缩到可用区域的 90% 以内；大屏放大到 1350×900；
-//! 都不小于最小尺寸 940×600（1080p、100% 缩放时能左右二分屏）。之后记住用户自己拖的大小（window-state 插件），
-//! 换到更小的显示器、记住的大小放不下时再按这里重算。
-//! 默认大小改过一次（3.4：1180×760 → 1200×800）：升级后第一次打开时，3.4 之前记住的大小不算，按新规则重算一次。
+//! 主窗口初始尺寸计算：根据当前显示器的可用工作区（不含任务栏）确定默认尺寸。
+//! 空间充足时使用默认 `1200×800`（3:2）；空间不足时按 3:2 等比缩至工作区 90% 以内；
+//! 大屏自动放大至 `1350×900`；所有情况均不低于最小尺寸 `940×600`。
+//! 窗口正常关闭后由 `window-state` 插件记忆尺寸；升级默认尺寸规则或跨屏放不下时重新计算。
 
 use std::path::Path;
 
 use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow};
 
-/// 默认大小（逻辑像素）。要和 `tauri.conf.json` 里主窗口的 width / height 一致
+/// 默认窗口尺寸（逻辑像素），与 `tauri.conf.json` 主窗口 `width` / `height` 保持一致。
 pub const DEFAULT: (f64, f64) = (1200.0, 800.0);
-/// 大屏（可用区域逻辑尺寸至少 2048×1200）用的大小
+/// 大屏（工作区逻辑尺寸 ≥ 2048×1200）默认窗口尺寸。
 const LARGE: (f64, f64) = (1350.0, 900.0);
 const LARGE_SCREEN: (f64, f64) = (2048.0, 1200.0);
-/// 最小尺寸。要和 `tauri.conf.json` 里主窗口的 minWidth / minHeight 一致
+/// 最小窗口尺寸，与 `tauri.conf.json` 主窗口 `minWidth` / `minHeight` 保持一致。
 pub const MIN: (f64, f64) = (940.0, 600.0);
-/// 第一次打开时最多占可用区域的这么多
+/// 首次打开时占工作区的最大比例。
 const FIT: f64 = 0.9;
-/// window-state 插件记住窗口状态的文件（插件的默认文件名，放在应用配置目录）
+/// `window-state` 插件在配置目录中保存的状态文件名。
 const STATE_FILE: &str = ".window-state.json";
-/// 窗口大小规则的版本：默认大小改了、要让已经记住旧大小的人也按新规则重算一次时改它
-const RULE_VERSION: &str = "3.4";
-/// 记下「已经按哪一版规则算过」的文件（应用配置目录）
+/// 默认尺寸规则版本；调整默认尺寸后递增此值，使升级后的首次启动按新规则重算一次。
+const RULE_VERSION: &str = "0.8.1";
+/// 记录已应用规则版本的文件名。
 const RULE_FILE: &str = ".window-size-rule";
 
-/// 第一次打开时的大小（逻辑像素）；`work_w` / `work_h` 是显示器可用区域的逻辑尺寸
+/// 计算首次打开时的窗口尺寸（逻辑像素）。
 pub fn first_size(work_w: f64, work_h: f64) -> (f64, f64) {
     if work_w >= LARGE_SCREEN.0 && work_h >= LARGE_SCREEN.1 {
         return LARGE;
@@ -37,18 +36,16 @@ pub fn first_size(work_w: f64, work_h: f64) -> (f64, f64) {
     (width, height)
 }
 
-/// 记住的大小在这块屏幕的可用区域里放得下
+/// 判断给定尺寸是否能完整放入当前屏幕工作区。
 pub fn fits(size: (f64, f64), work: (f64, f64)) -> bool {
     size.0 <= work.0 && size.1 <= work.1
 }
 
-/// window-state 插件有没有按现在这版规则记住过主窗口的大小（第一次打开、刚升级到新规则时都没有）
+/// 检查 `window-state` 插件是否已按当前规则版本保存过有效窗口尺寸。
 pub fn remembered(handle: &AppHandle, label: &str) -> bool {
     let Ok(dir) = handle.path().app_config_dir() else {
         return false;
     };
-    // 旧规则下记住的大小不算（那时默认还是 1180×760），按屏幕重算一次；
-    // 记下新规则以后窗口还没正常关过（插件还没存下新的大小，比如第一次打开就崩了）也再算一次
     if !rule_is_current(&dir) || !saved_after_rule(&dir) {
         return false;
     }
@@ -61,18 +58,18 @@ pub fn remembered(handle: &AppHandle, label: &str) -> bool {
         .is_some_and(|width| width > 0)
 }
 
-/// 配置目录里记的规则版本是不是现在这一版
+/// 判断已写入的规则版本标记是否与当前版本一致。
 fn rule_is_current(dir: &Path) -> bool {
     std::fs::read_to_string(dir.join(RULE_FILE)).is_ok_and(|text| text.trim() == RULE_VERSION)
 }
 
-/// 窗口状态文件是不是在记下规则之后才存的（正常关窗口时插件会重存一遍）
+/// 判断窗口状态文件是否在规则版本标记写入之后更新过。
 fn saved_after_rule(dir: &Path) -> bool {
     let modified = |name: &str| std::fs::metadata(dir.join(name)).and_then(|meta| meta.modified());
     matches!((modified(STATE_FILE), modified(RULE_FILE)), (Ok(state), Ok(rule)) if state >= rule)
 }
 
-/// 按现在这版规则算过大小了，记一笔；之后就照用户自己拖的大小
+/// 写入当前规则版本标记，避免后续启动覆盖手动调整后的窗口尺寸。
 pub fn mark_rule_applied(handle: &AppHandle) {
     let Ok(dir) = handle.path().app_config_dir() else {
         return;
@@ -83,11 +80,11 @@ pub fn mark_rule_applied(handle: &AppHandle) {
     if let Err(error) =
         launcher_core::fs::write_atomic(&dir.join(RULE_FILE), RULE_VERSION.as_bytes())
     {
-        tracing::warn!(%error, "记不下窗口大小规则的版本，下次打开会再按屏幕算一次");
+        tracing::warn!(%error, "写入窗口尺寸规则版本标记失败");
     }
 }
 
-/// 第一次打开，或者记住的大小在现在的屏幕上放不下时，按屏幕重算大小并居中；最大化的窗口不动
+/// 首次启动或已保存尺寸超出当前屏幕工作区时，按屏幕重新计算尺寸并居中；最大化状态不调整。
 pub fn fit_to_screen(window: &WebviewWindow, remembered: bool) {
     if window.is_maximized().unwrap_or(false) {
         return;
@@ -174,9 +171,8 @@ mod tests {
     #[test]
     fn a_size_remembered_under_the_old_rule_is_recomputed_once() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
-        // 3.4 之前没有这个文件：记住的大小不算
         assert!(!rule_is_current(dir.path()));
-        std::fs::write(dir.path().join(RULE_FILE), "3.3")?;
+        std::fs::write(dir.path().join(RULE_FILE), "0.7.0")?;
         assert!(!rule_is_current(dir.path()));
         std::fs::write(dir.path().join(RULE_FILE), RULE_VERSION)?;
         assert!(rule_is_current(dir.path()));
@@ -189,7 +185,6 @@ mod tests {
         std::fs::write(dir.path().join(STATE_FILE), "{}")?;
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::write(dir.path().join(RULE_FILE), RULE_VERSION)?;
-        // 记下规则以后窗口没正常关过：旧的大小还不算
         assert!(!saved_after_rule(dir.path()));
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::write(dir.path().join(STATE_FILE), "{}")?;

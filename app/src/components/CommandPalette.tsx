@@ -45,7 +45,7 @@ const iconOf = (Icon: LucideIcon | LumiIconName) =>
   typeof Icon === "string" ? <LumiIcon name={Icon} /> : <Icon className="size-4" aria-hidden />;
 
 /**
- * 命令面板 2.0（680px 双栏：左作用域筛选与列表 + 右实时预览舱，Ctrl + K 或标题栏搜索胶囊触发）。
+ * 命令面板（680px 双栏：左作用域筛选与列表 + 右实时预览，Ctrl + K 或标题栏搜索胶囊触发）。
  * 保持输入占位符包含「搜实例」等契约文字并兼容全程键盘 ↑↓ / Enter / Esc。
  */
 export function CommandPalette() {

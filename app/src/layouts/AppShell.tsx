@@ -183,7 +183,7 @@ export function AppShell() {
   // 明暗跟着首页那张图算；只在首页舞台（immersive）挂到外壳上，离开首页不再给模糊背景压暗调
   const heroUrl = backdrop && backdrop.kind !== "icon" ? backdrop.url : null;
   const heroTone = useHeroTone(heroUrl);
-  // 截图在侧栏、标题栏右上那一块太亮或太花时，那一小块的暗角压重一点（3.4，图标照旧直接压在画面上）
+  // 封面在侧栏或标题栏右上角区域过亮时适当加深局部暗角以保证图标可读性
   const heroChrome = useHeroChrome(heroUrl);
   const previousPath = useRef(location.pathname);
   const direction = routeDirection(previousPath.current, location.pathname);

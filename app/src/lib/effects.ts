@@ -1,6 +1,6 @@
 // 画面效果：自动 / 流畅 / 精美。
 // 「自动」在老电脑上选流畅：没有显卡加速（网页内核退回软件绘制）、内存很小、或者 CPU 和内存都弱。
-// 流畅模式：过渡变短，位移、缩放类动画关掉只留淡入淡出；同时派生只读 data-gpu-tier 供 2.0 追光与降级使用。
+// 流畅模式：缩短过渡并关闭位移/缩放动画，仅保留淡入淡出，同时派生只读 data-gpu-tier。
 import type { EffectsMode } from "./bindings";
 
 export type EffectsLevel = "rich" | "lite";

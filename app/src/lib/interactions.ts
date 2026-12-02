@@ -1,4 +1,4 @@
-// Lumi 2.0 精密光学微交互原语：轻磁吸、容器级 1px 追光边框、原生 ViewTransition 昼夜虹膜转场。
+// 交互原语：轻磁吸、容器级 1px 追光边框、ViewTransition 昼夜虹膜转场。
 import { type MotionValue, useMotionValue, useSpring } from "motion/react";
 import {
   type PointerEvent as ReactPointerEvent,
@@ -211,7 +211,7 @@ export function useThemeIris() {
 }
 
 /**
- * 3.0 首页 3 层相机响应微视差（useCinemaParallax）：
+ * 首页 3 层相机微视差（useCinemaParallax）：
  * 单窗口 rAF 节流写入 --cam-x / --cam-y（范围 -1..1）到根文档，零 React 重渲染；
  * 仅在 data-gpu-tier="high" 且非减动效/非游戏暂停态启用，离窗或进游戏立刻平滑归零。
  */

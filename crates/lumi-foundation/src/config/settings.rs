@@ -174,7 +174,7 @@ pub struct Appearance {
     pub effects: EffectsMode,
     /// 自动封面：玩的时候悄悄截游戏画面当这个世界的封面（默认开）
     pub auto_cover: bool,
-    /// 主色跟着世界变（招牌 2，默认开）：进到有截图的世界时换成世界的颜色；关掉就一直用下面选的颜色
+    /// 随世界封面动态切换主色（默认开启）；关闭后固定使用下方选定主色。
     pub accent_follow_world: bool,
     /// 自己选的主色：色相 0–360、彩度 0–0.3，亮度按对比度自动算。
     /// 跟着世界变时，没有截图的世界、还没进过世界时也用它
@@ -438,7 +438,7 @@ pub struct DownloadSettings {
     /// 网络代理设置：跟随系统 / 直连 / 自定义 HTTP 或 SOCKS5
     pub proxy: ProxySettings,
 
-    // ── v2.0 统一新增字段（全部带 #[serde(default)] 保兼容）──
+    // ── 扩展下载配置字段（均带 #[serde(default)] 保持向后兼容）──
     #[serde(default)]
     pub source_policy: DownloadSourcePolicy,
     #[serde(default)]

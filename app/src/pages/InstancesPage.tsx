@@ -32,7 +32,7 @@ const VIRTUAL_THRESHOLD = 30;
 function savedView(): View {
   try {
     const raw = localStorage.getItem(VIEW_KEY);
-    // 3.0 彻底废弃「精选（featured）」，静默迁移旧配置至画廊视图
+    // 兼容旧配置：将已移除的 featured 视图值静默迁移至画廊视图
     if (raw === "list") return "list";
     if (raw === "featured") {
       localStorage.setItem(VIEW_KEY, "grid");

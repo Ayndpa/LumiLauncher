@@ -15,7 +15,7 @@ interface SliderProps {
 }
 
 /**
- * 2.0 滑块：胶囊轨道，拖动时实时在滑块把手上方浮现数值光环气泡（lumi-num）。
+ * 胶囊滑块：拖动时在滑块把手上方实时显示当前数值气泡（lumi-num）。
  */
 export function Slider({
   value,

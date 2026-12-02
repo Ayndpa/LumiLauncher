@@ -1,4 +1,4 @@
-//! 官方 CDN 多 `/24` 边缘异步优选与受控批尾小文件对冲（Phase 4，100% 官方域、零探针浪费约束）。
+//! 官方 CDN 多 `/24` 边缘异步优选与受控批尾小文件对冲（严格限定官方域与低探针开销）。
 //!
 //! - **官方边缘比测（`OfficialEdgeOptimizer`）**：仅在直连 + DoH 开启 + 非计费 + 非限速 + 非 SNI 阻断下，
 //!   检测到官方 CDN 明显退化时，最多从已通过 `DomainClass` 隔离的 DoH 节点收集 `<= 3` 个不同 `/24`（或 IPv6 `/48`）
@@ -59,7 +59,7 @@ pub const TAIL_HEDGE_MAX_DELAY_MS: f64 = 3000.0;
 const TAIL_HEDGE_DEFAULT_DELAY_MS: f64 = 1500.0;
 const HOUR_SECS: Duration = Duration::from_secs(3600);
 
-/// 判断域名是否属于 Phase 4 允许官方多 POP 优选的资产分发域名。
+/// 判断域名是否属于允许官方多 POP 优选的资产分发域名。
 pub fn is_official_cdn_pop_host(host: &str) -> bool {
     let lower = host.trim().trim_end_matches('.').to_ascii_lowercase();
     OFFICIAL_CDN_POP_HOSTS.iter().any(|&h| h == lower)

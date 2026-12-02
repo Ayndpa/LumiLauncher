@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { spring } from "@/lib/motion";
 
-/** 2.0 进度条：spring.float 液态填充 + 前沿火花光点。 */
+/** 进度条：带平滑弹簧填充与前沿高亮指示。 */
 export function ProgressBar({ value, label }: { value: number | null; label: string }) {
   const clamped = Math.min(1, Math.max(0, Number.isFinite(value) ? (value ?? 0) : 0));
   const active = value === null || (clamped > 0 && clamped < 1);

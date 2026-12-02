@@ -3,7 +3,7 @@
 // fragmented: raw surface backgrounds used as containers, shadows stacked on materials,
 // runtime blur, color literals, unmanaged infinite animations, ad-hoc z-index, hand-rolled tablists,
 // hand-written selected states, ad-hoc press scales, raw radii, layout-property transitions, off-tier icon sizes
-// (only 12 / 16 / 20 / 24 px), and (3.4 stage 6) hand-made notices, accent badges, icon tiles, solid buttons and font sizes.
+// (only 12 / 16 / 20 / 24 px), and hand-made notices, accent badges, icon tiles, solid buttons and font sizes.
 //
 // A line can opt out of one rule with a trailing comment: `// ui-allow: <rule>` (JS) or
 // `{/* ui-allow: <rule> */}` (JSX), and must say why next to it.
@@ -198,7 +198,7 @@ function walk(dir) {
 
 /**
  * Icon sizes are 12 / 16 / 20 / 24 px (size-3 / 4 / 5 / 6, docs/DESIGN.md §5.6). The old 10 / 14 / 18 px sizes
- * moved to the four tiers in 3.4 stage 4; a component tag (`<Check … />`, `<LumiIcon … />`, may span several lines)
+ * uses the four canonical icon size tiers; a component tag (`<Check … />`, `<LumiIcon … />`, may span several lines)
  * must not bring them back. Components in ui/ count too; only the dev-only pages are skipped.
  */
 const ICON_SIZE = /(?<![\w:-])(size-(2\.5|3\.5|4\.5)|h-(2\.5|3\.5|4\.5) w-(2\.5|3\.5|4\.5))(?![\w.-])/;
