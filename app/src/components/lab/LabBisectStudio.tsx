@@ -104,7 +104,7 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
 
   if (loading) {
     return (
-      <div className="lumi-mat-panel flex items-center justify-center gap-2.5 rounded-panel py-14 text-fg-muted text-sm">
+      <div className="lumi-mat-card flex items-center justify-center gap-2.5 rounded-panel py-14 text-fg-muted text-sm">
         <LightSpinner className="size-4 text-accent-text" />
         <span>{t("common.loading")}</span>
       </div>
@@ -118,7 +118,7 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
           {t("lab.bisect.howItWorksBody")}
         </Notice>
 
-        <div className="lumi-mat-panel flex flex-col items-start gap-4 rounded-panel p-6">
+        <div className="lumi-mat-card flex flex-col items-start gap-4 rounded-panel p-6">
           <div className="flex items-center gap-2.5">
             <Stethoscope className="size-5 text-accent-text" aria-hidden />
             <h2 className="font-semibold text-base text-fg">{t("lab.bisect.readyTitle")}</h2>
@@ -188,7 +188,7 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
           </div>
         </div>
       ) : (
-        <div className="lumi-mat-panel flex flex-col gap-4 rounded-panel p-5">
+        <div className="lumi-mat-card flex flex-col gap-4 rounded-panel p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold text-base text-fg">
@@ -226,7 +226,7 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
       )}
 
       {/* 本轮开启的模组清单 */}
-      <section className="lumi-mat-panel flex flex-col gap-3 rounded-panel p-5">
+      <section className="lumi-mat-card flex flex-col gap-3 rounded-panel p-5">
         <SectionTitle
           title={t("lab.bisect.activeListTitle")}
           count={session.activeTestFiles.length}

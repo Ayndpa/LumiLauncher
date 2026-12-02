@@ -1,4 +1,3 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +8,7 @@ import { useThemeIris } from "@/lib/interactions";
 import { reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
 import { closeWindowWithMotion, minimizeWindowWithMotion } from "@/lib/windowMotion";
+import { appWindowSingleton, useWindowMaximized } from "@/lib/windowSingleton";
 import { ONBOARDING_FLOW, ONBOARDING_STEPS, useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
@@ -335,9 +335,9 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
   const { t } = useTranslation();
   const onboarding = useAccountStore((s) => s.onboarding);
   const onboardingStep = useAccountStore((s) => s.onboardingStep);
-  const appWindow = getCurrentWindow();
   const openSettings = useAppStore((s) => s.openSettings);
-  const settings = useAppStore((s) => s.settings);
+  const themeSetting = useAppStore((s) => s.settings?.appearance.theme ?? null);
+  const closeToTray = useAppStore((s) => s.settings?.game.closeToTray ?? false);
   const saveSettings = useAppStore((s) => s.saveSettings);
   const setPaletteOpen = useAppStore((s) => s.setPaletteOpen);
   const triggerIris = useThemeIris();
@@ -350,7 +350,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
   );
   const { canBack, canForward } = useHistoryButtons();
   useHistoryKeys(canBack, canForward);
-  const [maximized, setMaximized] = useState(false);
+  const maximized = useWindowMaximized();
   const [orbPulse, setOrbPulse] = useState(0);
   const [orbBurst, setOrbBurst] = useState(0);
   const orbStreakRef = useRef(0);
@@ -379,37 +379,20 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
     }
   };
 
-  useEffect(() => {
-    let active = true;
-    const sync = () => {
-      appWindow
-        .isMaximized()
-        .then((val) => {
-          if (active) setMaximized(val);
-        })
-        .catch(() => undefined);
-    };
-    sync();
-    const unlistenPromise = appWindow.onResized(sync).catch(() => undefined);
-    return () => {
-      active = false;
-      void unlistenPromise.then((unlisten) => unlisten?.());
-    };
-  }, [appWindow]);
-
   const run = (action: () => Promise<void>, context: string) => () => {
     action().catch((error: unknown) => reportError(error, context));
   };
 
   const toggleDayNight = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (!settings) return;
+    const currentSettings = useAppStore.getState().settings;
+    if (!currentSettings) return;
     const currentlyDark = document.documentElement.dataset.theme === "dark";
     const nextTheme = currentlyDark ? "light" : "dark";
     triggerIris(
       () => {
         void saveSettings({
-          ...settings,
-          appearance: { ...settings.appearance, theme: nextTheme },
+          ...currentSettings,
+          appearance: { ...currentSettings.appearance, theme: nextTheme },
         });
       },
       { clientX: event.clientX, clientY: event.clientY },
@@ -417,13 +400,13 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
   };
 
   const isDark =
-    settings?.appearance.theme === "dark" ||
-    (settings?.appearance.theme !== "light" &&
+    themeSetting === "dark" ||
+    (themeSetting !== "light" &&
       typeof document !== "undefined" &&
       document.documentElement.dataset.theme === "dark");
 
   const chromeRetreat = immersive && launching ? "pointer-events-none opacity-20" : "opacity-100";
-  const visibleCrumbs = location.pathname.startsWith("/discover") ? crumbs : crumbs.slice(1);
+  const visibleCrumbs = crumbs.slice(1);
 
   if (onboarding) {
     return (
@@ -455,7 +438,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
           </WindowButton>
           <WindowButton
             label={t("titlebar.maximize")}
-            onClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
+            onClick={run(() => appWindowSingleton().toggleMaximize(), "最大化窗口")}
           >
             <WindowGlyph kind={maximized ? "restore" : "max"} />
           </WindowButton>
@@ -613,7 +596,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
 
       <div
         data-tauri-drag-region
-        onDoubleClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
+        onDoubleClick={run(() => appWindowSingleton().toggleMaximize(), "最大化窗口")}
         className="h-full min-w-12 flex-1"
       />
 
@@ -683,7 +666,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             label={t("titlebar.maximize")}
             immersive={immersive}
             melted
-            onClick={run(() => appWindow.toggleMaximize(), "最大化窗口")}
+            onClick={run(() => appWindowSingleton().toggleMaximize(), "最大化窗口")}
           >
             <WindowGlyph kind={maximized ? "restore" : "max"} />
           </WindowButton>
@@ -693,7 +676,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             immersive={immersive}
             melted
             onClick={run(async () => {
-              if (settings?.game.closeToTray) {
+              if (closeToTray) {
                 unwrap(await commands.appHideToTray());
               } else {
                 await closeWindowWithMotion();

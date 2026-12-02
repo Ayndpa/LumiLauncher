@@ -22,24 +22,15 @@ function sameBackdrop(a: Backdrop | null, b: Backdrop | null): boolean {
 function useSystemPaused(): boolean {
   const [paused, setPaused] = useState(() => {
     if (typeof document === "undefined") return false;
-    return (
-      document.hidden ||
-      document.documentElement.dataset.lumiPaused === "true" ||
-      !document.hasFocus()
-    );
+    return document.hidden || document.documentElement.dataset.lumiPaused === "true";
   });
 
   useEffect(() => {
     const sync = () => {
-      setPaused(
-        document.hidden ||
-          document.documentElement.dataset.lumiPaused === "true" ||
-          !document.hasFocus(),
-      );
+      // 遵循 Lumi 3.4 合同：失焦不暂停，仅窗口不可见（最小化/被遮挡）或游戏运行中暂停
+      setPaused(document.hidden || document.documentElement.dataset.lumiPaused === "true");
     };
     document.addEventListener("visibilitychange", sync);
-    window.addEventListener("blur", sync);
-    window.addEventListener("focus", sync);
     const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, {
       attributes: true,
@@ -47,8 +38,6 @@ function useSystemPaused(): boolean {
     });
     return () => {
       document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("blur", sync);
-      window.removeEventListener("focus", sync);
       observer.disconnect();
     };
   }, []);
@@ -94,14 +83,14 @@ function BackdropVideoLayer({
   );
 }
 
-/** 窗口变宽时才换一张更大的图（缩小不换，免得拖动窗口时一直重新取图） */
+/** 双向防抖跟踪窗口宽度：缩小窗口后也能回落到更小档位缩略图，避免高分辨率位图永久滞留。 */
 function useWindowWidth(): number {
   const [width, setWidth] = useState(() => window.innerWidth);
   useEffect(() => {
     let timer = 0;
     const onResize = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setWidth((w) => Math.max(w, window.innerWidth)), 300);
+      timer = window.setTimeout(() => setWidth(window.innerWidth), 400);
     };
     window.addEventListener("resize", onResize);
     return () => {
@@ -200,7 +189,18 @@ export function HomeBackdrop({
   useEffect(() => {
     if (blurSource) setBlurLoaded(false);
   }, [blurSource]);
+  // 离开首页退场过渡结束后卸载底层清晰大图与视频解码器，仅留预模糊小图供非首页内容板折射
+  const [recededSettled, setRecededSettled] = useState(receded);
+  useEffect(() => {
+    if (!receded) {
+      setRecededSettled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setRecededSettled(true), animated ? 380 : 60);
+    return () => window.clearTimeout(timer);
+  }, [receded, animated]);
   const videoPaused = receded || systemPaused;
+  const keepSharpLayer = !recededSettled || (!activeLayer?.isVideo && !blurLoaded);
 
   return (
     <motion.div
@@ -233,63 +233,65 @@ export function HomeBackdrop({
       >
         {activeLayer && activeLayer.kind !== "icon" ? (
           <>
-            {/* 中景实景画幅：预缩放 1.045 防视差露边，直接由 rAF lerp 驱动 0.55x 相机微位移，不触发 CSS 过渡重启 */}
-            <div
-              className="absolute inset-0"
-              style={{
-                transform:
-                  "scale(1.045) translate3d(calc(var(--cam-x, 0) * -12px), calc(var(--cam-y, 0) * -8px), 0)",
-              }}
-            >
-              {activeLayer.isVideo ? (
-                <BackdropVideoLayer
-                  url={activeLayer.url}
-                  paused={videoPaused}
-                  onReady={() => setActiveLoaded(true)}
-                  onError={() => setActiveLoaded(true)}
-                />
-              ) : (
-                <WorldPicture
-                  url={activeLayer.url}
-                  kind={activeLayer.kind}
-                  fit={activeLayer.fit}
-                  width={width}
-                  priority
-                  onLoad={() => setActiveLoaded(true)}
-                  onError={() => setActiveLoaded(true)}
-                  className={`transition-opacity duration-(--motion-page) ease-out ${
-                    activeLayer.fit !== "contain" ? "lumi-hero-breathe" : ""
-                  } ${activeLoaded ? "opacity-100" : "opacity-0"}`}
-                />
-              )}
-              {incomingLayer && incomingLayer.kind !== "icon" && (
-                <div
-                  className={`absolute inset-0 transition-[opacity,transform] duration-(--motion-page) ease-out ${
-                    incomingReady ? "scale-100 opacity-100" : "scale-[1.03] opacity-0"
-                  }`}
-                >
-                  {incomingLayer.isVideo ? (
-                    <BackdropVideoLayer
-                      url={incomingLayer.url}
-                      paused={videoPaused}
-                      onReady={() => setIncomingReady(true)}
-                      onError={() => setIncomingReady(true)}
-                    />
-                  ) : (
-                    <WorldPicture
-                      url={incomingLayer.url}
-                      kind={incomingLayer.kind}
-                      fit={incomingLayer.fit}
-                      width={width}
-                      priority
-                      onLoad={() => setIncomingReady(true)}
-                      onError={() => setIncomingReady(true)}
-                      className={incomingLayer.fit !== "contain" ? "lumi-hero-breathe" : ""}
-                    />
-                  )}
-                </div>
-              )}
-            </div>
+            {/* 中景实景画幅：预缩放 1.045 防视差露边，离开首页且退场完成后卸载释放显存与视频解码器 */}
+            {keepSharpLayer && (
+              <div
+                className="absolute inset-0"
+                style={{
+                  transform:
+                    "scale(1.045) translate3d(calc(var(--cam-x, 0) * -12px), calc(var(--cam-y, 0) * -8px), 0)",
+                }}
+              >
+                {activeLayer.isVideo ? (
+                  <BackdropVideoLayer
+                    url={activeLayer.url}
+                    paused={videoPaused}
+                    onReady={() => setActiveLoaded(true)}
+                    onError={() => setActiveLoaded(true)}
+                  />
+                ) : (
+                  <WorldPicture
+                    url={activeLayer.url}
+                    kind={activeLayer.kind}
+                    fit={activeLayer.fit}
+                    width={width}
+                    priority
+                    onLoad={() => setActiveLoaded(true)}
+                    onError={() => setActiveLoaded(true)}
+                    className={`transition-opacity duration-(--motion-page) ease-out ${
+                      activeLayer.fit !== "contain" ? "lumi-hero-breathe" : ""
+                    } ${activeLoaded ? "opacity-100" : "opacity-0"}`}
+                  />
+                )}
+                {incomingLayer && incomingLayer.kind !== "icon" && (
+                  <div
+                    className={`absolute inset-0 transition-[opacity,transform] duration-(--motion-page) ease-out ${
+                      incomingReady ? "scale-100 opacity-100" : "scale-[1.03] opacity-0"
+                    }`}
+                  >
+                    {incomingLayer.isVideo ? (
+                      <BackdropVideoLayer
+                        url={incomingLayer.url}
+                        paused={videoPaused}
+                        onReady={() => setIncomingReady(true)}
+                        onError={() => setIncomingReady(true)}
+                      />
+                    ) : (
+                      <WorldPicture
+                        url={incomingLayer.url}
+                        kind={incomingLayer.kind}
+                        fit={incomingLayer.fit}
+                        width={width}
+                        priority
+                        onLoad={() => setIncomingReady(true)}
+                        onError={() => setIncomingReady(true)}
+                        className={incomingLayer.fit !== "contain" ? "lumi-hero-breathe" : ""}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {/*
               离开首页时内容浮板后面的世界背景：用后端预先模糊、提过饱和的小图（图片协议 ?blur=1）盖在清晰图上淡入，
               运行时不再做 CSS 模糊和滤镜；视频封面没有预模糊版本，只压暗

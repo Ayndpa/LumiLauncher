@@ -740,13 +740,11 @@
     );
   }
 
-  /* 游戏运行或窗口失焦时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */
+  /* 游戏运行或窗口隐藏时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */
   :root[data-lumi-paused="true"] .mote,
   :root[data-lumi-paused="true"] .lumi-hero-breathe,
   :root[data-lumi-paused="true"] .lumi-cta-breath,
   :root[data-lumi-paused="true"] .lumi-cta-orbit,
-  :root[data-lumi-paused="true"] .lumi-cta-play-svg .lumi-icon-dot,
-  :root[data-lumi-paused="true"] .lumi-character-float,
   :root[data-lumi-paused="true"] .lumi-character-shadow,
   :root[data-lumi-paused="true"] .lumi-character-sparkle,
   :root[data-lumi-paused="true"] .lumi-invite-sparkle,
@@ -757,17 +755,32 @@
   :root[data-lumi-paused="true"] .lumi-sign-bob,
   :root[data-lumi-paused="true"] .lumi-progress-shimmer,
   :root[data-lumi-paused="true"] .lumi-skeleton,
+  :root[data-lumi-paused="true"] .lumi-spinner-dot,
   :root[data-lumi-paused="true"] .animate-ping,
+  :root[data-lumi-paused="true"] .animate-spin,
   :root[data-lumi-state="playing"] .animate-ping,
+  :root[data-lumi-state="playing"] .animate-spin,
   /* 离开首页：世界背景上的光点和封面呼吸停住（光点同时淡出），内容板后面不再有东西在动 */
   [data-receded] .mote,
   [data-receded] .lumi-hero-breathe {
     animation-play-state: paused !important;
+    will-change: auto !important;
   }
-  /* 唯一允许的 Tailwind 自带循环（运行中的绿点、雷达脉冲）：流畅模式、减少动效下也停住 */
+  /* 循环动画（运行中的绿点、加载圈）：流畅模式、减少动效下必须彻底禁用，防止被 1ms 规则变成 1000Hz 频闪 */
   :root[data-fx="lite"] .animate-ping,
-  :root[data-reduce-motion="true"] .animate-ping {
+  :root[data-fx="lite"] .animate-spin,
+  :root[data-fx="lite"] .lumi-spinner-dot,
+  :root[data-reduce-motion="true"] .animate-ping,
+  :root[data-reduce-motion="true"] .animate-spin,
+  :root[data-reduce-motion="true"] .lumi-spinner-dot {
     animation: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-ping,
+    .animate-spin,
+    .lumi-spinner-dot {
+      animation: none !important;
+    }
   }
 
   /*
@@ -968,11 +981,13 @@
   [data-fx="lite"] .mote,
   [data-reduce-motion="true"] .mote {
     animation: none !important;
+    will-change: auto !important;
     opacity: 0.5;
   }
   @media (prefers-reduced-motion: reduce) {
     .mote {
       animation: none !important;
+      will-change: auto !important;
       opacity: 0.5;
     }
   }

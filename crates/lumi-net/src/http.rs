@@ -59,7 +59,7 @@ pub enum HttpError {
 pub struct ClientBundle {
     pub h2_small: Client,
     pub h2_download: Client,
-    pub h2_shards: [Client; 4],
+    pub h2_shards: [Client; 2],
     pub h1_segmented: Client,
     pub spare: Client,
 }
@@ -107,11 +107,12 @@ impl ClientBundle {
         let build_h2_pool = |redirect: reqwest::redirect::Policy| -> Result<Client, HttpError> {
             apply(
                 client_builder()
-                    .http2_initial_stream_window_size(Some(2 * 1024 * 1024))
-                    .http2_initial_connection_window_size(Some(16 * 1024 * 1024))
+                    .http2_initial_stream_window_size(Some(1024 * 1024))
+                    .http2_initial_connection_window_size(Some(4 * 1024 * 1024))
                     .http2_adaptive_window(true)
                     .http2_keep_alive_interval(Some(Duration::from_secs(15)))
                     .http2_keep_alive_timeout(Duration::from_secs(10))
+                    .pool_idle_timeout(Some(Duration::from_secs(20)))
                     .tcp_nodelay(true)
                     .redirect(redirect),
             )?
@@ -120,9 +121,7 @@ impl ClientBundle {
         };
 
         let h2_small = build_h2_pool(safe_redirect)?;
-        let h2_shards: [Client; 4] = [
-            build_h2_pool(reqwest::redirect::Policy::none())?,
-            build_h2_pool(reqwest::redirect::Policy::none())?,
+        let h2_shards: [Client; 2] = [
             build_h2_pool(reqwest::redirect::Policy::none())?,
             build_h2_pool(reqwest::redirect::Policy::none())?,
         ];
@@ -131,8 +130,8 @@ impl ClientBundle {
         let h1_segmented = apply(
             client_builder()
                 .http1_only()
-                .pool_max_idle_per_host(64)
-                .pool_idle_timeout(Some(Duration::from_secs(60)))
+                .pool_max_idle_per_host(16)
+                .pool_idle_timeout(Some(Duration::from_secs(15)))
                 .tcp_nodelay(true)
                 .redirect(reqwest::redirect::Policy::none()),
         )?

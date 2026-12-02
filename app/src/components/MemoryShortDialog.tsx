@@ -64,8 +64,12 @@ export function MemoryShortDialog() {
       }
     };
     void listPrograms();
-    const checkTimer = window.setInterval(() => void recheck(), RECHECK_MS);
-    const programsTimer = window.setInterval(() => void listPrograms(), PROGRAMS_MS);
+    const checkTimer = window.setInterval(() => {
+      if (!document.hidden) void recheck();
+    }, RECHECK_MS);
+    const programsTimer = window.setInterval(() => {
+      if (!document.hidden) void listPrograms();
+    }, PROGRAMS_MS);
     return () => {
       window.clearInterval(checkTimer);
       window.clearInterval(programsTimer);

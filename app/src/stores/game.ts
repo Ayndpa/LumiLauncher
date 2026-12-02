@@ -27,9 +27,29 @@ import { useAppStore } from "./app";
 import { initClaimEvents } from "./claims";
 import { initDropEvents } from "./drops";
 
-/** 每个实例在前端保留的日志行数（和后端一致） */
+/** 前端日志保留上限：打开日志查看时保留 5000 行，后台静默实例只保留最近 500 行省内存 */
 const MAX_LOG_LINES = 5000;
+const MAX_BACKGROUND_LOG_LINES = 500;
+/** 已结束的任务在前端 Store 最多保留最近 20 条（完整记录在后端下载历史） */
+const MAX_FINISHED_JOBS = 20;
 let recentWorldsRequest = 0;
+let nextLogSeq = 1;
+
+function tagLogLines(lines: LogLine[]): Array<LogLine & { _seq: number }> {
+  return lines.map((line) => ({ ...line, _seq: nextLogSeq++ }));
+}
+
+function pruneFinishedJobs(jobs: Record<string, JobSnapshot>): Record<string, JobSnapshot> {
+  const finished = Object.values(jobs).filter((j) => j.state !== "running" && j.state !== "paused");
+  if (finished.length <= MAX_FINISHED_JOBS) return jobs;
+  finished.sort((a, b) => (b.finishedAt ?? b.startedAt ?? 0) - (a.finishedAt ?? a.startedAt ?? 0));
+  const dropIds = new Set(finished.slice(MAX_FINISHED_JOBS).map((j) => j.id));
+  const next: Record<string, JobSnapshot> = {};
+  for (const [id, job] of Object.entries(jobs)) {
+    if (!dropIds.has(id)) next[id] = job;
+  }
+  return next;
+}
 
 /** 即时拒绝和后台联网核验失败共用同一个登录或重试入口。 */
 function showLaunchAuthIssue(
@@ -662,7 +682,8 @@ async function playFromShortcut(request: PlayRequest) {
 /** 任务栏图标上的进度：准备时按进度走，游戏窗口出来前一直转，其余不显示 */
 function followTaskbarProgress() {
   let last: number | null | undefined;
-  return useGameStore.subscribe((state) => {
+  return useGameStore.subscribe((state, prev) => {
+    if (state.jobs === prev.jobs && state.sessions === prev.sessions) return;
     const job = Object.values(state.jobs).find(
       (j) => j.key.startsWith("launch:") && j.state === "running",
     );
@@ -692,7 +713,9 @@ export async function initGameEvents(): Promise<() => void> {
   const unlisten = await Promise.all([
     events.jobUpdated.listen(({ payload }) => {
       const previous = store.getState().jobs[payload.id];
-      store.setState((s) => ({ jobs: { ...s.jobs, [payload.id]: payload } }));
+      store.setState((s) => ({
+        jobs: pruneFinishedJobs({ ...s.jobs, [payload.id]: payload }),
+      }));
       // 拖进窗口装的文件：装完说一声，能直接开始游戏
       if (payload.key.startsWith("drop:") && previous?.state === "running") {
         const instanceId = payload.key.slice("drop:".length, payload.key.lastIndexOf(":"));
@@ -773,8 +796,15 @@ export async function initGameEvents(): Promise<() => void> {
     }),
     events.gameLogBatch.listen(({ payload }) => {
       store.setState((s) => {
-        const merged = [...(s.logs[payload.instanceId] ?? []), ...payload.lines];
-        return { logs: { ...s.logs, [payload.instanceId]: merged.slice(-MAX_LOG_LINES) } };
+        const limit =
+          s.logInstance === payload.instanceId ? MAX_LOG_LINES : MAX_BACKGROUND_LOG_LINES;
+        const incoming = tagLogLines(payload.lines);
+        const existing = s.logs[payload.instanceId] ?? [];
+        const merged =
+          existing.length + incoming.length <= limit
+            ? [...existing, ...incoming]
+            : [...existing, ...incoming].slice(-limit);
+        return { logs: { ...s.logs, [payload.instanceId]: merged } };
       });
     }),
   ]);

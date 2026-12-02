@@ -181,7 +181,7 @@ export function LabServerDoctor({
 
       {tab === "diff" ? (
         <div className="flex flex-col gap-4">
-          <div className="lumi-mat-panel flex flex-wrap items-end gap-3 rounded-panel p-5">
+          <div className="lumi-mat-card flex flex-wrap items-end gap-3 rounded-panel p-5">
             <div className="flex min-w-44 flex-1 flex-col gap-1.5">
               <span className="text-fg-muted text-xs">{t("lab.serverDoctor.leftInstance")}</span>
               <div className="lumi-mat-well flex h-9 items-center rounded-pill px-4 text-fg text-sm">
@@ -222,7 +222,7 @@ export function LabServerDoctor({
           )}
 
           {diffReport && (
-            <section className="lumi-mat-panel flex flex-col gap-4 rounded-panel p-5">
+            <section className="lumi-mat-card flex flex-col gap-4 rounded-panel p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Tag tone="success">
@@ -280,7 +280,7 @@ export function LabServerDoctor({
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="lumi-mat-panel flex flex-col gap-3 rounded-panel p-5">
+          <div className="lumi-mat-card flex flex-col gap-3 rounded-panel p-5">
             <SectionTitle title={t("lab.serverDoctor.newPresetTitle")} />
             <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
               <div className="md:col-span-4">
@@ -317,7 +317,7 @@ export function LabServerDoctor({
             <SectionTitle title={t("lab.serverDoctor.savedPresetsTitle")} count={presets.length} />
 
             {presetsLoading ? (
-              <div className="lumi-mat-panel flex items-center justify-center gap-2 rounded-panel py-12 text-fg-muted text-sm">
+              <div className="lumi-mat-card flex items-center justify-center gap-2 rounded-panel py-12 text-fg-muted text-sm">
                 <LightSpinner className="size-4 text-accent-text" />
                 <span>{t("common.loading")}</span>
               </div>

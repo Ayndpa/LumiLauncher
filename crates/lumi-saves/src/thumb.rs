@@ -9,10 +9,49 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 
 static THUMB_LOCKS: OnceLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
+/// 同时执行大图冷解码的上限：防止实例库/相册并发 20 张 4K 图瞬间冲爆数百 MB 堆内存。
+const MAX_CONCURRENT_DECODES: usize = 2;
+
+struct DecodeLimiter {
+    active: Mutex<usize>,
+    ready: Condvar,
+}
+
+static DECODE_LIMITER: OnceLock<DecodeLimiter> = OnceLock::new();
+
+struct DecodePermit;
+
+impl DecodePermit {
+    fn acquire() -> Self {
+        let limiter = DECODE_LIMITER.get_or_init(|| DecodeLimiter {
+            active: Mutex::new(0),
+            ready: Condvar::new(),
+        });
+        let mut active = limiter.active.lock().unwrap_or_else(|e| e.into_inner());
+        while *active >= MAX_CONCURRENT_DECODES {
+            active = limiter
+                .ready
+                .wait(active)
+                .unwrap_or_else(|e| e.into_inner());
+        }
+        *active += 1;
+        Self
+    }
+}
+
+impl Drop for DecodePermit {
+    fn drop(&mut self) {
+        if let Some(limiter) = DECODE_LIMITER.get() {
+            let mut active = limiter.active.lock().unwrap_or_else(|e| e.into_inner());
+            *active = active.saturating_sub(1);
+            limiter.ready.notify_one();
+        }
+    }
+}
 
 fn lock_for(stem: &str) -> Arc<Mutex<()>> {
     let map = THUMB_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
@@ -100,6 +139,7 @@ pub fn blurred_backdrop(source: &Path, cache_dir: &Path) -> Result<PathBuf, Thum
     if cached.is_file() {
         return Ok(cached);
     }
+    let _permit = DecodePermit::acquire();
     let mut reader = ImageReader::open(source)?.with_guessed_format()?;
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(MAX_ALLOC);
@@ -108,7 +148,9 @@ pub fn blurred_backdrop(source: &Path, cache_dir: &Path) -> Result<PathBuf, Thum
     let small = picture
         .resize(BLUR_WIDTH, u32::MAX, FilterType::Triangle)
         .into_rgb8();
+    drop(picture);
     let mut soft = image::imageops::blur(&small, BLUR_SIGMA);
+    drop(small);
     for pixel in soft.pixels_mut() {
         saturate_pixel(pixel, BLUR_SATURATE);
     }
@@ -117,6 +159,7 @@ pub fn blurred_backdrop(source: &Path, cache_dir: &Path) -> Result<PathBuf, Thum
         &mut Cursor::new(&mut bytes),
         QUALITY,
     ))?;
+    drop(soft);
     write_atomic(&cached, &bytes)?;
     Ok(cached)
 }
@@ -146,6 +189,7 @@ pub fn thumbnail(source: &Path, max_width: u32, cache_dir: &Path) -> Result<Path
         }
     }
 
+    let _permit = DecodePermit::acquire();
     let mut reader = ImageReader::open(source)?.with_guessed_format()?;
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(MAX_ALLOC);
@@ -158,6 +202,7 @@ pub fn thumbnail(source: &Path, max_width: u32, cache_dir: &Path) -> Result<Path
         FilterType::Triangle
     };
     let small = picture.resize(max_width, u32::MAX, filter);
+    drop(picture);
     let mut bytes = Vec::new();
     // 透明底的图（立绘之类）存成 PNG 保留透明，转 JPEG 透明的地方会变黑
     let cached = if has_transparency(&small) {

@@ -224,7 +224,7 @@ export function LabKeybindRadar({ instance }: { instance: InstanceSummary }) {
 
   if (loading) {
     return (
-      <div className="lumi-mat-panel flex items-center justify-center gap-2.5 rounded-panel py-14 text-fg-muted text-sm">
+      <div className="lumi-mat-card flex items-center justify-center gap-2.5 rounded-panel py-14 text-fg-muted text-sm">
         <LightSpinner className="size-4 text-accent-text" />
         <span>{t("common.loading")}</span>
       </div>
@@ -274,7 +274,7 @@ export function LabKeybindRadar({ instance }: { instance: InstanceSummary }) {
       )}
 
       {/* 交互式键位热图 */}
-      <section className="lumi-mat-panel flex flex-col gap-3 rounded-panel p-5">
+      <section className="lumi-mat-card flex flex-col gap-3 rounded-panel p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionTitle title={t("lab.keybinds.heatmapTitle")} />
           {selectedKeyId && (
@@ -318,7 +318,7 @@ export function LabKeybindRadar({ instance }: { instance: InstanceSummary }) {
       </section>
 
       {/* 键位明细与一键改键 */}
-      <section className="lumi-mat-panel flex flex-col gap-3 rounded-panel p-5">
+      <section className="lumi-mat-card flex flex-col gap-3 rounded-panel p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-52 flex-1 max-w-sm">
             <Search

@@ -46,7 +46,7 @@ export function LabPackInspector({ instance }: { instance: InstanceSummary }) {
 
   if (loading) {
     return (
-      <div className="lumi-mat-panel flex items-center justify-center gap-2.5 rounded-panel py-14 text-fg-muted text-sm">
+      <div className="lumi-mat-card flex items-center justify-center gap-2.5 rounded-panel py-14 text-fg-muted text-sm">
         <LightSpinner className="size-4 text-accent-text" />
         <span>{t("common.loading")}</span>
       </div>
@@ -90,7 +90,7 @@ export function LabPackInspector({ instance }: { instance: InstanceSummary }) {
       )}
 
       {/* 资源包版本健康与资产统计 */}
-      <section className="lumi-mat-panel flex flex-col gap-3 rounded-panel p-5">
+      <section className="lumi-mat-card flex flex-col gap-3 rounded-panel p-5">
         <SectionTitle
           title={t("lab.packs.resourcePacksTitle")}
           count={report.resourcePacks.length}
@@ -135,7 +135,7 @@ export function LabPackInspector({ instance }: { instance: InstanceSummary }) {
       </section>
 
       {/* 资源包纹理/模型覆盖冲突链 */}
-      <section className="lumi-mat-panel flex flex-col gap-3 rounded-panel p-5">
+      <section className="lumi-mat-card flex flex-col gap-3 rounded-panel p-5">
         <SectionTitle
           title={t("lab.packs.overrideConflictsTitle")}
           count={report.overrideConflicts.length}
@@ -166,7 +166,7 @@ export function LabPackInspector({ instance }: { instance: InstanceSummary }) {
       </section>
 
       {/* 光影包清单 */}
-      <section className="lumi-mat-panel flex flex-col gap-3 rounded-panel p-5">
+      <section className="lumi-mat-card flex flex-col gap-3 rounded-panel p-5">
         <SectionTitle title={t("lab.packs.shaderPacksTitle")} count={report.shaderPacks.length} />
 
         {report.shaderPacks.length === 0 ? (

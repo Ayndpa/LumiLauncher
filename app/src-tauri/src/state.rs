@@ -198,6 +198,21 @@ impl AppState {
         self.engine.apply_settings(cfg);
     }
 
+    /// 窗口最小化、隐藏托盘或进入游戏运行态时主动释放非必要内存缓存并修剪本进程工作集。
+    /// `aggressive = true` 时（如隐藏托盘/即将销毁 WebView）清空全部搜索与详情短时缓存。
+    pub fn shrink_for_idle(&self, aggressive: bool) {
+        if aggressive {
+            self.search_cache.clear();
+            self.detail_cache.clear();
+        } else {
+            self.search_cache.prune_and_shrink();
+            self.detail_cache.prune_and_shrink();
+        }
+        self.images.shrink();
+        self.sessions.shrink_finished_logs();
+        let _ = lumi_platform::winmem::trim_current_process_working_set();
+    }
+
     /// 将失败文件清单收敛为诊断卡片与后端回执，并结束任务。
     pub fn record_download_failures(
         &self,

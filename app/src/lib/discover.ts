@@ -471,7 +471,7 @@ export interface CachedResults {
 }
 
 const RESULTS_TTL = 10 * 60_000;
-const MAX_CACHED = 40;
+const MAX_CACHED = 12;
 const results = new Map<string, CachedResults>();
 
 export const resultsKey = (

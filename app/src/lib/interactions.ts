@@ -8,6 +8,7 @@ import {
   useRef,
 } from "react";
 import { flushSync } from "react-dom";
+import { prefersReducedMotion } from "./mediaQuery";
 import { duration, ease, spring } from "./motion";
 import { playLumiSound } from "./sound";
 
@@ -15,20 +16,14 @@ function isHighTierMotion(): boolean {
   if (typeof document === "undefined") return false;
   const ds = document.documentElement.dataset;
   if (ds.fx !== "rich" || ds.gpuTier !== "high" || ds.reduceMotion === "true") return false;
-  if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return false;
-  }
-  return true;
+  return !prefersReducedMotion();
 }
 
 function isIrisAllowed(): boolean {
   if (typeof document === "undefined") return false;
   const ds = document.documentElement.dataset;
   if (ds.fx !== "rich" || ds.reduceMotion === "true") return false;
-  if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return false;
-  }
-  return true;
+  return !prefersReducedMotion();
 }
 
 /**
@@ -218,9 +213,24 @@ export function useThemeIris() {
 export function useCinemaParallax(enabled: boolean): void {
   useEffect(() => {
     const root = document.documentElement;
+    const setCam = (x: string, y: string) => {
+      // 优先只写给消费 --cam-x/y 的背景与角色舞台节点，避免改写 <html> 引发整棵 DOM 树样式重算
+      const targets = document.querySelectorAll<HTMLElement>(
+        "[data-home-backdrop], [data-home-parallax]",
+      );
+      if (targets.length > 0) {
+        for (const el of targets) {
+          el.style.setProperty("--cam-x", x);
+          el.style.setProperty("--cam-y", y);
+        }
+      } else {
+        root.style.setProperty("--cam-x", x);
+        root.style.setProperty("--cam-y", y);
+      }
+    };
+
     if (!enabled) {
-      root.style.setProperty("--cam-x", "0");
-      root.style.setProperty("--cam-y", "0");
+      setCam("0", "0");
       return;
     }
 
@@ -237,8 +247,7 @@ export function useCinemaParallax(enabled: boolean): void {
       if (!isHighTierMotion() || root.dataset.lumiPaused === "true") {
         curX = 0;
         curY = 0;
-        root.style.setProperty("--cam-x", "0");
-        root.style.setProperty("--cam-y", "0");
+        setCam("0", "0");
         return;
       }
       curX += (targetX - curX) * 0.14;
@@ -251,8 +260,7 @@ export function useCinemaParallax(enabled: boolean): void {
       } else {
         raf = requestAnimationFrame(tick);
       }
-      root.style.setProperty("--cam-x", curX.toFixed(3));
-      root.style.setProperty("--cam-y", curY.toFixed(3));
+      setCam(curX.toFixed(3), curY.toFixed(3));
     };
 
     const schedule = () => {
@@ -280,16 +288,31 @@ export function useCinemaParallax(enabled: boolean): void {
       schedule();
     };
 
+    const pauseObserver = new MutationObserver(() => {
+      if (root.dataset.lumiPaused === "true") {
+        targetX = 0;
+        targetY = 0;
+        curX = 0;
+        curY = 0;
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        setCam("0", "0");
+      }
+    });
+    pauseObserver.observe(root, { attributes: true, attributeFilter: ["data-lumi-paused"] });
+
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      pauseObserver.disconnect();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
-      root.style.setProperty("--cam-x", "0");
-      root.style.setProperty("--cam-y", "0");
+      setCam("0", "0");
     };
   }, [enabled]);
 }

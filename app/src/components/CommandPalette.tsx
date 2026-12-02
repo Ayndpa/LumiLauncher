@@ -10,12 +10,14 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { LumiIcon, type LumiIconName } from "@/components/art/LumiIcon";
 import { InstanceThumb } from "@/components/discover/TargetPicker";
 import type { InstanceSummary, ThemeMode, WorldView } from "@/lib/bindings";
 import { instanceSubtitle } from "@/lib/format";
+import { useEscapeLayer, useOverlayBlurLock } from "@/lib/layerStack";
 import { duration, ease, spring } from "@/lib/motion";
 import { accentStyle, applyAccent } from "@/lib/themeEngine";
 import { type SettingsSection, useAppStore } from "@/stores/app";
@@ -343,6 +345,9 @@ export function CommandPalette() {
     command.run();
   };
 
+  const releaseBlur = useOverlayBlurLock(open);
+  useEscapeLayer(open, close);
+
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -353,17 +358,14 @@ export function CommandPalette() {
     } else if (event.key === "Enter") {
       event.preventDefault();
       runAt(active);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      close();
     }
   };
 
   const currentCmd = commands[active] ?? null;
   let lastGroup: Group | null = null;
 
-  return (
-    <AnimatePresence>
+  return createPortal(
+    <AnimatePresence onExitComplete={releaseBlur}>
       {open && (
         <motion.div
           className="fixed inset-0 z-(--z-dialog) flex justify-center bg-scrim pt-[13vh] lumi-window-clip"
@@ -520,6 +522,7 @@ export function CommandPalette() {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

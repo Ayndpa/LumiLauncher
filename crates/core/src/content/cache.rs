@@ -58,7 +58,17 @@ impl<V: Clone> TtlCache<V> {
 
     /// 清空（比如换了游戏目录、实例变了时）
     pub fn clear(&self) {
-        self.lock().clear();
+        let mut entries = self.lock();
+        entries.clear();
+        entries.shrink_to_fit();
+    }
+
+    /// 清理已过期条目并归还多余哈希表容量（空闲/后台收缩用）
+    pub fn prune_and_shrink(&self) {
+        let ttl = self.ttl;
+        let mut entries = self.lock();
+        entries.retain(|_, (at, _)| at.elapsed() < ttl);
+        entries.shrink_to_fit();
     }
 }
 

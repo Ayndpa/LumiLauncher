@@ -7,14 +7,7 @@ import { Toaster, toast } from "sonner";
 import { TooltipLayer } from "./components/ui/Tooltip";
 import { unwrap } from "./lib/api";
 import { commands } from "./lib/bindings";
-import {
-  applyEffects,
-  isLowEnd,
-  probeRenderer,
-  rememberLowEnd,
-  resolveGpuTier,
-} from "./lib/effects";
-import { installIconMotion } from "./lib/iconMotion/director";
+import { applyEffects, isLowEnd, rememberLowEnd, resolveGpuTier } from "./lib/effects";
 import { installIconStroke } from "./lib/iconStroke";
 import { logError, reportError } from "./lib/report";
 import {
@@ -68,7 +61,6 @@ export function App() {
     if (
       activeSessions.some(
         (item) =>
-          item.state.kind === "loading" ||
           item.state.kind === "mainMenu" ||
           item.state.kind === "connecting" ||
           item.state.kind === "inWorld",
@@ -76,14 +68,15 @@ export function App() {
     ) {
       return "playing" as const;
     }
-    if (activeSessions.some((item) => item.state.kind === "starting")) return "launching" as const;
+    if (
+      activeSessions.some((item) => item.state.kind === "starting" || item.state.kind === "loading")
+    ) {
+      return "launching" as const;
+    }
     if (activeSessions.some((item) => Boolean(item.error))) return "error" as const;
     return "idle" as const;
   });
   const [booted, setBooted] = useState(false);
-  const [windowActive, setWindowActive] = useState(() =>
-    typeof document === "undefined" ? true : document.visibilityState === "visible",
-  );
   const [theme, setTheme] = useState<ResolvedTheme>(() => {
     const initial = resolveTheme(themeMode, systemPrefersDark());
     applyTheme(initial);
@@ -147,8 +140,23 @@ export function App() {
 
   useEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
 
-  // 图标动效导演：全局事件委托，悬停入场 → 停留循环 → 离开弹簧回位（docs/DESIGN.md 第 6 节）
-  useEffect(() => installIconMotion(), []);
+  // 图标动效导演：首帧后异步加载，不占用首屏关键 JS 与冷启动解析时长
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    const raf = requestAnimationFrame(() => {
+      void import("./lib/iconMotion/director")
+        .then(({ installIconMotion }) => {
+          if (!cancelled) cleanup = installIconMotion();
+        })
+        .catch((error: unknown) => logError(error, "加载图标动效导演"));
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      cleanup?.();
+    };
+  }, []);
   useEffect(() => installIconStroke(), []);
 
   useEffect(() => {
@@ -167,51 +175,37 @@ export function App() {
     applyAccent(ownHue, ownChroma);
   }, [followWorld, ownHue, ownChroma]);
 
-  // 画面效果：先用上次的检测结果（避免先按精美画再变流畅），空闲时重新检测一次这台电脑
+  // 画面效果：完全使用后端只读探测的 gpuRenderer（零 WebGL 上下文激活，立省 80–130 MB GPU 进程常驻内存）
   useEffect(() => {
     const hardware = info
       ? {
           cores: navigator.hardwareConcurrency || 4,
           memoryMb: info.memoryMb,
-          renderer: lowEnd ? "software" : "hardware",
+          renderer: info.gpuRenderer ?? (lowEnd ? "software" : "hardware"),
         }
       : null;
     applyEffects(effects, resolveGpuTier(effects, hardware));
   }, [effects, info, lowEnd]);
   useEffect(() => {
     if (!info || effectsMode !== "auto") return;
-    const id = requestIdleCallback(
-      () => {
-        const hardware = {
-          cores: navigator.hardwareConcurrency || 4,
-          memoryMb: info.memoryMb,
-          renderer: probeRenderer(),
-        };
-        const low = isLowEnd(hardware);
-        rememberLowEnd(low);
-        setLowEnd(low);
-        applyEffects(effects, resolveGpuTier(effects, hardware));
-        // 记进启动器日志：用户说「卡」时能看出是哪种电脑、自动选了什么
-        void commands
-          .appLog(
-            "info",
-            `画面效果自动判断：${low ? "流畅" : "精美"}（${hardware.cores} 线程，内存 ${hardware.memoryMb ?? "未知"} MB，显卡 ${hardware.renderer ?? "没有 WebGL"}）`,
-          )
-          .catch(() => undefined);
-      },
-      { timeout: 3000 },
-    );
-    return () => cancelIdleCallback(id);
-  }, [effects, effectsMode, info, setLowEnd]);
+    const hardware = {
+      cores: navigator.hardwareConcurrency || 4,
+      memoryMb: info.memoryMb,
+      renderer: info.gpuRenderer ?? "hardware",
+    };
+    const low = isLowEnd(hardware);
+    rememberLowEnd(low);
+    setLowEnd(low);
+    void commands
+      .appLog(
+        "info",
+        `画面效果自动判断：${low ? "流畅" : "精美"}（${hardware.cores} 线程，内存 ${hardware.memoryMb ?? "未知"} MB，显卡 ${info.gpuRenderer ?? "未知"}）`,
+      )
+      .catch(() => undefined);
+  }, [effectsMode, info, setLowEnd]);
 
   // 窗口看不见（最小化、被别的窗口完全挡住——WebView2 被挡住时也报 hidden）或游戏运行中，
-  // 挂 data-lumi-paused="true"，零 GPU 抢帧；失焦但仍可见时照常播放首页视频、人物与微光特效。
-  useEffect(() => {
-    const updateActive = () => setWindowActive(document.visibilityState === "visible");
-    document.addEventListener("visibilitychange", updateActive);
-    return () => document.removeEventListener("visibilitychange", updateActive);
-  }, []);
-
+  // 直接同步挂 data-lumi-paused="true"，零 React 整树重渲染且零 GPU 抢帧；失焦但仍可见时照常播放。
   useEffect(() => {
     const playing = sessionUiState === "playing";
     const lumiState =
@@ -222,14 +216,19 @@ export function App() {
           : hasRunningJob
             ? "downloading"
             : sessionUiState;
-    const root = document.documentElement.dataset;
-    root.lumiState = lumiState;
-    if (playing || !windowActive) {
-      root.lumiPaused = "true";
-    } else {
-      delete root.lumiPaused;
-    }
-  }, [hasRunningJob, sessionUiState, windowActive]);
+    const syncPause = () => {
+      const root = document.documentElement.dataset;
+      root.lumiState = lumiState;
+      if (playing || document.visibilityState !== "visible") {
+        root.lumiPaused = "true";
+      } else {
+        delete root.lumiPaused;
+      }
+    };
+    syncPause();
+    document.addEventListener("visibilitychange", syncPause);
+    return () => document.removeEventListener("visibilitychange", syncPause);
+  }, [hasRunningJob, sessionUiState]);
 
   useEffect(() => {
     if (!info) return;

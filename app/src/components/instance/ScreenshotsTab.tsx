@@ -44,7 +44,8 @@ export function ScreenshotsTab({ instance }: { instance: InstanceSummary }) {
   const big = useMemo(
     () =>
       (shots ?? []).map((shot) => ({
-        url: imageAt(shot.url, 1600),
+        url: imageAt(shot.url, 1280),
+        thumbUrl: imageAt(shot.url, 128),
         title: shot.takenAt
           ? `${shot.name} · ${new Date(shot.takenAt).toLocaleString(getUiLanguage())}`
           : shot.name,

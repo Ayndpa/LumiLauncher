@@ -3,12 +3,15 @@ import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { isTopEscapeLayer, registerEscapeLayer, useOverlayBlurLock } from "@/lib/layerStack";
 import { duration, ease, spring } from "@/lib/motion";
 import { IconButton } from "./IconButton";
 
 interface DialogProps {
   open: boolean;
   onClose: () => void;
+  /** 退场动画彻底结束后回调（供外层宿主卸载重型弹窗释放内存） */
+  onExited?: () => void;
   title: string;
   children: ReactNode;
   footer?: ReactNode;
@@ -19,17 +22,6 @@ interface DialogProps {
   /** 自己排版（设置弹窗）：不画标题、不加内边距，大小由 className 定 */
   bare?: boolean;
   className?: string;
-}
-
-/** 开着的弹窗，后开的在后面（Esc 只关最后一个） */
-const openDialogs: number[] = [];
-let nextDialogId = 0;
-
-/** 有弹窗开着时根节点挂 data-dialog-open：内容板退回不透明，大面积模糊最多两层（docs/DESIGN.md 第 5 节） */
-function syncDialogFlag() {
-  const root = document.documentElement.dataset;
-  if (openDialogs.length > 0) root.dialogOpen = "";
-  else delete root.dialogOpen;
 }
 
 const FOCUSABLE =
@@ -65,6 +57,7 @@ function focusFirst(panel: HTMLElement) {
 export function Dialog({
   open,
   onClose,
+  onExited,
   title,
   children,
   footer,
@@ -78,22 +71,17 @@ export function Dialog({
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const panelRef = useRef<HTMLDivElement>(null);
+  const releaseBlur = useOverlayBlurLock(open);
+
   useEffect(() => {
     if (!open) return;
-    const id = ++nextDialogId;
-    openDialogs.push(id);
-    syncDialogFlag();
+    const layer = registerEscapeLayer(() => closeRef.current());
     // 键盘用户：打开时焦点进弹窗，关掉后回到打开它的那个按钮（外部审阅指出）
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (panelRef.current) focusFirst(panelRef.current);
     const onKey = (event: KeyboardEvent) => {
-      // 弹窗叠弹窗（设置里点开「参数预设」）：Esc、Tab 只管最上面那层
-      if (openDialogs[openDialogs.length - 1] !== id) return;
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        closeRef.current();
-        return;
-      }
+      // 弹窗叠弹窗或内含菜单/下拉：Tab 只管最上面那层
+      if (!isTopEscapeLayer(layer.id)) return;
       const panel = panelRef.current;
       if (event.key !== "Tab" || !panel) return;
       // Tab 在弹窗里转圈，不跑到背后被压暗的页面上
@@ -117,9 +105,7 @@ export function Dialog({
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      const index = openDialogs.indexOf(id);
-      if (index >= 0) openDialogs.splice(index, 1);
-      syncDialogFlag();
+      layer.unregister();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, [open]);
@@ -128,7 +114,12 @@ export function Dialog({
   const size = bare || hasCustomWidth ? "" : wider ? "max-w-4xl" : wide ? "max-w-xl" : "max-w-md";
 
   return createPortal(
-    <AnimatePresence>
+    <AnimatePresence
+      onExitComplete={() => {
+        releaseBlur();
+        onExited?.();
+      }}
+    >
       {open && (
         <motion.div
           className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-6 lumi-window-clip"

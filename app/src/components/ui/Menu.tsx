@@ -2,6 +2,7 @@ import { MoreVertical, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ComponentType, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEscapeLayer } from "@/lib/layerStack";
 import { duration, ease, spring } from "@/lib/motion";
 import { IconButton } from "./IconButton";
 
@@ -50,6 +51,8 @@ export function Menu({
   const menuRef = useRef<HTMLDivElement>(null);
   const open = anchor != null;
 
+  useEscapeLayer(open, () => setAnchor(null));
+
   useEffect(() => {
     if (!open) return;
     const close = () => setAnchor(null);
@@ -57,19 +60,14 @@ export function Menu({
       const target = event.target as Node;
       if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) close();
     };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
     const onScroll = (event: Event) => {
       if (!menuRef.current?.contains(event.target as Node)) close();
     };
     window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
     window.addEventListener("resize", close);
     window.addEventListener("scroll", onScroll, true);
     return () => {
       window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", close);
       window.removeEventListener("scroll", onScroll, true);
     };
@@ -158,6 +156,7 @@ export function Menu({
                 exit={{
                   opacity: 0,
                   scale: 0.98,
+                  pointerEvents: "none",
                   transition: { duration: duration.press, ease: ease.in },
                 }}
                 onClick={(event) => event.stopPropagation()}

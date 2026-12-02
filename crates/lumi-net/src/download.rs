@@ -61,12 +61,12 @@ pub(crate) const STRUCTURE_MISMATCH: &str = "文件结构异常：";
 const RETRY_BASE_DELAY: Duration = Duration::from_millis(500);
 
 const SMALL_FILE_THRESHOLD: usize = 1024 * 1024; // 1 MiB
-const WRITE_BUF_BYTES: usize = 256 * 1024; // 256 KiB
+const WRITE_BUF_BYTES: usize = 128 * 1024; // 128 KiB
 const PROGRESS_TICK_MS: u64 = 100; // 10 Hz 进度合并节流
 const DEFAULT_NET_SLOTS: usize = 64;
 const BATCH_NET_SLOTS: usize = 48; // 75% 配额，保证 ≥16 槽给 Interactive
 const DISK_PERMIT_POOL: u32 = 12;
-const MEM_BUDGET_MIB: usize = 64;
+const MEM_BUDGET_MIB: usize = 32;
 const STALL_TIMEOUTS_SECS: &[u64] = &[10, 15, 20];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

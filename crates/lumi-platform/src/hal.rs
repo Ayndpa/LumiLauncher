@@ -84,6 +84,59 @@ pub fn wrap_command_args(
     }
 }
 
+/// 只读探测主显示适配器名称，用于替代前端冷启动创建 WebGL 上下文探测显卡（省 80–130 MB GPU 进程常驻内存）。
+/// Windows 直接读取系统注册表显示适配器 `DriverDesc`（零 `unsafe`、零驱动初始化），优先返回独立/集成硬件显卡；
+/// 若全部均为软渲染器（如 Microsoft Basic Display/Render）则返回该软渲染器名；未知环境返回 `None`。
+pub fn detect_gpu_renderer() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use winreg::RegKey;
+        use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
+
+        let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+        let class_key = hklm
+            .open_subkey_with_flags(
+                r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}",
+                KEY_READ,
+            )
+            .ok()?;
+
+        let mut fallback: Option<String> = None;
+        for name in class_key.enum_keys().flatten() {
+            if !name.chars().all(|c| c.is_ascii_digit()) {
+                continue;
+            }
+            let Ok(sub) = class_key.open_subkey_with_flags(&name, KEY_READ) else {
+                continue;
+            };
+            let Ok(desc) = sub.get_value::<String, _>("DriverDesc") else {
+                continue;
+            };
+            let trimmed = desc.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            let is_soft = lower.contains("microsoft basic")
+                || lower.contains("basic render")
+                || lower.contains("swiftshader")
+                || lower.contains("llvmpipe")
+                || lower.contains("software");
+            if !is_soft {
+                return Some(trimmed.to_owned());
+            }
+            if fallback.is_none() {
+                fallback = Some(trimmed.to_owned());
+            }
+        }
+        fallback
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

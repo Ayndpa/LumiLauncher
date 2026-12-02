@@ -134,13 +134,21 @@ pub fn forward_job_events(handle: AppHandle, jobs: &JobRegistry) {
     });
 }
 
-/// 启动 10 Hz `TransferMetricsUpdated` 实时传输指标脉冲推送（严格只在活跃传输期间触发，空闲 0 Hz）。
+/// 启动 10 Hz `TransferMetricsUpdated` 实时传输指标脉冲推送：
+/// 空闲时完全阻塞等待任务事件（真正 0 Hz 零定时唤醒），活跃传输期间按 100ms 采样推送。
 pub fn spawn_metrics_emitter(handle: AppHandle, engine: Arc<DownloadEngine>, jobs: JobRegistry) {
+    let mut rx = jobs.subscribe();
     tauri::async_runtime::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(100));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut was_active = false;
         loop {
+            if !was_active && !engine.metrics().is_active() && !jobs.has_active_jobs() {
+                match rx.recv().await {
+                    Ok(_) | Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
             interval.tick().await;
             let active = engine.metrics().is_active() || jobs.has_active_jobs();
             if active {

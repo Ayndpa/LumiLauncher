@@ -201,7 +201,7 @@ function DiagnosisCard({
   );
 }
 
-function JobCard({ job }: { job: JobSnapshot }) {
+const JobCard = memo(function JobCard({ job }: { job: JobSnapshot }) {
   const { t } = useTranslation();
   const cancel = useGameStore((s) => s.cancelJob);
   const pause = useGameStore((s) => s.pauseJob);
@@ -323,7 +323,7 @@ function JobCard({ job }: { job: JobSnapshot }) {
       </div>
     </li>
   );
-}
+});
 
 /** 懒加载的 420px 下载驾驶舱面板（仅首次点击下载按钮时加载独立 chunk）。 */
 export default function TaskCenterCockpit({

@@ -2,6 +2,7 @@
 // 游戏运行或窗口失焦（data-lumi-paused）、页面隐藏时整条循环停住；减少动效 / 流畅模式时不跑循环，只算静态姿态。
 
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { prefersReducedMotion } from "@/lib/mediaQuery";
 import {
   CharacterBrain,
   type CharacterOutput,
@@ -35,11 +36,7 @@ export interface CharacterScene {
 
 function motionReduced(): boolean {
   const { fx, reduceMotion } = document.documentElement.dataset;
-  return (
-    fx === "lite" ||
-    reduceMotion === "true" ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+  return fx === "lite" || reduceMotion === "true" || prefersReducedMotion();
 }
 
 function loopPaused(): boolean {
@@ -114,22 +111,33 @@ export function useCharacter({
     }
   };
 
-  // 鼠标位置（只记数，不触发渲染）
+  // 鼠标位置：用 ResizeObserver + resize 缓存锚点矩形，杜绝 1000Hz pointermove 同步触发 getBoundingClientRect 回流
   useEffect(() => {
+    let cachedRect: DOMRect | null = anchor.current?.getBoundingClientRect() ?? null;
+    const updateRect = () => {
+      cachedRect = anchor.current?.getBoundingClientRect() ?? null;
+    };
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateRect) : null;
+    if (ro && anchor.current) ro.observe(anchor.current);
+
     const onMove = (event: PointerEvent) => {
-      const rect = anchor.current?.getBoundingClientRect();
-      if (!rect) return;
+      if (!liveRef.current) return;
+      if (!cachedRect) cachedRect = anchor.current?.getBoundingClientRect() ?? null;
+      if (!cachedRect) return;
       pointerRef.current = {
-        x: (event.clientX - (rect.left + rect.width / 2)) / POINTER_RANGE_X,
-        y: (event.clientY - (rect.top + rect.height * 0.3)) / POINTER_RANGE_Y,
+        x: (event.clientX - (cachedRect.left + cachedRect.width / 2)) / POINTER_RANGE_X,
+        y: (event.clientY - (cachedRect.top + cachedRect.height * 0.3)) / POINTER_RANGE_Y,
       };
     };
     const onLeave = () => {
       pointerRef.current = null;
     };
+    window.addEventListener("resize", updateRect, { passive: true });
     window.addEventListener("pointermove", onMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateRect);
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };

@@ -19,7 +19,10 @@ use crate::window_lifecycle::{Lifecycle, OpenAction};
 pub const MAIN_WINDOW: &str = "main";
 const MAIN_TRAY: &str = "lumi-tray";
 const SHOW_FALLBACK: Duration = Duration::from_secs(5);
+/// 隐藏到托盘后超过该时长仍未唤起且无活跃前端弹窗，自动释放 WebView2 进程树（内存降至 ~15–35 MB）
+const TRAY_AUTO_RELEASE_DELAY: Duration = Duration::from_secs(30);
 static FORCE_EXIT: AtomicBool = AtomicBool::new(false);
+static TRAY_HIDE_GEN: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Default)]
 pub struct MainWindow(Mutex<Lifecycle>);
@@ -135,25 +138,79 @@ pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
     }
 }
 
-/// 前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化。
+/// 前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化，并触发轻度内存收缩。
 pub fn finish_minimize(handle: &AppHandle) {
     settle_minimize();
     let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
         return;
     };
-    #[cfg(windows)]
-    if let Ok(hwnd) = window.hwnd() {
-        let raw = hwnd.0 as isize;
-        if winmem::minimize_window_immediate(raw) {
-            return;
+    let minimized = {
+        #[cfg(windows)]
+        {
+            window
+                .hwnd()
+                .ok()
+                .is_some_and(|hwnd| winmem::minimize_window_immediate(hwnd.0 as isize))
         }
-    }
-    if let Err(error) = window.minimize() {
+        #[cfg(not(windows))]
+        {
+            false
+        }
+    };
+    if !minimized && let Err(error) = window.minimize() {
         tracing::warn!(%error, "最终最小化主窗口失败");
     }
+    schedule_idle_shrink(handle, false);
+}
+
+/// 隐藏到系统托盘（一级休眠立即收缩 Rust 工作集；30 秒未唤起则升级为二级释放销毁 WebView2，点击托盘 0.4s 重建）。
+pub fn hide_to_tray(handle: &AppHandle) -> Result<(), String> {
+    let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
+        return Ok(());
+    };
+    if cfg!(windows) && init_tray(handle).is_ok() {
+        window.hide().map_err(|e| e.to_string())?;
+        schedule_idle_shrink(handle, true);
+        let generation = TRAY_HIDE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        let app = handle.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(TRAY_AUTO_RELEASE_DELAY).await;
+            if TRAY_HIDE_GEN.load(Ordering::SeqCst) != generation {
+                return;
+            }
+            let still_hidden = app
+                .get_webview_window(MAIN_WINDOW)
+                .is_some_and(|w| !w.is_visible().unwrap_or(true));
+            if !still_hidden {
+                return;
+            }
+            tracing::info!("托盘驻留已满 30 秒，自动释放 WebView2 进程以大幅降低内存占用");
+            release_main(&app, next_release_id());
+            schedule_idle_shrink(&app, true);
+        });
+    } else {
+        window.minimize().map_err(|e| e.to_string())?;
+        schedule_idle_shrink(handle, false);
+    }
+    Ok(())
+}
+
+/// 延迟 1 秒在后台阻塞线程收缩内存并修剪本进程工作集，避开窗口隐藏/最小化动画关键帧。
+pub fn schedule_idle_shrink(handle: &AppHandle, aggressive: bool) {
+    let app = handle.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            if let Some(state) = app.try_state::<AppState>() {
+                state.shrink_for_idle(aggressive);
+            }
+        })
+        .await;
+    });
 }
 
 pub fn show_main(handle: &AppHandle) {
+    TRAY_HIDE_GEN.fetch_add(1, Ordering::SeqCst);
     let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
         tracing::error!("找不到主窗口");
         return;
@@ -170,7 +227,7 @@ pub fn show_main(handle: &AppHandle) {
     crate::events::emit(handle, crate::events::WindowRestored);
 }
 
-/// 启动游戏后最小化主窗口。
+/// 启动游戏后最小化主窗口并触发后台内存收缩。
 pub fn minimize_main(handle: &AppHandle) {
     on_main_thread(handle, |handle| {
         if let Some(window) = handle.get_webview_window(MAIN_WINDOW)
@@ -178,6 +235,7 @@ pub fn minimize_main(handle: &AppHandle) {
         {
             tracing::warn!(%error, "最小化主窗口失败");
         }
+        schedule_idle_shrink(handle, false);
     });
 }
 
@@ -355,12 +413,10 @@ pub fn on_event(handle: &AppHandle, event: RunEvent) {
             let close_to_tray = handle
                 .try_state::<AppState>()
                 .is_some_and(|state| state.settings.get().game.close_to_tray);
-            if close_to_tray && let Some(window) = handle.get_webview_window(MAIN_WINDOW) {
+            if close_to_tray && handle.get_webview_window(MAIN_WINDOW).is_some() {
                 api.prevent_close();
-                if cfg!(windows) && init_tray(handle).is_ok() {
-                    let _ = window.hide();
-                } else {
-                    let _ = window.minimize();
+                if let Err(error) = hide_to_tray(handle) {
+                    tracing::warn!(%error, "关闭窗口到系统托盘失败");
                 }
             }
         }

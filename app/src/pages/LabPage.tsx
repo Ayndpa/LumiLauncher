@@ -299,7 +299,7 @@ export function LabPage() {
           ) : (
             <Suspense
               fallback={
-                <div className="lumi-mat-panel flex items-center justify-center gap-2.5 rounded-panel py-16 text-fg-muted text-sm">
+                <div className="lumi-mat-card flex items-center justify-center gap-2.5 rounded-panel py-16 text-fg-muted text-sm">
                   <LightSpinner className="size-4 text-accent-text" />
                   <span>{t("common.loading")}</span>
                 </div>

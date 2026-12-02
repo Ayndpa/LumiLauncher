@@ -6,7 +6,7 @@
 //! 地址后面可以带 `?w=<宽度>`：静态大图按这个宽度缩小（缓存在内容仓库的 `thumbs/` 里），
 //! 首页铺满整窗时只要窗口那么大，不用把 4K 截图整张交给网页内核；动态视频支持 HTTP `Range` 分片流式读取。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -63,10 +63,14 @@ pub struct Images {
     inner: Mutex<Registry>,
 }
 
+/// 登记表最大条目数：防止长期运行后无限增长（旧条目按 FIFO 淘汰）
+const MAX_REGISTERED_IMAGES: usize = 2048;
+
 #[derive(Default)]
 struct Registry {
     by_token: HashMap<String, PathBuf>,
     by_path: HashMap<PathBuf, String>,
+    order: VecDeque<String>,
 }
 
 impl Images {
@@ -76,13 +80,38 @@ impl Images {
         let token = match registry.by_path.get(path) {
             Some(token) => token.clone(),
             None => {
+                while registry.by_token.len() >= MAX_REGISTERED_IMAGES {
+                    let Some(oldest) = registry.order.pop_front() else {
+                        break;
+                    };
+                    if let Some(old_path) = registry.by_token.remove(&oldest) {
+                        registry.by_path.remove(&old_path);
+                    }
+                }
                 let token = uuid::Uuid::new_v4().simple().to_string();
                 registry.by_path.insert(path.to_path_buf(), token.clone());
                 registry.by_token.insert(token.clone(), path.to_path_buf());
+                registry.order.push_back(token.clone());
                 token
             }
         };
         format!("{ORIGIN}/{token}")
+    }
+
+    /// 空闲收缩：仅保留最近 512 条常用映射并归还多余哈希表容量
+    pub fn shrink(&self) {
+        let mut registry = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        while registry.by_token.len() > 512 {
+            let Some(oldest) = registry.order.pop_front() else {
+                break;
+            };
+            if let Some(old_path) = registry.by_token.remove(&oldest) {
+                registry.by_path.remove(&old_path);
+            }
+        }
+        registry.by_token.shrink_to_fit();
+        registry.by_path.shrink_to_fit();
+        registry.order.shrink_to_fit();
     }
 
     fn lookup(&self, token: &str) -> Option<PathBuf> {
@@ -108,11 +137,31 @@ fn content_type(path: &Path) -> Option<&'static str> {
     }
 }
 
-fn is_animated_or_video(mime: &str) -> bool {
-    matches!(
-        mime,
-        "image/gif" | "image/webp" | "video/mp4" | "video/webm"
-    )
+/// 嗅探 WebP 前 32 字节头判断是否为动图（RIFF + WEBP + VP8X chunk 且 flags bit 1 = Animation）。
+/// 静态 4K WebP 正常生成缩略图与预模糊，不再误当动图绕过缩放。
+fn is_animated_webp(path: &Path) -> bool {
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut header = [0u8; 32];
+    let Ok(n) = file.read(&mut header) else {
+        return false;
+    };
+    if n < 21 {
+        return false;
+    }
+    &header[0..4] == b"RIFF"
+        && &header[8..12] == b"WEBP"
+        && &header[12..16] == b"VP8X"
+        && (header[20] & 0x02) != 0
+}
+
+fn is_animated_or_video(path: &Path, mime: &str) -> bool {
+    match mime {
+        "image/gif" | "video/mp4" | "video/webm" => true,
+        "image/webp" => is_animated_webp(path),
+        _ => false,
+    }
 }
 
 fn parse_byte_range(header: &str, total: u64) -> Option<(u64, u64)> {
@@ -151,7 +200,12 @@ fn parse_byte_range(header: &str, total: u64) -> Option<(u64, u64)> {
     Some((start, end))
 }
 
-fn response(status: StatusCode, mime: Option<&'static str>, body: Vec<u8>) -> Response<Vec<u8>> {
+fn response_with_cache(
+    status: StatusCode,
+    mime: Option<&'static str>,
+    body: Vec<u8>,
+    cache_control: &'static str,
+) -> Response<Vec<u8>> {
     let mut response = Response::new(body);
     *response.status_mut() = status;
     if let Some(mime) = mime {
@@ -159,15 +213,18 @@ fn response(status: StatusCode, mime: Option<&'static str>, body: Vec<u8>) -> Re
             .headers_mut()
             .insert(CONTENT_TYPE, HeaderValue::from_static(mime));
     }
-    // 截图会被新截图替换成别的编号，同一个编号的内容不变，可以放心缓存
     response
         .headers_mut()
-        .insert(CACHE_CONTROL, HeaderValue::from_static("max-age=3600"));
+        .insert(CACHE_CONTROL, HeaderValue::from_static(cache_control));
     // 界面要在画布上读图片的颜色（随实例变色），得允许跨源读取；能读到的只有登记过的图片
     response
         .headers_mut()
         .insert(ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
     response
+}
+
+fn response(status: StatusCode, mime: Option<&'static str>, body: Vec<u8>) -> Response<Vec<u8>> {
+    response_with_cache(status, mime, body, "no-store")
 }
 
 fn read_bounded_file(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
@@ -207,18 +264,20 @@ pub fn handle<R: Runtime>(
             return;
         };
         let mut path = path;
-        if blur && !is_animated_or_video(mime) {
+        let mut is_derived_thumb = false;
+        if blur && !is_animated_or_video(&path, mime) {
             let cache = state.game().root().join(STORE_DIR).join("thumbs");
             match thumb::blurred_backdrop(&path, &cache) {
                 Ok(soft) => {
                     mime = "image/jpeg";
                     path = soft;
+                    is_derived_thumb = true;
                 }
                 // 模糊不了就给原图（界面那边仍是一层压暗的背景，不影响使用）
                 Err(error) => tracing::warn!(%error, file = %path.display(), "生成预模糊背景失败"),
             }
         } else if let Some(width) = width
-            && !is_animated_or_video(mime)
+            && !is_animated_or_video(&path, mime)
         {
             let cache = state.game().root().join(STORE_DIR).join("thumbs");
             match thumb::thumbnail(&path, width, &cache) {
@@ -226,6 +285,7 @@ pub fn handle<R: Runtime>(
                     // 缩小版是 JPEG，透明底的图是 PNG
                     if small != path {
                         mime = content_type(&small).unwrap_or("image/jpeg");
+                        is_derived_thumb = true;
                     }
                     path = small;
                 }
@@ -307,7 +367,14 @@ pub fn handle<R: Runtime>(
         match read_bounded_file(&path, limit) {
             Ok(bytes) => {
                 let len = bytes.len();
-                let mut resp = response(StatusCode::OK, Some(mime), bytes);
+                // 本地磁盘直读 < 2ms：视频与未缩放原图不进 WebView2 HTTP 内存缓存，小缩略图仅短时缓存 60s
+                let cache_control = if !is_video && is_derived_thumb {
+                    "private, max-age=60"
+                } else {
+                    "no-store"
+                };
+                let mut resp =
+                    response_with_cache(StatusCode::OK, Some(mime), bytes, cache_control);
                 if is_video {
                     resp.headers_mut()
                         .insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
@@ -368,11 +435,49 @@ mod tests {
         assert_eq!(content_type(Path::new("a.gif")), Some("image/gif"));
         assert_eq!(content_type(Path::new("a.mp4")), Some("video/mp4"));
         assert_eq!(content_type(Path::new("a.webm")), Some("video/webm"));
-        assert!(is_animated_or_video("video/mp4"));
-        assert!(is_animated_or_video("image/gif"));
-        assert!(!is_animated_or_video("image/png"));
+        assert!(is_animated_or_video(Path::new("a.mp4"), "video/mp4"));
+        assert!(is_animated_or_video(Path::new("a.gif"), "image/gif"));
+        assert!(!is_animated_or_video(Path::new("a.png"), "image/png"));
         assert_eq!(content_type(Path::new("level.dat")), None);
         assert_eq!(content_type(Path::new("noext")), None);
+    }
+
+    #[test]
+    fn distinguishes_static_and_animated_webp() {
+        let dir = tempfile::tempdir().unwrap();
+        let static_webp = dir.path().join("static.webp");
+        let mut static_header = [0u8; 24];
+        static_header[0..4].copy_from_slice(b"RIFF");
+        static_header[8..12].copy_from_slice(b"WEBP");
+        static_header[12..16].copy_from_slice(b"VP8 ");
+        std::fs::write(&static_webp, static_header).unwrap();
+        assert!(!is_animated_or_video(&static_webp, "image/webp"));
+
+        let anim_webp = dir.path().join("anim.webp");
+        let mut anim_header = [0u8; 24];
+        anim_header[0..4].copy_from_slice(b"RIFF");
+        anim_header[8..12].copy_from_slice(b"WEBP");
+        anim_header[12..16].copy_from_slice(b"VP8X");
+        anim_header[20] = 0x02;
+        std::fs::write(&anim_webp, anim_header).unwrap();
+        assert!(is_animated_or_video(&anim_webp, "image/webp"));
+    }
+
+    #[test]
+    fn image_registry_enforces_fifo_cap_and_shrinks() {
+        let images = Images::default();
+        let first = images.url_for(Path::new("D:/shots/0.png"));
+        let first_token = first.rsplit('/').next().unwrap().to_owned();
+        for i in 1..=(MAX_REGISTERED_IMAGES + 10) {
+            let p = PathBuf::from(format!("D:/shots/{i}.png"));
+            let _ = images.url_for(&p);
+        }
+        assert_eq!(images.lookup(&first_token), None);
+        images.shrink();
+        let last = PathBuf::from(format!("D:/shots/{}.png", MAX_REGISTERED_IMAGES + 10));
+        let last_url = images.url_for(&last);
+        let last_token = last_url.rsplit('/').next().unwrap();
+        assert_eq!(images.lookup(last_token).as_deref(), Some(last.as_path()));
     }
 
     #[test]

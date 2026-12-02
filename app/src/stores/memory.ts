@@ -65,7 +65,9 @@ export function useMemoryPolling(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     void refresh();
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [enabled, refresh]);
 }

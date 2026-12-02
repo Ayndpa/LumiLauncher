@@ -1928,6 +1928,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     version: "0.7.2（预览）",
     backdrop: "solid",
     memoryMb: 32768,
+    gpuRenderer: "Preview Hardware GPU",
   }),
   memory_status: () => {
     // 像真的一样每次读都有一点起伏

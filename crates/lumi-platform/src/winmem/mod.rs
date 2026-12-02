@@ -51,7 +51,10 @@ pub fn join_args(args: &[&str]) -> String {
 mod window_fx;
 
 #[cfg(windows)]
-pub use imp::{maximize_process_window, run_elevated, set_process_window_title, trim};
+pub use imp::{
+    maximize_process_window, run_elevated, set_process_window_title, trim,
+    trim_current_process_working_set,
+};
 #[cfg(windows)]
 pub use window_fx::{
     install_smooth_window_transitions, is_window_minimized, minimize_window_immediate,
@@ -60,6 +63,11 @@ pub use window_fx::{
 #[cfg(not(windows))]
 pub fn trim() -> Result<(), TrimError> {
     Err(TrimError::Unsupported)
+}
+
+#[cfg(not(windows))]
+pub fn trim_current_process_working_set() -> bool {
+    false
 }
 
 #[cfg(not(windows))]
@@ -146,6 +154,26 @@ mod imp {
     #[link(name = "ntdll", kind = "raw-dylib")]
     unsafe extern "system" {
         fn NtSetSystemInformation(class: i32, information: *const c_void, length: u32) -> i32;
+    }
+
+    // SAFETY: 签名和 Win32 SDK `SetProcessWorkingSetSizeEx` 一致，属于 kernel32 标准导出。
+    #[link(name = "kernel32", kind = "raw-dylib")]
+    unsafe extern "system" {
+        fn SetProcessWorkingSetSizeEx(
+            process: HANDLE,
+            min_working_set_size: usize,
+            max_working_set_size: usize,
+            flags: u32,
+        ) -> i32;
+    }
+
+    /// 零管理员权限修剪当前进程自身的工作集，促使 Windows 把刚释放的闲置堆页尽早交还系统。
+    pub fn trim_current_process_working_set() -> bool {
+        // SAFETY: 无参数，返回当前进程的伪句柄（不需要关闭）
+        let process = unsafe { GetCurrentProcess() };
+        // SAFETY: 传 `(usize::MAX, usize::MAX, 0)` 是 Win32 文档规定的「清空当前进程工作集」语义
+        let ok = unsafe { SetProcessWorkingSetSizeEx(process, usize::MAX, usize::MAX, 0) };
+        ok != 0
     }
 
     /// 用完自动关闭的句柄

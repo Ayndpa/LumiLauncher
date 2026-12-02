@@ -873,6 +873,19 @@ impl InstanceContent {
 
     /// 列出某类内容（按标题排序）。只用缓存，不联网、不算哈希，很快。
     pub fn list(&self, kind: ContentKind) -> Result<Vec<ContentItem>, ContentError> {
+        self.list_inner(kind, true)
+    }
+
+    /// 轻量列出内容摘要（跳过本地图标 PNG 读盘与 Base64 编码，供启动记录等非 UI 路径使用，避免几十 MB 瞬时堆尖峰）。
+    pub fn list_summary(&self, kind: ContentKind) -> Result<Vec<ContentItem>, ContentError> {
+        self.list_inner(kind, false)
+    }
+
+    fn list_inner(
+        &self,
+        kind: ContentKind,
+        include_local_icons: bool,
+    ) -> Result<Vec<ContentItem>, ContentError> {
         let records = self.load_records();
         let locks = self.load_locks();
         let cache = IdentityCache::load(self.store.root());
@@ -917,6 +930,9 @@ impl InstanceContent {
                     .and_then(|r| r.icon_url.clone())
                     .or_else(|| identity.and_then(|i| i.icon_url.clone()))
                     .or_else(|| {
+                        if !include_local_icons {
+                            return None;
+                        }
                         identity
                             .and_then(|i| i.icon_file.as_deref())
                             .and_then(|name| icon_data_url(self.store.root(), name))

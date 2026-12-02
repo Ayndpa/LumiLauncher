@@ -1,18 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from "react";
-
-/** 滚动时虚拟列表会重新定位行，仅为变动的项目重新创建内容。 */
-function RowContent<T>({
-  item,
-  index,
-  renderRef,
-}: {
-  item: T;
-  index: number;
-  renderRef: { current: (item: T, index: number) => ReactNode };
-}) {
-  return useMemo(() => renderRef.current(item, index), [item, index, renderRef]);
-}
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef } from "react";
 
 interface VirtualListProps<T> {
   items: T[];
@@ -46,7 +33,7 @@ interface VirtualListProps<T> {
 export function VirtualList<T>({
   items,
   estimate,
-  overscan = 12,
+  overscan = 6,
   getKey,
   render,
   className = "",
@@ -62,6 +49,12 @@ export function VirtualList<T>({
 }: VirtualListProps<T>) {
   const parentRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const scrollRefLatest = useRef(scrollRef);
+  scrollRefLatest.current = scrollRef;
+  const setScrollContainer = useCallback((el: HTMLDivElement | null) => {
+    parentRef.current = el;
+    scrollRefLatest.current?.(el);
+  }, []);
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
@@ -73,9 +66,9 @@ export function VirtualList<T>({
   const virtualItems = virtualizer.getVirtualItems();
   const lastIndex = virtualItems[virtualItems.length - 1]?.index ?? -1;
   const endRef = useRef(onEndReached);
-  endRef.current = onEndReached;
-  const renderRef = useRef(render);
-  renderRef.current = render;
+  useEffect(() => {
+    endRef.current = onEndReached;
+  }, [onEndReached]);
 
   useEffect(() => {
     if (lastIndex >= 0 && lastIndex >= items.length - 3) endRef.current?.();
@@ -95,10 +88,8 @@ export function VirtualList<T>({
 
   return (
     <div
-      ref={(el) => {
-        parentRef.current = el;
-        scrollRef?.(el);
-      }}
+      ref={setScrollContainer}
+      data-mat-flat=""
       style={style}
       className={`overflow-y-auto ${className}`}
       onScroll={(event) => {
@@ -116,7 +107,7 @@ export function VirtualList<T>({
             className={`absolute top-0 left-0 w-full ${itemClassName}`}
             style={{ transform: `translateY(${row.start}px)`, contain: "layout style paint" }}
           >
-            <RowContent item={items[row.index] as T} index={row.index} renderRef={renderRef} />
+            {render(items[row.index] as T, row.index)}
           </div>
         ))}
       </div>

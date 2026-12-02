@@ -83,7 +83,10 @@ export function HomePage() {
     () => new Map(instances.map((instance) => [instance.id, instance])),
     [instances],
   );
-  const worlds = recent?.filter((world) => instancesById.has(world.instanceId)) ?? [];
+  const worlds = useMemo(
+    () => recent?.filter((world) => instancesById.has(world.instanceId)) ?? [],
+    [recent, instancesById],
+  );
   const servers = useMemo(
     () =>
       dedupeRecentServers(
@@ -195,6 +198,7 @@ export function HomePage() {
       if (!seen.has(url)) {
         seen.add(url);
         list.push(url);
+        if (list.length >= 5) break;
       }
     }
     return list;
@@ -214,7 +218,7 @@ export function HomePage() {
       if (!document.hidden) {
         setSlideIndex((i) => (i + 1) % coverPool.length);
       }
-    }, 12_000);
+    }, 30_000);
     return () => window.clearInterval(timer);
   }, [dynamicCover, coverPool.length, effects, reduceMotion, anyActiveGame]);
 

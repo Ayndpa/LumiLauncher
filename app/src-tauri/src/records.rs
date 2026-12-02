@@ -18,7 +18,7 @@ use crate::game::load_instance;
 use crate::state::AppState;
 
 /// 界面一次最多看最后这么多条（再多的在文件里，「在文件夹中显示」能找到）
-const MAX_SHOWN_LINES: usize = 50_000;
+const MAX_SHOWN_LINES: usize = 8_000;
 
 /// 正在写的这一次（启动流程、日志推送、状态变化几处共用）。开不了记录时是 `None`，不挡启动。
 pub(crate) type Recorder = Arc<Mutex<Option<RecordWriter>>>;
@@ -42,7 +42,7 @@ pub(crate) fn begin(
         .map_err(|e| e.to_string())
         .and_then(|dir| {
             let mods = InstanceContent::for_game(&game, dir.clone())
-                .list(ContentKind::Mod)
+                .list_summary(ContentKind::Mod)
                 .unwrap_or_else(|error| {
                     tracing::warn!(%error, "启动记录：读不到模组列表，这一次不记模组");
                     Vec::new()

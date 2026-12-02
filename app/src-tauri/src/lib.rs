@@ -619,8 +619,8 @@ pub fn run() {
                 pack_update_preview_cancel: Mutex::default(),
                 pending_exports: Mutex::default(),
                 drops: Mutex::default(),
-                search_cache: TtlCache::new(state::DISCOVER_CACHE_TTL, 300),
-                detail_cache: TtlCache::new(state::DISCOVER_CACHE_TTL, 100),
+                search_cache: TtlCache::new(state::DISCOVER_CACHE_TTL, 64),
+                detail_cache: TtlCache::new(state::DISCOVER_CACHE_TTL, 32),
                 favorites: Favorites::open(data_dir.join("favorites.json")),
                 java_prefs: JavaPrefsStore::open(data_dir.join("java.json")),
                 gpu_ledger: data_dir.join("gpu-preferences.json"),
@@ -637,14 +637,27 @@ pub fn run() {
             // 上次改到一半被关掉的实例：后台退回改之前
             recovery::spawn(app.handle());
 
-            // 每 1 秒热感知系统代理、计费网络状态与休眠唤醒，瞬时重置 DoH/Fake-IP 租约并重建三池连接
+            // 前台每 1 秒、托盘/释放态自动退避至每 5 秒热感知系统代理、计费网络状态与休眠唤醒
             let watch_app = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                let mut idle_ticks: u8 = 0;
                 let mut interval = tokio::time::interval(std::time::Duration::from_secs(1));
                 interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
                 interval.tick().await;
                 loop {
                     interval.tick().await;
+                    let window_hidden = window::is_released(&watch_app)
+                        || watch_app
+                            .get_webview_window(window::MAIN_WINDOW)
+                            .is_some_and(|w| !w.is_visible().unwrap_or(true));
+                    if window_hidden {
+                        idle_ticks = idle_ticks.wrapping_add(1);
+                        if !idle_ticks.is_multiple_of(5) {
+                            continue;
+                        }
+                    } else {
+                        idle_ticks = 0;
+                    }
                     let state = watch_app.state::<AppState>();
                     state.engine.set_metered(is_metered_network());
                     let proxy = state.settings.get().download.proxy;

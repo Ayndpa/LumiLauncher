@@ -14,7 +14,7 @@
 
 use std::collections::VecDeque;
 use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::{BufRead, BufReader, BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -476,35 +476,89 @@ pub fn log_file(instance_dir: &Path, id: &str) -> Result<PathBuf, UnsafePath> {
     record_file(&records_dir(instance_dir), id, ".log")
 }
 
-/// 读一次启动的输出，最多给最后 `max` 条。
+/// 日志尾部窗口字节上限：文件超过 4 MiB 时直接 Seek 到尾部 4 MiB 流式读取，
+/// 彻底避免 50–64 MiB 大日志一次性 `fs::read` 冲出 180–280 MB 堆峰值。
+const LOG_TAIL_WINDOW_BYTES: u64 = 4 * 1024 * 1024;
+
+/// 读一次启动的输出，最多给最后 `max` 条（流式读取 + 有界环形队列）。
 pub fn read_log(instance_dir: &Path, id: &str, max: usize) -> std::io::Result<RecordLog> {
     let path = log_file(instance_dir, id).map_err(std::io::Error::other)?;
-    let bytes = match std::fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+    let mut file = match File::open(&path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(RecordLog {
+                lines: Vec::new(),
+                total: 0,
+                skipped: 0,
+            });
+        }
         Err(error) => return Err(error),
     };
-    let text = String::from_utf8_lossy(&bytes);
-    let mut lines: Vec<LogLine> = Vec::new();
-    for raw in text.lines() {
-        match parse_entry(raw) {
-            Some(line) => lines.push(line),
-            None => match lines.last_mut() {
+
+    let file_len = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let truncated_head = file_len > LOG_TAIL_WINDOW_BYTES;
+    if truncated_head {
+        file.seek(SeekFrom::End(-(LOG_TAIL_WINDOW_BYTES as i64)))?;
+    }
+
+    let mut reader = BufReader::with_capacity(64 * 1024, file);
+    let mut raw_buf = Vec::with_capacity(512);
+    // 若从文件中间 Seek 进来，丢弃第一段可能被腰斩的残缺行
+    if truncated_head {
+        let _ = reader.read_until(b'\n', &mut raw_buf)?;
+        raw_buf.clear();
+    }
+
+    let cap = max.min(8_192);
+    let mut ring: VecDeque<LogLine> = VecDeque::with_capacity(cap);
+    let mut total: usize = 0;
+
+    loop {
+        raw_buf.clear();
+        let n = reader.read_until(b'\n', &mut raw_buf)?;
+        if n == 0 {
+            break;
+        }
+        while matches!(raw_buf.last(), Some(b'\n' | b'\r')) {
+            raw_buf.pop();
+        }
+        let raw = String::from_utf8_lossy(&raw_buf);
+        match parse_entry(&raw) {
+            Some(line) => {
+                total = total.saturating_add(1);
+                if max > 0 {
+                    if ring.len() == max {
+                        ring.pop_front();
+                    }
+                    ring.push_back(line);
+                }
+            }
+            None => match ring.back_mut() {
                 Some(last) => {
                     last.message.push('\n');
-                    last.message.push_str(raw);
+                    last.message.push_str(&raw);
                 }
-                None => lines.push(LogLine {
-                    level: LogLevel::Info,
-                    thread: None,
-                    message: raw.to_owned(),
-                }),
+                None => {
+                    total = total.saturating_add(1);
+                    if max > 0 {
+                        ring.push_back(LogLine {
+                            level: LogLevel::Info,
+                            thread: None,
+                            message: raw.into_owned(),
+                        });
+                    }
+                }
             },
         }
     }
-    let total = lines.len();
-    let skipped = total.saturating_sub(max);
-    lines.drain(..skipped);
+
+    let lines: Vec<LogLine> = ring.into_iter().collect();
+    let mut skipped = total.saturating_sub(lines.len());
+    if truncated_head && skipped == 0 {
+        // 头部字节已被窗口跳过，至少标记 1 条告知前端「前文已省略」
+        skipped = 1;
+        total = total.saturating_add(1);
+    }
     Ok(RecordLog {
         lines,
         total: u32::try_from(total).unwrap_or(u32::MAX),

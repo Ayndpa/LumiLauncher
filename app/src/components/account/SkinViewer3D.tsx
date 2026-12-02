@@ -260,7 +260,7 @@ export default function SkinViewer3D({
       if (!viewer || viewer.disposed) return null;
       const prevRatio = viewer.pixelRatio;
       const prevPaused = viewer.renderPaused;
-      const targetRatio = Math.min(3, Math.max(window.devicePixelRatio || 1, 2.5));
+      const targetRatio = Math.min(2.5, Math.max(window.devicePixelRatio || 1, 2));
       try {
         viewer.pixelRatio = targetRatio;
         viewer.controls.update();
@@ -287,8 +287,10 @@ export default function SkinViewer3D({
           height: cur.height,
           zoom: DEFAULT_ZOOM,
           fov: DEFAULT_FOV,
-          preserveDrawingBuffer: Boolean(cur.onCaptureReady),
+          // 默认关闭常驻离屏绘制缓冲，导出截图时同步 render 后立即读取即可
+          preserveDrawingBuffer: false,
         });
+        viewer.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
         viewer.controls.enableRotate = true;
         viewer.controls.enableZoom = true;
         viewer.controls.enablePan = false;
@@ -345,9 +347,50 @@ export default function SkinViewer3D({
       document.removeEventListener("visibilitychange", syncRuntimeState);
       rigRef.current?.dispose();
       rigRef.current = null;
-      viewerRef.current?.dispose();
+      const viewer = viewerRef.current;
+      if (viewer) {
+        // 补全上游 skinview3d.dispose() 遗漏的 4 步显存强清：EffectComposer RT + 几何/材质/贴图 + 强丢上下文 + 归零画布
+        const withComposer = viewer as unknown as {
+          composer?: {
+            renderTarget1?: { depthTexture?: { dispose?: () => void }; dispose?: () => void };
+            renderTarget2?: { depthTexture?: { dispose?: () => void }; dispose?: () => void };
+            dispose?: () => void;
+          };
+        };
+        withComposer.composer?.renderTarget1?.depthTexture?.dispose?.();
+        withComposer.composer?.renderTarget1?.dispose?.();
+        withComposer.composer?.renderTarget2?.depthTexture?.dispose?.();
+        withComposer.composer?.renderTarget2?.dispose?.();
+        withComposer.composer?.dispose?.();
+        viewer.scene?.traverse((obj: unknown) => {
+          const mesh = obj as {
+            geometry?: { dispose?: () => void };
+            material?:
+              | { dispose?: () => void; map?: { dispose?: () => void } }
+              | Array<{ dispose?: () => void; map?: { dispose?: () => void } }>;
+          };
+          mesh.geometry?.dispose?.();
+          if (Array.isArray(mesh.material)) {
+            for (const mat of mesh.material) {
+              mat.map?.dispose?.();
+              mat.dispose?.();
+            }
+          } else if (mesh.material) {
+            mesh.material.map?.dispose?.();
+            mesh.material.dispose?.();
+          }
+        });
+        viewer.dispose();
+        try {
+          viewer.renderer?.forceContextLoss();
+        } catch {
+          // 忽略上下文已丢失异常
+        }
+      }
       viewerRef.current = null;
       modRef.current = null;
+      canvas.width = 0;
+      canvas.height = 0;
     };
   }, []);
 

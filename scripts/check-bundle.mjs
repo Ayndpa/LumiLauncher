@@ -10,6 +10,8 @@ import { gzipSync } from "node:zlib";
 
 const envBudget = Number(process.env.LUMI_BUNDLE_BUDGET_KIB);
 const BUDGET_KIB = Number.isFinite(envBudget) && envBudget > 0 ? envBudget : 320;
+const envMaxFiles = Number(process.env.LUMI_BUNDLE_MAX_FILES);
+const MAX_FILES = Number.isFinite(envMaxFiles) && envMaxFiles > 0 ? envMaxFiles : 16;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "app", "dist");
 const indexPath = join(dist, "index.html");
@@ -47,10 +49,18 @@ for (const { file, gzip } of sizes.slice(0, 5)) {
   console.log(`${(gzip / 1024).toFixed(1).padStart(7)} KiB  ${file}`);
 }
 console.log(
-  `First-screen JS: ${total.toFixed(1)} KiB gzip across ${sizes.length} files (budget ${BUDGET_KIB} KiB)`,
+  `First-screen JS: ${total.toFixed(1)} KiB gzip across ${sizes.length} files (budget ${BUDGET_KIB} KiB, max ${MAX_FILES} files)`,
 );
 
+let failed = false;
 if (total > BUDGET_KIB) {
   console.error(`Over budget by ${(total - BUDGET_KIB).toFixed(1)} KiB.`);
+  failed = true;
+}
+if (sizes.length > MAX_FILES) {
+  console.error(`Too many first-screen JS chunks: ${sizes.length} > ${MAX_FILES}.`);
+  failed = true;
+}
+if (failed) {
   process.exit(1);
 }

@@ -40,7 +40,7 @@ use super::{to_hex, url_host};
 pub const MIN_SEGMENT_FILE_SIZE: u64 = 4 * 1024 * 1024; // 4 MiB
 const MIN_SPLIT_CHUNK: u64 = 512 * 1024; // 512 KiB
 const MIN_VICTIM_REMAINING: u64 = 1024 * 1024; // 1 MiB
-const WRITE_BUF_BYTES: usize = 256 * 1024; // 256 KiB
+const WRITE_BUF_BYTES: usize = 128 * 1024; // 128 KiB
 const RAMP_INTERVAL: Duration = Duration::from_millis(800);
 const WARMUP_SKIP: Duration = Duration::from_millis(200);
 const SEG_STALL_TIMEOUT: Duration = Duration::from_secs(12);
@@ -1389,7 +1389,7 @@ fn verify_structure_sync(path: &Path, target: &Path, len: u64) -> Result<(), Str
         }
         return Ok(());
     }
-    if len <= 8 * 1024 * 1024 {
+    if matches!(ext.as_deref(), Some("json" | "xml")) && len <= 8 * 1024 * 1024 {
         let bytes = fs::read(path).map_err(|e| format!("读取失败：{e}"))?;
         return verify_structure_bytes(&bytes, target);
     }

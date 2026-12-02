@@ -178,23 +178,10 @@ function CharacterStage({
     world: world ? { timeOfDay: world.timeOfDay, weather: world.weather } : null,
   });
 
+  const skinDialogOpen = useAccountStore((s) => s.skinFor !== null);
   const canUse3D = fx !== "lite" && Boolean(skin);
-  const show3d = preview3d && canUse3D && Boolean(skin);
-
-  // 空闲时先把 3D 的代码取回来，切换时不用等
-  useEffect(() => {
-    if (!canUse3D) return;
-    const preload = () => {
-      void loadViewer();
-      void import("skinview3d");
-    };
-    if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(preload, { timeout: 4000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = globalThis.setTimeout(preload, 1500);
-    return () => globalThis.clearTimeout(id);
-  }, [canUse3D]);
+  // 游戏中或皮肤工坊打开时主动卸载首页 3D，杜绝双 WebGL 上下文并存与游戏期显存占坑
+  const show3d = preview3d && canUse3D && Boolean(skin) && !playing && !skinDialogOpen;
 
   useEffect(() => () => window.clearTimeout(workshopTimer.current), []);
 
@@ -220,6 +207,7 @@ function CharacterStage({
 
   return (
     <aside
+      data-home-parallax=""
       aria-label={t("home.character.stageLabel")}
       className={`group ${stagePos} ${
         launching ? "pointer-events-none scale-[0.97] opacity-75" : "opacity-95 hover:opacity-100"

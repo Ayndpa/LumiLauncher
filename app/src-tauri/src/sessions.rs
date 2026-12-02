@@ -156,4 +156,15 @@ impl Sessions {
             .map(|s| s.log.iter().cloned().collect())
             .unwrap_or_default()
     }
+
+    /// 释放已结束会话的内存日志缓冲（完整日志已在磁盘 launches/*.log 中落盘）
+    pub fn shrink_finished_logs(&self) {
+        let mut sessions = self.lock();
+        for session in sessions.values_mut() {
+            if !session.running && !session.log.is_empty() {
+                session.log.clear();
+                session.log.shrink_to_fit();
+            }
+        }
+    }
 }

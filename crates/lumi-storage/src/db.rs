@@ -369,7 +369,7 @@ pub(crate) fn open_and_verify_writer(path: &Path) -> Result<Connection, rusqlite
          PRAGMA synchronous = NORMAL;
          PRAGMA foreign_keys = ON;
          PRAGMA temp_store = MEMORY;
-         PRAGMA cache_size = -16000;",
+         PRAGMA cache_size = -4000;",
     )?;
 
     let check: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;

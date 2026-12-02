@@ -53,6 +53,7 @@ export function VirtualGrid<T>({
           className="h-full"
           items={rows}
           estimate={estimate(cell) + gap}
+          overscan={2}
           getKey={(row) => `${columns}:${row.items[0] ? getKey(row.items[0]) : row.start}`}
           render={(row) => (
             <div

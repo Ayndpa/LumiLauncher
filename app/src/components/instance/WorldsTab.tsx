@@ -157,7 +157,7 @@ function WorldCard({
               type="button"
               onClick={onNotes}
               aria-label={t("notes.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-card text-fg transition-colors duration-(--motion-press)"
             >
               <NotebookPen className="size-4" aria-hidden />
             </button>
@@ -167,7 +167,7 @@ function WorldCard({
               type="button"
               onClick={onBackups}
               aria-label={t("backup.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-card text-fg transition-colors duration-(--motion-press)"
             >
               <Archive className="size-4" aria-hidden />
             </button>
@@ -177,7 +177,7 @@ function WorldCard({
               type="button"
               onClick={onShareCard}
               aria-label={t("shareCard.menu")}
-              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-card text-fg transition-colors duration-(--motion-press)"
             >
               <Share2 className="size-4" aria-hidden />
             </button>

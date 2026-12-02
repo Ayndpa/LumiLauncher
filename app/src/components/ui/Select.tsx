@@ -2,6 +2,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEscapeLayer } from "@/lib/layerStack";
 import { duration, ease } from "@/lib/motion";
 import { VirtualList } from "../VirtualList";
 import { ListOption } from "./ListOption";
@@ -104,6 +105,11 @@ export function Select({
     });
   };
 
+  useEscapeLayer(open, () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  });
+
   // 点外面、窗口大小变化、外面的区域滚动时关闭
   useEffect(() => {
     if (!open) return;
@@ -165,8 +171,7 @@ export function Select({
       if (filteredOptions.length > 0) choose(Math.max(0, Math.min(active, last)));
       return true;
     }
-    if (event.key === "Escape" || event.key === "Tab") {
-      event.stopPropagation();
+    if (event.key === "Tab") {
       setOpen(false);
       buttonRef.current?.focus();
       return true;
@@ -237,7 +242,11 @@ export function Select({
                   scaleY: 1,
                   transition: { duration: duration.overlay, ease: ease.out },
                 }}
-                exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
+                exit={{
+                  opacity: 0,
+                  pointerEvents: "none",
+                  transition: { duration: duration.press, ease: ease.in },
+                }}
               >
                 {searchable && (
                   <div className="lumi-mat-well mb-1 flex items-center gap-2 rounded-panel-inner px-2.5 py-1.5">

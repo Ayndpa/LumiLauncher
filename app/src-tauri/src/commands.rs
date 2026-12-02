@@ -24,6 +24,8 @@ pub struct AppInfo {
     pub backdrop: Backdrop,
     /// 电脑总内存（MB），界面判断要不要自动用「流畅」画面效果；读不到为空
     pub memory_mb: Option<u32>,
+    /// 主显示适配器名称（后端只读探测，避免前端冷启动触发 WebGL 永久唤醒 GPU 进程）
+    pub gpu_renderer: Option<String>,
 }
 
 #[tauri::command]
@@ -37,6 +39,7 @@ pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
             .unwrap_or_else(std::sync::PoisonError::into_inner),
         memory_mb: launcher_core::launch::memory::system_memory()
             .map(|m| u32::try_from(m.total_mb).unwrap_or(u32::MAX)),
+        gpu_renderer: lumi_platform::hal::detect_gpu_renderer(),
     }
 }
 
@@ -252,23 +255,12 @@ pub fn window_finish_minimize(app: AppHandle) {
     crate::window::finish_minimize(&app);
 }
 
-/// 关闭主窗口时最小化到系统托盘（Windows 隐藏到托盘图标；macOS / Linux 托盘未启用时退化为最小化，防止窗口丢失）。
+/// 关闭主窗口时最小化到系统托盘（Windows 隐藏到托盘图标并在驻留 30 秒后自动释放 WebView2 省内存）。
 #[tauri::command]
 #[specta::specta]
 pub fn app_hide_to_tray(app: AppHandle) -> Result<(), AppError> {
-    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
-        return Ok(());
-    };
-    if cfg!(windows) && crate::window::init_tray(&app).is_ok() {
-        window.hide().map_err(|e| {
-            AppError::new("window.hide_failed", "最小化到系统托盘失败").with_detail(e)
-        })?;
-    } else {
-        window.minimize().map_err(|e| {
-            AppError::new("window.minimize_failed", "最小化窗口失败").with_detail(e)
-        })?;
-    }
-    Ok(())
+    crate::window::hide_to_tray(&app)
+        .map_err(|e| AppError::new("window.hide_failed", "最小化到系统托盘失败").with_detail(e))
 }
 
 /// 在系统文件管理器里打开当前 Lumi 游戏数据目录。

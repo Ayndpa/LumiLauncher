@@ -145,7 +145,7 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
     <div className="flex flex-col gap-5">
       {/* 从绑定实例单人存档一键读取种子与坐标 */}
       {instance && worldOptions.length > 0 && (
-        <div className="lumi-mat-panel flex flex-wrap items-center justify-between gap-3 rounded-panel p-4">
+        <div className="lumi-mat-card flex flex-wrap items-center justify-between gap-3 rounded-panel p-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-fg-muted text-xs">{t("lab.atlas.pickWorldLabel")}</span>
             <div className="w-56">
@@ -203,7 +203,7 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
       </div>
 
       {tab === "slime" && (
-        <section className="lumi-mat-panel flex flex-col gap-4 rounded-panel p-5">
+        <section className="lumi-mat-card flex flex-col gap-4 rounded-panel p-5">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
             <div className="flex flex-col gap-1 md:col-span-5">
               <span className="text-fg-muted text-xs">{t("lab.atlas.seedInputLabel")}</span>
@@ -274,7 +274,7 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
       )}
 
       {tab === "stronghold" && (
-        <section className="lumi-mat-panel flex flex-col gap-4 rounded-panel p-5">
+        <section className="lumi-mat-card flex flex-col gap-4 rounded-panel p-5">
           <Notice tone="info" title={t("lab.atlas.strongholdGuideTitle")}>
             {t("lab.atlas.strongholdGuideBody")}
           </Notice>
@@ -353,7 +353,7 @@ export function LabCoordAtlas({ instance }: { instance: InstanceSummary | null }
       )}
 
       {tab === "portal" && (
-        <section className="lumi-mat-panel flex flex-col gap-4 rounded-panel p-5">
+        <section className="lumi-mat-card flex flex-col gap-4 rounded-panel p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SectionTitle title={t("lab.atlas.portalTitle")} />
             <Segmented

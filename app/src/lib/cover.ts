@@ -1,7 +1,7 @@
 // 世界封面处理：按需缩放截图并提取动态主色，
 // 只有小图标的世界再做一张顺滑的颜色背景。
 import { useEffect, useState } from "react";
-import { resolveDefaultCover } from "@/components/art/InstanceDefaultCover";
+import { resolveDefaultCover } from "@/components/art/coverPresets";
 import { useAppStore } from "@/stores/app";
 import type { InstanceSummary, Settings, WorldView } from "./bindings";
 import { type AccentColor, pickAccent } from "./color";
@@ -16,13 +16,14 @@ export function ownAccent(settings: Settings | null | undefined): { hue: number;
   };
 }
 
-/** 宽度按 320 像素一档往上取，同一个窗口大小只会生成一张缓存 */
+/** 宽度按 320 像素一档往上取，同一个窗口大小只会生成一张缓存；物理宽度封顶 1920px 防 4K 解码爆内存 */
 const STEP = 320;
+const MAX_IMAGE_WIDTH_PX = 1920;
 
 /** 给启动器图片协议的地址加上宽度：后端把大图缩到这么宽（小图原样返回） */
 export function imageAt(url: string, cssWidth: number): string {
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
-  const px = Math.ceil((cssWidth * dpr) / STEP) * STEP;
+  const px = Math.min(MAX_IMAGE_WIDTH_PX, Math.ceil((cssWidth * dpr) / STEP) * STEP);
   return `${url}${url.includes("?") ? "&" : "?"}w=${px}`;
 }
 
@@ -200,8 +201,8 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
       else readPixels();
     };
     img.onerror = () => resolve(EMPTY);
-    // 取色只要一张很小的图（远端 HTTPS 图不附加 ?w=64，避免污染外部 CDN URL）
-    img.src = resolveCoverUrl(url, 64);
+    // 取色只要 64px 微缩图，直接请求 ?w=64 避免被 imageAt 的 STEP=320 放大 25 倍
+    img.src = isLocalImageUrl(url) ? `${url}${url.includes("?") ? "&" : "?"}w=64` : url;
   }).then((result) => {
     touchCache(url, result);
     pending.delete(url);

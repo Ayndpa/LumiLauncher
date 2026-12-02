@@ -14,7 +14,7 @@ export const commands = {
 	appSetUiLanguage: (language: string) => __TAURI_INVOKE<void>("app_set_ui_language", { language }),
 	/**  使用原生 WebView 整页等比缩放（85%–125%），避免高缩放倍率下固定 px 与 vw 控件重叠。 */
 	appSetUiScale: (percent: number) => typedError<null, AppError>(__TAURI_INVOKE("app_set_ui_scale", { percent })),
-	/**  关闭主窗口时最小化到系统托盘（Windows 隐藏到托盘图标；macOS / Linux 托盘未启用时退化为最小化，防止窗口丢失）。 */
+	/**  关闭主窗口时最小化到系统托盘（Windows 隐藏到托盘图标并在驻留 30 秒后自动释放 WebView2 省内存）。 */
 	appHideToTray: () => typedError<null, AppError>(__TAURI_INVOKE("app_hide_to_tray")),
 	/**  在系统文件管理器里打开当前 Lumi 游戏数据目录。 */
 	gameDirOpen: () => typedError<null, AppError>(__TAURI_INVOKE("game_dir_open")),
@@ -620,6 +620,8 @@ export type AppInfo = {
 	backdrop: Backdrop,
 	/**  电脑总内存（MB），界面判断要不要自动用「流畅」画面效果；读不到为空 */
 	memoryMb: number | null,
+	/**  主显示适配器名称（后端只读探测，避免前端冷启动触发 WebGL 永久唤醒 GPU 进程） */
+	gpuRenderer: string | null,
 };
 
 export type Appearance = {
@@ -880,7 +882,7 @@ export type CopyStarted = {
 	instanceId: string,
 };
 
-export type CrashKind = "java" | "memory" | "dependency" | "conflict" | "files" | "unknown";
+export type CrashKind = "java" | "memory" | "dependency" | "conflict" | "files" | "quickPlay" | "unknown";
 
 export type CurseForgeKeySource = "none" | "builtIn" | "custom";
 

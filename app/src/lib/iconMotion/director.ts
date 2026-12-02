@@ -9,6 +9,7 @@
 // 所有动作都从静止开始、回到静止结束，用 composite: add 叠加，随时开始随时停都不跳，
 // 播完就从元素上移除（不留 transform，图标回到普通矢量绘制，不糊）。
 // 流畅模式、减少动效下什么都不播；游戏运行或窗口失焦时循环收尾、不再开新的循环。
+import { prefersReducedMotion } from "@/lib/mediaQuery";
 import { DEFAULT_MOTION, frames, type IconClip, type IconMotion, motionFor } from "./presets";
 
 /** 能触发图标动作的「宿主」 */
@@ -73,7 +74,7 @@ const activeHosts = new Set<Element>();
 function motionAllowed(): boolean {
   const ds = document.documentElement.dataset;
   if (ds.fx !== "rich" || ds.reduceMotion === "true") return false;
-  return !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return !prefersReducedMotion();
 }
 
 function loopsAllowed(): boolean {
@@ -279,11 +280,41 @@ export function replayIconMotion(svg: SVGElement, phase: IconPhase): void {
 
 /** 装上导演；返回卸载函数（App 卸载时调用） */
 export function installIconMotion(): () => void {
+  let sweep: number | null = null;
+  const ensureSweep = () => {
+    if (sweep !== null) return;
+    // 仅存在活跃宿主或动画时才开启 2s 清理定时，清空后立即停表（空闲 0 唤醒）
+    sweep = window.setInterval(() => {
+      for (const host of activeHosts) {
+        if (!host.isConnected) activeHosts.delete(host);
+      }
+      for (const [element, animation] of loops) {
+        if (!element.isConnected) {
+          animation.cancel();
+          loops.delete(element);
+        }
+      }
+      for (const [element, kinds] of accents) {
+        const live = [...kinds.values()].flat().filter(isLive);
+        if (!element.isConnected || live.length === 0) {
+          for (const animation of live) animation.cancel();
+          accents.delete(element);
+        }
+      }
+      if (activeHosts.size === 0 && loops.size === 0 && accents.size === 0 && sweep !== null) {
+        window.clearInterval(sweep);
+        sweep = null;
+      }
+    }, 2000);
+  };
+
   const onOver = (event: PointerEvent) => {
+    if (!motionAllowed()) return;
     const host = hostOf(event.target);
     if (!host) return;
     if (event.relatedTarget instanceof Node && host.contains(event.relatedTarget)) return;
     enterHost(host);
+    if (activeHosts.size > 0 || loops.size > 0 || accents.size > 0) ensureSweep();
   };
   const onOut = (event: PointerEvent) => {
     const target = event.target instanceof Element ? event.target.closest(HOST) : null;
@@ -294,41 +325,33 @@ export function installIconMotion(): () => void {
     leaveHost(target);
   };
   const onFocusIn = (event: FocusEvent) => {
+    if (!motionAllowed()) return;
     const host = hostOf(event.target);
-    if (host?.matches(":focus-visible")) enterHost(host);
+    if (host?.matches(":focus-visible")) {
+      enterHost(host);
+      if (activeHosts.size > 0 || loops.size > 0 || accents.size > 0) ensureSweep();
+    }
   };
   const onFocusOut = (event: FocusEvent) => {
     const target = event.target instanceof Element ? event.target.closest(HOST) : null;
     if (target && activeHosts.has(target) && !target.matches(":hover")) leaveHost(target);
   };
   const onClick = (event: MouseEvent) => {
+    if (!motionAllowed()) return;
     const host = hostOf(event.target);
-    if (host) activate(host);
+    if (host) {
+      activate(host);
+      if (accents.size > 0) ensureSweep();
+    }
   };
-  // 宿主被拆掉（切页、关弹窗）时 pointerout 不会来：定期清掉已经不在页面上的
-  const sweep = window.setInterval(() => {
-    for (const host of activeHosts) {
-      if (!host.isConnected) activeHosts.delete(host);
-    }
-    for (const [element, animation] of loops) {
-      if (!element.isConnected) {
-        animation.cancel();
-        loops.delete(element);
-      }
-    }
-    for (const [element, kinds] of accents) {
-      const live = [...kinds.values()].flat().filter(isLive);
-      if (!element.isConnected || live.length === 0) {
-        for (const animation of live) animation.cancel();
-        accents.delete(element);
-      }
-    }
-  }, 2000);
-  // 游戏开始运行 / 窗口失焦：循环收尾（回到静止姿态）
+  // 游戏开始运行 / 窗口隐藏 / 切到流畅或减动效：收尾或停止循环
   const pauseWatcher = new MutationObserver(() => {
-    if (!loopsAllowed()) windDown(() => true);
+    if (!motionAllowed()) stopAll();
+    else if (!loopsAllowed()) windDown(() => true);
   });
-  pauseWatcher.observe(document.documentElement, { attributeFilter: ["data-lumi-paused"] });
+  pauseWatcher.observe(document.documentElement, {
+    attributeFilter: ["data-lumi-paused", "data-fx", "data-reduce-motion"],
+  });
 
   document.addEventListener("pointerover", onOver, true);
   document.addEventListener("pointerout", onOut, true);
@@ -341,7 +364,7 @@ export function installIconMotion(): () => void {
     document.removeEventListener("focusin", onFocusIn, true);
     document.removeEventListener("focusout", onFocusOut, true);
     document.removeEventListener("click", onClick, true);
-    window.clearInterval(sweep);
+    if (sweep !== null) window.clearInterval(sweep);
     pauseWatcher.disconnect();
     stopAll();
     activeHosts.clear();
