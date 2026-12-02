@@ -15,6 +15,17 @@ on:
         description: Emergency hotfix fast path — skip duplicate pnpm check when main CI is already green
         type: boolean
         default: false
+      platforms:
+        description: Target platform scope (use windows-only only for urgent Windows hotfix previews)
+        type: choice
+        default: all
+        options:
+          - all
+          - windows-only
+      full_lto:
+        description: Enable full fat LTO for final major GA releases (slower build, slightly smaller binary)
+        type: boolean
+        default: false
       allow_non_default_branch:
         description: Allow signed beta build from a non-default branch (e.g. feat/v1.0-release)
         type: boolean
@@ -192,6 +203,7 @@ jobs:
 
       - name: Build Windows NSIS installer
         env:
+          CARGO_PROFILE_RELEASE_LTO: ${{ inputs.full_lto && 'fat' || 'thin' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           LUMI_MICROSOFT_CLIENT_ID: ${{ vars.LUMI_MICROSOFT_CLIENT_ID }}
@@ -220,6 +232,7 @@ jobs:
   build-macos:
     name: Build macOS (universal)
     needs: [preflight, build-frontend]
+    if: ${{ inputs.platforms == 'all' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -251,6 +264,7 @@ jobs:
 
       - name: Build macOS universal DMG & updater archive
         env:
+          CARGO_PROFILE_RELEASE_LTO: ${{ inputs.full_lto && 'fat' || 'thin' }}
           SIGN_RELEASE: ${{ inputs.sign }}
           LUMI_UPDATER_PUBKEY: ${{ vars.LUMI_UPDATER_PUBKEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -296,6 +310,7 @@ jobs:
   build-linux:
     name: Build Linux (${{ matrix.arch }})
     needs: [preflight, build-frontend]
+    if: ${{ inputs.platforms == 'all' }}
     strategy:
       fail-fast: false
       matrix:
@@ -309,17 +324,19 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       APPIMAGE_EXTRACT_AND_RUN: '1'
+      RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Install Linux Tauri & packaging libraries
+      - name: Install Linux Tauri & packaging libraries + lld linker
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev \
             build-essential \
+            lld \
             curl \
             wget \
             file \
@@ -353,6 +370,7 @@ jobs:
 
       - name: Build Linux AppImage, DEB & RPM
         env:
+          CARGO_PROFILE_RELEASE_LTO: ${{ inputs.full_lto && 'fat' || 'thin' }}
           SIGN_RELEASE: ${{ inputs.sign }}
           LUMI_UPDATER_PUBKEY: ${{ vars.LUMI_UPDATER_PUBKEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -399,7 +417,7 @@ jobs:
   assemble-and-publish:
     name: Assemble Multi-Platform Release & SLSA Attestation
     needs: [preflight, verify-checks, build-windows, build-macos, build-linux]
-    if: ${{ always() && needs.preflight.result == 'success' && (needs.verify-checks.result == 'success' || needs.verify-checks.result == 'skipped') && needs.build-windows.result == 'success' && needs.build-macos.result == 'success' && needs.build-linux.result == 'success' }}
+    if: ${{ always() && needs.preflight.result == 'success' && (needs.verify-checks.result == 'success' || needs.verify-checks.result == 'skipped') && needs.build-windows.result == 'success' && (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') && (needs.build-linux.result == 'success' || needs.build-linux.result == 'skipped') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -456,4 +474,4 @@ jobs:
             --target "$GITHUB_SHA" \
             --draft \
             --title "Lumi Launcher v${VERSION} (Pre-release)" \
-            --notes $'## English\n\nMulti-platform release draft for Windows (x64 & ARM64), macOS (Universal), and Linux (x64 & ARM64 AppImage / DEB / RPM).\n\n> **Note:** On macOS, if Gatekeeper warns about an unsigned open-source preview build, run `xattr -cr /Applications/Lumi.app` after dragging Lumi into Applications. Found a bug or have feedback? Let us know on [GitHub Issues](https://github.com/kokoa-77/LumiLauncher/issues/new/choose).\n>\n> NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.\n\n### ✨ What'\''s Changed\n- Fill in release highlights before publishing.\n\n---\n\n## 简体中文\n\n面向 Windows（x64 / ARM64）、macOS（Apple Silicon + Intel 通用版）与 Linux（x64 / ARM64 的 AppImage / DEB / RPM）的多平台草稿版本。\n\n> **说明：** macOS 开源预览版尚未接入苹果公证，拖入「应用程序」后若系统提示无法验证开发者，请在终端执行 `xattr -cr /Applications/Lumi.app` 放行。如遇问题或有建议，欢迎前往 [GitHub Issues](https://github.com/kokoa-77/LumiLauncher/issues/new/choose) 反馈。\n>\n> 非 Minecraft 官方产品。未经 Mojang 或 Microsoft 批准，也不与 Mojang 或 Microsoft 关联。\n>\n> ### ✨ 本次更新\n- 发布前请补充本次更新条目。'
+            --notes $'## English\n\nMulti-platform release draft for Windows (x64 & ARM64), macOS (Universal), and Linux (x64 & ARM64 AppImage / DEB / RPM).\n\n> **Note:** On macOS, if Gatekeeper warns about an unsigned open-source preview build, run `xattr -cr /Applications/Lumi.app` after dragging Lumi into Applications. Found a bug or have feedback? Let us know on [GitHub Issues](https://github.com/kokoa-77/LumiLauncher/issues/new/choose).\n>\n> NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.\n\n### ✨ What'\''s Changed\n- Fill in release highlights before publishing.\n\n---\n\n## 简体中文\n\n面向 Windows（x64 / ARM64）、macOS（Apple Silicon + Intel 通用版）与 Linux（x64 / ARM64 的 AppImage / DEB / RPM）的多平台草稿版本。\n\n> **说明：** macOS 开源预览版尚未接入苹果公证，拖入「应用程序」后若系统提示无法验证开发者，请在终端执行 `xattr -cr /Applications/Lumi.app` 放行。如遇问题或有建议，欢迎前往 [GitHub Issues](https://github.com/kokoa-77/LumiLauncher/issues/new/choose) 反馈。\n>\n> 非 Minecraft 官方产品。未经 Mojang 或 Microsoft 批准，也不与 Mojang 或 Microsoft 关联。\n\n### ✨ 本次更新\n- 发布前请补充本次更新条目。'

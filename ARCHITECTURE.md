@@ -6,136 +6,22 @@
 
 ```
 .
-├─ Cargo.toml              Rust workspace (core library, command-line tool, app shell)
-├─ package.json            pnpm workspace entry: pnpm dev / pnpm build / pnpm check
+├─ Cargo.toml              Rust workspace (10 acyclic crates, enforced by `pnpm check:dag`)
+├─ package.json            pnpm workspace entry: pnpm dev / pnpm build / pnpm check / pnpm check:dag
 ├─ crates/
-│  ├─ core/                Core library (pure Rust, no Tauri dependency)
-│  │  ├─ src/
-│  │  │  ├─ fs/            atomic.rs (atomic writes), safe_path.rs (safe path joining)
-│  │  │  ├─ config/        settings.rs (reading and writing settings, corruption recovery, format migration)
-│  │  │  ├─ jobs.rs        Job registry (deduplication, cancellation, progress throttling, automatic cleanup). Each job
-│  │  │  │                 records its instance, source, every step, speed (network bytes only) and remaining time;
-│  │  │  │                 download history is saved to jobs-history.json in the app data directory (written on a
-│  │  │  │                 background thread, broken entries skipped), together with the app shell's "retry recipe"
-│  │  │  ├─ redact.rs      Log redaction and the Secret wrapper
-│  │  │  ├─ net/           http.rs (shared client, one User-Agent for every request), diagnostics.rs (parallel
-│  │  │  │                 connectivity probe for core official endpoints), doh.rs (DNS-over-HTTPS via Cloudflare and
-│  │  │  │                 AliDNS, steps aside when a proxy tool uses fake-IP mode), download.rs (concurrent,
-│  │  │  │                 resumable, verified download engine), mclogs.rs (opt-in redacted log upload),
-│  │  │  │                 status.rs (Minecraft server list ping: players online, latency, version, MOTD, icon),
-│  │  │  │                 srv.rs (_minecraft._tcp SRV lookup against the system's DNS servers with a minimal DNS query)
-│  │  │  ├─ meta/          manifest.rs (version manifest), version.rs (version JSON and inheritance merging),
-│  │  │  │                 rules.rs (rule evaluation), maven.rs (Maven coordinates → paths)
-│  │  │  ├─ paths.rs       GameDir: game directory layout — shared versions/ libraries/ assets/ (standard Mojang
-│  │  │  │                 layout) + instances/ (every external name is validated)
-│  │  │  ├─ java.rs        Java discovery (official runtimes, JAVA_HOME, PATH, registry, manually added) and selection
-│  │  │  │                 by version; every Java has an ID
-│  │  │  ├─ java/          runtime.rs: downloads Mojang's official runtime when no suitable Java exists (per-file
-│  │  │  │                 verification, stored in <game dir>/.mcl-java/), removes downloaded runtimes;
-│  │  │  │                 prefs.rs: user choices (manually added runtimes, default per major version, java.json)
-│  │  │  ├─ auth/          Microsoft browser authorization (microsoft.rs), Java Edition entitlement and official profile;
-│  │  │  │                 accounts.rs stores account summaries and cleans up legacy accounts, tokens.rs isolates
-│  │  │  │                 tokens in Windows Credential Manager; the core launch authorization is bound to the current
-│  │  │  │                 account, a revocation generation and an expiry; skin.rs caches official profile skins
-│  │  │  ├─ process.rs     Shared child-process settings (no console window, arguments passed as an array)
-│  │  │  ├─ capture.rs     Captures the game window for automatic world covers
-│  │  │  ├─ install/       vanilla.rs: completes vanilla files (libraries, client, assets, natives, logging config);
-│  │  │  │                 processors.rs: shared flow for Forge-family installers (libraries, processors, output
-│  │  │  │                 checks, install receipt); neoforge.rs: NeoForge versions and installation;
-│  │  │  │                 setup.rs: creating an instance (install vanilla / loader → complete files → register)
-│  │  │  ├─ content/       mod.rs: instance content lists, enabling / disabling (renaming mods, writing Iris settings for
-│  │  │  │                 shaders, writing options.txt for resource packs), identification, update checks, one-click
-│  │  │  │                 updates, deletion, change history and undo;
-│  │  │  │                 modrinth.rs / curseforge.rs: search, version selection, dependency resolution, Iris added
-│  │  │  │                 automatically for shaders, hash-based identification and batch update checks;
-│  │  │  │                 store.rs: content store (one copy per SHA-1; files are stored before being replaced or
-│  │  │  │                 deleted, which makes undo possible);
-│  │  │  │                 identify.rs: identification cache (file → hash → name / version / icon);
-│  │  │  │                 names.rs: Chinese names (the bundled data/zh-names.json under CC0, names read from a mod's
-│  │  │  │                 own zh_cn language file, Chinese keyword lookup);
-│  │  │  │                 snapshot.rs: "never break your pack" snapshots (last working state / before a change),
-│  │  │  │                 comparing changes after a crash, one-click restore;
-│  │  │  │                 journal.rs: change journal — multi-file operations record each step and the original state
-│  │  │  │                 first, and roll back on error or interruption;
-│  │  │  │                 detail.rs: shared shape of project details; cache.rs: 10-minute in-memory cache for
-│  │  │  │                 searches and details; favorites.rs: favorites (favorites.json);
-│  │  │  │                 maps.rs: worlds from CurseForge (file selection by instance version, verified download,
-│  │  │  │                 safe extraction into saves/ with safe_join, 4 GB / 200,000-entry limits, extract to a
-│  │  │  │                 temporary directory and then rename)
-│  │  │  ├─ instance/      Instances: instances/<name>/ (the instance folder is the game directory) +
-│  │  │  │                 Lumi/instance.json (records the version to launch); listing, registration, unique naming,
-│  │  │  │                 groups and pinning, copying, moving to the Recycle Bin, migrating the old layout;
-│  │  │  │                 link.rs: linked versions from other launchers (versions and libraries are read in place;
-│  │  │  │                 removing one deletes only Lumi's record)
-│  │  │  ├─ external/      Other launchers: root.rs links another .minecraft in place (official / PCL / HMCL, game
-│  │  │  │                 versions, loaders, version isolation, discovery on this computer); foreign.rs imports
-│  │  │  │                 instances from Prism / MultiMC, CurseForge and ATLauncher (copies game files);
-│  │  │  │                 modrinth_app.rs reads the Modrinth App database (SQLite) read-only
-│  │  │  ├─ shortcut.rs    Desktop shortcuts: writes .lnk files from the public format (no PowerShell), converts world
-│  │  │  │                 icons to rounded .ico files, parses the --play argument
-│  │  │  ├─ modpack/       mrpack.rs: Modrinth modpack checks (paths, links, shortcuts, name collisions, domains, hashes)
-│  │  │  │                 and import; remote.rs: installable modpack versions from Modrinth (Modrinth CDN only, SHA-1
-│  │  │  │                 required); ready.rs: what is missing before import (game, loader, Java)
-│  │  │  ├─ saves/         mod.rs: worlds, world info, screenshots; datapacks.rs: world datapacks (zip & folder,
-│  │  │  │                 trash-safe removal); album.rs: daily World Growth Album snapshots; nbt.rs: NBT reading and
-│  │  │  │                 writing; servers.rs: servers.dat; backup.rs: world backups; notes.rs: world notes
-│  │  │  ├─ storage.rs     Storage analysis, safe cache cleanup and reference-aware cleanup of unused versions
-│  │  │  ├─ sync.rs        Local instance sync (6 categories): local only, no cloud, instances stay independent
-│  │  │  ├─ deep_link.rs   Strict allowlisted lumi://project/<source>/<id> parser and 1-second throttle
-│  │  │  └─ launch/        args.rs (Quick Play), stats.rs (local play-stats.json weekly report), log.rs, session.rs, prepare.rs,
-│  │  │                    memory.rs, jvm.rs, gpu.rs, mod.rs
-│  │  ├─ data/          Bundled data: zh-names.json (Chinese names) and java/ (the SessionPipe bootstrap class)
-│  │  └─ tests/         Integration tests: download.rs (local mock server), version_json.rs (real 1.21.1 data)
-│  ├─ cli/                 mcl, the command-line debugging tool
-│  └─ winmem/              System memory and window handle wrappers (the only crate allowed a few controlled `unsafe` calls)
+│  ├─ lumi-foundation/     L0 pure base (zero HTTP, zero SQLite): atomic fs, safe_join, settings, redact/Secret, paths, jobs, diagnosis DTOs, Hydrator trait
+│  ├─ lumi-platform/       L0 OS HAL & sole audited `unsafe` quarantine: CoW reflink/hardlink materialization, process spawn, cross-platform HAL workarounds, Windows memory helpers
+│  ├─ lumi-storage/        L1 sole direct SQLite owner: WAL+FTS5 catalog actor, CAS v2 (BLAKE3 + SHA-1/256), FastCDC+Zstd packfiles, LocalHydrator, v1→v2 migration, Modrinth DB reader
+│  ├─ lumi-net/            L1 networking (zero SQLite): shared reqwest/rustls HTTP client, segmented Range downloader, DoH, live proxy watcher, SRV/ping, diagnostics, mclo.gs redaction
+│  ├─ lumi-saves/          L3 offline world engine (zero HTTP): level.dat & NBT, backups, daily album, covers, thumbnails, datapacks, servers.dat, Coord & Seed Atlas
+│  ├─ lumi-plugin/         L4 sandboxed extensions (depends only on lumi-foundation): Tier 1 zero-script .lumitheme validator & Tier 2 capability contracts
+│  ├─ core/                Facade & remaining domain logic (auth, Java discovery/runtime, vanilla/loader installers, modpack lifecycle, content/diff/keybinds/pack_audit, launch/bisect, sync)
+│  ├─ cli/                 `mcl`, the command-line debugging tool
+│  └─ winmem/              Zero-`unsafe` compatibility forwarding shim to `lumi-platform`
 ├─ app/
-│  ├─ src-tauri/           App shell
-│  │  ├─ src/lib.rs        Startup, plugins, command registration, type export
-│  │  ├─ src/commands.rs   App (app_info, app_ready, app_set_ui_language, app_set_ui_scale), settings and job commands
-│  │  ├─ src/game.rs       Instance, launch and content search commands (background jobs + events)
-│  │  ├─ src/instances.rs  Per-instance settings, modpack export, copying, deletion
-│  │  ├─ src/accounts.rs   Account commands; the UI only receives limited summaries
-│  │  ├─ src/linked.rs     Other launchers: linked directories (linked-roots.json, rescanned in the background), discovery,
-│  │  │                    importing instances (copy → install game and loader)
-│  │  ├─ src/discover.rs   Discover: project details, favorites, world/datapack search & install, server search/join/list, CurseForge key commands
-│  │  ├─ src/downloads.rs  Download center: history, retry recipes, DoH test, connectivity diagnostics, folders watched for manual downloads
-│  │  ├─ src/claims.rs     Manual downloads for files whose authors disallow third-party downloads
-│  │  ├─ src/drops.rs      Install by dragging files into the window
-│  │  ├─ src/worlds.rs     Worlds: world list, latest world/servers, album (worlds_album_list), datapacks (worlds_datapacks_*), screenshots
-│  │  ├─ src/backups.rs    World backup commands and automatic backups
-│  │  ├─ src/shortcuts.rs  Desktop shortcuts (--play) and allowlisted lumi:// deep-link handoff (deep_link_take)
-│  │  ├─ src/sync.rs       Local instance sync commands and launch / exit hooks
-│  │  ├─ src/storage.rs    Storage usage, cache cleanup and unused version cleanup
-│  │  ├─ src/system.rs     Memory (memory bar, pre-launch checks, memory cleanup via an elevated second process), Java, GPU
-│  │  ├─ src/records.rs    Launch records (instance Logs tab) and local 7-day play report (stats_weekly_report)
-│  │  ├─ src/recovery.rs   Rolls back unfinished changes from the last run at startup
-│  │  ├─ src/turns.rs      Only one write operation or game session per real game directory at a time
-│  │  ├─ src/updates.rs    Signed updates for the installed version
-│  │  ├─ src/installer.rs  Hand-off of the game directory chosen in the Windows installer
-│  │  ├─ src/portable.rs   Portable mode, enabled by the Lumi.portable marker next to the executable
-│  │  ├─ src/app_dirs.rs   Moves data from the pre-release app ID to com.lumilauncher.lumi
-│  │  ├─ src/images.rs     Local image protocol (the UI only passes IDs; images are resized by ?w=)
-│  │  ├─ src/sessions.rs   Running game sessions (state, last 5,000 log lines, stop switch)
-│  │  ├─ src/events.rs     Backend → frontend events (job progress, session state, batched logs)
-│  │  ├─ src/window.rs     Mica backdrop, show when ready, timeout fallback; window_lifecycle.rs tracks window rebuilds
-│  │  ├─ src/logging.rs    Logging (daily rotation, redaction)
-│  │  ├─ src/error.rs      The shared AppError format
-│  │  ├─ tauri.conf.json   Window, CSP, bundling
-│  │  ├─ capabilities/     UI permission allowlist
-│  │  └─ windows/          NSIS installer template and hooks (derived from the Tauri template, see TAURI-LICENSE-MIT.txt)
-│  └─ src/                 React UI
-│     ├─ lib/bindings.ts   ★ Generated frontend ↔ backend interface (never edit by hand)
-│     ├─ lib/              api.ts, report.ts, i18n.ts, motion.ts, theme.ts, themeEngine.ts, color.ts, layout.ts …
-│     ├─ styles/           tokens.css (design tokens), global.css
-│     ├─ components/       ui/ (Lumi's own component library), title bar, sidebar, error boundary, launch capsule, log drawer,
-│     │                    task center, new instance flow, install confirmation, modpack import, change history,
-│     │                    virtual lists; discover/, instance/, settings/, onboarding/, worlds/, account/ …
-│     ├─ layouts/          AppShell (overall layout + page transitions)
-│     ├─ pages/            Home, Instances, Instance detail, Discover, Project
-│     ├─ stores/           Zustand stores (app.ts for settings; game.ts for instances, sessions, jobs and logs, subscribed to backend events)
-│     ├─ locales/          zh-CN.json, en.json
-│     └─ dev/              Dev-only component gallery and browser preview with fake data (not in release builds)
-└─ scripts/                Release packaging, bundle size check and end-to-end test scripts
+│  ├─ src-tauri/           App shell (including `lab.rs` for Lumi Lab Beta commands, cross-platform `updates.rs`, `shortcuts.rs`)
+│  └─ src/                 React UI (`pages/HomePage`, `InstancesPage`, `InstanceDetailPage`, `DiscoverPage`, `ProjectPage`, lazy `LabPage` + 5 lazy Lab studios)
+└─ scripts/                DAG guard, UI consistency guard, bundle budget check, multi-platform release merger & headless screenshot exporter
 ```
 
 ## Startup Sequence

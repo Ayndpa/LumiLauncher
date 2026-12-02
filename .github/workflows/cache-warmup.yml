@@ -3,14 +3,8 @@ name: Prepare Release Caches
 on:
   workflow_dispatch:
   schedule:
-    # 每周一凌晨 03:00 UTC 自动刷新三端 Release 编译缓存，避免 GitHub 7 天缓存过期
+    # 每周一凌晨 03:00 UTC 自动刷新三端 Release 编译缓存，避免 GitHub 7 天缓存过期，平时不与发版撞车
     - cron: '0 3 * * 1'
-  push:
-    branches: [main]
-    paths:
-      - 'Cargo.lock'
-      - 'Cargo.toml'
-      - 'rust-toolchain.toml'
 
 concurrency:
   group: release-cache-warmup
@@ -47,13 +41,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Linux Tauri system libraries
+      - name: Install Linux Tauri system libraries & lld linker
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev \
             build-essential \
+            lld \
             libxdo-dev \
             libssl-dev \
             libayatana-appindicator3-dev \
@@ -76,6 +71,9 @@ jobs:
       - name: Pre-compile Release dependencies for ${{ matrix.cache_key }}
         shell: bash
         run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            export RUSTFLAGS="-C link-arg=-fuse-ld=lld"
+          fi
           for t in ${{ matrix.targets }}; do
             echo "Warming release build cache for target $t"
             cargo build --release --locked -p launcher-app --target "$t"

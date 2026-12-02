@@ -3,7 +3,7 @@
 
   <h1>Lumi Launcher · 微光</h1>
 
-  <p><strong>独立、轻快、开源的 Windows Minecraft Java 版启动器</strong></p>
+  <p><strong>独立、轻快、开源的跨平台 Minecraft Java 版启动器</strong></p>
   <p>点亮你的世界 · 打开就有游戏可以点</p>
 
   <p>
@@ -13,7 +13,7 @@
   <p>
     <a href="https://github.com/kokoa-77/LumiLauncher/actions/workflows/ci.yml"><img src="https://github.com/kokoa-77/LumiLauncher/actions/workflows/ci.yml/badge.svg" alt="Lumi Desktop CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue.svg" alt="许可证: GPL-3.0-only" /></a>
-    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6.svg" alt="支持平台: Windows 10/11" />
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6.svg" alt="支持平台: Windows | macOS | Linux" />
     <a href="https://github.com/kokoa-77/LumiLauncher/releases"><img src="https://img.shields.io/github/v/release/kokoa-77/LumiLauncher?include_prereleases&label=release" alt="最新版本" /></a>
   </p>
 
@@ -35,12 +35,22 @@
 <table>
   <tr>
     <td width="50%">
+      <img src="docs/screenshots/01-home-dark.png" alt="Lumi 3.4 沉浸式首页与直达世界" width="100%" />
+      <p align="center"><sub><strong>沉浸式首页</strong> · 自动世界封面、随世界取色与 Quick Play 一键直达</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/06-lab-dark.png" alt="Lumi 实验室（Beta）与五大原生工坊" width="100%" />
+      <p align="center"><sub><strong>微光实验室（Beta）</strong> · 二分排错、模组比对、键位雷达、种子图谱与资源包透视</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
       <img src="docs/screenshots/02-instances-light.png" alt="浅色主题实例库与分组管理" width="100%" />
-      <p align="center"><sub><strong>实例库（浅色主题）</strong> · 独立实例隔离、分组管理与外部启动器迁移</sub></p>
+      <p align="center"><sub><strong>实例库（浅色主题）</strong> · 独立实例隔离、分组置顶与外部启动器迁移</sub></p>
     </td>
     <td width="50%">
       <img src="docs/screenshots/03-instance-detail.png" alt="实例详情与模组内容管理" width="100%" />
-      <p align="center"><sub><strong>实例内容管理</strong> · 模组检查更新、锁定版本与改动历史回滚</sub></p>
+      <p align="center"><sub><strong>实例内容管理</strong> · 模组更新、锁定版本与可视化改动回滚</sub></p>
     </td>
   </tr>
   <tr>
@@ -58,7 +68,8 @@
 ## 核心亮点
 
 - **直达你的世界与多人服**：打开 Lumi，首页就是你最近玩的世界或常用的服务器；封面从游戏截图自动生成，点「继续」就能用 Quick Play 直接进入。
-- **随实例变色**：每个世界和整合包都有自己的主色。支持 Windows 11 云母（Mica）背景、浅色 / 深色 / 跟随系统主题、减少动效、给老电脑用的流畅模式，以及可选的界面音效（默认关闭）。
+- **随实例变色与光学界面**：每个世界和整合包都有自己的主色。支持浅色 / 深色 / 跟随系统主题、减少动效、给老电脑用的流畅模式，以及可选的界面音效（默认关闭）。
+- **微光实验室（Beta）五大原生工坊**：侧边栏一键直达（`Ctrl + 4`），按需懒加载且全程离线可逆——内置**冲突外科**（依赖感知自动二分排错）、**进服体检与模组比对**（双实例差异对比 + 场景模组预设一键切换）、**键位冲突雷达**（交互式键盘热图与实时改键）、**坐标与种子图谱**（安全只读解析 `level.dat`、史莱姆区块、要塞三角定位、传送门换算）以及**光影与资源包透视**（`pack_format` 匹配度、纹理覆盖冲突链与 Iris / OptiFine 渲染前置体检）。
 - **改坏了能撤回**：每次改动与启动记录都会汇入可视化时间线，随时一键回滚；提供模组反向依赖图、孤儿前置清理与实例笔记；启动前本地预检缺少前置、重复 modId、加载器与 Java 兼容性；世界存档支持自动备份与恢复。
 - **全版本与整合包全生命周期**：内置 Modrinth 与 CurseForge 资源发现，支持 `.mrpack`、CurseForge `.zip` 以及含 `patches/*.json` 补丁的 MultiMC / Prism `.zip` 导入（兼容高魔改整合包）；支持实例版本/加载器升级向导、三方比对无损整合包更新（保留自加模组与存档）、4 格式导出与隐私过滤；覆盖正式版、快照、愚人节及远古 Beta/Alpha，以及 Fabric、NeoForge、Forge（含 1.5.2–1.12.2 怀旧版）、Quilt、Legacy Fabric 与 Babric。
 - **本机跨实例同步**：在本机的实例之间同步 6 类内容（`options.txt` 分 9 类可视化编辑、按键可直接录入；`servers.dat` 按 NBT 合并去重；共享材质包；共享光影；命令记录；创造模式物品栏），不经过云端，也不需要账号；第一次开启会先自动备份，单个实例可以按项排除。
@@ -70,21 +81,26 @@
 
 请从 **[官方网站](https://lumilauncher.org/zh/#download)** 或 **[GitHub Releases](https://github.com/kokoa-77/LumiLauncher/releases)** 下载最新版本，这两个是仅有的官方下载渠道。
 
-| 文件 | 说明 |
-|---|---|
-| `LumiLauncher_<版本号>_x64-setup.exe` | **安装版（推荐）**。为当前用户安装，添加开始菜单快捷方式，并接收经过签名的自动更新。 |
-| `LumiLauncher_<版本号>_x64-portable.zip` | **便携版**。解压到任意可写的文件夹后运行 `Lumi.exe`；设置和默认游戏目录保存在旁边的 `LumiData` 文件夹中，需要手动更新。 |
-| `SHA256SUMS.txt` | 用于核对以上文件的校验和。 |
+| 平台 | 文件 | 说明 |
+|---|---|---|
+| **Windows (x64 / ARM64)** | `LumiLauncher_<版本>_x64-setup.exe` / `_arm64-setup.exe` | **安装版（推荐）**。当前用户安装，支持 Ed25519 签名应用内自动更新。 |
+| **Windows (x64 / ARM64)** | `LumiLauncher_<版本>_x64-portable.zip` / `_arm64-portable.zip` | **绿色便携版**。解压后双击 `Lumi.exe` 运行，数据存于同级 `LumiData` 目录。 |
+| **macOS (Universal)** | `LumiLauncher_<版本>_universal.dmg` | **Apple Silicon（M1–M4）与 Intel 通用版**，支持 macOS 11+ 与签名应用内自动更新。 |
+| **Linux (x64 / ARM64)** | `LumiLauncher_<版本>_x64.AppImage` / `_arm64.AppImage` | **通用便携镜像**（基于 Ubuntu 22.04 LTS 构建），支持签名应用内自动更新。 |
+| **Linux (x64 / ARM64)** | `*.deb` / `*.rpm` | 适用于 Ubuntu / Debian 与 Fedora / openSUSE 系发行版的原生系统安装包。 |
+| **全平台校验** | `SHA256SUMS.txt` + GitHub SLSA 出处证明 | 用于核对全部发布文件的 SHA-256 哈希与官方 CI 构建来源。 |
 
-**系统要求**：Windows 10 或 11（64 位），以及 Microsoft Edge WebView2 运行时（Windows 11 和保持更新的 Windows 10 已自带）。无需另外安装 Java：Lumi 会识别电脑上已有的 Java，也可以从 Mojang 官方下载 Java 运行时。
+**系统要求**：Windows 10/11（64 位 / ARM64，需 WebView2）、macOS 11 及以上（Apple Silicon / Intel）或主流 64 位 Linux（x64 / ARM64，需 WebKitGTK 4.1）。无需单独安装 Java：Lumi 会自动发现本机 Java 或从 Mojang 官方下载运行时。
 
-**提示「Windows 已保护你的电脑」**：Windows 安装包暂未进行代码签名，首次运行时 Microsoft Defender SmartScreen 可能弹出提醒，点击 **更多信息 → 仍要运行** 即可。如需确认文件未被篡改，可以先核对校验和：
+- **Windows 提示「Windows 已保护你的电脑」**：Windows 安装包暂未接入商业代码签名，首次运行点击 **更多信息 → 仍要运行** 即可。
+- **macOS 提示「无法验证开发者」**：开源预览版暂未接入苹果公证，拖入「应用程序」后在终端执行一次 `xattr -cr /Applications/Lumi.app` 即可正常启动。
+- **校验文件完整性**：下载后可与同一发布页的 `SHA256SUMS.txt` 核对：
 
 ```powershell
-Get-FileHash .\LumiLauncher_0.7.2_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\LumiLauncher_0.8.0_x64-setup.exe -Algorithm SHA256
 ```
 
-输出的值应与同一发布页 `SHA256SUMS.txt` 中对应文件的那一行一致。
+输出的值应与 `SHA256SUMS.txt` 中对应文件的那一行完全一致。
 
 > **谨防冒名版本**：Lumi 只在[官方网站](https://lumilauncher.org/zh/)与 [GitHub Releases](https://github.com/kokoa-77/LumiLauncher/releases) 发布。其他下载站的转载、所谓「破解版」「高级版」以及任何索要 Microsoft 密码的程序都不是官方版本。官方渠道列表见 [TRADEMARK.md](TRADEMARK.md#简体中文)。
 
@@ -98,7 +114,7 @@ Get-FileHash .\LumiLauncher_0.7.2_x64-setup.exe -Algorithm SHA256
 
 Lumi **不收集遥测和行为统计，也没有广告**。
 
-- 刷新令牌按账号隔离保存在 **Windows 凭据管理器**（DPAPI 用户隔离；系统凭据库不可用时仅存于当前会话内存）。
+- 刷新令牌按账号隔离保存在系统原生凭据库（**Windows 凭据管理器** / **macOS 钥匙串** / **Linux 纯 Rust `zbus` Secret Service**；系统凭据库不可用时仅存于当前会话内存）。
 - 核验通过的 Minecraft 游戏会话凭据经由 Java 子进程**标准输入（`stdin`）管道**交付（`SessionPipe.java`），不会出现在系统进程命令行、环境变量或临时参数文件里。
 - 普通日志、崩溃日志与导出的诊断包均统一经过自动脱敏处理（`<redacted>`）。
 - 详细说明见 [PRIVACY.md](PRIVACY.md) 与 [SECURITY.md](SECURITY.md)。

@@ -4,6 +4,7 @@
 import { toast } from "sonner";
 import type { Settings } from "@/lib/bindings";
 import type { GpuTier } from "@/lib/effects";
+import { applyAccent } from "@/lib/themeEngine";
 import { useAccountStore } from "@/stores/accounts";
 import { type SettingsSection, useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
@@ -63,6 +64,16 @@ const api = {
 
   openSettings(section: SettingsSection = "appearance"): void {
     useAppStore.getState().openSettings(section);
+  },
+
+  openPalette(): void {
+    useAppStore.getState().setPaletteOpen(true);
+  },
+
+  async setAccent(hue: number, chroma: number): Promise<void> {
+    patchAppearance({ accentFollowWorld: false, accentHue: hue, accentChroma: chroma });
+    applyAccent(hue, chroma);
+    await settleFrames();
   },
 
   /** 打开当前账号的皮肤工坊；没有账号时返回 false */

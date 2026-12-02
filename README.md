@@ -3,7 +3,7 @@
 
   <h1>Lumi Launcher</h1>
 
-  <p><strong>An independent, fast, open-source Minecraft: Java Edition launcher for Windows.</strong></p>
+  <p><strong>An independent, fast, open-source cross-platform Minecraft: Java Edition launcher.</strong></p>
   <p>Open the launcher and jump straight back into your world.</p>
 
   <p>
@@ -13,7 +13,7 @@
   <p>
     <a href="https://github.com/kokoa-77/LumiLauncher/actions/workflows/ci.yml"><img src="https://github.com/kokoa-77/LumiLauncher/actions/workflows/ci.yml/badge.svg" alt="Lumi Desktop CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue.svg" alt="License: GPL-3.0-only" /></a>
-    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6.svg" alt="Platform: Windows 10/11" />
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6.svg" alt="Platform: Windows | macOS | Linux" />
     <a href="https://github.com/kokoa-77/LumiLauncher/releases"><img src="https://img.shields.io/github/v/release/kokoa-77/LumiLauncher?include_prereleases&label=release" alt="Release" /></a>
   </p>
 
@@ -33,6 +33,16 @@
 ## Showcase
 
 <table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/01-home-dark.png" alt="Lumi 3.4 immersive home stage and Quick Play" width="100%" />
+      <p align="center"><sub><strong>Immersive Home</strong> · Auto world covers, dynamic accent color &amp; Quick Play launch</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/06-lab-dark.png" alt="Lumi Lab Beta with 5 native studios" width="100%" />
+      <p align="center"><sub><strong>Lumi Lab (Beta)</strong> · Bisect debugger, mod diff, keybind radar, seed atlas &amp; pack inspector</sub></p>
+    </td>
+  </tr>
   <tr>
     <td width="50%">
       <img src="docs/screenshots/02-instances-light.png" alt="Light mode instance library with groups and modpacks" width="100%" />
@@ -58,7 +68,8 @@
 ## Highlights
 
 - **Jump Straight Into Your World** — Lumi opens on the world or multiplayer server you played last. World covers are captured from the game automatically, and Quick Play takes you straight in.
-- **An Accent Color per Instance** — Every world and modpack gets its own accent color. Supports the Windows 11 Mica backdrop, light / dark / system themes, reduced motion, a Lite mode for older PCs, and optional interface sounds (off by default).
+- **An Accent Color per Instance** — Every world and modpack gets its own accent color. Supports light / dark / system themes, reduced motion, a Lite mode for older PCs, and optional interface sounds (off by default).
+- **Lumi Lab (Beta) — 5 Native Offline Studios** — One shortcut away (`Ctrl + 4`), lazy-loaded and fully reversible: **Conflict Surgeon** (dependency-aware automatic mod bisect), **Server Doctor & Mod Diff** (side-by-side instance diff + one-click scene mod presets), **Keybind Conflict Radar** (interactive keyboard heatmap & live rebind), **Coord & Seed Atlas** (read-only `level.dat` inspector, slime chunk grid, stronghold triangulation, portal pairing), and **Shader & Pack Inspector** (`pack_format` audit, asset override conflicts, and Iris / OptiFine chain diagnostics).
 - **Undo Any Mod Change** — Every mod change and launch record feeds a visual timeline you can roll back in one click, alongside a reverse dependency graph with orphan-dependency cleanup and per-instance notes. Before launch, Lumi checks locally for missing dependencies, duplicate mod IDs, wrong loaders and incompatible Java. Worlds are backed up automatically.
 - **Full Modpack & Version Lifecycle** — Search, install and update mods, modpacks (`.mrpack`, CurseForge `.zip`, and MultiMC/Prism `.zip` with `patches/*.json` support), shaders, resource packs, worlds and servers in one place. Upgrade instance Minecraft/loader versions in place or on a clone, apply 3-way lossless modpack updates (preserving your added mods and worlds), and export in 4 formats with semantic privacy filters. Supports Release, Snapshot, April Fools, and Beta/Alpha versions plus Fabric, NeoForge, Forge (including Legacy Forge 1.5.2–1.12.2), Quilt, Legacy Fabric, and Babric.
 - **Local Instance Sync** — Sync 6 kinds of content between instances on your PC (`options.txt` with a 9-category visual editor and direct keybind capture, `servers.dat` merged and de-duplicated as NBT, shared resource packs, shared shaders, command history and saved hotbars), with no cloud service or account. The first sync makes a backup automatically, and any instance can opt out per category.
@@ -70,21 +81,26 @@
 
 Download the latest version from the **[Official Website](https://lumilauncher.org/#download)** or **[GitHub Releases](https://github.com/kokoa-77/LumiLauncher/releases)**, the only official download sources.
 
-| File | What it is |
-|---|---|
-| `LumiLauncher_<version>_x64-setup.exe` | **Installer (recommended).** Installs for the current user, adds Start menu shortcuts and receives signed automatic updates. |
-| `LumiLauncher_<version>_x64-portable.zip` | **Portable.** Extract to any writable folder and run `Lumi.exe`. Settings and the default game directory are stored in the `LumiData` folder next to it. Updates are manual. |
-| `SHA256SUMS.txt` | Checksums for verifying the files above. |
+| Platform | File | What it is |
+|---|---|---|
+| **Windows (x64 / ARM64)** | `LumiLauncher_<version>_x64-setup.exe` / `_arm64-setup.exe` | **Installer (recommended).** Per-user installer with Ed25519 signed automatic updates. |
+| **Windows (x64 / ARM64)** | `LumiLauncher_<version>_x64-portable.zip` / `_arm64-portable.zip` | **Portable.** Extract and run `Lumi.exe`; all data stays in the adjacent `LumiData` folder. |
+| **macOS (Universal)** | `LumiLauncher_<version>_universal.dmg` | **Universal DMG** for Apple Silicon (M1–M4) and Intel Macs (macOS 11+), with signed automatic updates. |
+| **Linux (x64 / ARM64)** | `LumiLauncher_<version>_x64.AppImage` / `_arm64.AppImage` | **Universal AppImage** built on Ubuntu 22.04 LTS for broad glibc compatibility, with signed automatic updates. |
+| **Linux (x64 / ARM64)** | `*.deb` / `*.rpm` | Native system packages for Ubuntu / Debian and Fedora / openSUSE families. |
+| **Verification** | `SHA256SUMS.txt` + GitHub SLSA Attestation | SHA-256 checksums and verified CI build provenance for every release artifact. |
 
-**Requirements:** Windows 10 or 11 (64-bit) and the Microsoft Edge WebView2 Runtime (included with Windows 11 and up-to-date Windows 10). You do not need to install Java: Lumi detects existing installations and can download the official Java runtime from Mojang.
+**Requirements:** Windows 10/11 (x64 / ARM64 with WebView2), macOS 11+ (Apple Silicon / Intel), or 64-bit Linux (x64 / ARM64 with WebKitGTK 4.1). You do not need to install Java manually: Lumi detects existing installations and can download the official Java runtime from Mojang.
 
-**"Windows protected your PC":** the Windows installer is not code-signed yet, so Microsoft Defender SmartScreen may warn you the first time. Click **More info → Run anyway**. To make sure the file is genuine, verify its checksum first:
+- **Windows SmartScreen:** the Windows installer is not code-signed yet; click **More info → Run anyway** on first launch.
+- **macOS Gatekeeper:** open-source preview builds are not notarized yet; after dragging Lumi into Applications, run `xattr -cr /Applications/Lumi.app` once in Terminal.
+- **Verify integrity:** compare the file's SHA-256 hash against `SHA256SUMS.txt` on the same release page:
 
 ```powershell
-Get-FileHash .\LumiLauncher_0.7.2_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\LumiLauncher_0.8.0_x64-setup.exe -Algorithm SHA256
 ```
 
-The output must match the line for that file in `SHA256SUMS.txt` on the same release page.
+The output must match the line for that file in `SHA256SUMS.txt`.
 
 > **Beware of counterfeits.** Lumi is only published on the [Official Website](https://lumilauncher.org) and [GitHub Releases](https://github.com/kokoa-77/LumiLauncher/releases). Copies from other download sites, "cracked" or "premium" builds and anything asking for your Microsoft password are not official. See [TRADEMARK.md](TRADEMARK.md) for the list of official channels.
 
@@ -98,7 +114,7 @@ The output must match the line for that file in `SHA256SUMS.txt` on the same rel
 
 Lumi has **no telemetry, no analytics and no ads**.
 
-- Refresh tokens are stored per account in **Windows Credential Manager** (DPAPI user isolation; or session memory only if the system credential store is unavailable).
+- Refresh tokens are stored per account in the OS native credential store (**Windows Credential Manager**, **macOS Keychain**, or pure-Rust **Linux Secret Service** via `zbus`; falling back to session memory only when unavailable).
 - Verified Minecraft game session credentials are passed to the Java game process over its **standard input (`stdin`) pipe** (`SessionPipe.java`) rather than process command-line arguments, environment variables, or temporary argument files.
 - All logs, crash reports, and exported diagnostics automatically pass through secret redaction (`<redacted>`).
 - Full details: [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md)

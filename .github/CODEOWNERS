@@ -1,0 +1,11 @@
+# Lumi Launcher 核心安全与发布路径审核归属
+/LICENSE @kokoa-77
+/TRADEMARK.md @kokoa-77
+/SECURITY.md @kokoa-77
+/deny.toml @kokoa-77
+/.github/ @kokoa-77
+/scripts/release/ @kokoa-77
+/crates/core/src/auth/ @kokoa-77
+/crates/lumi-platform/ @kokoa-77
+/app/src-tauri/src/updates.rs @kokoa-77
+/app/src-tauri/tauri.conf.json @kokoa-77

@@ -51,6 +51,7 @@ const PAGES = [
   { id: "instances", name: "实例库" },
   { id: "instance", name: "实例详情 · 内容" },
   { id: "discover", name: "发现" },
+  { id: "lab", name: "实验室" },
   { id: "settings", name: "设置 · 外观" },
   { id: "skin", name: "皮肤工坊" },
   { id: "menu", name: "菜单展开" },
@@ -756,6 +757,9 @@ async function stage(cdp, page, context) {
       return null;
     case "discover":
       await goto(cdp, "#/discover");
+      return null;
+    case "lab":
+      await goto(cdp, "#/lab");
       return null;
     case "settings":
       await goto(cdp, "#/instances");
