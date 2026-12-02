@@ -49,7 +49,8 @@ jobs:
       - name: Check dependencies and licenses (cargo-deny)
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          arguments: --all-features check advisories licenses bans sources
+          arguments: --all-features
+          command: check
 
       - name: Run frontend typecheck, lint, unit tests & UI consistency
         run: pnpm check:ui
