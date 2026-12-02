@@ -334,6 +334,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::InstancesChanged,
             events::DeepLinkReceived,
             events::WindowRestored,
+            events::WindowMinimized,
             events::WindowMinimizeRequested,
             updates::UpdateProgress,
             backups::BackupAsk,

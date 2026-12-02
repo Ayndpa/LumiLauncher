@@ -103,11 +103,15 @@ pub struct InstancesChanged;
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
 pub struct DeepLinkReceived(pub launcher_core::deep_link::DeepLinkTarget);
 
-/// 主窗口从最小化或系统托盘恢复显示时触发（驱动前端鹰角风格柔和渐清晰展开）。
+/// 主窗口从最小化或系统托盘恢复显示时触发（驱动前端纯渐入展开）。
 #[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
 pub struct WindowRestored;
 
-/// Windows 任务栏图标或系统菜单请求最小化时触发，交由前端先播渐变虚化淡出再实际最小化。
+/// 主窗口进入最小化状态时触发（同步前端静默置透明，避免任务栏直接最小化后下次还原首帧亮闪）。
+#[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
+pub struct WindowMinimized;
+
+/// Windows 任务栏或系统菜单请求最小化时触发，交由前端先播纯渐隐淡出再静默最小化。
 #[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
 pub struct WindowMinimizeRequested;
 

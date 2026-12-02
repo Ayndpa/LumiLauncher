@@ -13,11 +13,12 @@ import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
 import {
   attachWindowShell,
   getWindowMotion,
+  markWindowMinimizedSilently,
   minimizeWindowWithMotion,
   subscribeWindowMotion,
   triggerWindowRestore,
 } from "@/lib/windowMotion";
-import { appWindowSingleton, useWindowMaximized } from "@/lib/windowSingleton";
+import { useWindowMaximized } from "@/lib/windowSingleton";
 import { useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
@@ -109,25 +110,20 @@ export function AppShell() {
     };
   }, [maximized]);
 
-  // 最小化/还原后端通知与聚焦兜底只在 AppShell 挂载期间登记一次，避免重渲染反复拆建 IPC 监听
+  // 最小化/还原后端通知只在 AppShell 挂载期间登记一次（聚焦兜底已由 windowSingleton 唯一托管）
   useEffect(() => {
-    let active = true;
-    const appWindow = appWindowSingleton();
-    const unlistenFocus = appWindow
-      .onFocusChanged(({ payload: focused }) => {
-        if (active && focused) triggerWindowRestore(false);
-      })
-      .catch(() => undefined);
     const unlistenMinimize = events.windowMinimizeRequested
       .listen(() => void minimizeWindowWithMotion(true))
+      .catch(() => undefined);
+    const unlistenMinimized = events.windowMinimized
+      .listen(() => markWindowMinimizedSilently())
       .catch(() => undefined);
     const unlistenRestore = events.windowRestored
       .listen(() => triggerWindowRestore(true))
       .catch(() => undefined);
     return () => {
-      active = false;
-      void unlistenFocus.then((unlisten) => unlisten?.());
       void unlistenMinimize.then((unlisten) => unlisten?.());
+      void unlistenMinimized.then((unlisten) => unlisten?.());
       void unlistenRestore.then((unlisten) => unlisten?.());
     };
   }, []);
@@ -195,24 +191,24 @@ export function AppShell() {
                   data-board
                   aria-hidden
                   className="lumi-mat-panel pointer-events-none absolute inset-[56px_20px_20px_68px] origin-center rounded-dialog"
-                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.94 }}
+                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.955 }}
                   animate={{
                     opacity: 1,
                     scale: 1,
                     transition: reduceMotion
                       ? { duration: 0 }
-                      : { duration: 0.28, ease: ease.smooth },
+                      : { duration: 0.26, ease: ease.smooth },
                   }}
                   exit={{
                     opacity: 0,
-                    scale: reduceMotion ? 1 : 0.96,
-                    transition: reduceMotion ? { duration: 0 } : { duration: 0.18, ease: ease.in },
+                    scale: reduceMotion ? 1 : 0.97,
+                    transition: reduceMotion ? { duration: 0 } : { duration: 0.16, ease: ease.in },
                   }}
                 />
               )}
             </AnimatePresence>
 
-            {/* 唯一一层路由出口：首页与非首页各自锁定独立几何定位，离开首页原位淡出不跳左上角 */}
+            {/* 唯一一层路由出口：首页与非首页各自锁定独立几何定位；非首页外层严格圆角裁切，内层独立滚动防滚动条破角 */}
             <LayoutGroup id="app-pages">
               <AnimatePresence initial={false} custom={direction}>
                 <motion.div
@@ -225,10 +221,14 @@ export function AppShell() {
                   className={
                     immersive
                       ? "absolute inset-0 origin-center overflow-hidden"
-                      : "absolute inset-[56px_20px_20px_68px] origin-center overflow-y-auto rounded-dialog border border-transparent"
+                      : "absolute inset-[56px_20px_20px_68px] origin-center overflow-hidden rounded-dialog border border-transparent"
                   }
                 >
-                  {outlet}
+                  {immersive ? (
+                    outlet
+                  ) : (
+                    <div className="lumi-board-scroll size-full overflow-y-auto">{outlet}</div>
+                  )}
                 </motion.div>
               </AnimatePresence>
             </LayoutGroup>

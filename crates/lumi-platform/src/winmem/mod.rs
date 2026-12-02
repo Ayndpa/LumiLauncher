@@ -57,7 +57,8 @@ pub use imp::{
 };
 #[cfg(windows)]
 pub use window_fx::{
-    install_smooth_window_transitions, is_window_minimized, minimize_window_immediate,
+    ensure_dwm_transitions_disabled, install_smooth_window_transitions, is_window_minimized,
+    minimize_window_immediate,
 };
 
 #[cfg(not(windows))]
@@ -81,9 +82,15 @@ pub fn maximize_process_window(_pid: u32) -> bool {
 }
 
 #[cfg(not(windows))]
+pub fn ensure_dwm_transitions_disabled(_hwnd: isize) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
 pub fn install_smooth_window_transitions(
     _hwnd: isize,
     _on_minimize_request: std::sync::Arc<dyn Fn() + Send + Sync>,
+    _on_minimized: std::sync::Arc<dyn Fn() + Send + Sync>,
     _on_restore: std::sync::Arc<dyn Fn() + Send + Sync>,
 ) -> bool {
     false
@@ -403,6 +410,7 @@ mod tests {
 
     #[test]
     fn zero_hwnd_window_fx_guards_safely() {
+        assert!(!ensure_dwm_transitions_disabled(0));
         assert!(!minimize_window_immediate(0));
         assert!(!is_window_minimized(0));
     }

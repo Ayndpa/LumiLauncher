@@ -123,12 +123,24 @@ pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
                 });
             });
         });
+        let minimized_handle = handle.clone();
+        let on_minimized = Arc::new(move || {
+            settle_minimize();
+            tracing::debug!("主窗口已进入最小化状态");
+            crate::events::emit(&minimized_handle, crate::events::WindowMinimized);
+        });
         let restore_handle = handle.clone();
         let on_restore = Arc::new(move || {
             settle_minimize();
+            tracing::debug!("主窗口从最小化恢复");
             crate::events::emit(&restore_handle, crate::events::WindowRestored);
         });
-        if !winmem::install_smooth_window_transitions(raw, on_minimize_request, on_restore) {
+        if !winmem::install_smooth_window_transitions(
+            raw,
+            on_minimize_request,
+            on_minimized,
+            on_restore,
+        ) {
             tracing::warn!("挂载窗口平滑过渡子类化失败");
         }
     }
@@ -215,6 +227,10 @@ pub fn show_main(handle: &AppHandle) {
         tracing::error!("找不到主窗口");
         return;
     };
+    #[cfg(windows)]
+    if let Ok(hwnd) = window.hwnd() {
+        let _ = winmem::ensure_dwm_transitions_disabled(hwnd.0 as isize);
+    }
     for (action, result) in [
         ("取消最小化", window.unminimize()),
         ("显示", window.show()),

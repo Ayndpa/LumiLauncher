@@ -1,7 +1,8 @@
-//! Windows 窗口平滑过渡（仅在 `crates/winmem` 使用 `unsafe`，每个 `unsafe` 块严格单调用并附带安全证明）：
+//! Windows 窗口平滑过渡（仅在 `crates/lumi-platform::winmem` 使用 `unsafe`，每个 `unsafe` 块严格单调用并附带安全证明）：
 //! - 关闭 Windows DWM 默认最小化/还原缩放动画（`DWMWA_TRANSITIONS_FORCEDISABLED`）；
-//! - 挂载 `SetWindowSubclass` 拦截任务栏点击/系统菜单触发的 `SC_MINIMIZE`，交由前端播完柔雾虚化淡出后再零动画入栏；
-//! - 监听 `WM_SIZE` 脱离 `SIZE_MINIMIZED` 时立即通知前端播柔雾渐清晰淡入。
+//! - 挂载 `SetWindowSubclass` 拦截系统菜单/快捷键触发的 `SC_MINIMIZE`，交由前端播完纯渐隐淡出后再静默入栏；
+//! - 监听 `WM_SIZE` 进入 `SIZE_MINIMIZED`（如 Win11 任务栏左键直接最小化）与脱离 `SIZE_MINIMIZED`，
+//!   同步前端预置透明态并驱动零闪屏纯渐入。
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +19,7 @@ const SUBCLASS_ID: usize = 0x4C55_4D49;
 
 struct SubclassState {
     on_minimize_request: Arc<dyn Fn() + Send + Sync>,
+    on_minimized: Arc<dyn Fn() + Send + Sync>,
     on_restore: Arc<dyn Fn() + Send + Sync>,
     was_minimized: AtomicBool,
 }
@@ -60,20 +62,23 @@ unsafe extern "system" fn window_fx_proc(
     }
 
     if umsg == WM_SIZE && dw_ref_data != 0 {
-        let restore_cb = {
+        let size_cb = {
             // SAFETY: dw_ref_data 指向活的 SubclassState，在 WM_NCDESTROY 之前持续有效；
             // 此处仅使用原子状态并返回可选 Arc 克隆。
             let state = unsafe { &*(dw_ref_data as *const SubclassState) };
             if wparam == (SIZE_MINIMIZED as usize) {
-                state.was_minimized.store(true, Ordering::SeqCst);
-                None
+                if !state.was_minimized.swap(true, Ordering::SeqCst) {
+                    Some(Arc::clone(&state.on_minimized))
+                } else {
+                    None
+                }
             } else if state.was_minimized.swap(false, Ordering::SeqCst) {
                 Some(Arc::clone(&state.on_restore))
             } else {
                 None
             }
         };
-        if let Some(callback) = restore_cb {
+        if let Some(callback) = size_cb {
             callback();
         }
     }
@@ -82,28 +87,36 @@ unsafe extern "system" fn window_fx_proc(
     unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
 }
 
-fn set_dwm_transitions_disabled(hwnd: HWND, disabled: bool) {
-    let flag: i32 = i32::from(disabled);
+/// 强制禁用指定顶层窗口的 DWM 默认缩放/飞入过渡动画（返回 `HRESULT >= 0` 是否成功）。
+pub fn ensure_dwm_transitions_disabled(hwnd: isize) -> bool {
+    if hwnd == 0 {
+        return false;
+    }
+    let raw_hwnd = hwnd as HWND;
+    let flag: i32 = 1;
     let attr = DWMWA_TRANSITIONS_FORCEDISABLED as u32;
     let size = u32::try_from(size_of::<i32>()).unwrap_or(4);
-    // SAFETY: hwnd 为有效顶层窗口句柄，flag 为栈上有效的 i32，size 精确匹配其字节数。
-    let _ = unsafe { DwmSetWindowAttribute(hwnd, attr, (&raw const flag).cast(), size) };
+    // SAFETY: raw_hwnd 为有效顶层窗口句柄，flag 为栈上有效的 i32，size 精确匹配其字节数。
+    let hr = unsafe { DwmSetWindowAttribute(raw_hwnd, attr, (&raw const flag).cast(), size) };
+    hr >= 0
 }
 
-/// 关闭窗口默认 DWM 缩放/飞入动画（保持鹰角风纯渐隐渐入），并挂载任务栏最小化拦截与恢复监听。
+/// 关闭窗口默认 DWM 缩放/飞入动画（保持纯粹渐隐渐入），并挂载最小化拦截、静默入栏与恢复监听。
 pub fn install_smooth_window_transitions(
     hwnd: isize,
     on_minimize_request: Arc<dyn Fn() + Send + Sync>,
+    on_minimized: Arc<dyn Fn() + Send + Sync>,
     on_restore: Arc<dyn Fn() + Send + Sync>,
 ) -> bool {
     if hwnd == 0 {
         return false;
     }
-    let raw_hwnd = hwnd as HWND;
-    set_dwm_transitions_disabled(raw_hwnd, true);
+    let _ = ensure_dwm_transitions_disabled(hwnd);
 
+    let raw_hwnd = hwnd as HWND;
     let state = Box::new(SubclassState {
         on_minimize_request,
+        on_minimized,
         on_restore,
         was_minimized: AtomicBool::new(false),
     });
@@ -121,11 +134,12 @@ pub fn install_smooth_window_transitions(
     true
 }
 
-/// 前端播完自定义柔雾淡出后，直接调用 `ShowWindow(SW_MINIMIZE)` 完成零 DWM 飞入动画的静默入栏。
+/// 前端播完纯渐隐淡出后，先确认 DWM 默认动画已禁用，再执行 `ShowWindow(SW_MINIMIZE)` 静默入栏。
 pub fn minimize_window_immediate(hwnd: isize) -> bool {
     if hwnd == 0 {
         return false;
     }
+    let _ = ensure_dwm_transitions_disabled(hwnd);
     let raw_hwnd = hwnd as HWND;
     // SAFETY: raw_hwnd 非零且为上层传入的顶层窗口句柄，SW_MINIMIZE 仅变更窗口最小化状态。
     let _ = unsafe { ShowWindow(raw_hwnd, SW_MINIMIZE) };

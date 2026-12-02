@@ -541,6 +541,7 @@ export const events = {
 	transferMetricsUpdated: makeEvent<TransferMetricsUpdated, TransferMetricsUpdated>("transfer-metrics-updated"),
 	updateProgress: makeEvent<UpdateProgress, UpdateProgress>("update-progress"),
 	windowMinimizeRequested: makeEvent<WindowMinimizeRequested, WindowMinimizeRequested>("window-minimize-requested"),
+	windowMinimized: makeEvent<WindowMinimized, WindowMinimized>("window-minimized"),
 	windowRestored: makeEvent<WindowRestored, WindowRestored>("window-restored"),
 };
 
@@ -2950,8 +2951,11 @@ export type WeeklyReport = {
 	topWorlds: PlayEntityStat[],
 };
 
-/**  Windows 任务栏图标或系统菜单请求最小化时触发，交由前端先播渐变虚化淡出再实际最小化。 */
+/**  Windows 任务栏或系统菜单请求最小化时触发，交由前端先播纯渐隐淡出再静默最小化。 */
 export type WindowMinimizeRequested = null;
+
+/**  主窗口进入最小化状态时触发（同步前端静默置透明，避免任务栏直接最小化后下次还原首帧亮闪）。 */
+export type WindowMinimized = null;
 
 /**  游戏窗口一开始多大。 */
 export type WindowMode = 
@@ -2964,7 +2968,7 @@ export type WindowMode =
 /**  全屏启动（加 `--fullscreen`） */
 "fullscreen";
 
-/**  主窗口从最小化或系统托盘恢复显示时触发（驱动前端鹰角风格柔和渐清晰展开）。 */
+/**  主窗口从最小化或系统托盘恢复显示时触发（驱动前端纯渐入展开）。 */
 export type WindowRestored = null;
 
 export type WindowSettings = {

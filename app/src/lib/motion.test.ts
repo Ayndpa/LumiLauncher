@@ -63,8 +63,8 @@ describe("页面过渡方向与减少动效", () => {
     expect(pageTransition(false, "peer").initial).toEqual({
       opacity: 0,
       x: 0,
-      y: 8,
-      scale: 0.965,
+      y: 0,
+      scale: 0.955,
     });
     expect(pageTransition(false, "forward").initial).toEqual({
       opacity: 0,

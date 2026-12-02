@@ -71,7 +71,7 @@ export const pageVariants = (reduceMotion: boolean | null) => ({
         ? { opacity: 0, x: 18, y: 0, scale: 1 }
         : direction === "back"
           ? { opacity: 0, x: -18, y: 0, scale: 1 }
-          : { opacity: 0, x: 0, y: 8, scale: 0.965 },
+          : { opacity: 0, x: 0, y: 0, scale: 0.955 },
   animate: {
     opacity: 1,
     x: 0,
@@ -86,7 +86,7 @@ export const pageVariants = (reduceMotion: boolean | null) => ({
     y: 0,
     scale: 1,
     transition: {
-      duration: reduceMotion ? 0 : 0.14,
+      duration: reduceMotion ? 0 : 0.15,
       ease: ease.in,
     },
   }),

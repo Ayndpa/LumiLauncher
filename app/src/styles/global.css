@@ -837,6 +837,11 @@
     background-clip: padding-box;
   }
 
+  /* 34px 圆角内容板内的滚动条：轨道上下内缩 22px，严格停在右侧直线段内，避免滑块戳进或破出右上/右下圆角 */
+  .lumi-board-scroll::-webkit-scrollbar-track {
+    margin-block: 22px;
+  }
+
   /* 滑块（ui/Slider）：胶囊轨道，左边已选的部分是主色（--fill 由组件给出），圆形把手 */
   .ui-slider {
     appearance: none;
