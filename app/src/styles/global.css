@@ -113,6 +113,14 @@
   }
 }
 
+/* 底部贴边光带（启动充能光带）：左右按窗口圆角内缩，严格停在底边直线段内；最大化时贴满全宽 */
+@utility lumi-window-bottom-inset {
+  padding-inline: var(--r-dialog);
+  :root[data-maximized="true"] & {
+    padding-inline: 0;
+  }
+}
+
 /*
  * ── Lumi Glass：全站统一的四层表面材质 ──
  * 用 @utility 定义（在工具类层），不会再被组件上的 bg-* / shadow-* 悄悄盖掉；反过来，材质类自己负责
