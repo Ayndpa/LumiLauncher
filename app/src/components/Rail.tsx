@@ -39,7 +39,7 @@ function RailTab({
   onPress,
 }: {
   to: string;
-  icon: Extract<LumiIconName, "home" | "library" | "discover">;
+  icon: Extract<LumiIconName, "home" | "library" | "discover" | "lab">;
   label: string;
   shortcut: string;
   end?: boolean;
@@ -98,11 +98,12 @@ const BEAM = 16;
 /** 后面那条边晚出发多久（秒）：先拉长再收拢，像毛毛虫一样爬过去 */
 const TRAIL_DELAY = 0.12;
 
-/** 现在在哪一项（侧栏三项之一；实例详情、项目详情也算在对应那一项下面） */
+/** 现在在哪一项（侧栏四项之一；实例详情、项目详情、实验室工具也算在对应那一项下面） */
 function railTargetOf(pathname: string): string | null {
   if (pathname === "/") return "/";
   if (pathname.startsWith("/instances")) return "/instances";
   if (pathname.startsWith("/discover")) return "/discover";
+  if (pathname.startsWith("/lab")) return "/lab";
   return null;
 }
 
@@ -173,6 +174,10 @@ function preloadInstances() {
 
 function preloadDiscover() {
   void import("@/pages/DiscoverPage").catch((error: unknown) => logError(error, "预加载发现内容"));
+}
+
+function preloadLab() {
+  void import("@/pages/LabPage").catch((error: unknown) => logError(error, "预加载实验室"));
 }
 
 /**
@@ -265,6 +270,15 @@ export function SideRail({
             shortcut="Ctrl 3"
             immersive={immersive}
             preload={preloadDiscover}
+            onPress={setPressed}
+          />
+          <RailTab
+            to="/lab"
+            icon="lab"
+            label={t("nav.lab")}
+            shortcut="Ctrl 4"
+            immersive={immersive}
+            preload={preloadLab}
             onPress={setPressed}
           />
           <span

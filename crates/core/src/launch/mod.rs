@@ -2,6 +2,7 @@
 
 mod args;
 pub mod autocover;
+pub mod bisect;
 pub mod diagnostics;
 pub mod discord;
 pub mod gpu;

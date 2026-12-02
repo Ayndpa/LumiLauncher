@@ -195,6 +195,15 @@ function useCrumbs(): Crumb[] {
     }
     return crumbs;
   }
+  if (parts[0] === "lab") {
+    const crumbs: Crumb[] = [{ label: t("nav.lab"), to: "/lab", icon: "lab" }];
+    if (parts[1]) {
+      const toolKey = `lab.tools.${parts[1]}.title`;
+      const translated = t(toolKey);
+      crumbs.push({ label: translated === toolKey ? parts[1] : translated });
+    }
+    return crumbs;
+  }
   if (parts[0] === "dev") return [{ label: "组件展示页（开发版）" }];
   return [];
 }

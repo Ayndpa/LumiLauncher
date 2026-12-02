@@ -62,3 +62,28 @@ jobs:
 
       - name: Verify generated bindings and lockfiles are clean
         run: git diff --exit-code -- app/src/lib/bindings.ts Cargo.lock pnpm-lock.yaml
+
+  check-cross-platform:
+    name: Cross-Platform Rust Check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show pinned Rust toolchain
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lumi-ci-cross-${{ matrix.os }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Verify pure Rust crates compile on ${{ matrix.os }}
+        run: cargo check --workspace --exclude launcher-app --all-targets

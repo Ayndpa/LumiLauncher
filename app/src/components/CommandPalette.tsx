@@ -151,6 +151,14 @@ export function CommandPalette() {
         run: go("/discover"),
       },
       {
+        id: "page:lab",
+        group: "pages",
+        title: t("nav.lab"),
+        keywords: "lab shiyanshi bisect keybind atlas shader pack diff",
+        icon: <LumiIcon name="lab" />,
+        run: go("/lab"),
+      },
+      {
         id: "page:favorites",
         group: "pages",
         title: t("kind.favorites"),

@@ -12,6 +12,7 @@
 //! 世界备份在 [`backup`]，世界笔记在 [`notes`]。
 
 pub mod album;
+pub mod atlas;
 pub mod backup;
 pub mod cover;
 pub mod datapacks;

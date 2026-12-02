@@ -3374,6 +3374,185 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     restoredFiles: 3,
     removedFiles: 1,
   }),
+  lab_atlas_inspect: () => ({
+    seed: "3257840388504953787",
+    spawnX: 128,
+    spawnY: 72,
+    spawnZ: -64,
+    playerX: 256.5,
+    playerY: 64,
+    playerZ: -112.2,
+    playerDimension: "minecraft:overworld",
+  }),
+  lab_atlas_slime_grid: (args) => {
+    const cx = Number(args.centerChunkX ?? 0);
+    const cz = Number(args.centerChunkZ ?? 0);
+    const radius = Math.min(16, Math.max(1, Number(args.radius ?? 8)));
+    const cells = [];
+    let slimeCount = 0;
+    for (let dz = -radius; dz <= radius; dz += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        const isSlime = Math.abs((cx + dx) * 31 + (cz + dz) * 17) % 10 === 0;
+        if (isSlime) slimeCount += 1;
+        cells.push({ chunkX: cx + dx, chunkZ: cz + dz, isSlime });
+      }
+    }
+    return {
+      seed: String(args.seedInput ?? "0"),
+      centerChunkX: cx,
+      centerChunkZ: cz,
+      radius,
+      slimeCount,
+      cells,
+    };
+  },
+  lab_atlas_triangulate: () => ({
+    overworldX: 1420,
+    overworldZ: -860,
+    netherX: 178,
+    netherZ: -108,
+    angleDeg: 36.4,
+    confidence: "high",
+  }),
+  lab_keybinds_scan: () => ({
+    hasOptionsFile: true,
+    totalBindings: 4,
+    conflictKeys: 1,
+    conflictEntries: 2,
+    entries: [
+      {
+        optionKey: "key_key.jei.showRecipe",
+        label: "查看合成配方",
+        modSource: "jei",
+        rawCode: "key.keyboard.r",
+        keyId: "r",
+        displayKey: "R",
+        isConflict: true,
+        conflictCount: 2,
+      },
+      {
+        optionKey: "key_key.xaero.waypoint",
+        label: "添加路径点",
+        modSource: "xaerominimap",
+        rawCode: "key.keyboard.r",
+        keyId: "r",
+        displayKey: "R",
+        isConflict: true,
+        conflictCount: 2,
+      },
+      {
+        optionKey: "key_key.forward",
+        label: "前进",
+        modSource: "Minecraft",
+        rawCode: "key.keyboard.w",
+        keyId: "w",
+        displayKey: "W",
+        isConflict: false,
+        conflictCount: 1,
+      },
+      {
+        optionKey: "key_key.jump",
+        label: "跳跃",
+        modSource: "Minecraft",
+        rawCode: "key.keyboard.space",
+        keyId: "space",
+        displayKey: "Space",
+        isConflict: false,
+        conflictCount: 1,
+      },
+    ],
+    clusters: [],
+  }),
+  lab_keybinds_set: () => handlers.lab_keybinds_scan?.({}) ?? null,
+  lab_packs_audit: () => ({
+    gameVersion: "1.21.1",
+    expectedPackFormat: 34,
+    resourcePacks: [
+      {
+        fileName: "Faithful-32x.zip",
+        kind: "resourcepack",
+        enabled: true,
+        packFormat: 34,
+        formatStatus: "compatible",
+        description: "Classic 32x textures",
+        assetCount: 412,
+      },
+    ],
+    shaderPacks: [
+      {
+        fileName: "ComplementaryReimagined_r5.4.zip",
+        kind: "shaderpack",
+        enabled: true,
+        packFormat: null,
+        formatStatus: "unknown",
+        description: null,
+        assetCount: 0,
+      },
+    ],
+    overrideConflicts: [],
+    shaderAdvice: [
+      {
+        severity: "info",
+        title: "光影渲染前置链状态正常",
+        detail: "未发现渲染引擎冲突，可放心切换与调试光影。",
+      },
+    ],
+  }),
+  lab_mod_diff: () => ({
+    leftCount: 12,
+    rightCount: 13,
+    matched: 10,
+    versionDiff: 1,
+    onlyLeft: 1,
+    onlyRight: 2,
+    entries: [
+      {
+        key: "sodium",
+        kind: "versionDiff",
+        leftFile: "sodium-0.6.0.jar",
+        rightFile: "sodium-0.6.5.jar",
+        leftEnabled: true,
+        rightEnabled: true,
+      },
+    ],
+  }),
+  lab_presets_list: () => [],
+  lab_presets_save: (args) => ({
+    id: `preset-${Date.now()}`,
+    name: String(args.name ?? ""),
+    description: String(args.description ?? ""),
+    enabledFiles: ["sodium-0.6.0.jar", "iris-1.8.0.jar"],
+    updatedAtMs: Date.now(),
+  }),
+  lab_presets_apply: () => ({ enabledCount: 2, disabledCount: 1, missingFiles: [] }),
+  lab_presets_delete: () => true,
+  lab_bisect_get: () => null,
+  lab_bisect_start: () => ({
+    state: "running",
+    round: 1,
+    estimatedRounds: 4,
+    totalGroups: 12,
+    suspectGroups: 12,
+    pinnedLibraryCount: 2,
+    activeTestFiles: ["create-0.5.1.jar", "jei-19.0.jar"],
+    suspects: [],
+    culprit: null,
+    startedAtMs: Date.now(),
+  }),
+  lab_bisect_step: () => ({
+    state: "found",
+    round: 2,
+    estimatedRounds: 2,
+    totalGroups: 12,
+    suspectGroups: 1,
+    pinnedLibraryCount: 2,
+    activeTestFiles: ["bad-mod-1.0.jar"],
+    suspects: [],
+    culprit: { id: "bad-mod", label: "Bad Mod", files: ["bad-mod-1.0.jar"] },
+    startedAtMs: Date.now(),
+  }),
+  lab_bisect_abort: () => null,
+  lab_bisect_disable_culprit: () => ["bad-mod-1.0.jar"],
 };
 
 let callbackId = 1;

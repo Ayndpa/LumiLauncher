@@ -477,6 +477,38 @@ export const commands = {
 	accountsSkinUpload: (accountId: string, model: SkinModel | null) => typedError<AccountsState | null, AppError>(__TAURI_INVOKE("accounts_skin_upload", { accountId, model })),
 	accountsSkinReset: (accountId: string) => typedError<AccountsState, AppError>(__TAURI_INVOKE("accounts_skin_reset", { accountId })),
 	accountsCapeSet: (accountId: string, capeId: string | null) => typedError<AccountsState, AppError>(__TAURI_INVOKE("accounts_cape_set", { accountId, capeId })),
+	/**  读取指定单人存档的 `level.dat` 种子、出生点与玩家当前坐标。 */
+	labAtlasInspect: (instanceId: string, worldFolder: string) => typedError<WorldAtlasInfo, AppError>(__TAURI_INVOKE("lab_atlas_inspect", { instanceId, worldFolder })),
+	/**  计算指定种子与中心区块周边的史莱姆区块网格（纯内存计算，无磁盘写入）。 */
+	labAtlasSlimeGrid: (seedInput: string, centerChunkX: number, centerChunkZ: number, radius: number) => typedError<SlimeGridResult, AppError>(__TAURI_INVOKE("lab_atlas_slime_grid", { seedInput, centerChunkX, centerChunkZ, radius })),
+	/**  通过两次末影之眼观测点 `(x, z, yaw°)` 交叉解算要塞主世界与下界坐标。 */
+	labAtlasTriangulate: (a: StrongholdRay, b: StrongholdRay) => typedError<StrongholdResult, AppError>(__TAURI_INVOKE("lab_atlas_triangulate", { a, b })),
+	/**  离线扫描实例 `options.txt` 与模组语言文件，输出键位热图与冲突簇。 */
+	labKeybindsScan: (instanceId: string) => typedError<KeybindReport, AppError>(__TAURI_INVOKE("lab_keybinds_scan", { instanceId })),
+	/**  原子改写实例 `options.txt` 中的指定键位绑定并返回刷新后的冲突报告。 */
+	labKeybindsSet: (instanceId: string, optionKey: string, newRawCode: string) => typedError<KeybindReport, AppError>(__TAURI_INVOKE("lab_keybinds_set", { instanceId, optionKey, newRawCode })),
+	/**  离线透视实例的资源包版本匹配度、纹理覆盖冲突与光影渲染前置链。 */
+	labPacksAudit: (instanceId: string) => typedError<PackAuditReport, AppError>(__TAURI_INVOKE("lab_packs_audit", { instanceId })),
+	/**  比对两个实例的 `mods/` 差异，定位缺失、多出与版本不一致的模组。 */
+	labModDiff: (leftInstanceId: string, rightInstanceId: string) => typedError<ModDiffReport, AppError>(__TAURI_INVOKE("lab_mod_diff", { leftInstanceId, rightInstanceId })),
+	/**  列出实例保存的全部「场景模组预设」。 */
+	labPresetsList: (instanceId: string) => typedError<ModPreset[], AppError>(__TAURI_INVOKE("lab_presets_list", { instanceId })),
+	/**  将当前已启用的模组快照保存为一个命名场景预设。 */
+	labPresetsSave: (instanceId: string, name: string, description: string) => typedError<ModPreset, AppError>(__TAURI_INVOKE("lab_presets_save", { instanceId, name, description })),
+	/**  一键应用指定场景预设（自动启用/停用对应模组）。 */
+	labPresetsApply: (instanceId: string, presetId: string) => typedError<PresetApplyReport, AppError>(__TAURI_INVOKE("lab_presets_apply", { instanceId, presetId })),
+	/**  删除指定场景预设。 */
+	labPresetsDelete: (instanceId: string, presetId: string) => typedError<boolean, AppError>(__TAURI_INVOKE("lab_presets_delete", { instanceId, presetId })),
+	/**  查询实例当前是否存在进行中的「冲突外科」二分排错会话。 */
+	labBisectGet: (instanceId: string) => typedError<BisectSessionView | null, AppError>(__TAURI_INVOKE("lab_bisect_get", { instanceId })),
+	/**  启动一轮依赖感知自动二分排错，并应用第 1 轮半数测试配置。 */
+	labBisectStart: (instanceId: string) => typedError<BisectSessionView, AppError>(__TAURI_INVOKE("lab_bisect_start", { instanceId })),
+	/**  提交本轮测试反馈（崩溃 / 正常 / 跳过），自动折半缩小嫌疑池并切换下一轮。 */
+	labBisectStep: (instanceId: string, outcome: BisectOutcome) => typedError<BisectSessionView, AppError>(__TAURI_INVOKE("lab_bisect_step", { instanceId, outcome })),
+	/**  中止二分排错并 100% 还原所有模组到开始前的原始启停状态。 */
+	labBisectAbort: (instanceId: string) => typedError<null, AppError>(__TAURI_INVOKE("lab_bisect_abort", { instanceId })),
+	/**  锁定元凶后一键收尾：恢复其余模组、仅停用元凶模组并关闭会话。 */
+	labBisectDisableCulprit: (instanceId: string) => typedError<string[], AppError>(__TAURI_INVOKE("lab_bisect_disable_culprit", { instanceId })),
 };
 
 /** Events */
@@ -685,6 +717,29 @@ export type BackupUsage = {
 	bytes: number | null,
 	count: number,
 };
+
+export type BisectGroup = {
+	id: string,
+	label: string,
+	files: string[],
+};
+
+export type BisectOutcome = "crashed" | "healthy" | "skip";
+
+export type BisectSessionView = {
+	state: BisectState,
+	round: number,
+	estimatedRounds: number,
+	totalGroups: number,
+	suspectGroups: number,
+	pinnedLibraryCount: number,
+	activeTestFiles: string[],
+	suspects: BisectGroup[],
+	culprit: BisectGroup | null,
+	startedAtMs: number | null,
+};
+
+export type BisectState = "running" | "found";
 
 /**  介绍原文的格式。 */
 export type BodyFormat = "markdown" | "html";
@@ -1506,6 +1561,32 @@ export type JobStep = {
 /**  某个任务的状态或进度变了（核心库已做节流）。 */
 export type JobUpdated = JobSnapshot;
 
+export type KeybindConflictCluster = {
+	keyId: string,
+	displayKey: string,
+	entries: KeybindEntry[],
+};
+
+export type KeybindEntry = {
+	optionKey: string,
+	label: string,
+	modSource: string | null,
+	rawCode: string,
+	keyId: string,
+	displayKey: string,
+	isConflict: boolean,
+	conflictCount: number,
+};
+
+export type KeybindReport = {
+	hasOptionsFile: boolean,
+	totalBindings: number,
+	conflictKeys: number,
+	conflictEntries: number,
+	entries: KeybindEntry[],
+	clusters: KeybindConflictCluster[],
+};
+
 /**  启动时官验失败。保留原请求供界面在用户决定后重试。 */
 export type LaunchAuthBlocked = {
 	instanceId: string,
@@ -1715,6 +1796,27 @@ export type ModDepsGraph = {
 	items: { [key in string]: ModDepInfo },
 };
 
+export type ModDiffEntry = {
+	key: string,
+	kind: ModDiffKind,
+	leftFile: string | null,
+	rightFile: string | null,
+	leftEnabled: boolean | null,
+	rightEnabled: boolean | null,
+};
+
+export type ModDiffKind = "matched" | "versionDiff" | "onlyLeft" | "onlyRight";
+
+export type ModDiffReport = {
+	leftCount: number,
+	rightCount: number,
+	matched: number,
+	versionDiff: number,
+	onlyLeft: number,
+	onlyRight: number,
+	entries: ModDiffEntry[],
+};
+
 /**  模组和实例对不对得上。 */
 export type ModFit = { kind: "fits" } | 
 /**  实例是原版，装不了模组 */
@@ -1728,6 +1830,15 @@ export type ModFit = { kind: "fits" } |
 export type ModImpactReport = {
 	dependentWarnings: DependentWarning[],
 	orphans: OrphanDep[],
+};
+
+export type ModPreset = {
+	id: string,
+	name: string,
+	description: string,
+	/**  记录处于启用状态的模组基础文件名（不含 `.disabled` 后缀）。 */
+	enabledFiles: string[],
+	updatedAtMs: number | null,
 };
 
 /**  用户对单条模组的处理动作（支持在预检页逐条覆写默认策略）。 */
@@ -1846,6 +1957,26 @@ export type OrphanDep = {
 	freedBy: string[],
 };
 
+export type PackAuditItem = {
+	fileName: string,
+	kind: string,
+	enabled: boolean,
+	packFormat: number | null,
+	/**  `compatible` | `mismatch` | `unknown` */
+	formatStatus: string,
+	description: string | null,
+	assetCount: number,
+};
+
+export type PackAuditReport = {
+	gameVersion: string | null,
+	expectedPackFormat: number | null,
+	resourcePacks: PackAuditItem[],
+	shaderPacks: PackAuditItem[],
+	overrideConflicts: PackOverrideConflict[],
+	shaderAdvice: ShaderChainAdvice[],
+};
+
 export type PackChoice = {
 	/**  一次性的令牌，确认导入时传回来 */
 	token: string,
@@ -1889,6 +2020,12 @@ export type PackFormat =
 "curseForge" | 
 /**  `.zip`，里面有 `mmc-pack.json`（MultiMC / Prism Launcher 实例包） */
 "multiMc";
+
+export type PackOverrideConflict = {
+	assetPath: string,
+	winner: string,
+	shadowed: string[],
+};
 
 /**  导入前给用户看的信息。 */
 export type PackPreview = {
@@ -2083,6 +2220,12 @@ export type PreflightReport = {
 	issues: PreflightIssue[],
 	checkedMods: number,
 	elapsedMs: number,
+};
+
+export type PresetApplyReport = {
+	enabledCount: number,
+	disabledCount: number,
+	missingFiles: string[],
 };
 
 /**  一个占内存的程序（同一个程序的多个进程合在一起，比如浏览器的几十个进程）。 */
@@ -2365,6 +2508,13 @@ export type Settings = {
 	autoCheckUpdates: boolean,
 };
 
+export type ShaderChainAdvice = {
+	/**  `info` | `warning` | `danger` */
+	severity: string,
+	title: string,
+	detail: string,
+};
+
 /**  共享资源文件夹类型（供「打开共享文件夹」命令使用） */
 export type SharedFolderKind = "root" | "resourcePacks" | "shaderPacks";
 
@@ -2398,6 +2548,21 @@ export type Side =
 /**  人物体型：经典（Steve，手臂 4 像素宽）、纤细（Alex，手臂 3 像素宽）。 */
 export type SkinModel = "classic" | "slim";
 
+export type SlimeCell = {
+	chunkX: number,
+	chunkZ: number,
+	isSlime: boolean,
+};
+
+export type SlimeGridResult = {
+	seed: string,
+	centerChunkX: number,
+	centerChunkZ: number,
+	radius: number,
+	slimeCount: number,
+	cells: SlimeCell[],
+};
+
 /**  磁盘占用分项报告（前端统一用 f64 字节数，避免 JS 精度丢失） */
 export type StorageReport = {
 	/**  实例文件夹总计（不含其中的世界备份，避免重复统计） */
@@ -2416,6 +2581,21 @@ export type StorageReport = {
 	cacheFiles: number,
 	/**  游戏目录路径中是否包含 `!`（Java 解析含 `!` 路径时易异常） */
 	pathHasBang: boolean,
+};
+
+export type StrongholdRay = {
+	x: number | null,
+	z: number | null,
+	yawDeg: number | null,
+};
+
+export type StrongholdResult = {
+	overworldX: number,
+	overworldZ: number,
+	netherX: number,
+	netherZ: number,
+	angleDeg: number | null,
+	confidence: string,
 };
 
 /**  执行一次批量同步的结果 */
@@ -2760,6 +2940,18 @@ export type WindowSettings = {
 	/**  自定义时的宽高（像素）；别的模式下只是记着，切回自定义时还在 */
 	width: number,
 	height: number,
+};
+
+export type WorldAtlasInfo = {
+	/**  64 位整数种子转为十进制字符串，避免 JS `Number` 超过 2^53 丢精度。 */
+	seed: string | null,
+	spawnX: number | null,
+	spawnY: number | null,
+	spawnZ: number | null,
+	playerX: number | null,
+	playerY: number | null,
+	playerZ: number | null,
+	playerDimension: string | null,
 };
 
 export type WorldList = {

@@ -25,6 +25,7 @@
     "home": "Home",
     "instances": "Instances",
     "discover": "Discover",
+    "lab": "Lab",
     "newInstance": "New instance"
   },
   "account": {
@@ -3239,5 +3240,216 @@
     "saving": "Saving…",
     "savedToast": "Instance notes saved",
     "clearedToast": "Instance notes cleared"
+  },
+  "lab": {
+    "title": "Lab",
+    "subtitle": "Offline, reversible native studios built for real player and modpack pain points",
+    "betaBadge": "Beta",
+    "backToHall": "Back to Lab",
+    "contextInstance": "Active instance",
+    "noInstancesShort": "No instances",
+    "needInstanceTitle": "Create or select an instance first",
+    "needInstanceHint": "This studio reads mods, configuration, or saves from a specific instance.",
+    "comingSoonTitle": "This studio is in development",
+    "comingSoonHint": "It will open in the next Beta milestone. Stay tuned.",
+    "betaNoticeTitle": "Welcome to Lumi Lab",
+    "betaNoticeBody": "Every tool that edits configs or toggles mods saves a safety snapshot first so you can always restore cleanly.",
+    "searchPlaceholder": "Search Lab studios…",
+    "filterLabel": "Filter Lab studios by category",
+    "hallTitle": "All Studios",
+    "emptySearchTitle": "No matching Lab studios",
+    "emptySearchHint": "Try another keyword or switch back to the All category.",
+    "statusReady": "Open Beta",
+    "statusUpcoming": "Coming Soon",
+    "starTool": "Pin to top",
+    "unstarTool": "Remove pin",
+    "enterTool": "Open Studio",
+    "upcomingMilestone": "Next milestone",
+    "categories": {
+      "all": "All",
+      "diagnose": "Diagnostics",
+      "server": "Multiplayer",
+      "world": "Worlds & Builds",
+      "visual": "Visuals",
+      "starred": "Pinned"
+    },
+    "tools": {
+      "bisect": {
+        "title": "Conflict Surgeon (Bisect)",
+        "desc": "Dependency-aware binary search that isolates crashing mods in ~8 rounds with one-click full restore."
+      },
+      "server-doctor": {
+        "title": "Server Doctor & Mod Diff",
+        "desc": "Compare mod lists side by side across instances and switch scene presets with one click."
+      },
+      "keybinds": {
+        "title": "Keybind Conflict Radar",
+        "desc": "Scan options.txt and mod language files offline to visualize conflicts and rebind keys before launch."
+      },
+      "atlas": {
+        "title": "Coord & Seed Atlas",
+        "desc": "Safely read world seeds and player coords from level.dat with slime grid, stronghold triangulation, and portal pairing."
+      },
+      "packs": {
+        "title": "Shader & Pack Inspector",
+        "desc": "Audit resource pack formats, asset override conflicts, and Iris / OptiFine shader mod chains offline."
+      },
+      "world-repair": {
+        "title": "World Repair Bench",
+        "desc": "Read-only diagnostics for corrupted chunks and runaway entities with safe quarantine and portable export."
+      },
+      "timemachine": {
+        "title": "Lumi Time Machine",
+        "desc": "Content-defined deduplicated world backup timeline with instant inspection and atomic rollback."
+      },
+      "sandbox": {
+        "title": "Copy-on-Write Sandbox",
+        "desc": "Clone instances in milliseconds for risky mod trials or upgrades, then merge back only when verified."
+      },
+      "schematic": {
+        "title": "Schematic Workshop",
+        "desc": "Parse .litematic and .schem builds natively for exact material checklists and cross-instance sharing."
+      }
+    },
+    "bisect": {
+      "startedToast": "Started round 1 of dependency-aware bisect",
+      "foundToast": "Isolated the suspected crashing mod",
+      "abortedToast": "Bisect aborted and original mod state 100% restored",
+      "disabledToast": "Restored innocent mods and disabled {{count}} culprit file(s)",
+      "howItWorksTitle": "How it works & safety guarantees",
+      "howItWorksBody": "Shared library dependencies (such as Fabric API) are automatically pinned while remaining mods are tested in halves. You can abort and restore 100% of your original mod state at any time.",
+      "readyTitle": "Ready to start mod bisect",
+      "readyDesc": "Scans all enabled mods in \"{{instance}}\", snapshots their original state, and applies round 1.",
+      "startBtn": "Start Dependency-Aware Bisect",
+      "metricRound": "Round / Est. Total",
+      "metricSuspects": "Suspects / Total",
+      "metricPinned": "Pinned Libraries",
+      "metricActive": "Active This Round",
+      "foundTitle": "Culprit Isolated",
+      "foundFallback": "Bisect finished. Choose whether to disable the culprit or restore everything.",
+      "disableCulpritBtn": "Disable Culprit & Restore Others",
+      "abortBtn": "Abort & Restore All",
+      "roundTitle": "Round {{round}} active",
+      "roundHint": "Launch the game to test this mod subset, then report whether it crashed or ran cleanly.",
+      "launchTestBtn": "Launch Test Round",
+      "markCrashed": "Still Crashed (In This Half)",
+      "markHealthy": "Ran Cleanly (In Other Half)",
+      "markSkip": "Inconclusive (Rotate)",
+      "activeListTitle": "Mods enabled in this test round",
+      "testingTag": "Testing"
+    },
+    "serverDoctor": {
+      "diffTab": "Instance Mod Diff",
+      "presetsTab": "Scene Mod Presets",
+      "leftInstance": "Current instance (left)",
+      "rightInstance": "Comparison instance (right)",
+      "noPeerInstance": "No other instance available",
+      "compareBtn": "Compare Mods",
+      "needSecondTitle": "At least two instances are required",
+      "needSecondBody": "Import a friend's or server's modpack as a second instance to diff missing or mismatched mods here.",
+      "statMatched": "Matched {{count}}",
+      "statVersionDiff": "Version diff {{count}}",
+      "statOnlyLeft": "Only current {{count}}",
+      "statOnlyRight": "Only target {{count}}",
+      "onlyDiffToggle": "Differences only",
+      "allMatchedTitle": "Both instances have identical mods",
+      "allMatchedBody": "No missing, extra, or version-mismatched mods were found.",
+      "kind": {
+        "matched": "Matched",
+        "versionDiff": "Version diff",
+        "onlyLeft": "Only left",
+        "onlyRight": "Only right"
+      },
+      "newPresetTitle": "Save currently enabled mods as a scene preset",
+      "presetNamePlaceholder": "Preset name (e.g. Vanilla SMP / Singleplayer Lab)",
+      "presetDescPlaceholder": "Optional notes",
+      "savePresetBtn": "Save Preset",
+      "savedPresetsTitle": "Saved Scene Presets",
+      "noPresetsTitle": "No scene presets yet",
+      "noPresetsHint": "Save multiple enabled mod sets in one instance to switch cleanly before joining different servers.",
+      "presetModCount": "{{count}} enabled mods",
+      "applyBtn": "Apply",
+      "deleteBtn": "Delete",
+      "presetSaved": "Saved preset \"{{name}}\"",
+      "presetApplied": "Switched to \"{{name}}\" (enabled {{enabled}}, disabled {{disabled}})",
+      "presetDeleted": "Deleted preset \"{{name}}\""
+    },
+    "keybinds": {
+      "savedToast": "Saved keybind to options.txt",
+      "unsupportedKey": "That special key cannot be captured here; try a standard key",
+      "noOptionsTitle": "options.txt not found",
+      "noOptionsHint": "Launch this instance at least once so Minecraft creates options.txt, then scan again.",
+      "rescanBtn": "Rescan",
+      "statTotal": "{{count}} keybindings",
+      "statConflicts": "{{keys}} conflicting keys ({{entries}} bindings)",
+      "capturingTitle": "Listening for a new key…",
+      "capturingHint": "Press any keyboard key to assign it, or press Esc to cancel.",
+      "heatmapTitle": "Interactive Keyboard Heatmap (red keys have conflicts; click to filter)",
+      "clearKeyFilter": "Clear key filter",
+      "searchPlaceholder": "Filter by action, mod name, or key…",
+      "onlyConflictsBtn": "Conflicts only",
+      "conflictBadge": "{{count}} conflicts",
+      "pressAnyKey": "Press key…",
+      "rebindBtn": "Rebind",
+      "unbindBtn": "Unbind"
+    },
+    "atlas": {
+      "worldLoadedToast": "Imported world seed and coordinates",
+      "pickWorldLabel": "Import from singleplayer world",
+      "loadWorldBtn": "Load Seed & Coords",
+      "seedTag": "Seed {{seed}}",
+      "spawnTag": "Spawn ({{x}}, {{z}})",
+      "slimeTab": "Slime Chunks",
+      "strongholdTab": "Stronghold Locator",
+      "portalTab": "Portal Calculator",
+      "seedInputLabel": "World seed (64-bit integer or text seed)",
+      "chunkXLabel": "Center Chunk X",
+      "chunkZLabel": "Center Chunk Z",
+      "computeSlimeBtn": "Compute 17×17 Grid",
+      "slimeFoundStat": "{{count}} / {{total}} slime chunks found",
+      "slimeLegend": "Green tiles are slime chunks; the highlighted \"+\" marks your center chunk.",
+      "strongholdGuideTitle": "How to record Eye of Ender measurements",
+      "strongholdGuideBody": "Throw an Eye of Ender, aim straight at it, and record X, Z, and Facing Yaw from F3. Move 200+ blocks sideways and measure a second throw to triangulate the stronghold.",
+      "rayA": "Observation 1",
+      "rayB": "Observation 2",
+      "triangulateBtn": "Triangulate Stronghold",
+      "overworldCoord": "Overworld Coordinates",
+      "netherCoord": "Nether Equivalent",
+      "angleConfidence": "Intersection Angle & Confidence",
+      "confidence": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Narrow angle"
+      },
+      "portalTitle": "Overworld ↔ Nether Portal Pairing",
+      "fromOverworld": "Overworld → Nether",
+      "fromNether": "Nether → Overworld"
+    },
+    "packs": {
+      "gameVersionTag": "Game {{version}}",
+      "expectedFormatTag": "Expected pack_format {{format}}",
+      "conflictCountTag": "{{count}} asset override conflicts",
+      "rescanBtn": "Rescan",
+      "resourcePacksTitle": "Resource Packs & Format Audit",
+      "noResourcePacksTitle": "No resource packs installed",
+      "noResourcePacksHint": "Install resource packs in this instance to audit version compatibility and texture overrides.",
+      "enabledTag": "Enabled",
+      "disabledTag": "Disabled",
+      "formatStatus": {
+        "compatible": "Compatible",
+        "mismatch": "Format mismatch",
+        "unknown": "Unknown"
+      },
+      "assetCount": "{{count}} assets",
+      "overrideConflictsTitle": "Texture / Model / Lang Override Conflicts",
+      "noConflictsTitle": "No override conflicts among enabled packs",
+      "noConflictsBody": "All enabled resource packs touch distinct asset paths.",
+      "winnerTag": "Active: {{pack}}",
+      "shadowedBy": "Overridden: {{packs}}",
+      "shaderPacksTitle": "Installed Shader Packs",
+      "noShaderPacksTitle": "No shader packs installed",
+      "noShaderPacksHint": "Add shader packs to check Iris, Oculus, and Sodium compatibility automatically.",
+      "shaderTag": "Shader"
+    }
   }
 }

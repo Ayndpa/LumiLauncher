@@ -14,6 +14,7 @@ mod game;
 mod images;
 mod installer;
 mod instances;
+mod lab;
 mod linked;
 mod logging;
 mod news;
@@ -295,6 +296,22 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             accounts::accounts_skin_upload,
             accounts::accounts_skin_reset,
             accounts::accounts_cape_set,
+            lab::lab_atlas_inspect,
+            lab::lab_atlas_slime_grid,
+            lab::lab_atlas_triangulate,
+            lab::lab_keybinds_scan,
+            lab::lab_keybinds_set,
+            lab::lab_packs_audit,
+            lab::lab_mod_diff,
+            lab::lab_presets_list,
+            lab::lab_presets_save,
+            lab::lab_presets_apply,
+            lab::lab_presets_delete,
+            lab::lab_bisect_get,
+            lab::lab_bisect_start,
+            lab::lab_bisect_step,
+            lab::lab_bisect_abort,
+            lab::lab_bisect_disable_culprit,
         ])
         .events(collect_events![
             events::JobUpdated,

@@ -244,6 +244,9 @@ export function AppShell() {
         } else if (event.key === "3") {
           event.preventDefault();
           navigate("/discover");
+        } else if (event.key === "4") {
+          event.preventDefault();
+          navigate("/lab");
         }
       }
     };

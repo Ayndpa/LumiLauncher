@@ -25,6 +25,7 @@
     "home": "首页",
     "instances": "实例库",
     "discover": "发现内容",
+    "lab": "实验室",
     "newInstance": "新建实例"
   },
   "account": {
@@ -2997,5 +2998,216 @@
     "saving": "保存中…",
     "savedToast": "实例笔记已保存",
     "clearedToast": "已清空实例笔记"
+  },
+  "lab": {
+    "title": "实验室",
+    "subtitle": "把高频玩家与整合包痛点做成离线、可控、随时可回退的原生工坊",
+    "betaBadge": "Beta 测试中",
+    "backToHall": "返回实验室",
+    "contextInstance": "当前绑定实例",
+    "noInstancesShort": "暂无实例",
+    "needInstanceTitle": "请先创建或选择一个实例",
+    "needInstanceHint": "此工坊需要读取具体实例的模组、配置或存档目录。",
+    "comingSoonTitle": "该工坊正在打磨中",
+    "comingSoonHint": "将在下一阶段 Beta 版本开放体验，敬请期待。",
+    "betaNoticeTitle": "欢迎抢先体验微光实验室",
+    "betaNoticeBody": "所有会改写本地配置或模组状态的工具均在修改前保留安全快照并支持无损还原；遇问题欢迎在设置中反馈。",
+    "searchPlaceholder": "搜索实验室工具…",
+    "filterLabel": "按场景筛选实验室工具",
+    "hallTitle": "全部工坊",
+    "emptySearchTitle": "没有匹配的实验室工具",
+    "emptySearchHint": "试试换个关键词，或切换到「全部」分类浏览。",
+    "statusReady": "已开放测试",
+    "statusUpcoming": "即将上线",
+    "starTool": "收藏到前排",
+    "unstarTool": "取消收藏",
+    "enterTool": "进入工坊",
+    "upcomingMilestone": "下阶段开放",
+    "categories": {
+      "all": "全部",
+      "diagnose": "排错诊断",
+      "server": "联机服主",
+      "world": "世界建造",
+      "visual": "光影外观",
+      "starred": "已收藏"
+    },
+    "tools": {
+      "bisect": {
+        "title": "冲突外科（二分排错）",
+        "desc": "依赖感知自动二分法，约 8 轮从上百个模组中揪出崩溃元凶，随时一键无损复原。"
+      },
+      "server-doctor": {
+        "title": "进服体检与模组比对",
+        "desc": "并排比对双实例模组清单差异，并支持「单人实验室 ↔ 多人生存服」一键切换场景预设。"
+      },
+      "keybinds": {
+        "title": "键位冲突雷达",
+        "desc": "启动游戏前离线解析 options.txt 与模组中文语言文件，在键盘热图上一键排雷改键。"
+      },
+      "atlas": {
+        "title": "坐标与种子图谱",
+        "desc": "安全只读解析 level.dat 种子与玩家位置，集成史莱姆区块、要塞三角定位与传送门换算。"
+      },
+      "packs": {
+        "title": "光影与资源包透视",
+        "desc": "离线核验资源包 pack_format 版本匹配度、纹理覆盖冲突链与 Iris / OptiFine 渲染前置。"
+      },
+      "world-repair": {
+        "title": "世界修护台",
+        "desc": "只读体检损坏区块与异常实体、安全隔离修复，并支持把存档打包为便携档案。"
+      },
+      "timemachine": {
+        "title": "微光时光机",
+        "desc": "基于内容分块去重的增量存档备份时间轴，一键浏览历史节点与原子回档。"
+      },
+      "sandbox": {
+        "title": "穿越沙盒",
+        "desc": "写时复制零空间克隆当前实例用于高危试模组或升级测试，验证通过再同步回主实例。"
+      },
+      "schematic": {
+        "title": "投影工坊",
+        "desc": "原生解析 .litematic / .schem 建筑投影，一键生成精确材料清单与跨实例分发。"
+      }
+    },
+    "bisect": {
+      "startedToast": "已生成第 1 轮依赖感知二分测试方案",
+      "foundToast": "已锁定疑似崩溃元凶模组",
+      "abortedToast": "已中止排错并 100% 恢复原始模组状态",
+      "disabledToast": "已恢复其余模组，并禁用 {{count}} 个元凶文件",
+      "howItWorksTitle": "工作原理与安全保障",
+      "howItWorksBody": "启动前会自动扫描各模组强依赖库（如 Fabric API 等）并固定为安全底座，对剩余模组自动折半启用；随时点击「中止并恢复」即可 100% 还原所有模组原状。",
+      "readyTitle": "准备开始自动二分排错",
+      "readyDesc": "将扫描实例「{{instance}}」当前所有已启用模组，保存完整原始快照并应用第 1 轮折半方案。",
+      "startBtn": "开始依赖感知二分排错",
+      "metricRound": "当前轮次 / 预计总轮次",
+      "metricSuspects": "剩余嫌疑 / 总嫌疑组",
+      "metricPinned": "已保护前置库",
+      "metricActive": "本轮启用测试数",
+      "foundTitle": "已锁定冲突元凶",
+      "foundFallback": "排错已完成，请决定是否仅禁用目标或全部复原。",
+      "disableCulpritBtn": "禁用元凶并恢复其余模组",
+      "abortBtn": "中止并恢复原状",
+      "roundTitle": "第 {{round}} 轮测试进行中",
+      "roundHint": "请点击右侧启动游戏验证本轮组合，退出后根据实际结果点击下方反馈按钮。",
+      "launchTestBtn": "启动本轮测试",
+      "markCrashed": "依然崩溃（元凶在这半）",
+      "markHealthy": "正常进游戏（元凶在另一半）",
+      "markSkip": "无法判断（换组合重试）",
+      "activeListTitle": "本轮保持启用的测试模组",
+      "testingTag": "测试中"
+    },
+    "serverDoctor": {
+      "diffTab": "双实例模组比对",
+      "presetsTab": "场景模组预设",
+      "leftInstance": "当前实例（左侧基准）",
+      "rightInstance": "对照实例（右侧目标）",
+      "noPeerInstance": "暂无其他实例可比对",
+      "compareBtn": "开始比对",
+      "needSecondTitle": "需要至少两个实例才能比对",
+      "needSecondBody": "你可以导入朋友或服主提供的整合包作为对照实例，再回到这里一键查出缺少或版本不一致的模组。",
+      "statMatched": "一致 {{count}}",
+      "statVersionDiff": "版本不同 {{count}}",
+      "statOnlyLeft": "仅当前有 {{count}}",
+      "statOnlyRight": "仅对照有 {{count}}",
+      "onlyDiffToggle": "仅看差异项",
+      "allMatchedTitle": "两个实例的模组清单完全一致",
+      "allMatchedBody": "没有发现缺失、多出或版本差异的模组。",
+      "kind": {
+        "matched": "一致",
+        "versionDiff": "版本差异",
+        "onlyLeft": "仅当前",
+        "onlyRight": "仅对照"
+      },
+      "newPresetTitle": "将当前已启用模组存为场景预设",
+      "presetNamePlaceholder": "预设名称（例如：纯净生存服 / 单人红石实验室）",
+      "presetDescPlaceholder": "备注说明（可选）",
+      "savePresetBtn": "保存为预设",
+      "savedPresetsTitle": "已保存的场景预设",
+      "noPresetsTitle": "还没有场景模组预设",
+      "noPresetsHint": "在同一实例下保存多套启停方案，进不同服务器前一键合规切换。",
+      "presetModCount": "{{count}} 个启用模组",
+      "applyBtn": "一键应用",
+      "deleteBtn": "删除",
+      "presetSaved": "已保存场景预设「{{name}}」",
+      "presetApplied": "已切换到「{{name}}」（启用 {{enabled}} 个，停用 {{disabled}} 个）",
+      "presetDeleted": "已删除预设「{{name}}」"
+    },
+    "keybinds": {
+      "savedToast": "键位已安全写回 options.txt",
+      "unsupportedKey": "暂不支持捕获该特殊按键，请换一个标准键位",
+      "noOptionsTitle": "未找到 options.txt",
+      "noOptionsHint": "请先启动该实例至少一次以生成游戏配置文件，再回来扫描键位冲突。",
+      "rescanBtn": "重新扫描",
+      "statTotal": "共 {{count}} 项键位绑定",
+      "statConflicts": "{{keys}} 个冲突按键（涉及 {{entries}} 项绑定）",
+      "capturingTitle": "正在捕获新按键…",
+      "capturingHint": "请直接按下键盘上的目标按键以完成改键；按 Esc 取消。",
+      "heatmapTitle": "交互式键位热图（红色为冲突按键，点击可过滤明细）",
+      "clearKeyFilter": "清除按键筛选",
+      "searchPlaceholder": "搜索键位名称、模组名或按键…",
+      "onlyConflictsBtn": "只看冲突",
+      "conflictBadge": "{{count}} 项冲突",
+      "pressAnyKey": "请按键…",
+      "rebindBtn": "改键",
+      "unbindBtn": "解绑"
+    },
+    "atlas": {
+      "worldLoadedToast": "已安全导入该存档的种子与坐标信息",
+      "pickWorldLabel": "从当前实例单人存档导入",
+      "loadWorldBtn": "读取种子与位置",
+      "seedTag": "种子 {{seed}}",
+      "spawnTag": "出生点 ({{x}}, {{z}})",
+      "slimeTab": "史莱姆区块",
+      "strongholdTab": "要塞三角定位",
+      "portalTab": "传送门配对换算",
+      "seedInputLabel": "世界种子（支持 64 位数字或文本种子）",
+      "chunkXLabel": "中心区块 X",
+      "chunkZLabel": "中心区块 Z",
+      "computeSlimeBtn": "计算 17×17 区块网格",
+      "slimeFoundStat": "发现 {{count}} / {{total}} 个史莱姆区块",
+      "slimeLegend": "绿色高亮格子为史莱姆生成区块，带主题色外框的「+」为你输入的中心区块。",
+      "strongholdGuideTitle": "如何采集末影之眼观测数据",
+      "strongholdGuideBody": "在主世界投掷第一颗末影之眼并瞄准其飞行方向，记下 F3 界面中的 X、Z 与 Facing 偏航角（Yaw）；横向移动 200 格以上再测第二次，即可解算要塞精确坐标。",
+      "rayA": "第一次观测点",
+      "rayB": "第二次观测点",
+      "triangulateBtn": "解算要塞坐标",
+      "overworldCoord": "主世界坐标",
+      "netherCoord": "对应下界坐标",
+      "angleConfidence": "射线夹角与置信度",
+      "confidence": {
+        "high": "高精度",
+        "medium": "中等",
+        "low": "夹角过小"
+      },
+      "portalTitle": "主世界 ↔ 下界传送门坐标精确配对",
+      "fromOverworld": "主世界 → 下界",
+      "fromNether": "下界 → 主世界"
+    },
+    "packs": {
+      "gameVersionTag": "实例版本 {{version}}",
+      "expectedFormatTag": "期望 pack_format {{format}}",
+      "conflictCountTag": "{{count}} 处资源覆盖冲突",
+      "rescanBtn": "重新透视",
+      "resourcePacksTitle": "资源包版本与资产统计",
+      "noResourcePacksTitle": "当前实例没有安装资源包",
+      "noResourcePacksHint": "在实例详情或发现页安装资源包后，可在此一键排查版本与覆盖冲突。",
+      "enabledTag": "已启用",
+      "disabledTag": "未启用",
+      "formatStatus": {
+        "compatible": "版本匹配",
+        "mismatch": "版本不匹配",
+        "unknown": "未知格式"
+      },
+      "assetCount": "{{count}} 个资产文件",
+      "overrideConflictsTitle": "纹理 / 模型 / 语言覆盖冲突链",
+      "noConflictsTitle": "已启用资源包之间无文件覆盖冲突",
+      "noConflictsBody": "所有已启用资源包的资产路径均相互独立。",
+      "winnerTag": "生效：{{pack}}",
+      "shadowedBy": "被覆盖：{{packs}}",
+      "shaderPacksTitle": "已安装光影包",
+      "noShaderPacksTitle": "当前实例没有安装光影包",
+      "noShaderPacksHint": "放入光影包后将自动检测 Iris / Oculus / Sodium 渲染前置是否齐备。",
+      "shaderTag": "光影包"
+    }
   }
 }

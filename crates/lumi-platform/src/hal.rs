@@ -42,6 +42,25 @@ pub fn should_disable_webkit_dmabuf(
     is_wayland && has_nvidia_driver
 }
 
+/// 进程 `main()` 单线程极早期调用：在 Linux Wayland + NVIDIA 环境下自动设置
+/// `WEBKIT_DISABLE_DMABUF_RENDERER=1`，避免 WebKitGTK 黑屏崩溃。
+pub fn apply_early_runtime_workarounds() {
+    #[cfg(target_os = "linux")]
+    {
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+            let wayland = std::env::var("WAYLAND_DISPLAY").ok();
+            let has_nvidia = Path::new("/proc/driver/nvidia/version").exists()
+                || Path::new("/dev/nvidiactl").exists();
+            if should_disable_webkit_dmabuf(wayland.as_deref(), has_nvidia) {
+                // SAFETY: 仅在进程 main() 启动首行、尚未创建任何子线程前调用，无并发读环境变量竞争。
+                unsafe {
+                    std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+                }
+            }
+        }
+    }
+}
+
 /// 将可选的 Linux Wrapper（如 `["gamemoderun"]` 或 `["mangohud", "--dlsym"]`）与目标程序和参数
 /// 纯数组组合为 `(executable, args)`，100% 杜绝 Shell 字符串拼接注入。
 pub fn wrap_command_args(
