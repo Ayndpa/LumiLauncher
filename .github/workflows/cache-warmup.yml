@@ -1,0 +1,82 @@
+name: Prepare Release Caches
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 每周一凌晨 03:00 UTC 自动刷新三端 Release 编译缓存，避免 GitHub 7 天缓存过期
+    - cron: '0 3 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - 'rust-toolchain.toml'
+
+concurrency:
+  group: release-cache-warmup
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  warmup:
+    name: Warm Release Cache (${{ matrix.cache_key }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cache_key: windows-x64
+            runner: windows-2025
+            targets: x86_64-pc-windows-msvc
+          - cache_key: windows-arm64
+            runner: windows-11-arm
+            targets: aarch64-pc-windows-msvc
+          - cache_key: macos-universal
+            runner: macos-15
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+          - cache_key: linux-x64
+            runner: ubuntu-22.04
+            targets: x86_64-unknown-linux-gnu
+          - cache_key: linux-arm64
+            runner: ubuntu-22.04-arm
+            targets: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Linux Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Ensure Rust target toolchains installed
+        if: runner.os == 'macOS'
+        run: rustup target add ${{ matrix.targets }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lumi-release-${{ matrix.cache_key }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Prepare frontend dist stub for Tauri macro
+        shell: bash
+        run: mkdir -p app/dist
+
+      - name: Pre-compile Release dependencies for ${{ matrix.cache_key }}
+        shell: bash
+        run: |
+          for t in ${{ matrix.targets }}; do
+            echo "Warming release build cache for target $t"
+            cargo build --release --locked -p launcher-app --target "$t"
+          done

@@ -152,7 +152,7 @@ opt-level = 3
 opt-level = 3
 
 [profile.release]
-codegen-units = 1
-lto = true
+# 使用并行 Thin LTO（不锁死 codegen-units = 1）：保持接近全量 LTO 的体积与性能，同时将云端三端链接耗时缩短 3-5 倍
+lto = "thin"
 opt-level = 3
 strip = true

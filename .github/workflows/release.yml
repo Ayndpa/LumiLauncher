@@ -11,6 +11,10 @@ on:
         description: Create a draft GitHub Release with SLSA provenance attestation (requires sign=true)
         type: boolean
         default: false
+      skip_checks:
+        description: Emergency hotfix fast path — skip duplicate pnpm check when main CI is already green
+        type: boolean
+        default: false
       allow_non_default_branch:
         description: Allow signed beta build from a non-default branch (e.g. feat/v1.0-release)
         type: boolean
@@ -56,9 +60,73 @@ jobs:
           fi
           echo "version=$ui_ver" >> "$GITHUB_OUTPUT"
 
+  build-frontend:
+    name: Build Shared Frontend Bundle
+    needs: preflight
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build production UI & verify first-screen budget
+        run: |
+          pnpm --dir app build
+          pnpm check:bundle
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lumi-frontend-dist
+          path: app/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  verify-checks:
+    name: Full Quality Gate (Parallel)
+    needs: preflight
+    if: ${{ !inputs.skip_checks }}
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lumi-ci-windows
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run full workspace check suite
+        run: pnpm check
+
+      - name: Verify bindings and lockfiles are clean
+        run: git diff --exit-code -- app/src/lib/bindings.ts Cargo.lock pnpm-lock.yaml
+
   build-windows:
     name: Build Windows (${{ matrix.arch }})
-    needs: preflight
+    needs: [preflight, build-frontend]
     strategy:
       fail-fast: false
       matrix:
@@ -73,53 +141,64 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      CARGO_BUILD_JOBS: '2'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          package-manager-cache: false
+          cache: 'pnpm'
 
-      - uses: pnpm/action-setup@v6
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lumi-release-windows-${{ matrix.arch }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Setup target directory
-        run: |
-          "CARGO_TARGET_DIR=$(Join-Path $env:RUNNER_TEMP 'lumi-build')" >> $env:GITHUB_ENV
-          rustup show
+      - uses: actions/download-artifact@v8
+        with:
+          name: lumi-frontend-dist
+          path: app/dist
 
-      - name: Install frontend dependencies
+      - name: Install Tauri CLI workspace dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run full check suite on x64
-        if: matrix.arch == 'x64'
-        run: pnpm check
-
-      - name: Build unsigned Windows installer
-        if: ${{ !inputs.sign }}
+      - name: Generate Tauri release override config
         env:
-          LUMI_MICROSOFT_CLIENT_ID: ${{ vars.LUMI_MICROSOFT_CLIENT_ID }}
-          LUMI_MICROSOFT_CALLBACK_PATH: ${{ vars.LUMI_MICROSOFT_CALLBACK_PATH }}
-          MCL_CURSEFORGE_KEY: ${{ secrets.MCL_CURSEFORGE_KEY }}
-        run: pnpm --dir app tauri build --ci --bundles nsis --target ${{ matrix.target }} -- --locked
-
-      - name: Build signed Windows installer
-        if: ${{ inputs.sign }}
-        env:
+          SIGN_RELEASE: ${{ inputs.sign }}
           LUMI_UPDATER_PUBKEY: ${{ vars.LUMI_UPDATER_PUBKEY }}
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP 'lumi-release.conf.json'
+          if ($env:SIGN_RELEASE -eq 'true') {
+            $pubkey = ([string] $env:LUMI_UPDATER_PUBKEY).Trim()
+            if (!$pubkey) { throw 'Missing LUMI_UPDATER_PUBKEY.' }
+            @{
+              build = @{ beforeBuildCommand = '' }
+              bundle = @{ createUpdaterArtifacts = $true }
+              plugins = @{
+                updater = @{
+                  pubkey = $pubkey
+                  requireSignedVersion = $true
+                  endpoints = @('https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json')
+                }
+              }
+            } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $config -Encoding utf8NoBOM
+          } else {
+            @{ build = @{ beforeBuildCommand = '' } } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $config -Encoding utf8NoBOM
+          }
+
+      - name: Build Windows NSIS installer
+        env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           LUMI_MICROSOFT_CLIENT_ID: ${{ vars.LUMI_MICROSOFT_CLIENT_ID }}
           LUMI_MICROSOFT_CALLBACK_PATH: ${{ vars.LUMI_MICROSOFT_CALLBACK_PATH }}
           MCL_CURSEFORGE_KEY: ${{ secrets.MCL_CURSEFORGE_KEY }}
         run: |
-          $env:LUMI_UPDATER_PUBKEY = ([string] $env:LUMI_UPDATER_PUBKEY).Trim()
           $config = Join-Path $env:RUNNER_TEMP 'lumi-release.conf.json'
-          ./scripts/release/New-TauriReleaseConfig.ps1 -OutputPath $config
           pnpm --dir app tauri build --ci --bundles nsis --config $config --target ${{ matrix.target }} -- --locked
 
       - name: Assemble Windows installer & portable zip
@@ -127,7 +206,7 @@ jobs:
           SIGN_RELEASE: ${{ inputs.sign }}
           LUMI_UPDATER_PUBKEY: ${{ vars.LUMI_UPDATER_PUBKEY }}
         run: |
-          $target = Join-Path $env:CARGO_TARGET_DIR '${{ matrix.target }}'
+          $target = Join-Path (Get-Location) 'target/${{ matrix.target }}'
           $output = Join-Path $env:RUNNER_TEMP 'lumi-release'
           ./scripts/release/New-WindowsRelease.ps1 -TargetDirectory $target -OutputDirectory $output -Arch ${{ matrix.arch }} -Unsigned:($env:SIGN_RELEASE -ne 'true')
 
@@ -140,28 +219,34 @@ jobs:
 
   build-macos:
     name: Build macOS (universal)
-    needs: preflight
+    needs: [preflight, build-frontend]
     runs-on: macos-15
-    env:
-      CARGO_BUILD_JOBS: '2'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          package-manager-cache: false
-
-      - uses: pnpm/action-setup@v6
+          cache: 'pnpm'
 
       - name: Add Apple Silicon & Intel Rust targets
-        run: |
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          rustup show
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
-      - name: Install frontend dependencies
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lumi-release-macos-universal
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: lumi-frontend-dist
+          path: app/dist
+
+      - name: Install Tauri CLI workspace dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Build macOS universal DMG & updater archive
@@ -174,26 +259,25 @@ jobs:
           LUMI_MICROSOFT_CALLBACK_PATH: ${{ vars.LUMI_MICROSOFT_CALLBACK_PATH }}
           MCL_CURSEFORGE_KEY: ${{ secrets.MCL_CURSEFORGE_KEY }}
         run: |
-          if [ "$SIGN_RELEASE" = "true" ]; then
-            node -e '
-              const fs = require("fs");
+          node -e '
+            const fs = require("fs");
+            const signed = process.env.SIGN_RELEASE === "true";
+            const cfg = { build: { beforeBuildCommand: "" } };
+            if (signed) {
               const pubkey = (process.env.LUMI_UPDATER_PUBKEY || "").trim();
               if (!pubkey) throw new Error("Missing LUMI_UPDATER_PUBKEY");
-              fs.writeFileSync(process.env.RUNNER_TEMP + "/lumi-release.conf.json", JSON.stringify({
-                bundle: { createUpdaterArtifacts: true },
-                plugins: {
-                  updater: {
-                    pubkey,
-                    requireSignedVersion: true,
-                    endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
-                  }
+              cfg.bundle = { createUpdaterArtifacts: true };
+              cfg.plugins = {
+                updater: {
+                  pubkey,
+                  requireSignedVersion: true,
+                  endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
                 }
-              }, null, 2));
-            '
-            pnpm --dir app tauri build --ci --bundles dmg,app --config "$RUNNER_TEMP/lumi-release.conf.json" --target universal-apple-darwin -- --locked
-          else
-            pnpm --dir app tauri build --ci --bundles dmg,app --target universal-apple-darwin -- --locked
-          fi
+              };
+            }
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/lumi-release.conf.json", JSON.stringify(cfg, null, 2));
+          '
+          pnpm --dir app tauri build --ci --bundles dmg,app --config "$RUNNER_TEMP/lumi-release.conf.json" --target universal-apple-darwin -- --locked
 
       - name: Collect macOS artifacts
         run: |
@@ -211,7 +295,7 @@ jobs:
 
   build-linux:
     name: Build Linux (${{ matrix.arch }})
-    needs: preflight
+    needs: [preflight, build-frontend]
     strategy:
       fail-fast: false
       matrix:
@@ -224,7 +308,6 @@ jobs:
             target: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
     env:
-      CARGO_BUILD_JOBS: '2'
       APPIMAGE_EXTRACT_AND_RUN: '1'
     steps:
       - uses: actions/checkout@v7
@@ -248,14 +331,24 @@ jobs:
             rpm \
             squashfs-tools
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          package-manager-cache: false
+          cache: 'pnpm'
 
-      - uses: pnpm/action-setup@v6
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lumi-release-linux-${{ matrix.arch }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Install frontend dependencies
+      - uses: actions/download-artifact@v8
+        with:
+          name: lumi-frontend-dist
+          path: app/dist
+
+      - name: Install Tauri CLI workspace dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Build Linux AppImage, DEB & RPM
@@ -268,26 +361,25 @@ jobs:
           LUMI_MICROSOFT_CALLBACK_PATH: ${{ vars.LUMI_MICROSOFT_CALLBACK_PATH }}
           MCL_CURSEFORGE_KEY: ${{ secrets.MCL_CURSEFORGE_KEY }}
         run: |
-          if [ "$SIGN_RELEASE" = "true" ]; then
-            node -e '
-              const fs = require("fs");
+          node -e '
+            const fs = require("fs");
+            const signed = process.env.SIGN_RELEASE === "true";
+            const cfg = { build: { beforeBuildCommand: "" } };
+            if (signed) {
               const pubkey = (process.env.LUMI_UPDATER_PUBKEY || "").trim();
               if (!pubkey) throw new Error("Missing LUMI_UPDATER_PUBKEY");
-              fs.writeFileSync(process.env.RUNNER_TEMP + "/lumi-release.conf.json", JSON.stringify({
-                bundle: { createUpdaterArtifacts: true },
-                plugins: {
-                  updater: {
-                    pubkey,
-                    requireSignedVersion: true,
-                    endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
-                  }
+              cfg.bundle = { createUpdaterArtifacts: true };
+              cfg.plugins = {
+                updater: {
+                  pubkey,
+                  requireSignedVersion: true,
+                  endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
                 }
-              }, null, 2));
-            '
-            pnpm --dir app tauri build --ci --bundles appimage,deb,rpm --config "$RUNNER_TEMP/lumi-release.conf.json" --target ${{ matrix.target }} -- --locked
-          else
-            pnpm --dir app tauri build --ci --bundles appimage,deb,rpm --target ${{ matrix.target }} -- --locked
-          fi
+              };
+            }
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/lumi-release.conf.json", JSON.stringify(cfg, null, 2));
+          '
+          pnpm --dir app tauri build --ci --bundles appimage,deb,rpm --config "$RUNNER_TEMP/lumi-release.conf.json" --target ${{ matrix.target }} -- --locked
 
       - name: Collect Linux artifacts
         run: |
@@ -306,7 +398,8 @@ jobs:
 
   assemble-and-publish:
     name: Assemble Multi-Platform Release & SLSA Attestation
-    needs: [preflight, build-windows, build-macos, build-linux]
+    needs: [preflight, verify-checks, build-windows, build-macos, build-linux]
+    if: ${{ always() && needs.preflight.result == 'success' && (needs.verify-checks.result == 'success' || needs.verify-checks.result == 'skipped') && needs.build-windows.result == 'success' && needs.build-macos.result == 'success' && needs.build-linux.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -363,4 +456,4 @@ jobs:
             --target "$GITHUB_SHA" \
             --draft \
             --title "Lumi Launcher v${VERSION} (Pre-release)" \
-            --notes $'## English\n\nMulti-platform release draft for Windows (x64 & ARM64), macOS (Universal), and Linux (x64 & ARM64 AppImage / DEB / RPM).\n\n> **Note:** On macOS, if Gatekeeper warns about an unsigned open-source preview build, run `xattr -cr /Applications/Lumi.app` after dragging Lumi into Applications. Found a bug or have feedback? Let us know on [GitHub Issues](https://github.com/kokoa-77/LumiLauncher/issues/new/choose).\n>\n> NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.\n\n### ✨ What'\''s Changed\n- Fill in release highlights before publishing.\n\n---\n\n## 简体中文\n\n面向 Windows（x64 / ARM64）、macOS（Apple Silicon + Intel 通用版）与 Linux（x64 / ARM64 的 AppImage / DEB / RPM）的多平台草稿版本。\n\n> **说明：** macOS 开源预览版尚未接入苹果公证，拖入「应用程序」后若系统提示无法验证开发者，请在终端执行 `xattr -cr /Applications/Lumi.app` 放行。如遇问题或有建议，欢迎前往 [GitHub Issues](https://github.com/kokoa-77/LumiLauncher/issues/new/choose) 反馈。\n>\n> 非 Minecraft 官方产品。未经 Mojang 或 Microsoft 批准，也不与 Mojang 或 Microsoft 关联。\n\n### ✨ 本次更新\n- 发布前请补充本次更新条目。'
+            --notes $'## English\n\nMulti-platform release draft for Windows (x64 & ARM64), macOS (Universal), and Linux (x64 & ARM64 AppImage / DEB / RPM).\n\n> **Note:** On macOS, if Gatekeeper warns about an unsigned open-source preview build, run `xattr -cr /Applications/Lumi.app` after dragging Lumi into Applications. Found a bug or have feedback? Let us know on [GitHub Issues](https://github.com/kokoa-77/LumiLauncher/issues/new/choose).\n>\n> NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.\n\n### ✨ What'\''s Changed\n- Fill in release highlights before publishing.\n\n---\n\n## 简体中文\n\n面向 Windows（x64 / ARM64）、macOS（Apple Silicon + Intel 通用版）与 Linux（x64 / ARM64 的 AppImage / DEB / RPM）的多平台草稿版本。\n\n> **说明：** macOS 开源预览版尚未接入苹果公证，拖入「应用程序」后若系统提示无法验证开发者，请在终端执行 `xattr -cr /Applications/Lumi.app` 放行。如遇问题或有建议，欢迎前往 [GitHub Issues](https://github.com/kokoa-77/LumiLauncher/issues/new/choose) 反馈。\n>\n> 非 Minecraft 官方产品。未经 Mojang 或 Microsoft 批准，也不与 Mojang 或 Microsoft 关联。\n>\n> ### ✨ 本次更新\n- 发布前请补充本次更新条目。'
