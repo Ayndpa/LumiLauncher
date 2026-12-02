@@ -251,3 +251,48 @@ pub fn jobs_cancel(state: State<'_, AppState>, id: String) -> bool {
 pub fn window_finish_minimize(app: AppHandle) {
     crate::window::finish_minimize(&app);
 }
+
+/// 关闭主窗口时最小化到系统托盘（Windows 隐藏到托盘图标；macOS / Linux 托盘未启用时退化为最小化，防止窗口丢失）。
+#[tauri::command]
+#[specta::specta]
+pub fn app_hide_to_tray(app: AppHandle) -> Result<(), AppError> {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return Ok(());
+    };
+    if cfg!(windows) && crate::window::init_tray(&app).is_ok() {
+        window.hide().map_err(|e| {
+            AppError::new("window.hide_failed", "最小化到系统托盘失败").with_detail(e)
+        })?;
+    } else {
+        window.minimize().map_err(|e| {
+            AppError::new("window.minimize_failed", "最小化窗口失败").with_detail(e)
+        })?;
+    }
+    Ok(())
+}
+
+/// 在系统文件管理器里打开当前 Lumi 游戏数据目录。
+#[tauri::command]
+#[specta::specta]
+pub fn game_dir_open(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = state.game().root().to_path_buf();
+    let _ = std::fs::create_dir_all(&dir);
+    tracing::info!(dir = %dir.display(), "打开 Lumi 游戏目录");
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::new("game_dir.open_failed", "打不开游戏目录").with_detail(e))
+}
+
+/// 在系统文件管理器里打开启动器日志目录。
+#[tauri::command]
+#[specta::specta]
+pub fn logs_dir_open(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = &state.log_dir;
+    let _ = std::fs::create_dir_all(dir);
+    tracing::info!(dir = %dir.display(), "打开启动器日志目录");
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::new("logs_dir.open_failed", "打不开日志目录").with_detail(e))
+}

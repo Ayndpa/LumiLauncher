@@ -1,4 +1,4 @@
-import { FolderPlus, Link2, Undo2 } from "lucide-react";
+import { FolderOpen, FolderPlus, Link2, Undo2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -34,11 +34,11 @@ function RootRow({ root, action }: { root: LinkedRootView; action: ReactNode }) 
 }
 
 /**
- * 设置 →「游戏」→「别的启动器的目录」：挂上官方、PCL、HMCL 的 .minecraft，里面的版本原地读、直接玩。
- * 挂上的目录一行一个，右边「移除」（只从 Lumi 里移除，那边的文件不动）；下面是在电脑上自动找到的，点「挂上」。
+ * 设置 →「存储与备份」→「外部 Minecraft 目录（.minecraft）」：挂上官方、PCL、HMCL 的 .minecraft，里面的版本原地读、直接玩。
+ * 挂上的目录一行一个，右边可「打开文件夹」或「移除」（只从 Lumi 里移除，那边的文件不动）；下面是在电脑上自动找到的，点「关联」。
  * 界面只拿目录的编号，路径只用来显示。
  */
-export function LinkedRoots() {
+export function LinkedRoots({ id = "setting-row-linked" }: { id?: string }) {
   const { t } = useTranslation();
   const refreshInstances = useGameStore((s) => s.refreshInstances);
   const [roots, setRoots] = useState<LinkedRootView[] | null>(null);
@@ -77,12 +77,12 @@ export function LinkedRoots() {
     }
   };
 
-  // 「添加文件夹」：选到游戏目录直接挂上；选到 Prism 这类的实例，打开导入窗口
+  // 「添加文件夹」：选到游戏目录直接挂上；选到 Prism 这类的实例或散装文件夹，打开对应导入窗口
   const pickFolder = async () => {
     setBusy(true);
     try {
       const found = unwrap(await commands.linkedRootsPick());
-      if (found?.kind === "foreign") {
+      if (found?.kind === "foreign" || found?.kind === "looseFolder") {
         useFolderStore.getState().show(found);
       } else if (found?.linked && found.root.hidden === 0) {
         toast(t("linked.already", { name: found.root.name }));
@@ -93,6 +93,14 @@ export function LinkedRoots() {
       reportError(error, "挂上别的启动器的目录");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const openFolder = async (root: LinkedRootView) => {
+    try {
+      unwrap(await commands.linkedRootsOpen(root.id));
+    } catch (error) {
+      reportError(error, "打开已关联的外部目录");
     }
   };
 
@@ -124,7 +132,7 @@ export function LinkedRoots() {
   };
 
   return (
-    <>
+    <div id={id} className="flex flex-col gap-5">
       <Group
         title={t("linked.group")}
         action={
@@ -145,6 +153,17 @@ export function LinkedRoots() {
               root={root}
               action={
                 <div className="flex shrink-0 items-center gap-2">
+                  {!root.missing && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => void openFolder(root)}
+                    >
+                      <FolderOpen className="size-4" aria-hidden />
+                      {t("linked.open")}
+                    </Button>
+                  )}
                   {root.hidden > 0 && (
                     <Button
                       size="sm"
@@ -223,6 +242,6 @@ export function LinkedRoots() {
           })}
         </p>
       </Dialog>
-    </>
+    </div>
   );
 }

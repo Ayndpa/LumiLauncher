@@ -1,4 +1,14 @@
-import { Boxes, FolderMinus, LayoutGrid, List, Pencil, Pin, Plus, Search } from "lucide-react";
+import {
+  Boxes,
+  FolderInput,
+  FolderMinus,
+  LayoutGrid,
+  List,
+  Pencil,
+  Pin,
+  Plus,
+  Search,
+} from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,11 +28,15 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Segmented } from "@/components/ui/Segmented";
 import { VirtualGrid } from "@/components/VirtualGrid";
+import { unwrap } from "@/lib/api";
 import type { InstanceSummary, JobSnapshot, WorldView } from "@/lib/bindings";
+import { commands } from "@/lib/bindings";
 import { jobProgressLabel, jobTitle } from "@/lib/jobLabels";
 import { PAGE } from "@/lib/layout";
 import { duration, ease, spring } from "@/lib/motion";
+import { reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
+import { useFolderStore } from "@/stores/folders";
 import { useGameStore } from "@/stores/game";
 
 type View = InstanceViewMode;
@@ -448,6 +462,29 @@ export function InstancesPage() {
           illustration="empty-library"
           title={t("instances.empty")}
           hint={t("instances.emptyHint")}
+          action={
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <Plus className="size-4" aria-hidden />
+                {t("instances.create")}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  void commands
+                    .linkedRootsPick()
+                    .then((res) => {
+                      const found = unwrap(res);
+                      if (found) useFolderStore.getState().show(found);
+                    })
+                    .catch((error: unknown) => reportError(error, "导入或关联文件夹"));
+                }}
+              >
+                <FolderInput className="size-4" aria-hidden />
+                {t("newInstance.folder")}
+              </Button>
+            </div>
+          }
         />
       ) : shown.length === 0 && (q || groupFilter !== "__all__") ? (
         <EmptyState

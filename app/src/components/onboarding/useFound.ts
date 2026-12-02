@@ -59,6 +59,9 @@ export function useFound(enabled: boolean): {
         setFound((s) => ({ ...s, roots: [...s.roots, folder.root] }));
         return { roots: [folder.root.id], foreign: [] };
       }
+      if (folder.kind !== "foreign") {
+        return { roots: [], foreign: [] };
+      }
       const fresh = folder.instances.filter((i) => !found.foreign.some((f) => f.id === i.id));
       setFound((s) => ({ ...s, foreign: [...s.foreign, ...fresh] }));
       return { roots: [], foreign: fresh.filter((i) => i.supported).map((i) => i.id) };

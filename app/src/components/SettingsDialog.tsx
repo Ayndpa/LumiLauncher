@@ -17,7 +17,6 @@ import { AccentPicker } from "./settings/AccentPicker";
 import { DownloadSettings } from "./settings/DownloadSettings";
 import { JavaSettings } from "./settings/JavaSettings";
 import { LanguagePicker } from "./settings/LanguagePicker";
-import { LinkedRoots } from "./settings/LinkedRoots";
 import { MemorySettings } from "./settings/MemorySettings";
 import { ArgsInput, Group, Row, StackedRow } from "./settings/parts";
 import { SettingsShell, type ShellSearchItem } from "./settings/SettingsShell";
@@ -151,6 +150,18 @@ export function SettingsDialog() {
         keywords: "focus window exit 退出 恢复 聚焦",
       },
       {
+        id: "closeToTray",
+        section: "game",
+        label: t("settings.closeToTray"),
+        keywords: "close tray minimize hide 关闭 托盘 最小化 后台",
+      },
+      {
+        id: "autoOpenCrashLog",
+        section: "game",
+        label: t("settings.autoOpenCrashLog"),
+        keywords: "crash log drawer auto 崩溃 日志 自动展开",
+      },
+      {
         id: "memory",
         section: "game",
         label: t("memory.settings.mode"),
@@ -167,12 +178,6 @@ export function SettingsDialog() {
         section: "game",
         label: t("window.label"),
         keywords: "window resolution maximized fullscreen 分辨率 最大化 全屏",
-      },
-      {
-        id: "linked",
-        section: "game",
-        label: t("linked.group"),
-        keywords: "pcl hmcl minecraft 关联 目录",
       },
       {
         id: "windowTitle",
@@ -216,6 +221,18 @@ export function SettingsDialog() {
         section: "worlds",
         label: t("settings.gameDir"),
         keywords: "directory folder path 游戏目录 路径 文件夹",
+      },
+      {
+        id: "logsDir",
+        section: "worlds",
+        label: t("settings.storage.logsDir"),
+        keywords: "logs folder open 日志 目录 文件夹",
+      },
+      {
+        id: "linked",
+        section: "worlds",
+        label: t("linked.group"),
+        keywords: "pcl hmcl minecraft external folder 外部 目录 文件夹 关联",
       },
       {
         id: "storage",
@@ -549,6 +566,32 @@ export function SettingsDialog() {
                   />
                 }
               />
+              <Row
+                label={t("settings.closeToTray")}
+                hint={t("settings.closeToTrayHint")}
+                control={
+                  <Switch
+                    label={t("settings.closeToTray")}
+                    checked={settings.game.closeToTray}
+                    onChange={(closeToTray) =>
+                      update((s) => ({ ...s, game: { ...s.game, closeToTray } }))
+                    }
+                  />
+                }
+              />
+              <Row
+                label={t("settings.autoOpenCrashLog")}
+                hint={t("settings.autoOpenCrashLogHint")}
+                control={
+                  <Switch
+                    label={t("settings.autoOpenCrashLog")}
+                    checked={settings.game.autoOpenCrashLog}
+                    onChange={(autoOpenCrashLog) =>
+                      update((s) => ({ ...s, game: { ...s.game, autoOpenCrashLog } }))
+                    }
+                  />
+                }
+              />
             </Group>
             <MemorySettings settings={settings} update={update} />
             <Group title={t("window.group")}>
@@ -557,7 +600,6 @@ export function SettingsDialog() {
                 onChange={(window) => update((s) => ({ ...s, game: { ...s.game, window } }))}
               />
             </Group>
-            <LinkedRoots />
             <Group title={t("settings.advanced.group")}>
               <Row
                 label={t("settings.advanced.group")}
@@ -646,7 +688,14 @@ export function SettingsDialog() {
         ),
         sync: <SyncSettings settings={settings} update={update} />,
         java: <JavaSettings settings={settings} update={update} />,
-        worlds: <WorldSettings settings={settings} update={update} />,
+        worlds: (
+          <WorldSettings
+            settings={settings}
+            update={update}
+            focusSettingId={focusSettingId}
+            onFocusConsumed={clearSettingsFocus}
+          />
+        ),
         download: (
           <DownloadSettings
             settings={settings}

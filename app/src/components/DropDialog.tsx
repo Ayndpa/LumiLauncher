@@ -116,6 +116,12 @@ function useProblem(item: DropItem, check: DropCheck | undefined, loader: string
       ? t("drop.folder.foreignOne", { launcher: t(`launchers.${one.launcher}`), name: one.name })
       : t("drop.folder.foreign", { count: folder.instances.length });
   }
+  if (folder?.kind === "looseFolder") {
+    return t("drop.folder.looseFolder", {
+      mods: folder.folder.modCount,
+      saves: folder.folder.saveCount,
+    });
+  }
   if (item.kind === "unknown" && item.problem) return t(`drop.problem.${item.problem}`);
   return null;
 }

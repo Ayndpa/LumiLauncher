@@ -83,6 +83,8 @@ const settings: Settings = {
     hooks: { preLaunch: "", postExit: "" },
     customWindowTitle: "",
     discordRpc: false,
+    closeToTray: false,
+    autoOpenCrashLog: true,
   },
 };
 useAppStore.setState({

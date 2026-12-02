@@ -14,8 +14,9 @@ use launcher_core::external::foreign::{self, ForeignInstance};
 use launcher_core::external::{Launcher, root};
 use launcher_core::fs::{read_json, write_json_atomic};
 use launcher_core::install::LoaderContext;
+use launcher_core::install::loaders;
 use launcher_core::install::setup::{SetupProgress, install_version};
-use launcher_core::instance::{self, CopyError, path_key, same_path};
+use launcher_core::instance::{self, CopyError, LoaderRef, path_key, same_path};
 use launcher_core::jobs::{JobSource, ProgressUnit};
 use launcher_core::paths::GameDir;
 use serde::{Deserialize, Serialize};
@@ -49,6 +50,7 @@ pub struct Linked {
     write: Mutex<()>,
     suggestions: Mutex<HashMap<String, PathBuf>>,
     foreign: Mutex<HashMap<String, ForeignInstance>>,
+    loose: Mutex<HashMap<String, PathBuf>>,
 }
 
 impl Linked {
@@ -58,6 +60,7 @@ impl Linked {
             write: Mutex::new(()),
             suggestions: Mutex::default(),
             foreign: Mutex::default(),
+            loose: Mutex::default(),
         }
     }
 
@@ -223,6 +226,22 @@ pub async fn linked_roots_discover(
         .collect())
 }
 
+/// 散装 Minecraft 文件夹（包含 mods / saves / config / resourcepacks / shaderpacks，但不带特定启动器元数据）
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LooseFolderView {
+    pub id: String,
+    /// 默认实例名（取文件夹名）
+    pub name: String,
+    /// 只给界面显示
+    pub path: String,
+    pub mod_count: u32,
+    pub save_count: u32,
+    pub has_config: bool,
+    pub has_resourcepacks: bool,
+    pub has_shaderpacks: bool,
+}
+
 /// 选到、拖进来的文件夹认出来是什么（界面只拿编号，路径只用来显示）
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase", tag = "kind")]
@@ -231,9 +250,87 @@ pub enum FolderFound {
     GameRoot { root: LinkedRootView, linked: bool },
     /// 别家启动器的实例：编号交给 `foreign_import`
     Foreign { instances: Vec<ForeignView> },
+    /// 散装文件夹（含 `mods/` / `saves/` / `config/` 等）：选好版本和加载器后交给 `loose_folder_import`
+    LooseFolder { folder: LooseFolderView },
 }
 
-/// 认一个文件夹：别家的游戏目录，还是别家启动器的实例。`up`：选文件夹时选到里面一两层也往上找
+/// 单个目录扫描的条目上限，避免异常超大目录拖慢界面
+const MAX_LOOSE_SCAN_ENTRIES: usize = 10_000;
+
+/// 认一个文件夹是不是散装 Minecraft 文件夹（至少含 `mods/`、`saves/`、`config/`、`resourcepacks/`、`shaderpacks/` 之一）
+pub(crate) fn inspect_loose_folder(folder: &Path) -> Option<LooseFolderView> {
+    if !folder.is_dir() {
+        return None;
+    }
+    let mods_dir = folder.join("mods");
+    let saves_dir = folder.join("saves");
+    let has_mods_dir = mods_dir.is_dir();
+    let has_saves_dir = saves_dir.is_dir();
+    let has_config = folder.join("config").is_dir();
+    let has_resourcepacks = folder.join("resourcepacks").is_dir();
+    let has_shaderpacks = folder.join("shaderpacks").is_dir();
+    if !(has_mods_dir || has_saves_dir || has_config || has_resourcepacks || has_shaderpacks) {
+        return None;
+    }
+    let mod_count = if has_mods_dir {
+        std::fs::read_dir(&mods_dir)
+            .ok()
+            .map(|rd| {
+                rd.take(MAX_LOOSE_SCAN_ENTRIES)
+                    .flatten()
+                    .filter(|e| {
+                        e.file_type().is_ok_and(|t| t.is_file())
+                            && e.path()
+                                .extension()
+                                .is_some_and(|ext| ext.eq_ignore_ascii_case("jar"))
+                    })
+                    .count()
+            })
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    let save_count = if has_saves_dir {
+        std::fs::read_dir(&saves_dir)
+            .ok()
+            .map(|rd| {
+                rd.take(MAX_LOOSE_SCAN_ENTRIES)
+                    .flatten()
+                    .filter(|e| {
+                        e.file_type().is_ok_and(|t| t.is_dir())
+                            && e.path().join("level.dat").is_file()
+                    })
+                    .count()
+            })
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    let name = folder
+        .file_name()
+        .map(|n| n.to_string_lossy().trim().to_owned())
+        .filter(|n| !n.is_empty() && n != ".minecraft" && n != "minecraft")
+        .or_else(|| {
+            folder
+                .parent()
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().trim().to_owned())
+                .filter(|n| !n.is_empty())
+        })
+        .unwrap_or_else(|| "Minecraft 实例".to_owned());
+    Some(LooseFolderView {
+        id: id_of(folder),
+        name,
+        path: folder.display().to_string(),
+        mod_count: u32::try_from(mod_count).unwrap_or(u32::MAX),
+        save_count: u32::try_from(save_count).unwrap_or(u32::MAX),
+        has_config,
+        has_resourcepacks,
+        has_shaderpacks,
+    })
+}
+
+/// 认一个文件夹：别家的游戏目录、别家启动器的实例，还是散装游戏文件夹。`up`：选文件夹时选到里面一两层也往上找
 /// （系统选文件夹的窗口里点中了 `versions`、`.minecraft` 再确认），拖进窗口的不往上找。
 /// 是 Lumi 自己的游戏目录时报错；什么都不是时返回空
 pub(crate) fn recognize(
@@ -259,6 +356,16 @@ pub(crate) fn recognize(
         }
     }
     let Some(path) = found else {
+        if let Some(loose) = inspect_loose_folder(folder) {
+            check_not_ours(state, folder)?;
+            state
+                .linked
+                .loose
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(loose.id.clone(), folder.to_path_buf());
+            return Ok(Some(FolderFound::LooseFolder { folder: loose }));
+        }
         return Ok(None);
     };
     check_not_ours(state, &path)?;
@@ -283,9 +390,16 @@ pub(crate) fn recognize(
     }))
 }
 
-/// Lumi 自己的游戏目录不挂
+/// Lumi 自己的游戏目录（或其内部子目录）不挂、不二次导入
 fn check_not_ours(state: &AppState, path: &Path) -> Result<(), AppError> {
-    if same_path(path, state.game().root()) {
+    let own_game = state.game();
+    let own = own_game.root();
+    let own_key = path_key(own);
+    let target_key = path_key(path);
+    if same_path(path, own)
+        || target_key.starts_with(&format!("{own_key}\\"))
+        || target_key.starts_with(&format!("{own_key}/"))
+    {
         return Err(AppError::new(
             "linked.own_dir",
             "这就是 Lumi 现在用的游戏目录，里面的实例已经在了",
@@ -313,7 +427,7 @@ pub async fn linked_roots_pick(
     recognize(&state, &folder, true)?.map(Some).ok_or_else(|| {
         AppError::new(
             "linked.not_game_dir",
-            "这个文件夹里没有游戏：选 .minecraft 这一层（里面有 versions 文件夹）",
+            "这个文件夹里没认出游戏内容：请选择 .minecraft 目录、其他启动器实例，或包含 mods / saves / config 的文件夹",
         )
     })
 }
@@ -415,6 +529,34 @@ pub fn linked_roots_remove(state: State<'_, AppState>, id: String) -> Result<u32
     Ok(u32::try_from(removed).unwrap_or(u32::MAX))
 }
 
+/// 在系统文件管理器中打开已关联的外部 `.minecraft` 目录（前端仅传不透明 ID）。
+#[tauri::command]
+#[specta::specta]
+pub fn linked_roots_open(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = state
+        .linked
+        .roots()
+        .into_iter()
+        .find(|r| id_of(&r.path) == id)
+        .map(|r| r.path)
+        .ok_or_else(|| AppError::new("linked.not_found", "找不到这个目录，可能已经移除了"))?;
+    if !path.is_dir() {
+        return Err(AppError::new(
+            "linked.missing",
+            "找不到这个文件夹，可能已被移动、删除或移动硬盘未连接",
+        ));
+    }
+    tracing::info!(root = %path.display(), "打开已关联的外部游戏目录");
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::new("linked.open_failed", "打不开这个文件夹").with_detail(e))
+}
+
 // ---------- 从别家导入 ----------
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -486,7 +628,7 @@ pub async fn foreign_pick(
     recognize(&state, &folder, true)?.map(Some).ok_or_else(|| {
         AppError::new(
             "foreign.not_found",
-            "这个文件夹里没认出别的启动器的实例（支持 Prism、MultiMC、CurseForge、ATLauncher、Modrinth App）",
+            "这个文件夹里没认出实例或游戏内容（支持 .minecraft、Prism / MultiMC / CurseForge / ATLauncher / Modrinth App，或含 mods / saves / config 的文件夹）",
         )
     })
 }
@@ -519,9 +661,69 @@ pub fn foreign_import(
             ),
         ));
     }
+    start_import_job(app, &state, format!("import:{id}"), found)
+}
+
+/// 将散装文件夹（含 `mods/`、`saves/`、`config/` 等）按用户选定的游戏版本与加载器导入为新实例。
+#[tauri::command]
+#[specta::specta]
+pub fn loose_folder_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+    game_version: String,
+    loader: Option<LoaderRef>,
+) -> Result<String, AppError> {
+    let name = name.trim().to_owned();
+    if name.is_empty() {
+        return Err(AppError::new("instance.name_empty", "请给实例起个名字"));
+    }
+    let game_version = game_version.trim().to_owned();
+    if game_version.is_empty() {
+        return Err(AppError::new(
+            "instance.version_empty",
+            "请选择要使用的 Minecraft 版本",
+        ));
+    }
+    if let Some(loader) = &loader {
+        loaders::validate(&game_version, loader)?;
+    }
+    let path = state
+        .linked
+        .loose
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| AppError::new("linked.not_found", "找不到这个文件夹，请重新选择或拖入"))?;
+    check_not_ours(&state, &path)?;
+    if !path.is_dir() {
+        return Err(AppError::new(
+            "linked.missing",
+            "这个文件夹已不存在，请重新选择",
+        ));
+    }
+    let found = ForeignInstance {
+        launcher: Launcher::Other,
+        name,
+        game_version,
+        loader,
+        folder: path.clone(),
+        game_dir: path,
+    };
+    start_import_job(app, &state, format!("loose:{id}"), found)
+}
+
+fn start_import_job(
+    app: AppHandle,
+    state: &AppState,
+    job_suffix: String,
+    found: ForeignInstance,
+) -> Result<String, AppError> {
     let job = state.jobs.start_with(
         // 用 instance-create 开头：做完界面会刷新实例列表
-        format!("instance-create:import:{id}"),
+        format!("instance-create:{job_suffix}"),
         format!("导入实例 {}", found.name),
         ProgressUnit::Bytes,
         crate::downloads::meta(JobSource::Local, None, None, None),
@@ -602,4 +804,41 @@ pub fn foreign_import(
         }
     });
     Ok(job_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inspect_loose_folder_recognizes_mods_and_saves() {
+        let dir = tempfile::tempdir().unwrap();
+        let pack = dir.path().join("MySurvivalPack");
+        std::fs::create_dir_all(pack.join("mods")).unwrap();
+        std::fs::write(pack.join("mods").join("sodium.jar"), b"jar").unwrap();
+        std::fs::write(pack.join("mods").join("readme.txt"), b"txt").unwrap();
+        std::fs::create_dir_all(pack.join("saves").join("HomeWorld")).unwrap();
+        std::fs::write(
+            pack.join("saves").join("HomeWorld").join("level.dat"),
+            b"nbt",
+        )
+        .unwrap();
+        std::fs::create_dir_all(pack.join("config")).unwrap();
+
+        let view = inspect_loose_folder(&pack).expect("应识别为散装文件夹");
+        assert_eq!(view.name, "MySurvivalPack");
+        assert_eq!(view.mod_count, 1);
+        assert_eq!(view.save_count, 1);
+        assert!(view.has_config);
+        assert!(!view.has_resourcepacks);
+        assert!(!view.has_shaderpacks);
+    }
+
+    #[test]
+    fn inspect_loose_folder_rejects_empty_or_unrelated_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(inspect_loose_folder(dir.path()).is_none());
+        std::fs::create_dir_all(dir.path().join("photos")).unwrap();
+        assert!(inspect_loose_folder(dir.path()).is_none());
+    }
 }

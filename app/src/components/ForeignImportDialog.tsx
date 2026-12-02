@@ -99,7 +99,7 @@ export function ForeignImportDialog({
             variant="ghost"
             onClick={() => {
               onClose();
-              openSettings("game");
+              openSettings("worlds", "linked");
             }}
           >
             {t("foreign.linkGo")}

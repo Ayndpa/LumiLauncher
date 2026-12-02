@@ -5,7 +5,8 @@
   "common": {
     "cancel": "Cancel",
     "close": "Close",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "retry": "Retry"
   },
   "titlebar": {
     "settings": "Settings (Ctrl + ,)",
@@ -125,7 +126,8 @@
       "linked": "Linked",
       "imported": "Imported",
       "pick": "Add folder",
-      "pickHint": "You can also choose a .minecraft folder or an instance folder from another launcher.",
+      "pickHint": "You can also choose a .minecraft folder, another launcher's instance, or a loose folder containing mods / saves.",
+      "modeTip": "Tip: Linking reads your Official / PCL / HMCL .minecraft folder in place without copying files. Importing copies instances into Lumi independently. You can also drag modpacks or folders into the window anytime, or manage external directories in Settings → Storage & backups.",
       "own": "Lumi game folder",
       "change": "Change"
     },
@@ -152,7 +154,8 @@
       "what": "What would you like to do?",
       "continueTitle": "Continue “{{name}}”",
       "startGame": "Launch game",
-      "singleplayer": "Open “{{name}}” from Singleplayer"
+      "singleplayer": "Open “{{name}}” from Singleplayer",
+      "tip": "Pro tip: Drag .mrpack / .zip modpacks, mods, worlds, or entire .minecraft / mods folders straight into Lumi to import automatically. Press Ctrl + K anytime to jump to instances, worlds, or settings."
     },
     "welcome": {
       "title": "Welcome to Lumi!",
@@ -587,7 +590,7 @@
   "instances": {
     "title": "Instances",
     "empty": "No instances yet",
-    "emptyHint": "Click New instance to choose a version and mod loader or install a modpack.",
+    "emptyHint": "Create an instance, import a local folder below, or drag .mrpack / .zip modpacks and .minecraft folders directly into the window.",
     "create": "New instance",
     "fromPack": "From the {{pack}} modpack",
     "search": "Search instances",
@@ -624,20 +627,37 @@
     "allInstances": "All instances"
   },
   "newInstance": {
-    "title": "New instance",
+    "title": "New or import instance",
+    "quickSearchPlaceholder": "Search online modpacks and press Enter to open Discover…",
+    "quickSearchGo": "Search",
     "fresh": "Create from scratch",
-    "freshHint": "Choose a game version and mod loader, then add mods later.",
+    "freshHint": "Choose a Minecraft version and mod loader (Vanilla, NeoForge, Fabric, Forge, etc.), then add mods later.",
     "file": "Import modpack file",
-    "fileHint": "Use a Modrinth (.mrpack) or CurseForge (.zip) modpack from your computer.",
+    "fileHint": "Select a local Modrinth (.mrpack), CurseForge (.zip), or MultiMC / Prism (.zip) archive.",
+    "folder": "Import / link local folder",
+    "folderHint": "Auto-detects .minecraft directories (link in place), other launcher instances, or loose folders with mods / saves / config.",
     "online": "Browse modpacks online",
     "onlineHint": "Find a modpack on Modrinth and install it in one click.",
-    "foreign": "Import from another launcher",
-    "foreignHint": "Copy an instance from Prism, CurseForge, ATLauncher, or Modrinth App and keep using it there too."
+    "foreign": "Scan other launchers",
+    "foreignHint": "Find existing Prism, CurseForge, ATLauncher, or Modrinth App instances on this computer and copy them into Lumi.",
+    "dragTip": "Tip: You can also drag .mrpack / .zip modpacks, .minecraft directories, or folders with mods / saves straight into the Lumi window."
+  },
+  "looseFolder": {
+    "title": "Import loose folder",
+    "body": "Detected Minecraft files without launcher metadata. Choose the game version and loader to copy these files into a standalone Lumi instance (the original folder stays untouched).",
+    "confirm": "Start import",
+    "started": "Importing loose folder “{{name}}”. Check Downloads in the title bar for progress.",
+    "loaderHint": "Pick the matching mod loader if this folder contains mods; choose Vanilla for worlds, packs, or configs only.",
+    "mods": "{{count}} mods",
+    "saves": "{{count}} worlds",
+    "config": "Configs",
+    "resourcepacks": "Resource packs",
+    "shaderpacks": "Shaders"
   },
   "foreign": {
     "title": "Import from another launcher",
-    "linkHint": "Link PCL, HMCL, or the official Minecraft Launcher in Settings to play directly.",
-    "linkGo": "Link a launcher",
+    "linkHint": "Link PCL, HMCL, or Official Launcher .minecraft folders in Settings → Storage & backups without copying files.",
+    "linkGo": "Link a folder",
     "loading": "Looking for instances on your computer…",
     "empty": "No Prism, CurseForge, ATLauncher, or Modrinth App instances found. You can choose a folder manually.",
     "pick": "Choose folder",
@@ -665,6 +685,8 @@
     "loaderIncompatibleHint": "Not compatible with the selected Minecraft version",
     "loaderVersion": "{{loader}} version",
     "loaderHint": "Stable releases are preferred by default.",
+    "loaderUnsupported": "Automatic installation of this loader is unavailable for this game version. Choose Vanilla or another loader.",
+    "loaderFailed": "Failed to load loader versions",
     "noLoader": "{{loader}} is unavailable for Minecraft {{version}}. Choose another game version.",
     "unsupportedLoader": "Lumi can't automatically install {{loader}} for Minecraft {{version}}. Choose Vanilla or a compatible loader.",
     "retryCatalog": "Retry loading versions",
@@ -1829,6 +1851,10 @@
     },
     "refocusOnExit": "Restore window after game exits",
     "refocusOnExitHint": "Automatically bring the Lumi window back into focus when the game closes.",
+    "closeToTray": "Minimize to tray when closing window",
+    "closeToTrayHint": "Keep Lumi running in the system tray when clicking the close button (right-click the tray icon to quit; minimizes on macOS / Linux).",
+    "autoOpenCrashLog": "Open log drawer automatically on crash",
+    "autoOpenCrashLogHint": "Automatically display the live game log if Minecraft crashes without a rollback offer.",
     "maxConcurrency": "Max concurrent downloads",
     "maxConcurrencyHint": "Number of files downloaded at the same time. Lower this if your connection drops.",
     "proxy": "Network proxy",
@@ -1866,7 +1892,10 @@
       "neoforgeCdn": "NeoForge CDN"
     },
     "storage": {
-      "dirGroup": "Game directory",
+      "dirGroup": "Lumi data directory",
+      "openFolder": "Open folder",
+      "logsDir": "Launcher logs directory",
+      "logsDirHint": "Open daily rotated, redacted launcher logs for troubleshooting.",
       "pathBangWarning": "Your game directory path contains an exclamation mark (!). Some mods and Java loaders fail to launch under such paths. Consider choosing a folder without “!”.",
       "usageGroup": "Storage usage",
       "total": "Total {{size}}",
@@ -2559,8 +2588,8 @@
       "installer": "This is a mod loader installer. Choose the loader when creating an instance.",
       "nestedBundle": "This archive contains another archive. Extract the inner archive, then drop it here.",
       "tooLarge": "This extracts to more than 4 GB. Extract it first, then drop the files you want to install.",
-      "gameDir": "This is a game directory or a third-party launcher instance. Link game directories in Settings → Game. For Prism and similar launchers, use New instance → Import from another launcher.",
-      "folder": "Only world folders containing level.dat can be installed by dropping a folder.",
+      "gameDir": "This is a game directory or third-party launcher instance. Link external .minecraft folders in Settings → Storage & backups, or use New instance → Import / link local folder.",
+      "folder": "Unrecognized folder. Only .minecraft directories, worlds containing level.dat, or folders with mods / saves / config are supported.",
       "image": "Images can't be installed here. To change a world's background, choose Change background from the ⋯ menu on Home.",
       "unknownArchive": "Lumi couldn't identify this archive. It contains no mods, resource packs, shaders, worlds, or schematics.",
       "notGameFile": "Not a game file",
@@ -2571,6 +2600,7 @@
       "gameRoot": "{{launcher}} .minecraft folder · Versions: {{count}}",
       "foreignOne": "{{launcher}} instance “{{name}}”",
       "foreign": "Instances from another launcher: {{count}}",
+      "looseFolder": "Loose folder · {{mods}} mods · {{saves}} worlds",
       "add": "Add directly",
       "import": "Import",
       "linked": "Already linked"
@@ -2911,7 +2941,7 @@
     "confirm": "Move to Recycle Bin",
     "done": "“{{name}}” moved to the Recycle Bin",
     "unlinkTitle": "Remove “{{name}}” from Lumi?",
-    "unlinkBody": "This removes it from your instance library and keeps its {{launcher}} files. To add it back, go to Settings → Game → Other launcher folders.",
+    "unlinkBody": "This removes it from your instance library and keeps its {{launcher}} files. To add it back, go to Settings → Storage & backups → External Minecraft directories.",
     "unlinkConfirm": "Remove",
     "unlinked": "“{{name}}” removed from Lumi"
   },
@@ -3080,11 +3110,12 @@
     "other": "Other launchers"
   },
   "linked": {
-    "group": "Other launcher folders",
-    "add": "Add folder",
+    "group": "External Minecraft directories (.minecraft)",
+    "add": "Add .minecraft folder",
+    "open": "Open folder",
     "loading": "Loading…",
-    "empty": "No linked folders yet",
-    "note": "Lumi syncs versions added or removed in the other launcher the next time you open it.",
+    "empty": "No external .minecraft folders added yet",
+    "note": "Add one or more external .minecraft folders for instances to use. These folders stay separate from Lumi's data with no files copied, and sync automatically on startup.",
     "searching": "Looking for other launcher folders on this computer…",
     "found": "Found on this computer",
     "link": "Link",

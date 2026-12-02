@@ -14,6 +14,12 @@ export const commands = {
 	appSetUiLanguage: (language: string) => __TAURI_INVOKE<void>("app_set_ui_language", { language }),
 	/**  使用原生 WebView 整页等比缩放（85%–125%），避免高缩放倍率下固定 px 与 vw 控件重叠。 */
 	appSetUiScale: (percent: number) => typedError<null, AppError>(__TAURI_INVOKE("app_set_ui_scale", { percent })),
+	/**  关闭主窗口时最小化到系统托盘（Windows 隐藏到托盘图标；macOS / Linux 托盘未启用时退化为最小化，防止窗口丢失）。 */
+	appHideToTray: () => typedError<null, AppError>(__TAURI_INVOKE("app_hide_to_tray")),
+	/**  在系统文件管理器里打开当前 Lumi 游戏数据目录。 */
+	gameDirOpen: () => typedError<null, AppError>(__TAURI_INVOKE("game_dir_open")),
+	/**  在系统文件管理器里打开启动器日志目录。 */
+	logsDirOpen: () => typedError<null, AppError>(__TAURI_INVOKE("logs_dir_open")),
 	/**  前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化。 */
 	windowFinishMinimize: () => __TAURI_INVOKE<void>("window_finish_minimize"),
 	/**  获取 Mojang 官方启动器资讯与 Java 版更新公告（带 6 小时内存/磁盘缓存）。 */
@@ -84,6 +90,8 @@ export const commands = {
 	linkedRootsRemove: (id: string) => typedError<number, AppError>(__TAURI_INVOKE("linked_roots_remove", { id })),
 	/**  把从 Lumi 移除过的版本加回来（只在 Lumi 这边，别家的文件本来就没动） */
 	linkedRootsRestore: (id: string) => typedError<LinkedRootView, AppError>(__TAURI_INVOKE("linked_roots_restore", { id })),
+	/**  在系统文件管理器中打开已关联的外部 `.minecraft` 目录（前端仅传不透明 ID）。 */
+	linkedRootsOpen: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("linked_roots_open", { id })),
 	/**  电脑上各家启动器默认位置里的实例（Prism、CurseForge、ATLauncher、Modrinth App） */
 	foreignList: () => typedError<ForeignView[], AppError>(__TAURI_INVOKE("foreign_list")),
 	/**
@@ -93,6 +101,8 @@ export const commands = {
 	foreignPick: () => typedError<FolderFound | null, AppError>(__TAURI_INVOKE("foreign_pick")),
 	/**  导入一个别家的实例（后台任务，返回任务 ID）：复制游戏文件 → 装好游戏本体和加载器 */
 	foreignImport: (id: string) => typedError<string, AppError>(__TAURI_INVOKE("foreign_import", { id })),
+	/**  将散装文件夹（含 `mods/`、`saves/`、`config/` 等）按用户选定的游戏版本与加载器导入为新实例。 */
+	looseFolderImport: (id: string, name: string, gameVersion: string, loader: LoaderRef | null) => typedError<string, AppError>(__TAURI_INVOKE("loose_folder_import", { id, name, gameVersion, loader })),
 	/**  下载历史：正在进行的在前，然后新的在前（关掉启动器再打开还在） */
 	jobsHistory: () => __TAURI_INVOKE<JobSnapshot[]>("jobs_history"),
 	/**  重试一个失败或取消的任务，返回新任务的编号。新任务接替历史里的旧记录 */
@@ -1201,7 +1211,9 @@ export type FolderFound =
 /**  别家的游戏目录（`.minecraft`）：`root.id` 交给 `linked_roots_add` 挂上；`linked` 是已经挂上了 */
 { kind: "gameRoot"; root: LinkedRootView; linked: boolean } | 
 /**  别家启动器的实例：编号交给 `foreign_import` */
-{ kind: "foreign"; instances: ForeignView[] };
+{ kind: "foreign"; instances: ForeignView[] } | 
+/**  散装文件夹（含 `mods/` / `saves/` / `config/` 等）：选好版本和加载器后交给 `loose_folder_import` */
+{ kind: "looseFolder"; folder: LooseFolderView };
 
 export type ForeignView = {
 	id: string,
@@ -1281,6 +1293,10 @@ export type GameSettings = {
 	customWindowTitle: string,
 	/**  Discord 活动状态（纯本地命名管道，默认关闭） */
 	discordRpc: boolean,
+	/**  点击主窗口右上角关闭按钮时最小化到系统托盘，而非退出启动器（默认关） */
+	closeToTray: boolean,
+	/**  游戏异常退出后自动展开日志抽屉以便排查（默认开） */
+	autoOpenCrashLog: boolean,
 };
 
 export type GameState = 
@@ -1710,6 +1726,20 @@ export type LogLine = {
 	level: LogLevel,
 	thread: string | null,
 	message: string,
+};
+
+/**  散装 Minecraft 文件夹（包含 mods / saves / config / resourcepacks / shaderpacks，但不带特定启动器元数据） */
+export type LooseFolderView = {
+	id: string,
+	/**  默认实例名（取文件夹名） */
+	name: string,
+	/**  只给界面显示 */
+	path: string,
+	modCount: number,
+	saveCount: number,
+	hasConfig: boolean,
+	hasResourcepacks: boolean,
+	hasShaderpacks: boolean,
 };
 
 /**  一个需要用户自己下载的文件。 */

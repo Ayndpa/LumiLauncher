@@ -1,4 +1,4 @@
-import { AlertTriangle, Download, RefreshCw, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Download, FolderOpen, RefreshCw, Trash2, Upload } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +24,7 @@ import { Truncated } from "../ui/HoverCard";
 import { LightSpinner } from "../ui/LightSpinner";
 import { Segmented } from "../ui/Segmented";
 import { Switch } from "../ui/Switch";
+import { LinkedRoots } from "./LinkedRoots";
 import { Group, Row, type UpdateSettings } from "./parts";
 
 const KEEP_CHOICES = ["3", "5", "10"] as const;
@@ -44,9 +45,13 @@ interface StorageSegment {
 export function WorldSettings({
   settings,
   update,
+  focusSettingId,
+  onFocusConsumed,
 }: {
   settings: Settings;
   update: UpdateSettings;
+  focusSettingId?: string | null;
+  onFocusConsumed?: () => void;
 }) {
   const { t } = useTranslation();
   const autoCover = settings.appearance.autoCover ?? true;
@@ -100,6 +105,35 @@ export function WorldSettings({
       cancelled = true;
     };
   }, [backupsVersion, refreshStorage]);
+
+  useEffect(() => {
+    if (!focusSettingId) return;
+    if (focusSettingId === "linked") {
+      window.requestAnimationFrame(() => {
+        document.getElementById("setting-row-linked")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
+    onFocusConsumed?.();
+  }, [focusSettingId, onFocusConsumed]);
+
+  const openGameDir = async () => {
+    try {
+      unwrap(await commands.gameDirOpen());
+    } catch (error) {
+      reportError(error, "打开游戏目录");
+    }
+  };
+
+  const openLogsDir = async () => {
+    try {
+      unwrap(await commands.logsDirOpen());
+    } catch (error) {
+      reportError(error, "打开日志目录");
+    }
+  };
 
   const keep = String(settings.worlds.keepBackups);
   const keepOptions = KEEP_CHOICES.includes(keep as (typeof KEEP_CHOICES)[number])
@@ -272,11 +306,15 @@ export function WorldSettings({
           label={t("settings.gameDir")}
           hint={gameDir?.locked ? t("settings.gameDirLocked") : t("settings.gameDirHint")}
           control={
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2">
               <Truncated
-                className="max-w-60 select-text truncate text-fg-muted text-xs"
+                className="max-w-48 select-text truncate text-fg-muted text-xs"
                 text={gameDir?.path ?? ""}
               />
+              <Button size="sm" variant="ghost" onClick={() => void openGameDir()}>
+                <FolderOpen className="size-4" aria-hidden />
+                {t("settings.storage.openFolder")}
+              </Button>
               <Button
                 variant="secondary"
                 disabled={gameDir?.locked ?? true}
@@ -294,6 +332,16 @@ export function WorldSettings({
             </div>
           }
         />
+        <Row
+          label={t("settings.storage.logsDir")}
+          hint={t("settings.storage.logsDirHint")}
+          control={
+            <Button size="sm" variant="secondary" onClick={() => void openLogsDir()}>
+              <FolderOpen className="size-4" aria-hidden />
+              {t("settings.storage.openFolder")}
+            </Button>
+          }
+        />
         {pathHasBang && (
           <div className="flex items-start gap-2.5 bg-warning-soft px-4 py-3 text-warning text-xs leading-relaxed">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -301,6 +349,8 @@ export function WorldSettings({
           </div>
         )}
       </Group>
+
+      <LinkedRoots id="setting-row-linked" />
 
       <Group title={t("settings.storage.usageGroup")}>
         <div className="flex flex-col gap-3 px-4 py-3.5">

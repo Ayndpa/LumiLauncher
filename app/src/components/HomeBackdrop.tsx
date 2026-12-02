@@ -184,12 +184,18 @@ export function HomeBackdrop({
 
   const effectiveBackdrop = incomingLayer && incomingReady ? incomingLayer : activeLayer;
   const hasPhoto = Boolean(effectiveBackdrop && effectiveBackdrop.kind !== "icon");
-  // 第一次离开首页才去取预模糊小图，之后一直留着，来回切页直接淡入淡出
+  // 主封面加载后趁空闲提前预热 128px 预模糊小图，第一次离开首页切到实例库/发现时零解码卡顿
   const [blurMounted, setBlurMounted] = useState(false);
   const [blurLoaded, setBlurLoaded] = useState(false);
   useEffect(() => {
-    if (receded) setBlurMounted(true);
-  }, [receded]);
+    if (receded) {
+      setBlurMounted(true);
+      return;
+    }
+    if (!activeLoaded || blurMounted) return;
+    const timer = window.setTimeout(() => setBlurMounted(true), 450);
+    return () => window.clearTimeout(timer);
+  }, [receded, activeLoaded, blurMounted]);
   const blurSource = activeLayer && !activeLayer.isVideo ? activeLayer.url : null;
   useEffect(() => {
     if (blurSource) setBlurLoaded(false);

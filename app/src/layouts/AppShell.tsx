@@ -361,23 +361,42 @@ export function AppShell() {
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <TitleBar launching={launching} />
           <SideRail immersive={immersive} launching={launching} />
-          <main
-            className={`relative min-h-0 min-w-0 flex-1 overflow-hidden ${
-              immersive ? "" : "pt-14 pr-5 pb-5 pl-[68px]"
-            }`}
-          >
+          <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
             {/*
-              内容板的玻璃单独一层：进出首页时内边距一次到位（不过渡、不重排），
-              只有这层玻璃淡入并从 0.98 放大、淡出时缩回去（减少动效时只淡入淡出）。
+              首页舞台始终铺满整窗（inset-0）：离开首页时就地淡出，不再因为切内边距把退场中的首页
+              猛推向右下角而造成左上角闪烁。
+            */}
+            <AnimatePresence initial={false}>
+              {immersive && (
+                <motion.div
+                  key="home-stage"
+                  className="absolute inset-0 overflow-hidden"
+                  initial={{ opacity: 0 }}
+                  animate={{
+                    opacity: 1,
+                    transition: { duration: duration.page, ease: ease.out },
+                  }}
+                  exit={{
+                    opacity: 0,
+                    pointerEvents: "none",
+                    transition: { duration: duration.toggle, ease: ease.in },
+                  }}
+                >
+                  {outlet}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/*
+              非首页内容板：从左上角（标题栏与侧栏交汇点）向右下角自然展开，纯 GPU 合成器变换零重排；
+              在实例库 / 发现 / 实验室之间平级切换时面板保持稳定不闪烁。
             */}
             <AnimatePresence initial={false}>
               {!immersive && (
                 <motion.div
-                  key="board"
-                  data-board
-                  aria-hidden
-                  className="lumi-mat-panel pointer-events-none absolute inset-[56px_20px_20px_68px] rounded-dialog"
-                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.98 }}
+                  key="content-stage"
+                  className="absolute inset-[56px_20px_20px_68px] origin-top-left will-change-transform"
+                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.93 }}
                   animate={{
                     opacity: 1,
                     scale: 1,
@@ -385,40 +404,41 @@ export function AppShell() {
                   }}
                   exit={{
                     opacity: 0,
-                    scale: reduceMotion ? 1 : 0.98,
+                    scale: reduceMotion ? 1 : 0.95,
+                    pointerEvents: "none",
                     transition: { duration: duration.toggle, ease: ease.in },
                   }}
-                />
+                >
+                  <div
+                    data-board
+                    aria-hidden
+                    className="lumi-mat-panel pointer-events-none absolute inset-0 rounded-dialog"
+                  />
+                  <div className="relative size-full overflow-hidden rounded-dialog border border-transparent">
+                    {/*
+                      使用 LayoutGroup + 无阻断 AnimatePresence：
+                      新旧页面在同一帧并存（绝对定位叠放），使实例卡片 → 实例详情的 layoutId 共享封面变形真正衔接，
+                      且平级切页 / 下钻 / 返回各自具备空间方向反馈。
+                    */}
+                    <LayoutGroup id="app-pages">
+                      <AnimatePresence initial={false} custom={direction}>
+                        <motion.div
+                          key={location.pathname}
+                          custom={direction}
+                          variants={variants}
+                          initial="initial"
+                          animate="animate"
+                          exit="exit"
+                          className="absolute inset-0 overflow-y-auto"
+                        >
+                          {outlet}
+                        </motion.div>
+                      </AnimatePresence>
+                    </LayoutGroup>
+                  </div>
+                </motion.div>
               )}
             </AnimatePresence>
-            <div
-              className={
-                immersive
-                  ? "relative size-full"
-                  : "relative size-full overflow-hidden rounded-dialog border border-transparent"
-              }
-            >
-              {/*
-                使用 LayoutGroup + 无阻断 AnimatePresence：
-                新旧页面在同一帧并存（绝对定位叠放），使实例卡片 → 实例详情的 layoutId 共享封面变形真正衔接，
-                且平级切页 / 下钻 / 返回各自具备空间方向反馈。
-              */}
-              <LayoutGroup id="app-pages">
-                <AnimatePresence initial={false} custom={direction}>
-                  <motion.div
-                    key={location.pathname}
-                    custom={direction}
-                    variants={variants}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
-                    className="absolute inset-0 overflow-y-auto"
-                  >
-                    {outlet}
-                  </motion.div>
-                </AnimatePresence>
-              </LayoutGroup>
-            </div>
           </main>
         </div>
       )}

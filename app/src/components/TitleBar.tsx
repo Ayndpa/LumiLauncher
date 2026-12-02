@@ -3,6 +3,8 @@ import { Check } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
+import { unwrap } from "@/lib/api";
+import { commands } from "@/lib/bindings";
 import { useThemeIris } from "@/lib/interactions";
 import { reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
@@ -690,7 +692,13 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             label={t("titlebar.close")}
             immersive={immersive}
             melted
-            onClick={run(closeWindowWithMotion, "关闭窗口")}
+            onClick={run(async () => {
+              if (settings?.game.closeToTray) {
+                unwrap(await commands.appHideToTray());
+              } else {
+                await closeWindowWithMotion();
+              }
+            }, "关闭窗口")}
           >
             <WindowGlyph kind="close" />
           </WindowButton>

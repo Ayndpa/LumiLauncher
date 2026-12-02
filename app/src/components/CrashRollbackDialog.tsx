@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/format";
 import { logError, reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
 import { router } from "@/router";
+import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { SpotArt } from "./art/SpotArt";
 import { Button } from "./ui/Button";
@@ -44,12 +45,20 @@ export function CrashRollbackDialog() {
       asked.current[session.instanceId] = session.startedAt;
       const instanceId = session.instanceId;
       void (async () => {
+        const autoOpenLog = useAppStore.getState().settings?.game.autoOpenCrashLog ?? true;
         try {
           const offer = unwrap(await commands.contentCrashOffer(instanceId));
-          if (offer) setPending({ instanceId, offer });
+          if (offer) {
+            setPending({ instanceId, offer });
+          } else if (autoOpenLog) {
+            void useGameStore.getState().openLog(instanceId);
+          }
         } catch (error) {
           // 查不出来不打扰用户：崩溃提示照常显示，只是没有「回到改动前」
           logError(error, "检查崩溃前的改动");
+          if (autoOpenLog) {
+            void useGameStore.getState().openLog(instanceId);
+          }
         }
       })();
     }

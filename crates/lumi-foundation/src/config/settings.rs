@@ -637,6 +637,10 @@ pub struct GameSettings {
     pub custom_window_title: String,
     /// Discord 活动状态（纯本地命名管道，默认关闭）
     pub discord_rpc: bool,
+    /// 点击主窗口右上角关闭按钮时最小化到系统托盘，而非退出启动器（默认关）
+    pub close_to_tray: bool,
+    /// 游戏异常退出后自动展开日志抽屉以便排查（默认开）
+    pub auto_open_crash_log: bool,
 }
 
 /// 启动钩子命令（在游戏启动前与退出后运行）
@@ -792,6 +796,8 @@ impl Default for GameSettings {
             hooks: LaunchHooks::default(),
             custom_window_title: String::new(),
             discord_rpc: false,
+            close_to_tray: false,
+            auto_open_crash_log: true,
         }
     }
 }
@@ -1250,6 +1256,8 @@ mod tests {
         assert_eq!(game.window, WindowSettings::default(), "后来加的游戏窗口");
         assert!(game.env_vars.is_empty(), "后来加的环境变量");
         assert!(!game.release_webview_while_playing, "释放界面默认关");
+        assert!(!game.close_to_tray, "关闭到托盘默认关");
+        assert!(game.auto_open_crash_log, "崩溃自动展开日志默认开");
     }
 
     #[test]

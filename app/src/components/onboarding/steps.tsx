@@ -5,6 +5,7 @@ import {
   FolderOpen,
   FolderPlus,
   House,
+  Lightbulb,
   type LucideIcon,
   Play,
   Sparkles,
@@ -28,6 +29,7 @@ import { resolveEffects } from "@/lib/effects";
 import { logError, reportError } from "@/lib/report";
 import { useAccountStore, useCurrentAccount, useSkin } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
+import { useFolderStore } from "@/stores/folders";
 import { useGameStore } from "@/stores/game";
 import { AccountForm } from "../account/AccountForm";
 import { SkinControls } from "../account/SkinPanel";
@@ -143,6 +145,10 @@ export function FindStep({
     try {
       const folder = unwrap(await commands.linkedRootsPick());
       if (!folder) return;
+      if (folder.kind === "looseFolder") {
+        useFolderStore.getState().show(folder);
+        return;
+      }
       const added = addFolder(folder);
       if (folder.kind === "gameRoot" && added.roots.length === 0) {
         toast(t("linked.already", { name: folder.root.name }));
@@ -332,12 +338,18 @@ export function FindStep({
           </section>
         )}
         {!found.loading && (
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-fg-muted text-xs">{t("onboarding.find.pickHint")}</p>
-            <Button size="sm" disabled={editingLocked} onClick={() => void pickFolder()}>
-              <FolderPlus className="size-4" aria-hidden />
-              {t("onboarding.find.pick")}
-            </Button>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-fg-muted text-xs">{t("onboarding.find.pickHint")}</p>
+              <Button size="sm" disabled={editingLocked} onClick={() => void pickFolder()}>
+                <FolderPlus className="size-4" aria-hidden />
+                {t("onboarding.find.pick")}
+              </Button>
+            </div>
+            <div className="flex items-start gap-2.5 rounded-panel lumi-mat-well px-3.5 py-2.5 text-fg-muted text-xs leading-relaxed">
+              <Lightbulb className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+              <p>{t("onboarding.find.modeTip")}</p>
+            </div>
           </div>
         )}
         <section>
@@ -667,6 +679,10 @@ export function ReadyStep({
               t("onboarding.play.ready", { count: instances.length }),
               t("onboarding.play.readyHint"),
             )}
+          <div className="mt-2 flex items-start gap-2.5 rounded-panel lumi-mat-well px-3.5 py-2.5 text-fg-muted text-xs leading-relaxed">
+            <Lightbulb className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+            <p>{t("onboarding.ready.tip")}</p>
+          </div>
         </div>
       )}
     </StepFrame>

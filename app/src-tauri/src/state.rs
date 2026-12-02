@@ -40,6 +40,7 @@ pub type FailureReceiptEntry = (PartialFailureReceipt, Option<FailureDiagnosis>,
 /// 托管在 Tauri 里的全局状态。
 pub struct AppState {
     pub data_dir: PathBuf,
+    pub log_dir: PathBuf,
     pub settings: SettingsStore,
     pub jobs: JobRegistry,
     /// 前端是否已经报告第一帧画好

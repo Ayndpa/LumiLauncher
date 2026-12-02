@@ -5,7 +5,8 @@
   "common": {
     "cancel": "取消",
     "close": "关闭",
-    "loading": "加载中……"
+    "loading": "加载中……",
+    "retry": "重试"
   },
   "titlebar": {
     "settings": "设置（Ctrl + ,）",
@@ -125,7 +126,8 @@
       "linked": "已关联",
       "imported": "已导入",
       "pick": "添加文件夹",
-      "pickHint": "未找到时可手动选择 .minecraft 或其他启动器的实例文件夹。",
+      "pickHint": "未找到时可手动选择 .minecraft 目录、其他启动器实例，或含 mods / saves 的散装文件夹。",
+      "modeTip": "小贴士：「关联」会原地读取官方 / PCL / HMCL 的 .minecraft，不复制文件也不占额外空间；「导入」会独立复制一份到 Lumi，互不影响。错过这一步也没关系，随时可把整合包或文件夹直接拖进窗口，或在「设置 → 存储与备份」里管理。",
       "own": "Lumi 的游戏目录",
       "change": "更改"
     },
@@ -152,7 +154,8 @@
       "what": "接下来做什么",
       "continueTitle": "继续「{{name}}」",
       "startGame": "启动游戏",
-      "singleplayer": "在单人游戏里进入「{{name}}」"
+      "singleplayer": "在单人游戏里进入「{{name}}」",
+      "tip": "实用技巧：直接把 .mrpack / .zip 整合包、模组、世界存档或整个 .minecraft / mods 文件夹拖进 Lumi 窗口即可自动识别导入；按 Ctrl + K 可随时全局搜索实例、世界与设置。"
     },
     "welcome": {
       "title": "欢迎使用 Lumi！",
@@ -585,7 +588,7 @@
   "instances": {
     "title": "实例库",
     "empty": "还没有实例",
-    "emptyHint": "点右上角「新建实例」：可以自己选版本和加载器，也可以直接装别人配好的整合包。",
+    "emptyHint": "点击下方按钮新建实例、导入本地文件夹，或直接把 .mrpack / .zip 整合包和 .minecraft 文件夹拖进窗口。",
     "create": "新建实例",
     "fromPack": "来自整合包 {{pack}}",
     "search": "搜索实例",
@@ -622,19 +625,36 @@
     "allInstances": "全部实例"
   },
   "newInstance": {
-    "title": "新建实例",
+    "title": "新建或导入实例",
+    "quickSearchPlaceholder": "直接搜索在线整合包，回车直达发现页…",
+    "quickSearchGo": "搜索",
     "fresh": "全新创建",
-    "freshHint": "自己选游戏版本和加载器，之后再装模组。",
+    "freshHint": "自己选游戏版本和加载器（原版 / NeoForge / Fabric / Forge 等），之后再装模组。",
     "file": "导入整合包文件",
-    "fileHint": "电脑上已有的整合包：Modrinth（.mrpack）或 CurseForge（.zip）。",
+    "fileHint": "从本地选择 Modrinth (.mrpack)、CurseForge (.zip) 或 MultiMC / Prism (.zip) 整合包。",
+    "folder": "导入 / 关联本地文件夹",
+    "folderHint": "自动识别 .minecraft 游戏目录（原地关联）、其他启动器实例，或含 mods / saves / config 的散装文件夹。",
     "online": "在线找整合包",
     "onlineHint": "浏览 Modrinth 上的整合包，一键装好别人配好的一整套。",
-    "foreign": "从其他启动器导入",
-    "foreignHint": "将 Prism、CurseForge、ATLauncher、Modrinth App 的实例复制一份到 Lumi，原启动器不受影响。"
+    "foreign": "扫描本机其他启动器",
+    "foreignHint": "自动列出 Prism、CurseForge、ATLauncher、Modrinth App 里的已有实例，复制到 Lumi 独立游玩。",
+    "dragTip": "小贴士：直接把 .mrpack / .zip 整合包、.minecraft 目录或含 mods / saves 的文件夹拖进 Lumi 主窗口，也能自动识别并导入。"
+  },
+  "looseFolder": {
+    "title": "导入散装文件夹",
+    "body": "检测到该文件夹包含 Minecraft 内容，但不带特定启动器元数据。请选定要使用的游戏版本与加载器，Lumi 会将文件复制为独立新实例（原文件夹保持不变）。",
+    "confirm": "开始导入",
+    "started": "已开始导入散装文件夹「{{name}}」，可在右上角任务中心查看进度。",
+    "loaderHint": "若文件夹里包含模组，请选择对应加载器；只有存档、资源包或配置选原版即可。",
+    "mods": "{{count}} 个模组",
+    "saves": "{{count}} 个世界",
+    "config": "含配置文件",
+    "resourcepacks": "含资源包",
+    "shaderpacks": "含光影包"
   },
   "foreign": {
     "title": "从其他启动器导入",
-    "linkHint": "PCL、HMCL 与官方启动器无需导入，在「设置 → 游戏」中关联目录即可直接游玩。",
+    "linkHint": "PCL、HMCL 与官方启动器的 .minecraft 无需复制，在「设置 → 存储与备份」中直接关联即可游玩。",
     "linkGo": "前往关联",
     "loading": "正在查找其他启动器的实例……",
     "empty": "未找到 Prism、CurseForge、ATLauncher 或 Modrinth App 的实例，可手动选择文件夹。",
@@ -663,6 +683,8 @@
     "loaderIncompatibleHint": "当前所选 Minecraft 版本不兼容此加载器",
     "loaderVersion": "{{loader}} 版本",
     "loaderHint": "默认优先选正式版。",
+    "loaderUnsupported": "该游戏版本暂不支持自动安装此加载器，请切换原版或其他加载器。",
+    "loaderFailed": "读取加载器版本列表失败",
     "noLoader": "Minecraft {{version}} 没有可用的 {{loader}}，请换个游戏版本。",
     "unsupportedLoader": "Lumi 暂不支持为 Minecraft {{version}} 自动安装 {{loader}}。可切换到原版或兼容的加载器。",
     "retryCatalog": "重试读取版本",
@@ -1827,6 +1849,10 @@
     },
     "refocusOnExit": "游戏退出后自动恢复窗口",
     "refocusOnExitHint": "游戏关闭后自动将启动器窗口恢复到前台显示。",
+    "closeToTray": "关闭主窗口时最小化到系统托盘",
+    "closeToTrayHint": "点击右上角关闭按钮时驻留后台托盘（仅在系统托盘右键退出才完全关闭；macOS / Linux 自动最小化）。",
+    "autoOpenCrashLog": "游戏崩溃时自动展开日志抽屉",
+    "autoOpenCrashLogHint": "游戏异常退出且没有可回滚改动时，自动弹出本次实时日志方便排查原因。",
     "maxConcurrency": "最大下载并发数",
     "maxConcurrencyHint": "同时下载的文件数量。网络不稳定或频繁超时时可适当调低。",
     "proxy": "网络代理",
@@ -1864,7 +1890,10 @@
       "neoforgeCdn": "NeoForge CDN"
     },
     "storage": {
-      "dirGroup": "游戏目录",
+      "dirGroup": "Lumi 数据目录",
+      "openFolder": "打开目录",
+      "logsDir": "启动器日志目录",
+      "logsDirHint": "查看按天归档的脱敏启动器运行日志，排查问题时可一键打开。",
       "pathBangWarning": "当前游戏目录路径包含感叹号「!」，部分模组与旧版 Java 加载器在此类路径下可能无法正常启动，建议更换为不含感叹号的文件夹。",
       "usageGroup": "存储占用",
       "total": "总占用 {{size}}",
@@ -2317,8 +2346,8 @@
       "installer": "这是加载器的安装器，用不着它：新建实例时直接选加载器就行",
       "nestedBundle": "压缩包里又套着一包：先把它解压出来，再拖进来",
       "tooLarge": "太大了（拆出来超过 4 GB）：先解压，再把要装的拖进来",
-      "gameDir": "这是整个游戏目录或其他启动器的实例：游戏目录请在「设置 → 游戏」中关联，Prism 等启动器的实例请通过「新建实例 → 从其他启动器导入」添加。",
-      "folder": "普通文件夹无法直接安装；包含 level.dat 的世界存档文件夹可直接拖入。",
+      "gameDir": "这是整个游戏目录或其他启动器的实例：外部 .minecraft 目录请在「设置 → 存储与备份」中关联，也可在「新建实例 → 导入 / 关联本地文件夹」直接添加。",
+      "folder": "未识别的普通文件夹：仅支持 .minecraft 目录、世界存档（含 level.dat）或含 mods / saves / config 的文件夹。",
       "image": "无法直接安装图片；如需更换世界背景图，请在首页点击「⋯」选择「换背景图」。",
       "unknownArchive": "无法识别此压缩包：里面未包含模组、资源包、光影包、地图或投影文件。",
       "notGameFile": "不是支持的游戏内容文件",
@@ -2329,6 +2358,7 @@
       "gameRoot": "{{launcher}} 的 .minecraft 文件夹 · {{count}} 个版本",
       "foreignOne": "{{launcher}} 的实例「{{name}}」",
       "foreign": "{{count}} 个其他启动器的实例",
+      "looseFolder": "散装文件夹 · {{mods}} 个模组 · {{saves}} 个世界",
       "add": "直接关联",
       "import": "导入",
       "linked": "已关联"
@@ -2669,7 +2699,7 @@
     "confirm": "移至回收站",
     "done": "已将「{{name}}」移至回收站",
     "unlinkTitle": "从 Lumi 移除「{{name}}」？",
-    "unlinkBody": "仅从 Lumi 实例库中移除，不会改动 {{launcher}} 的本地文件。如需恢复，请前往「设置 → 游戏 → 关联其他启动器目录」。",
+    "unlinkBody": "仅从 Lumi 实例库中移除，不会改动 {{launcher}} 的本地文件。如需恢复，请前往「设置 → 存储与备份 → 外部 Minecraft 目录」。",
     "unlinkConfirm": "移除",
     "unlinked": "已从 Lumi 移除「{{name}}」"
   },
@@ -2838,11 +2868,12 @@
     "other": "其他启动器"
   },
   "linked": {
-    "group": "关联其他启动器目录",
-    "add": "添加文件夹",
+    "group": "外部 Minecraft 目录（.minecraft）",
+    "add": "添加 .minecraft 目录",
+    "open": "打开目录",
     "loading": "加载中……",
-    "empty": "尚未关联任何外部目录",
-    "note": "其他启动器新增或删除的版本，下次打开 Lumi 时会自动同步。",
+    "empty": "尚未添加任何外部 .minecraft 目录",
+    "note": "添加一个或多个供实例使用的外部 .minecraft 文件夹，与 Lumi 数据分开保存、不复制文件；原启动器新增或删除的版本下次打开会自动同步。",
     "searching": "正在查找其他启动器的游戏目录……",
     "found": "在此设备上找到",
     "link": "关联",
