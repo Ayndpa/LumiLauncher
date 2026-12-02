@@ -29,10 +29,12 @@ const HEIGHT = 800;
 
 function parseArgs(argv) {
   let websiteDir = null;
+  let socialOnly = false;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--website-dir") websiteDir = argv[++i] ?? null;
+    else if (argv[i] === "--social-only") socialOnly = true;
   }
-  return { websiteDir };
+  return { websiteDir, socialOnly };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -164,12 +166,39 @@ async function captureTo(cdp, filePath) {
   console.log(`  [OK] ${path.relative(REPO_ROOT, filePath)}`);
 }
 
-async function captureLocale(cdp, lang, outDir) {
+async function navigateWithLang(cdp, lang, label) {
   const url = `${VITE_ORIGIN}/preview.html?lang=${lang}#/`;
+  const alreadyLoaded = await cdp
+    .evaluate(
+      `Boolean(location.pathname.endsWith("/preview.html") && new URLSearchParams(location.search).get("lang") === ${JSON.stringify(lang)} && document.documentElement.lang === ${JSON.stringify(lang)} && window.__lumiVisual && window.__lumiVisual.ready())`,
+    )
+    .catch(() => false);
+  if (alreadyLoaded) {
+    await cdp.evaluate('location.hash = "#/";');
+    return;
+  }
+
+  await cdp.evaluate("window.__lumiNavSentinel = 1").catch(() => undefined);
   await cdp.send("Page.navigate", { url });
-  await waitFor(`预览页就绪 (${lang})`, async () => {
-    return await cdp.evaluate("Boolean(window.__lumiVisual && window.__lumiVisual.ready())");
+  await waitFor(`${label} (初始加载)`, async () => {
+    return await cdp.evaluate(
+      "Boolean(!window.__lumiNavSentinel && window.__lumiVisual && window.__lumiVisual.ready())",
+    );
   });
+  const current = await cdp.evaluate("localStorage.getItem('mcl.language')");
+  if (current !== lang) {
+    await cdp.evaluate(`localStorage.setItem("mcl.language", ${JSON.stringify(lang)}); window.__lumiNavSentinel = 1;`);
+    await cdp.send("Page.reload", { ignoreCache: true });
+    await waitFor(`${label} (语言切换)`, async () => {
+      return await cdp.evaluate(
+        `Boolean(!window.__lumiNavSentinel && window.__lumiVisual && window.__lumiVisual.ready() && document.documentElement.lang === ${JSON.stringify(lang)})`,
+      );
+    });
+  }
+}
+
+async function captureLocale(cdp, lang, outDir) {
+  await navigateWithLang(cdp, lang, `预览页就绪 (${lang})`);
   await cdp.evaluate("window.__lumiVisual.prepare()");
   await cdp.evaluate('window.__lumiVisual.setTier("high")');
 
@@ -301,8 +330,83 @@ async function captureLocale(cdp, lang, outDir) {
   }
 }
 
+/**
+ * 截取 1280×760 (2x) Lumi 3.4 英文深色首页，并像素级合成至 social-preview.png 右侧窗口框内
+ * （保留左侧品牌 Logo、字标、波点底纹、白色外框与投影不动）。
+ */
+async function updateSocialPreview(cdp, websiteDir) {
+  const socialPath = path.join(DOCS_SHOTS, "social-preview.png");
+  if (!fs.existsSync(socialPath)) {
+    throw new Error(`缺少封面底图：${socialPath}`);
+  }
+
+  // 右侧内窗精确几何：x=583, y=126, w=654, h=388（比例 1.6856 ≈ 1280×760），内圆角 9px
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 1280,
+    height: 760,
+    deviceScaleFactor: 2,
+    mobile: false,
+  });
+
+  await navigateWithLang(cdp, "en", "封面首页就绪 (en)");
+  await cdp.evaluate(
+    'window.__lumiVisual.prepare(); window.__lumiVisual.setTier("high"); window.__lumiVisual.closeAll(); window.__lumiVisual.setTheme("dark"); location.hash = "#/";',
+  );
+  await settle(cdp, 900);
+
+  await cdp.send("Page.bringToFront").catch(() => undefined);
+  const { data: heroB64 } = await cdp.send("Page.captureScreenshot", { format: "png" }, 45_000);
+  const baseB64 = fs.readFileSync(socialPath).toString("base64");
+
+  const composedB64 = await cdp.evaluate(`(async () => {
+    const loadImg = (src) => new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Image load failed"));
+      img.src = src;
+    });
+    const [base, hero] = await Promise.all([
+      loadImg("data:image/png;base64,${baseB64}"),
+      loadImg("data:image/png;base64,${heroB64}"),
+    ]);
+    const canvas = document.createElement("canvas");
+    canvas.width = base.width;
+    canvas.height = base.height;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(base, 0, 0);
+
+    const x = 583, y = 126, w = 654, h = 388, r = 9;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.clip();
+    ctx.drawImage(hero, x, y, w, h);
+    ctx.restore();
+
+    return canvas.toDataURL("image/png").split(",")[1];
+  })()`);
+
+  const outBuf = Buffer.from(composedB64, "base64");
+  fs.writeFileSync(socialPath, outBuf);
+  console.log(`  [OK] ${path.relative(REPO_ROOT, socialPath)}`);
+
+  if (websiteDir) {
+    const targets = [
+      path.join(websiteDir, "public", "og-card.png"),
+      path.join(websiteDir, "src", "assets", "screenshots", "social-preview.png"),
+    ];
+    for (const target of targets) {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, outBuf);
+    }
+    console.log(`已同步封面与 OG 分享图 -> ${websiteDir}`);
+  }
+}
+
 async function main() {
-  const { websiteDir } = parseArgs(process.argv.slice(2));
+  const { websiteDir, socialOnly } = parseArgs(process.argv.slice(2));
   const edge = findEdge();
   if (!edge) throw new Error("未找到 Microsoft Edge，可设置 LUMI_VISUAL_EDGE 指向 msedge.exe");
 
@@ -360,42 +464,47 @@ async function main() {
       mobile: false,
     });
 
-    console.log("正在截取简体中文版界面（15 张）…");
-    await captureLocale(cdp, "zh-CN", zhOut);
+    if (!socialOnly) {
+      console.log("正在截取简体中文版界面（15 张）…");
+      await captureLocale(cdp, "zh-CN", zhOut);
 
-    if (websiteDir) {
-      console.log("正在截取英文版界面（15 张）…");
-      await captureLocale(cdp, "en", enOut);
-    }
-
-    // 复制公开仓 README 展示截图
-    const publicMap = [
-      ["01-home-dark.png", "01-home-dark.png"],
-      ["02-instances-light.png", "02-instances-light.png"],
-      ["03-detail-light.png", "03-instance-detail.png"],
-      ["04-discover-light.png", "04-discover.png"],
-      ["05-sync-light.png", "05-instance-sync.png"],
-      ["06-lab-dark.png", "06-lab-dark.png"],
-    ];
-    for (const [srcName, destName] of publicMap) {
-      fs.copyFileSync(path.join(zhOut, srcName), path.join(DOCS_SHOTS, destName));
-    }
-    console.log(`已更新公开仓 ${publicMap.length} 张展示图 -> docs/screenshots/`);
-
-    // 同步私有官网双语深浅全套截图
-    if (websiteDir) {
-      const webZh = path.join(websiteDir, "src", "assets", "screenshots", "zh");
-      const webEn = path.join(websiteDir, "src", "assets", "screenshots", "en");
-      fs.mkdirSync(webZh, { recursive: true });
-      fs.mkdirSync(webEn, { recursive: true });
-      for (const file of fs.readdirSync(zhOut)) {
-        fs.copyFileSync(path.join(zhOut, file), path.join(webZh, file));
+      if (websiteDir) {
+        console.log("正在截取英文版界面（15 张）…");
+        await captureLocale(cdp, "en", enOut);
       }
-      for (const file of fs.readdirSync(enOut)) {
-        fs.copyFileSync(path.join(enOut, file), path.join(webEn, file));
+
+      // 复制公开仓 README 展示截图
+      const publicMap = [
+        ["01-home-dark.png", "01-home-dark.png"],
+        ["02-instances-light.png", "02-instances-light.png"],
+        ["03-detail-light.png", "03-instance-detail.png"],
+        ["04-discover-light.png", "04-discover.png"],
+        ["05-sync-light.png", "05-instance-sync.png"],
+        ["06-lab-dark.png", "06-lab-dark.png"],
+      ];
+      for (const [srcName, destName] of publicMap) {
+        fs.copyFileSync(path.join(zhOut, srcName), path.join(DOCS_SHOTS, destName));
       }
-      console.log(`已同步 30 张双语深浅截图 -> ${websiteDir}`);
+      console.log(`已更新公开仓 ${publicMap.length} 张展示图 -> docs/screenshots/`);
+
+      // 同步私有官网双语深浅全套截图
+      if (websiteDir) {
+        const webZh = path.join(websiteDir, "src", "assets", "screenshots", "zh");
+        const webEn = path.join(websiteDir, "src", "assets", "screenshots", "en");
+        fs.mkdirSync(webZh, { recursive: true });
+        fs.mkdirSync(webEn, { recursive: true });
+        for (const file of fs.readdirSync(zhOut)) {
+          fs.copyFileSync(path.join(zhOut, file), path.join(webZh, file));
+        }
+        for (const file of fs.readdirSync(enOut)) {
+          fs.copyFileSync(path.join(enOut, file), path.join(webEn, file));
+        }
+        console.log(`已同步 30 张双语深浅截图 -> ${websiteDir}`);
+      }
     }
+
+    console.log("正在合成新版封面与 OG 分享图…");
+    await updateSocialPreview(cdp, websiteDir);
   } finally {
     cdp?.close();
     killTree(edgeProc);
