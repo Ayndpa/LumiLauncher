@@ -33,6 +33,7 @@ allow = [
 [bans]
 multiple-versions = "allow"
 wildcards = "deny"
+allow-wildcard-paths = true
 highlight = "all"
 deny = [
   { name = "wasmtime", reason = "Use lightweight pure-Rust wasmi to stay within the installer size budget" },
