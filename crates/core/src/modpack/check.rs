@@ -81,34 +81,132 @@ pub(super) enum Layer {
     ClientOverrides,
 }
 
+/// 大小写碰撞时允许逐字节比对去重的单文件上限（超过仍按冲突拒绝，防内存放大）
+const MAX_IDENTICAL_DEDUP_BYTES: u64 = 16 * 1024 * 1024;
+
 /// 同名冲突检查（Windows 不分大小写）：
-/// - 同一层里两个文件落到同一个位置 → 冲突
+/// - 同一层里两个不同内容的文件落到同一个位置 → 冲突
+/// - 同一覆盖层里两个仅大小写不同、但大小/CRC32/字节内容 100% 完全一致的冗余条目（常见于 Linux 打包的 GTNH 等整合包）→ 去重跳过
 /// - 不同层的同一个文件（大小写完全一样）→ 按规范后面的层覆盖前面的，允许
 /// - 不同层只差大小写（`mods/A.jar` 和 `mods/a.jar`）→ 在 Windows 上会互相覆盖，几乎肯定是包做错了，按冲突处理
 #[derive(Default)]
 pub(super) struct ConflictChecker {
-    seen: HashMap<String, (String, Layer)>,
+    seen: HashMap<String, SeenEntry>,
+}
+
+struct SeenEntry {
+    normalized: String,
+    layer: Layer,
+    archive_index: Option<usize>,
+    size: Option<u64>,
+    crc32: Option<u32>,
+}
+
+fn normalize_conflict_path(path: &str) -> String {
+    path.split(['/', '\\'])
+        .filter(|s| !s.is_empty() && *s != ".")
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn entries_have_identical_bytes(
+    archive: &mut Archive,
+    first_index: usize,
+    second_index: usize,
+    expected_size: u64,
+) -> Result<bool, ModpackError> {
+    if expected_size > MAX_IDENTICAL_DEDUP_BYTES {
+        return Ok(false);
+    }
+    let read_entry = |archive: &mut Archive, idx: usize| -> Result<Vec<u8>, ModpackError> {
+        let entry = archive
+            .by_index(idx)
+            .map_err(|e| ModpackError::Invalid(format!("压缩包损坏：{e}")))?;
+        let mut buf = Vec::with_capacity(usize::try_from(expected_size).unwrap_or(0));
+        entry
+            .take(MAX_IDENTICAL_DEDUP_BYTES + 1)
+            .read_to_end(&mut buf)
+            .map_err(|e| ModpackError::Invalid(format!("读取压缩包条目失败：{e}")))?;
+        Ok(buf)
+    };
+    let a = read_entry(archive, first_index)?;
+    let b = read_entry(archive, second_index)?;
+    Ok(a == b)
 }
 
 impl ConflictChecker {
     pub(super) fn add(&mut self, path: &str, layer: Layer) -> Result<(), ModpackError> {
-        let normalized: String = path
-            .split(['/', '\\'])
-            .filter(|s| !s.is_empty() && *s != ".")
-            .collect::<Vec<_>>()
-            .join("/");
+        let normalized = normalize_conflict_path(path);
         let key = normalized.to_lowercase();
-        if let Some((existing, existing_layer)) = self.seen.get(&key) {
-            let same_layer = *existing_layer == layer;
-            let case_only = *existing != normalized;
+        if let Some(existing) = self.seen.get(&key) {
+            let same_layer = existing.layer == layer;
+            let case_only = existing.normalized != normalized;
             if same_layer || case_only {
                 return Err(ModpackError::Rejected(format!(
-                    "同名冲突：{existing} 和 {normalized}"
+                    "同名冲突：{} 和 {normalized}",
+                    existing.normalized
                 )));
             }
         }
-        self.seen.insert(key, (normalized, layer));
+        self.seen.insert(
+            key,
+            SeenEntry {
+                normalized,
+                layer,
+                archive_index: None,
+                size: None,
+                crc32: None,
+            },
+        );
         Ok(())
+    }
+
+    /// 检查覆盖层条目；返回 `Ok(false)` 表示与同层已收录条目字节完全一致，已去重跳过。
+    fn add_override(
+        &mut self,
+        archive: &mut Archive,
+        archive_index: usize,
+        size: u64,
+        crc32: u32,
+        path: &str,
+        layer: Layer,
+    ) -> Result<bool, ModpackError> {
+        let normalized = normalize_conflict_path(path);
+        let key = normalized.to_lowercase();
+        if let Some(existing) = self.seen.get(&key) {
+            let same_layer = existing.layer == layer;
+            let case_only = existing.normalized != normalized;
+            if same_layer
+                && existing.size == Some(size)
+                && existing.crc32 == Some(crc32)
+                && let Some(prev_idx) = existing.archive_index
+                && entries_have_identical_bytes(archive, prev_idx, archive_index, size)?
+            {
+                tracing::warn!(
+                    first = %existing.normalized,
+                    duplicate = %normalized,
+                    "整合包包含内容完全一致的同名文件，已自动去重跳过"
+                );
+                return Ok(false);
+            }
+            if same_layer || case_only {
+                return Err(ModpackError::Rejected(format!(
+                    "同名冲突：{} 和 {normalized}",
+                    existing.normalized
+                )));
+            }
+        }
+        self.seen.insert(
+            key,
+            SeenEntry {
+                normalized,
+                layer,
+                archive_index: Some(archive_index),
+                size: Some(size),
+                crc32: Some(crc32),
+            },
+        );
+        Ok(true)
     }
 }
 
@@ -123,20 +221,29 @@ pub(super) fn collect_overrides(
     let mut total_bytes = 0u64;
     for (prefix, layer) in layers {
         for i in 0..archive.len() {
-            let entry = archive
-                .by_index(i)
-                .map_err(|e| ModpackError::Invalid(format!("压缩包损坏：{e}")))?;
-            let name = entry
-                .name()
-                .map_err(|_| ModpackError::Invalid("压缩包里有无法识别的文件名".to_owned()))?
-                .into_owned();
+            let (name, is_dir, is_symlink, size, crc32) = {
+                let entry = archive
+                    .by_index(i)
+                    .map_err(|e| ModpackError::Invalid(format!("压缩包损坏：{e}")))?;
+                let name = entry
+                    .name()
+                    .map_err(|_| ModpackError::Invalid("压缩包里有无法识别的文件名".to_owned()))?
+                    .into_owned();
+                (
+                    name,
+                    entry.is_dir(),
+                    entry.is_symlink(),
+                    entry.size(),
+                    entry.crc32(),
+                )
+            };
             let Some(relative) = name.strip_prefix(prefix) else {
                 continue;
             };
-            if entry.is_dir() || relative.is_empty() {
+            if is_dir || relative.is_empty() {
                 continue;
             }
-            if entry.is_symlink() {
+            if is_symlink {
                 return Err(ModpackError::Rejected(format!("包含符号链接：{name}")));
             }
             let lower = relative.to_lowercase();
@@ -153,8 +260,10 @@ pub(super) fn collect_overrides(
                 continue;
             }
             check_relative(relative)?;
-            conflicts.add(relative, *layer)?;
-            total_bytes += entry.size();
+            if !conflicts.add_override(archive, i, size, crc32, relative, *layer)? {
+                continue;
+            }
+            total_bytes += size;
             overrides.push((name.clone(), relative.to_owned()));
         }
     }
@@ -197,5 +306,54 @@ mod tests {
         assert_eq!(warnings.len(), 2);
         assert!(warnings[0].contains(".bat"));
         assert!(warnings[1].contains(".exe"));
+    }
+
+    #[test]
+    fn deduplicates_identical_case_only_overrides_and_rejects_differing_content() {
+        use std::io::Write;
+        use zip::write::SimpleFileOptions;
+
+        let dir = tempfile::tempdir().unwrap();
+
+        let same_zip = dir.path().join("same.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&same_zip).unwrap());
+            let opts = SimpleFileOptions::default();
+            z.start_file("overrides/lang/ru_Ru.lang", opts).unwrap();
+            z.write_all(b"tile.dirt.name=Earth").unwrap();
+            z.start_file("overrides/lang/ru_RU.lang", opts).unwrap();
+            z.write_all(b"tile.dirt.name=Earth").unwrap();
+            z.finish().unwrap();
+        }
+        let mut archive = open_archive(&same_zip).unwrap();
+        let mut conflicts = ConflictChecker::default();
+        let overrides = collect_overrides(
+            &mut archive,
+            &[("overrides/", Layer::Overrides)],
+            &mut conflicts,
+        )
+        .unwrap();
+        assert_eq!(overrides.len(), 1);
+        assert_eq!(overrides[0].1, "lang/ru_Ru.lang");
+
+        let diff_zip = dir.path().join("diff.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&diff_zip).unwrap());
+            let opts = SimpleFileOptions::default();
+            z.start_file("overrides/mods/Safe.jar", opts).unwrap();
+            z.write_all(b"benign").unwrap();
+            z.start_file("overrides/mods/safe.jar", opts).unwrap();
+            z.write_all(b"evil!!").unwrap();
+            z.finish().unwrap();
+        }
+        let mut archive = open_archive(&diff_zip).unwrap();
+        let mut conflicts = ConflictChecker::default();
+        let err = collect_overrides(
+            &mut archive,
+            &[("overrides/", Layer::Overrides)],
+            &mut conflicts,
+        )
+        .unwrap_err();
+        assert!(matches!(err, ModpackError::Rejected(_)));
     }
 }
