@@ -1925,7 +1925,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   drops_shell_ready: () => null,
   modpack_discard: () => null,
   app_info: () => ({
-    version: "0.7.1（预览）",
+    version: "0.7.2（预览）",
     backdrop: "solid",
     memoryMb: 32768,
   }),

@@ -15,6 +15,26 @@ export type HomeTarget =
   | { kind: "world"; instanceId: string }
   | { kind: "server"; instanceId: string; address: string };
 
+/** 归一化服务器地址（去首尾空白 + 转小写），保持去重、选中与高亮口径一致。 */
+export function normalizeServerAddress(address: string): string {
+  return address.trim().toLowerCase();
+}
+
+/** 按 (instanceId, 归一化地址) 去重服务器列表并保留首次出现顺序。 */
+export function dedupeRecentServers(servers: RecentServer[]): RecentServer[] {
+  const out: RecentServer[] = [];
+  const seen = new Set<string>();
+  for (const entry of servers) {
+    const addr = normalizeServerAddress(entry.address);
+    if (!addr) continue;
+    const key = `${entry.instanceId}::${addr}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(entry);
+  }
+  return out;
+}
+
 /** 弹层离窗口边、离按钮、离顶部标题栏留的空 */
 const EDGE = 16;
 const GAP = 12;
@@ -118,15 +138,8 @@ export function HomeWorldSwitcher({
       });
     }
 
-    // 服务器按 (instanceId, address) 严格去重，并统计重名以便自动用地址区分
-    const dedupedServers: RecentServer[] = [];
-    const seen = new Set<string>();
-    for (const s of servers) {
-      const idKey = `${s.instanceId}::${s.address.toLowerCase()}`;
-      if (seen.has(idKey)) continue;
-      seen.add(idKey);
-      dedupedServers.push(s);
-    }
+    // 服务器按 (instanceId, 归一化 address) 严格去重，并统计重名以便自动用地址区分
+    const dedupedServers = dedupeRecentServers(servers);
     const nameCounts = new Map<string, number>();
     for (const s of dedupedServers) {
       const label = (s.name || "").trim();
@@ -141,12 +154,13 @@ export function HomeWorldSwitcher({
         trimmed === "Minecraft Server" ||
         trimmed === "Minecraft服务器" ||
         (nameCounts.get(trimmed) ?? 0) > 1;
+      const normalized = normalizeServerAddress(s.address);
       const active =
         current.kind === "server" &&
         current.instanceId === s.instanceId &&
-        current.address === s.address;
+        normalizeServerAddress(current.address) === normalized;
       sList.push({
-        key: `s:${s.instanceId}:${s.address}`,
+        key: `s:${s.instanceId}:${normalized}`,
         kind: "server",
         title: isGenericOrDup ? s.address : trimmed,
         subtitle:
@@ -226,104 +240,105 @@ export function HomeWorldSwitcher({
         />
       </IconButton>
 
-      {createPortal(
-        <AnimatePresence>
-          {open && place && (
-            <motion.div
-              ref={popRef}
-              role="listbox"
-              style={{ left: place.left, bottom: place.bottom, width: place.width }}
-              aria-label={t("home.world.pickTitle")}
-              initial={{ opacity: 0, scale: 0.97, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
-              exit={{
-                opacity: 0,
-                scale: 0.98,
-                y: 6,
-                transition: { duration: duration.press, ease: ease.in },
-                pointerEvents: "none",
-              }}
-              className="lumi-mat-float fixed z-(--z-portal-menu) origin-bottom-left overflow-hidden rounded-dialog text-on-hero"
-            >
-              <div className="space-y-3 overflow-y-auto p-3" style={{ maxHeight: place.listMax }}>
-                {worldItems.length > 0 && (
-                  <div>
-                    <p className="mb-1.5 px-1 font-medium text-2xs text-on-hero-muted">
-                      {hasBoth ? t("home.world.sectionWorlds") : t("home.world.pickTitle")}
-                    </p>
-                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                      {worldItems.map((item, idx) => (
-                        <motion.div
-                          key={item.key}
-                          className="min-w-0"
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{
-                            opacity: 1,
-                            y: 0,
-                            transition: { ...spring.snap, delay: Math.min(idx * 0.024, 0.14) },
-                          }}
-                        >
-                          <SwitcherRow item={item} />
-                        </motion.div>
-                      ))}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {open && place && (
+              <motion.div
+                ref={popRef}
+                role="listbox"
+                style={{ left: place.left, bottom: place.bottom, width: place.width }}
+                aria-label={t("home.world.pickTitle")}
+                initial={{ opacity: 0, scale: 0.97, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
+                exit={{
+                  opacity: 0,
+                  scale: 0.98,
+                  y: 6,
+                  transition: { duration: duration.press, ease: ease.in },
+                  pointerEvents: "none",
+                }}
+                className="lumi-mat-float fixed z-(--z-portal-menu) origin-bottom-left overflow-hidden rounded-dialog text-on-hero"
+              >
+                <div className="space-y-3 overflow-y-auto p-3" style={{ maxHeight: place.listMax }}>
+                  {worldItems.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 px-1 font-medium text-2xs text-on-hero-muted">
+                        {hasBoth ? t("home.world.sectionWorlds") : t("home.world.pickTitle")}
+                      </p>
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        {worldItems.map((item, idx) => (
+                          <motion.div
+                            key={item.key}
+                            className="min-w-0"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{
+                              opacity: 1,
+                              y: 0,
+                              transition: { ...spring.snap, delay: Math.min(idx * 0.024, 0.14) },
+                            }}
+                          >
+                            <SwitcherRow item={item} />
+                          </motion.div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {serverItems.length > 0 && (
-                  <div>
-                    <p className="mb-1.5 px-1 font-medium text-2xs text-on-hero-muted">
-                      {t("home.world.sectionServers")}
-                    </p>
-                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                      {serverItems.map((item, idx) => (
-                        <motion.div
-                          key={item.key}
-                          className="min-w-0"
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{
-                            opacity: 1,
-                            y: 0,
-                            transition: {
-                              ...spring.snap,
-                              delay: Math.min((worldItems.length + idx) * 0.024, 0.14),
-                            },
-                          }}
-                        >
-                          <SwitcherRow item={item} />
-                        </motion.div>
-                      ))}
+                  {serverItems.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 px-1 font-medium text-2xs text-on-hero-muted">
+                        {t("home.world.sectionServers")}
+                      </p>
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        {serverItems.map((item, idx) => (
+                          <motion.div
+                            key={item.key}
+                            className="min-w-0"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{
+                              opacity: 1,
+                              y: 0,
+                              transition: {
+                                ...spring.snap,
+                                delay: Math.min((worldItems.length + idx) * 0.024, 0.14),
+                              },
+                            }}
+                          >
+                            <SwitcherRow item={item} />
+                          </motion.div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
 
-              <div className="flex items-center justify-between border-hero-chip-line/45 border-t px-3.5 py-2 text-2xs text-on-hero-muted">
-                <span className="font-mono opacity-75">{t("home.quickStrip.keyHint")}</span>
-                {instances.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenChange(false);
-                      navigate("/instances");
-                    }}
-                    className="group/all inline-flex cursor-pointer items-center gap-1 rounded-pill px-2 py-0.5 lumi-btn-ghost font-medium text-on-hero"
-                  >
-                    <span className="lumi-num">
-                      {t("home.quickStrip.allCount", { count: instances.length })}
-                    </span>
-                    <ArrowRight
-                      className="size-3 transition-transform duration-(--motion-press) group-hover/all:translate-x-0.5"
-                      aria-hidden
-                    />
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        document.body,
-      )}
+                <div className="flex items-center justify-between border-hero-chip-line/45 border-t px-3.5 py-2 text-2xs text-on-hero-muted">
+                  <span className="font-mono opacity-75">{t("home.quickStrip.keyHint")}</span>
+                  {instances.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenChange(false);
+                        navigate("/instances");
+                      }}
+                      className="group/all inline-flex cursor-pointer items-center gap-1 rounded-pill px-2 py-0.5 lumi-btn-ghost font-medium text-on-hero"
+                    >
+                      <span className="lumi-num">
+                        {t("home.quickStrip.allCount", { count: instances.length })}
+                      </span>
+                      <ArrowRight
+                        className="size-3 transition-transform duration-(--motion-press) group-hover/all:translate-x-0.5"
+                        aria-hidden
+                      />
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
     </div>
   );
 }

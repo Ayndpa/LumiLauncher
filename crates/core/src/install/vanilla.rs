@@ -440,6 +440,13 @@ where
             path: natives_dir.clone(),
             source,
         })?;
+    for sub in natives_subdirs(&version, env) {
+        if let Ok(path) = safe_join(&natives_dir, &sub) {
+            tokio::fs::create_dir_all(&path)
+                .await
+                .map_err(|source| InstallError::Io { path, source })?;
+        }
+    }
     let to_extract: Vec<(PathBuf, Vec<String>)> = libraries
         .iter()
         .filter_map(|l| l.extract_natives.clone().map(|ex| (l.path.clone(), ex)))
@@ -500,6 +507,38 @@ where
         map_to_resources,
         log_config,
     })
+}
+
+/// 收集版本 JVM 参数中引用的 `${natives_directory}/<子目录>`（如 26.2+ 的 `java`/`jna`/`lwjgl`/`netty`）。
+fn natives_subdirs(version: &VersionJson, env: &Environment) -> Vec<String> {
+    const PREFIX: &str = "${natives_directory}/";
+    let Some(arguments) = version.arguments.as_ref() else {
+        return Vec::new();
+    };
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for arg in &arguments.jvm {
+        let tokens: &[String] = match arg {
+            crate::meta::Argument::Plain(token) => std::slice::from_ref(token),
+            crate::meta::Argument::Conditional { rules, value } => {
+                if !rules_allow(Some(rules), env) {
+                    continue;
+                }
+                value.values()
+            }
+        };
+        for token in tokens {
+            let Some(pos) = token.find(PREFIX) else {
+                continue;
+            };
+            let rest = &token[pos + PREFIX.len()..];
+            let sub = rest.trim_matches(['/', '\\']);
+            if !sub.is_empty() && !sub.contains("${") && seen.insert(sub.to_owned()) {
+                out.push(sub.to_owned());
+            }
+        }
+    }
+    out
 }
 
 pub(super) async fn run_blocking<T: Send + 'static>(
@@ -727,6 +766,34 @@ mod tests {
         assert!(
             urls.iter()
                 .any(|u| u.starts_with("https://repo1.maven.org/maven2/"))
+        );
+    }
+
+    #[test]
+    fn collects_26_2_natives_subdirectories_from_jvm_args() {
+        let version = VersionJson {
+            arguments: Some(crate::meta::Arguments {
+                game: Vec::new(),
+                jvm: vec![
+                    crate::meta::Argument::Plain(
+                        "-Djava.library.path=${natives_directory}/java".into(),
+                    ),
+                    crate::meta::Argument::Plain("-Djna.tmpdir=${natives_directory}/jna".into()),
+                    crate::meta::Argument::Plain(
+                        "-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}/lwjgl"
+                            .into(),
+                    ),
+                    crate::meta::Argument::Plain(
+                        "-Dio.netty.native.workdir=${natives_directory}/netty".into(),
+                    ),
+                    crate::meta::Argument::Plain("-Dduplicate=${natives_directory}/java".into()),
+                ],
+            }),
+            ..VersionJson::default()
+        };
+        assert_eq!(
+            natives_subdirs(&version, &windows()),
+            vec!["java", "jna", "lwjgl", "netty"]
         );
     }
 }

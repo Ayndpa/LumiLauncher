@@ -73,6 +73,36 @@ export interface MemoryShort {
 }
 
 /** 启动前本地预检发现必崩风险，等用户选怎么办 */
+const PREFLIGHT_MUTED_KEY = "mcl.preflightMuted";
+
+function readMutedPreflight(): Record<string, true> {
+  try {
+    const raw =
+      typeof localStorage !== "undefined" ? localStorage.getItem(PREFLIGHT_MUTED_KEY) : null;
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return {};
+    const out: Record<string, true> = {};
+    for (const id of parsed) {
+      if (typeof id === "string" && id.length > 0) out[id] = true;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeMutedPreflight(muted: Record<string, true>): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const ids = Object.keys(muted);
+    if (ids.length === 0) localStorage.removeItem(PREFLIGHT_MUTED_KEY);
+    else localStorage.setItem(PREFLIGHT_MUTED_KEY, JSON.stringify(ids));
+  } catch {
+    // 忽略存储配额等异常
+  }
+}
+
 export interface PreflightAsk {
   instanceId: string;
   world?: string;
@@ -144,6 +174,12 @@ interface GameStore {
   /** 启动前预检发现问题、等用户选怎么办；没有为 null */
   preflightAsk: PreflightAsk | null;
   dismissPreflight: () => void;
+  /** 已按实例关闭启动前预检提示的实例 ID 集合 */
+  preflightMuted: Record<string, true>;
+  /** 对指定实例永久关闭启动前预检提示（不影响其他实例，真正启动报错仍照常展示） */
+  mutePreflight: (instanceId: string) => void;
+  /** 重新开启指定实例的启动前预检提示 */
+  unmutePreflight: (instanceId: string) => void;
   stop: (instanceId: string) => Promise<void>;
   /**
    * 点了「结束」：还在准备（下载、补文件）就直接取消；游戏进程已经起来了，
@@ -197,6 +233,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   historyOpen: false,
   memoryShort: null,
   preflightAsk: null,
+  preflightMuted: readMutedPreflight(),
   stopAsk: null,
   groupAsk: null,
 
@@ -248,6 +285,24 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   dismissPreflight() {
     set({ preflightAsk: null });
+  },
+
+  mutePreflight(instanceId) {
+    set((s) => {
+      if (s.preflightMuted[instanceId]) return s;
+      const next = { ...s.preflightMuted, [instanceId]: true as const };
+      writeMutedPreflight(next);
+      return { preflightMuted: next };
+    });
+  },
+
+  unmutePreflight(instanceId) {
+    set((s) => {
+      if (!s.preflightMuted[instanceId]) return s;
+      const { [instanceId]: _, ...rest } = s.preflightMuted;
+      writeMutedPreflight(rest);
+      return { preflightMuted: rest };
+    });
   },
 
   bumpBackups() {
@@ -350,7 +405,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
   async refreshInstances() {
     try {
       const instances = await commands.instancesList();
-      set({ instances, instancesLoaded: true });
+      const existingIds = new Set(instances.map((i) => i.id));
+      const currentMuted = get().preflightMuted;
+      const mutedIds = Object.keys(currentMuted);
+      if (mutedIds.some((id) => !existingIds.has(id))) {
+        const cleaned: Record<string, true> = {};
+        for (const id of mutedIds) {
+          if (existingIds.has(id)) cleaned[id] = true;
+        }
+        writeMutedPreflight(cleaned);
+        set({ instances, instancesLoaded: true, preflightMuted: cleaned });
+      } else {
+        set({ instances, instancesLoaded: true });
+      }
     } catch (error) {
       set({ instancesLoaded: true });
       reportError(error, "读取实例列表");
@@ -361,7 +428,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (get().pendingLaunches[instanceId] === true) return false;
     set((s) => ({ pendingLaunches: { ...s.pendingLaunches, [instanceId]: true } }));
     try {
-      if (!options.skipPreflight && !options.skipCheck) {
+      const preflightMuted = get().preflightMuted[instanceId] === true;
+      if (!options.skipPreflight && !options.skipCheck && !preflightMuted) {
         try {
           const report = unwrap(await commands.launchPreflight(instanceId));
           if (report.issues.length > 0) {

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { dedupeRecentServers, normalizeServerAddress } from "@/components/HomeQuickStrip";
 import type { InstanceSummary } from "@/lib/bindings";
 import { useGameStore } from "@/stores/game";
 import { HomePage } from "./HomePage";
@@ -112,6 +113,47 @@ describe("首页未游玩实例标题", () => {
     );
 
     expect(markup).toContain(">微光生存服</h1>");
+    expect(markup).toContain("play.lumi.example");
+  });
+
+  it("同实例重复地址服务器会被去重且只高亮唯一选中项", () => {
+    const dupServers = [
+      {
+        instanceId: "test",
+        quickPlay: true,
+        name: "Minecraft服务器",
+        address: "play.lumi.example",
+      },
+      {
+        instanceId: "test",
+        quickPlay: true,
+        name: "Minecraft服务器",
+        address: " PLAY.LUMI.EXAMPLE ",
+      },
+      {
+        instanceId: "test",
+        quickPlay: true,
+        name: "备用服",
+        address: "127.0.0.1:25565",
+      },
+    ];
+    const deduped = dedupeRecentServers(dupServers);
+    expect(deduped).toHaveLength(2);
+    expect(normalizeServerAddress("play.lumi.example")).toBe(
+      normalizeServerAddress(" PLAY.LUMI.EXAMPLE "),
+    );
+
+    useGameStore.setState({
+      instances: [{ ...base, name: "未寻旅境" }],
+      instancesLoaded: true,
+      recentWorlds: [],
+      recentServers: dupServers,
+    });
+    const markup = renderToStaticMarkup(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
     expect(markup).toContain("play.lumi.example");
   });
 });

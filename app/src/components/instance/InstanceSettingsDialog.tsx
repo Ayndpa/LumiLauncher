@@ -137,6 +137,8 @@ export function InstanceSettingsDialog({
   const settings = useAppStore((s) => s.settings);
   const openSettings = useAppStore((s) => s.openSettings);
   const refreshInstances = useGameStore((s) => s.refreshInstances);
+  const preflightMuted = useGameStore((s) => s.preflightMuted[instance.id] === true);
+  const unmutePreflight = useGameStore((s) => s.unmutePreflight);
   const [view, setView] = useState<InstanceSettingsView | null>(null);
   const [javas, setJavas] = useState<JavaEntry[] | null>(null);
   // 自动时这个实例这次会给多少（按它的模组数量算）
@@ -489,6 +491,20 @@ export function InstanceSettingsDialog({
                 );
               })()}
           </Group>
+          {preflightMuted && (
+            <Group>
+              <Row
+                label={t("preflight.mutedTitle")}
+                hint={t("preflight.mutedHint")}
+                control={
+                  <Button variant="secondary" onClick={() => unmutePreflight(instance.id)}>
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t("preflight.restore")}
+                  </Button>
+                }
+              />
+            </Group>
+          )}
           {onDelete && (
             <Group>
               <Row

@@ -3,7 +3,11 @@ import { useReducedMotionConfig } from "motion/react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HomeHero, type HomeHeroTarget } from "@/components/HomeHero";
-import type { HomeTarget } from "@/components/HomeQuickStrip";
+import {
+  dedupeRecentServers,
+  type HomeTarget,
+  normalizeServerAddress,
+} from "@/components/HomeQuickStrip";
 import { PlayButton } from "@/components/PlayButton";
 import { Stagger, StaggerItem } from "@/components/Stagger";
 import { CtaButton } from "@/components/ui/CtaButton";
@@ -80,15 +84,23 @@ export function HomePage() {
     [instances],
   );
   const worlds = recent?.filter((world) => instancesById.has(world.instanceId)) ?? [];
-  const servers = recentServers?.filter((server) => instancesById.has(server.instanceId)) ?? [];
+  const servers = useMemo(
+    () =>
+      dedupeRecentServers(
+        recentServers?.filter((server) => instancesById.has(server.instanceId)) ?? [],
+      ),
+    [recentServers, instancesById],
+  );
 
   const target: HomeHeroTarget | null = useMemo(() => {
     if (picked?.kind === "world") {
       const found = worlds.find((w) => w.instanceId === picked.instanceId);
       if (found) return { kind: "world", entry: found };
     } else if (picked?.kind === "server") {
+      const pickedAddr = normalizeServerAddress(picked.address);
       const found = servers.find(
-        (s) => s.instanceId === picked.instanceId && s.address === picked.address,
+        (s) =>
+          s.instanceId === picked.instanceId && normalizeServerAddress(s.address) === pickedAddr,
       );
       if (found) return { kind: "server", entry: found };
     }

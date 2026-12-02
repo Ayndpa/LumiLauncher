@@ -2490,7 +2490,11 @@
     "intro": "Preflight checked {{mods}} mods ({{ms}} ms) and found {{count}} potential launch issues:",
     "openJava": "Java settings",
     "openMods": "Manage mods",
+    "muteAndLaunch": "Don't warn again & launch",
     "launchAnyway": "Launch anyway",
+    "mutedTitle": "Launch preflight",
+    "mutedHint": "Preflight warnings are muted for this instance; actual launch errors are still diagnosed.",
+    "restore": "Restore warnings",
     "kind": {
       "javaTooOld": "Java too old",
       "wrongLoader": "Wrong loader",

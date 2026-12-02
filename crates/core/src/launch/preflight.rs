@@ -116,11 +116,16 @@ pub fn check(
 
     // 2. 扫描实例 `mods/` 中已启用的 .jar
     let loader_kind = instance.config.loader.as_ref().map(|l| l.kind);
-    let mods_dir = instance
-        .game_dir(game)
+    let mods_dir = instance_dir
+        .as_deref()
         .map(|d| d.join("mods"))
         .unwrap_or_default();
-    let (checked_mods, mod_issues) = check_mods_dir(&mods_dir, loader_kind);
+    let fabric_overrides = instance_dir
+        .as_deref()
+        .map(load_fabric_dep_overrides)
+        .unwrap_or_default();
+    let (checked_mods, mod_issues) =
+        check_mods_dir_with_overrides(&mods_dir, loader_kind, &fabric_overrides);
     issues.extend(mod_issues);
 
     let elapsed_ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
@@ -158,6 +163,14 @@ pub fn check_mods_dir(
     mods_dir: &Path,
     instance_loader: Option<LoaderKind>,
 ) -> (u32, Vec<PreflightIssue>) {
+    check_mods_dir_with_overrides(mods_dir, instance_loader, &FabricDepOverrides::default())
+}
+
+fn check_mods_dir_with_overrides(
+    mods_dir: &Path,
+    instance_loader: Option<LoaderKind>,
+    overrides: &FabricDepOverrides,
+) -> (u32, Vec<PreflightIssue>) {
     let Ok(entries) = std::fs::read_dir(mods_dir) else {
         return (0, Vec::new());
     };
@@ -181,11 +194,76 @@ pub fn check_mods_dir(
         }
     }
     let checked = u32::try_from(jars.len()).unwrap_or(u32::MAX);
-    let issues = evaluate_mods(&parsed, instance_loader);
+    let issues = evaluate_mods(&parsed, instance_loader, overrides);
     (checked, issues)
 }
 
-fn evaluate_mods(mods: &[ParsedMod], instance_loader: Option<LoaderKind>) -> Vec<PreflightIssue> {
+#[derive(Debug, Default)]
+struct FabricDepOverrides {
+    /// 全局忽略的前置依赖 ID（`overrides["*"]["-depends"]`）
+    global_ignored: HashSet<String>,
+    /// 按模组 ID 忽略的前置依赖 ID（`overrides[<mod_id>]["-depends"]`）
+    per_mod_ignored: HashMap<String, HashSet<String>>,
+}
+
+impl FabricDepOverrides {
+    fn is_ignored(&self, mod_ids: &[String], dep_lower: &str) -> bool {
+        if self.global_ignored.contains(dep_lower) {
+            return true;
+        }
+        mod_ids.iter().any(|id| {
+            self.per_mod_ignored
+                .get(&id.to_ascii_lowercase())
+                .is_some_and(|deps| deps.contains(dep_lower))
+        })
+    }
+}
+
+/// 读取 Fabric 官方依赖覆写文件 `config/fabric_loader_dependencies.json` 中的 `-depends`。
+fn load_fabric_dep_overrides(instance_dir: &Path) -> FabricDepOverrides {
+    let path = instance_dir
+        .join("config")
+        .join("fabric_loader_dependencies.json");
+    let Ok(file) = File::open(&path) else {
+        return FabricDepOverrides::default();
+    };
+    let mut bytes = Vec::new();
+    if file.take(MAX_META_BYTES).read_to_end(&mut bytes).is_err() {
+        return FabricDepOverrides::default();
+    }
+    let Some(json) = parse_lenient_json(&bytes) else {
+        return FabricDepOverrides::default();
+    };
+    let Some(overrides) = json["overrides"].as_object() else {
+        return FabricDepOverrides::default();
+    };
+    let mut out = FabricDepOverrides::default();
+    for (mod_id, rule) in overrides {
+        let Some(removed) = rule.get("-depends").and_then(|v| v.as_object()) else {
+            continue;
+        };
+        let keys: Vec<String> = removed
+            .keys()
+            .map(|k| k.trim().to_ascii_lowercase())
+            .filter(|k| !k.is_empty())
+            .collect();
+        if mod_id == "*" {
+            out.global_ignored.extend(keys);
+        } else {
+            out.per_mod_ignored
+                .entry(mod_id.trim().to_ascii_lowercase())
+                .or_default()
+                .extend(keys);
+        }
+    }
+    out
+}
+
+fn evaluate_mods(
+    mods: &[ParsedMod],
+    instance_loader: Option<LoaderKind>,
+    overrides: &FabricDepOverrides,
+) -> Vec<PreflightIssue> {
     let mut issues = Vec::new();
     let mut seen_ids: HashMap<String, Vec<String>> = HashMap::new();
     let mut all_present: HashSet<String> = HashSet::new();
@@ -263,7 +341,10 @@ fn evaluate_mods(mods: &[ParsedMod], instance_loader: Option<LoaderKind>) -> Vec
     for m in mods {
         for dep in &m.required_deps {
             let key = dep.to_ascii_lowercase();
-            if is_builtin_dep(&key) || all_present.contains(&key) {
+            if is_builtin_dep(&key)
+                || all_present.contains(&key)
+                || overrides.is_ignored(&m.mod_ids, &key)
+            {
                 continue;
             }
             if matches_fabric_submodule(&key, &all_present) {
@@ -334,12 +415,12 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
     let mut archive = zip::ZipArchive::new(handle).ok()?;
 
     let mut read_entry = |name: &str| -> Option<Vec<u8>> {
-        let mut entry = archive.by_name(name).ok()?;
-        if entry.size() > MAX_META_BYTES {
+        let entry = archive.by_name(name).ok()?;
+        let mut buf = Vec::new();
+        entry.take(MAX_META_BYTES + 1).read_to_end(&mut buf).ok()?;
+        if buf.len() as u64 > MAX_META_BYTES {
             return None;
         }
-        let mut buf = Vec::with_capacity(entry.size() as usize);
-        entry.read_to_end(&mut buf).ok()?;
         Some(buf)
     };
 
@@ -360,53 +441,48 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
     let mut required_deps = Vec::new();
     let mut embedded_ids = Vec::new();
 
-    if let Some(bytes) = fabric_raw
-        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes)
-    {
+    if let Some(bytes) = fabric_raw {
         ecos.push(ModEco::Fabric);
-        if let Some(id) = json["id"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
-            mod_ids.push(id.to_owned());
-        }
-        if display_name.is_none() {
-            display_name = json["name"]
-                .as_str()
-                .or_else(|| json["id"].as_str())
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned);
-        }
-        if let Some(arr) = json["provides"].as_array() {
-            for item in arr {
-                if let Some(s) = item.as_str().map(str::trim).filter(|s| !s.is_empty()) {
-                    provides.push(s.to_owned());
-                }
+        if let Some(json) = parse_lenient_json(&bytes) {
+            if let Some(id) = json["id"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                mod_ids.push(id.to_owned());
             }
-        }
-        if let Some(deps) = json["depends"].as_object() {
-            for dep_id in deps.keys() {
-                let dep_id = dep_id.trim();
-                if !dep_id.is_empty() {
-                    required_deps.push(dep_id.to_owned());
-                }
+            if display_name.is_none() {
+                display_name = json["name"]
+                    .as_str()
+                    .or_else(|| json["id"].as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
             }
-        }
-        // Fabric JiJ 嵌套模组：读取嵌套 jar 的 fabric.mod.json 中的 id
-        if let Some(jars) = json["jars"].as_array() {
-            for item in jars {
-                if let Some(nested) = item["file"].as_str() {
-                    if let Some(id) = nested_jar_mod_id(&mut archive, nested) {
-                        embedded_ids.push(id);
-                    }
-                    if let Some(stem) = jar_file_stem_id(nested) {
-                        embedded_ids.push(stem);
+            collect_fabric_provides(&json, &mut provides);
+            if let Some(deps) = json["depends"].as_object() {
+                for dep_id in deps.keys() {
+                    let dep_id = dep_id.trim();
+                    if !dep_id.is_empty() {
+                        required_deps.push(dep_id.to_owned());
                     }
                 }
             }
+            // Fabric JiJ 嵌套模组：读取嵌套 jar 的 fabric.mod.json 中的 id、provides 与二层嵌套
+            if let Some(jars) = json["jars"].as_array() {
+                for item in jars {
+                    if let Some(nested) = item["file"].as_str() {
+                        collect_nested_jar_ids(&mut archive, nested, 2, &mut embedded_ids);
+                        if let Some(stem) = jar_file_stem_id(nested) {
+                            embedded_ids.push(stem);
+                        }
+                    }
+                }
+            }
+        } else {
+            // 某些汉化改包后的 fabric.mod.json 含未转义换行等非标写法；宽松兜底提取 id 与 provides，避免误报缺前置
+            extract_fabric_ids_fallback(&bytes, &mut mod_ids, &mut provides);
         }
     }
 
     if let Some(bytes) = quilt_raw
-        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes)
+        && let Some(json) = parse_lenient_json(&bytes)
     {
         ecos.push(ModEco::Quilt);
         if let Some(id) = json["quilt_loader"]["id"]
@@ -462,10 +538,8 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
             if let Some(artifact) = item["identifier"]["artifact"].as_str() {
                 embedded_ids.push(artifact.to_owned());
             }
-            if let Some(nested) = item["path"].as_str()
-                && let Some(id) = nested_jar_mod_id(&mut archive, nested)
-            {
-                embedded_ids.push(id);
+            if let Some(nested) = item["path"].as_str() {
+                collect_nested_jar_ids(&mut archive, nested, 1, &mut embedded_ids);
             }
         }
     }
@@ -485,44 +559,238 @@ fn inspect_jar(path: &Path) -> Option<ParsedMod> {
     })
 }
 
-fn nested_jar_mod_id(archive: &mut zip::ZipArchive<File>, nested_path: &str) -> Option<String> {
-    let mut entry = archive.by_name(nested_path).ok()?;
-    if entry.size() > 16 * 1024 * 1024 {
-        return None;
+/// 单层嵌套 JiJ 读取上限（防恶意压缩包）
+const MAX_NESTED_JAR_BYTES: u64 = 16 * 1024 * 1024;
+
+fn collect_fabric_provides(json: &serde_json::Value, out: &mut Vec<String>) {
+    if let Some(arr) = json["provides"].as_array() {
+        for item in arr {
+            if let Some(s) = item.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                out.push(s.to_owned());
+            }
+        }
+    } else if let Some(s) = json["provides"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        out.push(s.to_owned());
     }
-    let mut bytes = Vec::with_capacity(entry.size() as usize);
-    entry.read_to_end(&mut bytes).ok()?;
-    let mut inner = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
-    if let Ok(mut f) = inner.by_name("fabric.mod.json") {
+}
+
+/// 宽松解析 JSON（兼容 UTF-8 BOM、`//` / `/* */` 注释与尾逗号，贴近 Fabric Gson Lenient 模式）。
+fn parse_lenient_json(bytes: &[u8]) -> Option<serde_json::Value> {
+    let trimmed = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    if let Ok(v) = serde_json::from_slice::<serde_json::Value>(trimmed) {
+        return Some(v);
+    }
+    let text = String::from_utf8_lossy(trimmed);
+    let cleaned = clean_lenient_json(&text);
+    serde_json::from_str(&cleaned).ok()
+}
+
+/// 剥离 JSON 字符串之外的 `//`、`/* */` 注释和 `]` / `}` 前的尾逗号。
+fn clean_lenient_json(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let len = bytes.len();
+    let mut no_comments = String::with_capacity(len);
+    let mut i = 0;
+    let mut in_string = false;
+    let mut escape = false;
+
+    while i < len {
+        let b = bytes[i];
+        if in_string {
+            let ch = input[i..].chars().next().unwrap_or('\0');
+            if escape {
+                escape = false;
+                no_comments.push(ch);
+            } else if ch == '\\' {
+                escape = true;
+                no_comments.push(ch);
+            } else if ch == '"' {
+                in_string = false;
+                no_comments.push(ch);
+            } else if ch == '\n' {
+                no_comments.push_str("\\n");
+            } else if ch == '\r' {
+                // 跳过字符串内裸 CR
+            } else {
+                no_comments.push(ch);
+            }
+            i += ch.len_utf8();
+            continue;
+        }
+        if b == b'"' {
+            in_string = true;
+            no_comments.push('"');
+            i += 1;
+        } else if b == b'/' && i + 1 < len && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if b == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(len);
+        } else {
+            let ch = input[i..].chars().next().unwrap_or('\0');
+            no_comments.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+
+    // 移除紧跟在 `]` 或 `}` 前的尾逗号
+    let out_bytes = no_comments.as_bytes();
+    let out_len = out_bytes.len();
+    let mut result = String::with_capacity(out_len);
+    let mut j = 0;
+    let mut in_str = false;
+    let mut esc = false;
+    while j < out_len {
+        let ch = no_comments[j..].chars().next().unwrap_or('\0');
+        if in_str {
+            if esc {
+                esc = false;
+            } else if ch == '\\' {
+                esc = true;
+            } else if ch == '"' {
+                in_str = false;
+            }
+            result.push(ch);
+            j += ch.len_utf8();
+            continue;
+        }
+        if ch == '"' {
+            in_str = true;
+            result.push(ch);
+            j += 1;
+            continue;
+        }
+        if ch == ',' {
+            let mut k = j + 1;
+            while k < out_len && out_bytes[k].is_ascii_whitespace() {
+                k += 1;
+            }
+            if k < out_len && matches!(out_bytes[k], b']' | b'}') {
+                j += 1;
+                continue;
+            }
+        }
+        result.push(ch);
+        j += ch.len_utf8();
+    }
+    result
+}
+
+/// 当非标 `fabric.mod.json` 仍无法被 JSON 解析器读出时，兜底提取 `"id"` 与 `"provides"`，避免误报缺前置。
+fn extract_fabric_ids_fallback(
+    bytes: &[u8],
+    mod_ids: &mut Vec<String>,
+    provides: &mut Vec<String>,
+) {
+    let text = String::from_utf8_lossy(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes));
+    if let Ok(re) = regex::Regex::new(r#""id"\s*:\s*"([A-Za-z0-9_.\-]+)""#)
+        && let Some(cap) = re.captures(&text)
+        && let Some(m) = cap.get(1)
+    {
+        mod_ids.push(m.as_str().to_owned());
+    }
+    if let Ok(re) = regex::Regex::new(r#""provides"\s*:\s*\[([^\]]*)\]"#)
+        && let Some(cap) = re.captures(&text)
+        && let Some(list) = cap.get(1)
+        && let Ok(item_re) = regex::Regex::new(r#""([A-Za-z0-9_.\-]+)""#)
+    {
+        for item in item_re.captures_iter(list.as_str()) {
+            if let Some(m) = item.get(1) {
+                provides.push(m.as_str().to_owned());
+            }
+        }
+    }
+}
+
+fn collect_nested_jar_ids<R: Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+    nested_path: &str,
+    depth: u8,
+    out: &mut Vec<String>,
+) {
+    if depth == 0 {
+        return;
+    }
+    let normalized = nested_path.trim_start_matches("./").trim_start_matches('/');
+    let Ok(entry) = archive.by_name(normalized) else {
+        return;
+    };
+    let mut bytes = Vec::new();
+    if entry
+        .take(MAX_NESTED_JAR_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .is_err()
+        || bytes.len() as u64 > MAX_NESTED_JAR_BYTES
+    {
+        return;
+    }
+    let Ok(mut inner) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) else {
+        return;
+    };
+    let mut nested_children = Vec::new();
+    if let Ok(f) = inner.by_name("fabric.mod.json") {
         let mut s = Vec::new();
-        if f.read_to_end(&mut s).is_ok()
-            && let Ok(v) = serde_json::from_slice::<serde_json::Value>(&s)
-            && let Some(id) = v["id"].as_str()
+        if f.take(MAX_META_BYTES + 1).read_to_end(&mut s).is_ok()
+            && s.len() as u64 <= MAX_META_BYTES
         {
-            return Some(id.to_owned());
+            if let Some(v) = parse_lenient_json(&s) {
+                if let Some(id) = v["id"].as_str().map(str::trim).filter(|id| !id.is_empty()) {
+                    out.push(id.to_owned());
+                }
+                collect_fabric_provides(&v, out);
+                if depth > 1
+                    && let Some(jars) = v["jars"].as_array()
+                {
+                    for item in jars {
+                        if let Some(child) = item["file"].as_str() {
+                            nested_children.push(child.to_owned());
+                        }
+                    }
+                }
+            } else {
+                let mut ids = Vec::new();
+                extract_fabric_ids_fallback(&s, &mut ids, out);
+                out.extend(ids);
+            }
+        }
+    }
+    for child in nested_children {
+        collect_nested_jar_ids(&mut inner, &child, depth - 1, out);
+        if let Some(stem) = jar_file_stem_id(&child) {
+            out.push(stem);
         }
     }
     for toml in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
-        if let Ok(mut f) = inner.by_name(toml) {
-            let mut s = String::new();
-            if f.read_to_string(&mut s).is_ok() {
+        if let Ok(f) = inner.by_name(toml) {
+            let mut s = Vec::new();
+            if f.take(MAX_META_BYTES + 1).read_to_end(&mut s).is_ok()
+                && s.len() as u64 <= MAX_META_BYTES
+            {
+                let text = String::from_utf8_lossy(&s);
                 let mut ids = Vec::new();
                 let mut name = None;
                 let mut deps = Vec::new();
                 parse_mods_toml(
-                    &s,
+                    &text,
                     &mut ids,
                     &mut name,
                     &mut deps,
                     toml.contains("neoforge"),
                 );
-                if let Some(id) = ids.into_iter().next() {
-                    return Some(id);
-                }
+                out.extend(ids);
             }
         }
     }
-    None
 }
 
 fn jar_file_stem_id(path: &str) -> Option<String> {
@@ -850,5 +1118,103 @@ displayName="Sinytra Connector"
         );
         let ok = check(&game, &instance, Some(21));
         assert!(ok.issues.is_empty());
+    }
+
+    #[test]
+    fn parses_lenient_fabric_json_with_bom_comments_trailing_commas_and_nested_provides() {
+        let dir = tempfile::tempdir().unwrap();
+        let mods = dir.path();
+
+        // 模拟汉化改包后的 sodium：带 UTF-8 BOM、行注释、字符串内换行与尾逗号
+        let mut sodium_json = vec![0xEF, 0xBB, 0xBF];
+        sodium_json.extend_from_slice(
+            r#"{
+                // 汉化说明
+                "schemaVersion": 1,
+                "id": "sodium",
+                "name": "钠",
+                "description": "第一行
+第二行",
+            }"#
+            .as_bytes(),
+        );
+        write_jar(
+            &mods.join("【钠】sodium.jar"),
+            &[("fabric.mod.json", &sodium_json)],
+        );
+
+        // 模拟嵌套 JiJ 提供 malilib（通过 provides 声明）
+        let mut nested_buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut nested_buf);
+            z.start_file("fabric.mod.json", SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(br#"{"schemaVersion":1,"id":"lib_bundle","provides":["malilib"]}"#)
+                .unwrap();
+            z.finish().unwrap();
+        }
+        write_jar(
+            &mods.join("bundle.jar"),
+            &[
+                (
+                    "fabric.mod.json",
+                    br#"{"schemaVersion":1,"id":"pack_helper","jars":[{"file":"META-INF/jars/nested.jar"}]}"#,
+                ),
+                ("META-INF/jars/nested.jar", nested_buf.get_ref()),
+            ],
+        );
+
+        // Iris 依赖 sodium，ItemScroller 依赖 malilib
+        write_jar(
+            &mods.join("iris.jar"),
+            &[(
+                "fabric.mod.json",
+                br#"{"schemaVersion":1,"id":"iris","name":"Iris","depends":{"sodium":"*"}}"#,
+            )],
+        );
+        write_jar(
+            &mods.join("itemscroller.jar"),
+            &[(
+                "fabric.mod.json",
+                br#"{"schemaVersion":1,"id":"itemscroller","name":"Item Scroller","depends":{"malilib":"*"}}"#,
+            )],
+        );
+
+        let (checked, issues) = check_mods_dir(mods, Some(LoaderKind::Fabric));
+        assert_eq!(checked, 4);
+        assert!(
+            issues.is_empty(),
+            "宽松 JSON 与嵌套 provides 不应误报：{issues:?}"
+        );
+    }
+
+    #[test]
+    fn respects_fabric_loader_dependencies_overrides() {
+        let dir = tempfile::tempdir().unwrap();
+        let mods = dir.path().join("mods");
+        let cfg = dir.path().join("config");
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::create_dir_all(&cfg).unwrap();
+
+        write_jar(
+            &mods.join("shulkerfix.jar"),
+            &[(
+                "fabric.mod.json",
+                br#"{"schemaVersion":1,"id":"shulkerfix","name":"ShulkerFix","depends":{"carpet":"*"}}"#,
+            )],
+        );
+        std::fs::write(
+            cfg.join("fabric_loader_dependencies.json"),
+            br#"{"version":1,"overrides":{"shulkerfix":{"-depends":{"carpet":"*"}}}}"#,
+        )
+        .unwrap();
+
+        let overrides = load_fabric_dep_overrides(dir.path());
+        let (_, issues) =
+            check_mods_dir_with_overrides(&mods, Some(LoaderKind::Fabric), &overrides);
+        assert!(
+            issues.is_empty(),
+            "fabric_loader_dependencies.json 解除的依赖不应误报：{issues:?}"
+        );
     }
 }
