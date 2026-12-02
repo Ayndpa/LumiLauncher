@@ -2,8 +2,9 @@ import { Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AccountView } from "@/lib/bindings";
 import { duration, ease } from "@/lib/motion";
-import { useAccountStore } from "@/stores/accounts";
+import { useAccountStore, useSkin } from "@/stores/accounts";
 import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
@@ -62,6 +63,34 @@ function AddAccountDialog() {
   );
 }
 
+function SkinAccountOption({
+  item,
+  current,
+  active,
+  onSelect,
+}: {
+  item: AccountView;
+  current: boolean;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const skin = useSkin(item);
+  return (
+    <ListOption
+      role="button"
+      shape="row"
+      selected={current}
+      check={false}
+      onClick={onSelect}
+      className={`px-2.5 py-2 text-xs ${current ? "font-medium" : ""}`}
+    >
+      <PlayerHead name={item.name} skin={skin} className="size-6 shrink-0 rounded-badge" />
+      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+      {active && <OptionCheck />}
+    </ListOption>
+  );
+}
+
 function SkinDialog() {
   const { t } = useTranslation();
   const accountId = useAccountStore((s) => s.skinFor);
@@ -77,6 +106,7 @@ function SkinDialog() {
   const setSecurityOpen = useAccountStore((s) => s.setSecurityOpen);
 
   const account = accounts.find((a) => a.id === accountId) ?? null;
+  const skin = useSkin(account);
   const open = accountId !== null && account !== null;
   const [refreshing, setRefreshing] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -164,7 +194,7 @@ function SkinDialog() {
           onClick={(e) => {
             if (e.target === e.currentTarget) openSkin(null);
           }}
-          className="fixed inset-0 z-(--z-dialog) flex flex-col overflow-hidden bg-bg/94 outline-none"
+          className="fixed inset-0 z-(--z-dialog) flex flex-col overflow-hidden bg-bg/94 outline-none lumi-window-clip"
         >
           {/* 顶部轻量标题与关闭按钮 */}
           <div className="mx-auto flex w-full max-w-[1220px] shrink-0 items-center justify-between gap-4 px-8 pt-6 pb-3">
@@ -199,6 +229,7 @@ function SkinDialog() {
               <div className="flex items-center gap-3">
                 <PlayerHead
                   name={account.name}
+                  skin={skin}
                   className="size-11 shrink-0 rounded-row ring-1 ring-line-hairline"
                 />
                 <div className="min-w-0 flex-1">
@@ -237,28 +268,18 @@ function SkinDialog() {
                   </button>
                 </div>
                 <div className="flex max-h-40 flex-col gap-1 overflow-y-auto pr-0.5">
-                  {accounts.map((item) => {
-                    const current = item.id === account.id;
-                    const active = item.id === selected;
-                    return (
-                      <ListOption
-                        key={item.id}
-                        role="button"
-                        shape="row"
-                        selected={current}
-                        check={false}
-                        onClick={() => {
-                          void select(item.id);
-                          openSkin(item.id);
-                        }}
-                        className={`px-2.5 py-2 text-xs ${current ? "font-medium" : ""}`}
-                      >
-                        <PlayerHead name={item.name} className="size-6 shrink-0 rounded-badge" />
-                        <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                        {active && <OptionCheck />}
-                      </ListOption>
-                    );
-                  })}
+                  {accounts.map((item) => (
+                    <SkinAccountOption
+                      key={item.id}
+                      item={item}
+                      current={item.id === account.id}
+                      active={item.id === selected}
+                      onSelect={() => {
+                        void select(item.id);
+                        openSkin(item.id);
+                      }}
+                    />
+                  ))}
                 </div>
               </div>
 

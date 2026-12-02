@@ -251,7 +251,7 @@ function CurrentCard({ account, skin }: { account: AccountView; skin: string | n
     <div className="flex items-center gap-4 p-4">
       <div className="grid h-36 w-20 shrink-0 place-items-center rounded-panel bg-placeholder">
         {skin ? (
-          <Suspense fallback={<PlayerHead name={account.name} className="size-12" />}>
+          <Suspense fallback={<PlayerHead name={account.name} skin={skin} className="size-12" />}>
             <SkinFigure skin={skin} model={account.skinModel} className="h-32" />
           </Suspense>
         ) : (
