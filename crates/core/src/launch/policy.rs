@@ -90,9 +90,16 @@ pub(super) fn validate_version_game(args: &[&str]) -> Result<(), LaunchParameter
             None => (arg, None),
         };
         let Some((_, expected)) = GAME_IDENTITY.iter().find(|(flag, _)| *flag == key) else {
+            tracing::warn!(flag = key, "版本游戏参数包含未授权的身份选项");
             return Err(LaunchParameterError::Version);
         };
-        if !seen.insert(key) || inline.or_else(|| iter.next()) != Some(*expected) {
+        let actual = inline.or_else(|| iter.next());
+        let allowed_value = actual == Some(*expected)
+            || (key == "--userProperties" && actual == Some("{}"))
+            || (key == "--userType"
+                && actual.is_some_and(|v| matches!(v, "legacy" | "mojang" | "msa")));
+        if !seen.insert(key) || !allowed_value {
+            tracing::warn!(flag = key, "版本游戏参数中的身份字段重复或取值不合规");
             return Err(LaunchParameterError::Version);
         }
     }
@@ -104,6 +111,7 @@ pub(super) fn validate_version_game(args: &[&str]) -> Result<(), LaunchParameter
     if valid {
         Ok(())
     } else {
+        tracing::warn!("版本游戏参数缺少必需的官方登录占位符");
         Err(LaunchParameterError::Version)
     }
 }
@@ -511,5 +519,64 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn allows_legacy_1_8_9_user_type_and_empty_user_properties_while_blocking_spoofing() {
+        let legacy_1_8_9 = [
+            "--username",
+            "${auth_player_name}",
+            "--version",
+            "${version_name}",
+            "--gameDir",
+            "${game_directory}",
+            "--assetsDir",
+            "${assets_root}",
+            "--assetIndex",
+            "${assets_index_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--userProperties",
+            "{}",
+            "--userType",
+            "mojang",
+            "--tweakClass",
+            "net.minecraftforge.fml.common.launcher.FMLTweaker",
+            "--tweakClass",
+            "com.mumfrey.liteloader.launch.LiteLoaderTweaker",
+        ];
+        assert!(validate_version_game(&legacy_1_8_9).is_ok());
+
+        let bad_user_type = [
+            "--username",
+            "${auth_player_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--userType",
+            "offline",
+        ];
+        assert_eq!(
+            validate_version_game(&bad_user_type),
+            Err(LaunchParameterError::Version)
+        );
+
+        let bad_user_props = [
+            "--username",
+            "${auth_player_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--userProperties",
+            "{\"evil\":1}",
+        ];
+        assert_eq!(
+            validate_version_game(&bad_user_props),
+            Err(LaunchParameterError::Version)
+        );
     }
 }

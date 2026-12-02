@@ -192,13 +192,35 @@ pub(super) fn validate_version(
 }
 
 fn version_game_args<'a>(version: &'a VersionJson, env: &Environment) -> Vec<&'a str> {
-    match version.arguments.as_ref().filter(|a| !a.game.is_empty()) {
-        Some(arguments) => active_args(&arguments.game, env),
-        None => version
-            .minecraft_arguments
-            .as_deref()
-            .map(|legacy| legacy.split_whitespace().collect())
-            .unwrap_or_default(),
+    let modern = version
+        .arguments
+        .as_ref()
+        .filter(|a| !a.game.is_empty())
+        .map(|arguments| active_args(&arguments.game, env));
+    let legacy: Vec<&'a str> = version
+        .minecraft_arguments
+        .as_deref()
+        .map(|raw| raw.split_whitespace().collect())
+        .unwrap_or_default();
+
+    match modern {
+        Some(args) => {
+            // 1.8.9–1.12.2 组合加载器（如 Forge + LiteLoader + OptiFine）可能同时保留旧版
+            // `minecraftArguments` 与只追加 `--tweakClass` 等附加项的 `arguments.game`。
+            let has_identity = args.iter().any(|arg| {
+                *arg == "--username"
+                    || arg.starts_with("--username=")
+                    || *arg == "${auth_player_name}"
+            });
+            if !has_identity && !legacy.is_empty() {
+                let mut combined = legacy;
+                combined.extend(args);
+                combined
+            } else {
+                args
+            }
+        }
+        None => legacy,
     }
 }
 

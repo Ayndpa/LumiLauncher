@@ -170,8 +170,9 @@ pub fn home_of(picked: &Path) -> PathBuf {
 
 /// 按版本要求挑一个 Java：
 /// 1. 主版本号一致的优先（64 位优先、小版本新的优先）
-/// 2. 要求 17 及以上时，没有一致的就选比它新的里面最旧的那个
-/// 3. 要求 16 及以下（老版本、老 Forge）只认一致的版本，新 Java 跑不了
+/// 2. Mojang 官方直接提供运行时的标准 LTS 主版本（8、16、17、21、25）以及 16 及以下老版本严格匹配一致主版本，
+///    本机缺少时返回 `None` 交由启动器自动下载对应官方运行时，避免把 Java 25 喂给 MC 1.20.1 等旧版加载器触发 ASM 字节码不兼容
+/// 3. 仅当要求的是非标准中间大版本（如 18–20、22–24、26+）时，回退选用本机不低于要求的最接近版本
 pub fn select(installs: &[JavaInstall], required: u32) -> Option<&JavaInstall> {
     let better = |a: &&JavaInstall, b: &&JavaInstall| {
         a.is_64bit
@@ -185,7 +186,7 @@ pub fn select(installs: &[JavaInstall], required: u32) -> Option<&JavaInstall> {
     {
         return Some(exact);
     }
-    if required >= 17 {
+    if required > 17 && !matches!(required, 21 | 25) {
         let lowest_newer = installs
             .iter()
             .filter(|j| j.major > required)
@@ -407,9 +408,20 @@ mod tests {
     }
 
     #[test]
-    fn modern_versions_fall_back_to_the_closest_newer_java() {
-        let installs = [java("25.0.1", true), java("22.0.2", true)];
-        assert_eq!(select(&installs, 21).unwrap().major, 22);
+    fn lts_versions_require_exact_major_and_non_lts_fall_back_to_closest_newer() {
+        let only_25 = [java("25.0.5.1", true)];
+        assert!(
+            select(&only_25, 17).is_none(),
+            "MC 1.20.1 要求 Java 17 时绝不能自动塞入 Java 25"
+        );
+        assert!(
+            select(&only_25, 21).is_none(),
+            "MC 1.21.x 要求 Java 21 时绝不能自动塞入 Java 25"
+        );
+        assert_eq!(select(&only_25, 25).unwrap().major, 25);
+
+        let installs = [java("25.0.1", true), java("23.0.2", true)];
+        assert_eq!(select(&installs, 22).unwrap().major, 23);
     }
 
     #[test]
