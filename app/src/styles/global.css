@@ -201,6 +201,9 @@
   }
   :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"]) & {
     background-color: var(--mat-panel-glass);
+  }
+  /* 仅弹窗等局部面板启用实时模糊；整屏内容板 [data-board] 底层已由后端预模糊 (?blur=1) 承接，零实时二次模糊以锁死 120Hz */
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"]) &:not([data-board]) {
     backdrop-filter: blur(14px);
   }
   :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"])
@@ -210,11 +213,6 @@
   :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-state="playing"])[data-dialog-open]
     &:where([data-board]) {
     background-color: var(--mat-panel-solid);
-    backdrop-filter: none;
-  }
-  /* 首页 ↔ 内容板缩放过渡期间暂避大面积实时高斯模糊（底层已由后端预模糊背景接管），杜绝首帧掉帧与背景顿挫 */
-  [data-stage-animating="true"] &:where([data-board]) {
-    background-color: var(--mat-panel-bg);
     backdrop-filter: none;
   }
 }

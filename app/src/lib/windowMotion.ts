@@ -15,18 +15,18 @@ export type WindowMotionState = "idle" | "minimizing" | "minimized" | "closing" 
 interface Visual {
   opacity: number;
   scale: number;
-  blur: number;
+  y: number;
 }
 
-const REST: Visual = { opacity: 1, scale: 1, blur: 0 };
-const MINIMIZED: Visual = { opacity: 0, scale: 0.972, blur: 5.5 };
-const CLOSED: Visual = { opacity: 0, scale: 0.976, blur: 4.5 };
+const REST: Visual = { opacity: 1, scale: 1, y: 0 };
+const MINIMIZED: Visual = { opacity: 0, scale: 0.968, y: 10 };
+const CLOSED: Visual = { opacity: 0, scale: 0.965, y: 6 };
 
-const MINIMIZE_MS = 280;
-const RESTORE_MS = 320;
-const CLOSE_MS = 240;
+const MINIMIZE_MS = 220;
+const RESTORE_MS = 260;
+const CLOSE_MS = 200;
 /** 剩下的路再短也至少用这么久，避免一闪而过 */
-const MIN_MS = 90;
+const MIN_MS = 80;
 const EASE_AWAY = "cubic-bezier(0.32, 0, 0.2, 1)";
 const EASE_BACK = "cubic-bezier(0.16, 1, 0.3, 1)";
 
@@ -76,19 +76,23 @@ function readVisual(): Visual {
   if (!shell) return REST;
   const style = getComputedStyle(shell);
   const opacity = Number.parseFloat(style.opacity);
-  const scale =
-    style.transform && style.transform !== "none" ? new DOMMatrixReadOnly(style.transform).a : 1;
-  const blur = /blur\(([\d.]+)px\)/.exec(style.filter)?.[1];
+  const matrix =
+    style.transform && style.transform !== "none" ? new DOMMatrixReadOnly(style.transform) : null;
+  const scale = matrix ? matrix.a : 1;
+  const y = matrix ? matrix.f : 0;
   return {
     opacity: Number.isFinite(opacity) ? opacity : 1,
     scale: Number.isFinite(scale) ? scale : 1,
-    blur: blur ? Number.parseFloat(blur) : 0,
+    y: Number.isFinite(y) ? y : 0,
   };
 }
 
 function frame(v: Visual): Keyframe {
-  // 窗口级过渡允许虚化：只在最小化 / 还原 / 关闭这一瞬间，整窗一层，不常驻 // ui-allow: runtime-blur
-  return { opacity: v.opacity, transform: `scale(${v.scale})`, filter: `blur(${v.blur}px)` };
+  // 纯 GPU 合成器透明度与缩放位移（零全屏实时高斯模糊，确保 120Hz 丝滑渐隐渐入）
+  return {
+    opacity: v.opacity,
+    transform: `translate3d(0, ${v.y}px, 0) scale(${v.scale})`,
+  };
 }
 
 /** 从当前样子（或指定起点）动到目标；被新的过渡打断时返回 false */

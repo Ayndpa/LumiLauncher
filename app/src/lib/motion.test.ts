@@ -47,22 +47,41 @@ describe("页面过渡方向与减少动效", () => {
     expect(routeDirection("/discover/modrinth/sodium", "/discover")).toBe("back");
   });
 
-  it("在开启减少动效时清除全部位移", () => {
+  it("在开启减少动效时清除全部位移与缩放", () => {
     for (const dir of ["peer", "forward", "back"] as const) {
       const transition = pageTransition(true, dir);
-      expect(transition.initial.transform).toBe("none");
-      expect(transition.exit.transform).toBe("none");
+      expect(transition.initial.x).toBe(0);
+      expect(transition.initial.y).toBe(0);
+      expect(transition.initial.scale).toBe(1);
+      expect(transition.exit.x).toBe(0);
+      expect(transition.exit.y).toBe(0);
+      expect(transition.exit.scale).toBe(1);
     }
   });
 
-  it("精美模式下给出对应方向的合成器 transform", () => {
-    expect(pageTransition(false, "peer").initial.transform).toBe("translateY(14px) scale(0.96)");
-    expect(pageTransition(false, "forward").initial.transform).toBe("translateX(24px) scale(0.98)");
-    expect(pageTransition(false, "back").initial.transform).toBe("translateX(-24px) scale(0.98)");
+  it("精美模式下给出对应方向的 GPU 数值过渡属性", () => {
+    expect(pageTransition(false, "peer").initial).toEqual({
+      opacity: 0,
+      x: 0,
+      y: 8,
+      scale: 0.965,
+    });
+    expect(pageTransition(false, "forward").initial).toEqual({
+      opacity: 0,
+      x: 18,
+      y: 0,
+      scale: 1,
+    });
+    expect(pageTransition(false, "back").initial).toEqual({
+      opacity: 0,
+      x: -18,
+      y: 0,
+      scale: 1,
+    });
 
     const variants = pageVariants(false);
-    expect(variants.exit("forward").transform).toBe("translateX(-12px) scale(0.985)");
-    expect(variants.exit("back").transform).toBe("translateX(12px) scale(0.985)");
-    expect(variants.exit("peer").transform).toBe("scale(0.98)");
+    expect(variants.exit("forward").x).toBe(-10);
+    expect(variants.exit("back").x).toBe(10);
+    expect(variants.exit("peer").x).toBe(0);
   });
 });

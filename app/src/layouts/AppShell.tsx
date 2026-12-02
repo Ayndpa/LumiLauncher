@@ -1,5 +1,5 @@
 import { AnimatePresence, LayoutGroup, motion, useReducedMotionConfig } from "motion/react";
-import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLocation, useNavigate, useOutlet } from "react-router";
 import { LightField } from "@/components/art/LightField";
 import { GlobalModalHost } from "@/components/GlobalModalHost";
@@ -64,7 +64,7 @@ export function AppShell() {
   useEffect(() => {
     previousPath.current = location.pathname;
   }, [location.pathname]);
-  const variants = pageVariants(reduceMotion);
+  const variants = useMemo(() => pageVariants(reduceMotion), [reduceMotion]);
 
   // Ctrl + , 打开设置；Ctrl + K 命令面板；Ctrl + 1/2/3/4 侧栏快速切换
   useEffect(() => {
@@ -99,7 +99,6 @@ export function AppShell() {
 
   const maximized = useWindowMaximized();
   const windowMotion = useSyncExternalStore(subscribeWindowMotion, getWindowMotion);
-  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const root = document.documentElement.dataset;
@@ -188,86 +187,51 @@ export function AppShell() {
           <TitleBar launching={launching} />
           <SideRail immersive={immersive} launching={launching} />
           <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-            <AnimatePresence initial={false}>
-              {immersive && (
-                <motion.div
-                  key="home-stage"
-                  className="absolute inset-0 origin-center overflow-hidden"
-                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 1.03 }}
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                    transition: reduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.4, ease: ease.smooth },
-                  }}
-                  exit={{
-                    opacity: 0,
-                    scale: reduceMotion ? 1 : 1.04,
-                    pointerEvents: "none",
-                    transition: reduceMotion ? { duration: 0 } : { duration: 0.28, ease: ease.in },
-                  }}
-                >
-                  {outlet}
-                </motion.div>
-              )}
-            </AnimatePresence>
-
+            {/* 玻璃内容板独立作底层兄弟节点，绝不包裹路由 AnimatePresence，杜绝嵌套退场引发的空白页 */}
             <AnimatePresence initial={false}>
               {!immersive && (
                 <motion.div
-                  ref={stageRef}
-                  key="content-stage"
-                  className="absolute inset-[56px_20px_20px_68px] origin-center"
-                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.88 }}
+                  key="board"
+                  data-board
+                  aria-hidden
+                  className="lumi-mat-panel pointer-events-none absolute inset-[56px_20px_20px_68px] origin-center rounded-dialog"
+                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.94 }}
                   animate={{
                     opacity: 1,
                     scale: 1,
                     transition: reduceMotion
                       ? { duration: 0 }
-                      : {
-                          opacity: { duration: 0.32, ease: ease.smooth },
-                          scale: { duration: 0.42, ease: ease.smooth },
-                        },
+                      : { duration: 0.28, ease: ease.smooth },
                   }}
                   exit={{
                     opacity: 0,
-                    scale: reduceMotion ? 1 : 0.9,
-                    pointerEvents: "none",
-                    transition: reduceMotion ? { duration: 0 } : { duration: 0.28, ease: ease.in },
+                    scale: reduceMotion ? 1 : 0.96,
+                    transition: reduceMotion ? { duration: 0 } : { duration: 0.18, ease: ease.in },
                   }}
-                  onAnimationStart={() => {
-                    if (stageRef.current) stageRef.current.dataset.stageAnimating = "true";
-                  }}
-                  onAnimationComplete={() => {
-                    if (stageRef.current) delete stageRef.current.dataset.stageAnimating;
-                  }}
-                >
-                  <div
-                    data-board
-                    aria-hidden
-                    className="lumi-mat-panel pointer-events-none absolute inset-0 rounded-dialog"
-                  />
-                  <div className="relative size-full overflow-hidden rounded-dialog border border-transparent">
-                    <LayoutGroup id="app-pages">
-                      <AnimatePresence initial={false} custom={direction}>
-                        <motion.div
-                          key={location.pathname}
-                          custom={direction}
-                          variants={variants}
-                          initial="initial"
-                          animate="animate"
-                          exit="exit"
-                          className="absolute inset-0 overflow-y-auto"
-                        >
-                          {outlet}
-                        </motion.div>
-                      </AnimatePresence>
-                    </LayoutGroup>
-                  </div>
-                </motion.div>
+                />
               )}
             </AnimatePresence>
+
+            {/* 唯一一层路由出口：首页与非首页各自锁定独立几何定位，离开首页原位淡出不跳左上角 */}
+            <LayoutGroup id="app-pages">
+              <AnimatePresence initial={false} custom={direction}>
+                <motion.div
+                  key={location.pathname}
+                  custom={direction}
+                  variants={variants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className={
+                    immersive
+                      ? "absolute inset-0 origin-center overflow-hidden"
+                      : "absolute inset-[56px_20px_20px_68px] origin-center overflow-y-auto rounded-dialog border border-transparent"
+                  }
+                >
+                  {outlet}
+                </motion.div>
+              </AnimatePresence>
+            </LayoutGroup>
           </main>
         </div>
       )}

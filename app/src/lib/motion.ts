@@ -60,36 +60,33 @@ export function routeDirection(from: string, to: string): RouteDirection {
 }
 
 /**
- * 页面切换：使用完整 transform 驱动合成器缩放与位移，起步柔和不假快，退场首帧立即阻断点击。
+ * 页面切换：全程使用 Motion 原生数值属性（opacity / x / y / scale）走 GPU 合成器，
+ * 严禁拼接复合 transform 字符串（避免退回 JS 线程插值或与 AnimatePresence 冲突卡在 opacity: 0）。
  */
 export const pageVariants = (reduceMotion: boolean | null) => ({
-  initial: (direction: RouteDirection = "peer") => ({
-    opacity: 0,
-    transform: reduceMotion
-      ? "none"
+  initial: (direction: RouteDirection = "peer") =>
+    reduceMotion
+      ? { opacity: 0, x: 0, y: 0, scale: 1 }
       : direction === "forward"
-        ? "translateX(24px) scale(0.98)"
+        ? { opacity: 0, x: 18, y: 0, scale: 1 }
         : direction === "back"
-          ? "translateX(-24px) scale(0.98)"
-          : "translateY(14px) scale(0.96)",
-  }),
+          ? { opacity: 0, x: -18, y: 0, scale: 1 }
+          : { opacity: 0, x: 0, y: 8, scale: 0.965 },
   animate: {
     opacity: 1,
-    transform: "none",
-    transition: reduceMotion ? { duration: 0 } : { duration: 0.38, ease: ease.smooth },
+    x: 0,
+    y: 0,
+    scale: 1,
+    transition: reduceMotion ? { duration: 0 } : { duration: 0.26, ease: ease.smooth },
   },
   exit: (direction: RouteDirection = "peer") => ({
     opacity: 0,
     pointerEvents: "none" as const,
-    transform: reduceMotion
-      ? "none"
-      : direction === "forward"
-        ? "translateX(-12px) scale(0.985)"
-        : direction === "back"
-          ? "translateX(12px) scale(0.985)"
-          : "scale(0.98)",
+    x: reduceMotion ? 0 : direction === "forward" ? -10 : direction === "back" ? 10 : 0,
+    y: 0,
+    scale: 1,
     transition: {
-      duration: direction === "peer" ? 0.2 : duration.toggle,
+      duration: reduceMotion ? 0 : 0.14,
       ease: ease.in,
     },
   }),
