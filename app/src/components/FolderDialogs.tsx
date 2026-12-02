@@ -272,13 +272,15 @@ function LooseFolderImportDialog() {
         <p className="text-fg-muted text-sm">{t("looseFolder.body")}</p>
         {shown && (
           <div className="flex flex-col gap-2 rounded-panel lumi-mat-well px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {summaryTags.map((tag) => (
-                <Tag key={tag} tone="accent">
-                  {tag}
-                </Tag>
-              ))}
-            </div>
+            {summaryTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {summaryTags.map((tag) => (
+                  <Tag key={tag} tone="accent">
+                    {tag}
+                  </Tag>
+                ))}
+              </div>
+            )}
             <p className="select-text break-all text-fg-muted text-xs">{shown.path}</p>
           </div>
         )}
@@ -312,7 +314,11 @@ function LooseFolderImportDialog() {
             <Select
               label={t("create.gameVersion")}
               value={gameVersion}
+              disabled={visibleEntries.length === 0}
+              placeholder={t("common.loading")}
               searchable
+              searchPlaceholder={t("create.searchVersion")}
+              emptySearchText={t("create.noSearchMatch")}
               onChange={(next) => {
                 setPickedGameVersion(next);
                 setPicked(null);
@@ -377,6 +383,10 @@ function LooseFolderImportDialog() {
                 label={t("create.loaderVersion", { loader: LOADER_LABELS[effectiveLoader] })}
                 value={loaderVersion}
                 disabled={!loaderVersions}
+                placeholder={t("common.loading")}
+                searchable
+                searchPlaceholder={t("create.searchLoaderVersion")}
+                emptySearchText={t("create.noSearchMatch")}
                 onChange={(version) => setPicked({ key, version })}
                 options={(loaderVersions ?? []).map((v) => ({
                   value: v.version,

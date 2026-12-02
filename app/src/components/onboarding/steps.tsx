@@ -608,7 +608,10 @@ export function ReadyStep({
   const importing = useGameStore(
     (s) =>
       Object.values(s.jobs).filter(
-        (j) => j.key.startsWith("instance-create:import:") && j.state === "running",
+        (j) =>
+          (j.key.startsWith("instance-create:import:") ||
+            j.key.startsWith("instance-create:loose:")) &&
+          j.state === "running",
       ).length,
   );
   const recent = ready?.world;

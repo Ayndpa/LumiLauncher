@@ -84,7 +84,8 @@ export function NewInstanceDialog({ open, onClose }: { open: boolean; onClose: (
     try {
       const found = unwrap(await commands.linkedRootsPick());
       if (found) {
-        useFolderStore.getState().show(found, onClose);
+        onClose();
+        useFolderStore.getState().show(found);
       }
     } catch (error) {
       reportError(error, "导入或关联文件夹");

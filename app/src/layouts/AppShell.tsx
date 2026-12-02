@@ -166,7 +166,9 @@ export function AppShell() {
   useEffect(() => {
     if (historyOpen) setHistoryLoaded(true);
   }, [historyOpen]);
-  const folderOpen = useFolderStore((s) => s.gameRoot !== null || s.foreign !== null);
+  const folderOpen = useFolderStore(
+    (s) => s.gameRoot !== null || s.foreign !== null || s.looseFolder !== null,
+  );
   const [folderLoaded, setFolderLoaded] = useState(false);
   useEffect(() => {
     if (folderOpen) setFolderLoaded(true);

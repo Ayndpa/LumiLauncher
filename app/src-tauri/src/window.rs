@@ -349,6 +349,23 @@ pub fn on_event(handle: &AppHandle, event: RunEvent) {
         }
         RunEvent::WindowEvent {
             label,
+            event: WindowEvent::CloseRequested { api, .. },
+            ..
+        } if label == MAIN_WINDOW && !FORCE_EXIT.load(Ordering::SeqCst) => {
+            let close_to_tray = handle
+                .try_state::<AppState>()
+                .is_some_and(|state| state.settings.get().game.close_to_tray);
+            if close_to_tray && let Some(window) = handle.get_webview_window(MAIN_WINDOW) {
+                api.prevent_close();
+                if cfg!(windows) && init_tray(handle).is_ok() {
+                    let _ = window.hide();
+                } else {
+                    let _ = window.minimize();
+                }
+            }
+        }
+        RunEvent::WindowEvent {
+            label,
             event: WindowEvent::Destroyed,
             ..
         } if label == MAIN_WINDOW => {
