@@ -181,7 +181,13 @@ jobs:
               if (!pubkey) throw new Error("Missing LUMI_UPDATER_PUBKEY");
               fs.writeFileSync(process.env.RUNNER_TEMP + "/lumi-release.conf.json", JSON.stringify({
                 bundle: { createUpdaterArtifacts: true },
-                plugins: { updater: { pubkey, requireSignedVersion: true } }
+                plugins: {
+                  updater: {
+                    pubkey,
+                    requireSignedVersion: true,
+                    endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
+                  }
+                }
               }, null, 2));
             '
             pnpm --dir app tauri build --ci --bundles dmg,app --config "$RUNNER_TEMP/lumi-release.conf.json" --target universal-apple-darwin -- --locked
@@ -269,7 +275,13 @@ jobs:
               if (!pubkey) throw new Error("Missing LUMI_UPDATER_PUBKEY");
               fs.writeFileSync(process.env.RUNNER_TEMP + "/lumi-release.conf.json", JSON.stringify({
                 bundle: { createUpdaterArtifacts: true },
-                plugins: { updater: { pubkey, requireSignedVersion: true } }
+                plugins: {
+                  updater: {
+                    pubkey,
+                    requireSignedVersion: true,
+                    endpoints: ["https://github.com/kokoa-77/LumiLauncher/releases/latest/download/latest.json"]
+                  }
+                }
               }, null, 2));
             '
             pnpm --dir app tauri build --ci --bundles appimage,deb,rpm --config "$RUNNER_TEMP/lumi-release.conf.json" --target ${{ matrix.target }} -- --locked
