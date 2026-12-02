@@ -1,18 +1,9 @@
 import type { ReactNode } from "react";
 
 /*
- * 微光的自绘图标（3.4 阶段 4 定稿）：Minecraft 拟物，能自然放的地方放一颗「微光点」作签名，放不自然的不硬加
- * （开始游戏、搜索、太阳这些就没有）。只用在入口上：侧栏、标题栏、命令面板、任务中心、开始游戏、设置左栏、
- * 实例页签；搜索框里的放大镜、列表里的加号这类行内工具图标继续用 lucide。
- *
- * 像素对齐（docs/DESIGN.md 第 5 节「图标」）：
- * - 20 网格：线宽 2 个物理像素（--lumi-stroke-20），直线落在整数坐标上，一条线正好盖满两列像素；
- * - 16 网格：线宽 1 个物理像素（--lumi-stroke-16），直线落在 .5 坐标上，以 8 为中轴（32px 按钮的正中）；
- *   有居中竖线的图标（下载、太阳、告示牌这些）以 8.5 为中轴，竖线落在 .5 上才锐利；
- * - 两条平行线之间至少空 1 个像素，不糊成一块；曲线、斜线本来就要抗锯齿，不强求。
- * 部件（lumi-part-*）由图标动效导演按 lib/iconMotion/presets.ts 里同名的动作播放，每个图标最多 3 个部件在动；
- * 平时看不见的部件（烟、喷出的那一团、正在翻的那一页、火星）透明度是 0，只在动作里出现。
- * 实例库试过箱子（拟物感不够）、书架（太重）、侧面看的 V 字书，最后按用户的草图画成平摊着的翻开的书。
+ * Copyright (C) 2026 kokoa-77. All Rights Reserved.
+ * Original Lumi vector iconography — excluded from GPL-3.0-only (see LICENSE §B and TRADEMARK.md).
+ * Do not copy, trace, adapt, or redistribute these vector icons in forks or third-party projects.
  */
 
 export const LUMI_ICON_NAMES = [

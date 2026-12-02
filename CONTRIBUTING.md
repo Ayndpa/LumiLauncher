@@ -51,7 +51,8 @@ Lumi follows a strict design and engineering contract, and every change is revie
 - **Typed IPC only**: expose commands with `#[tauri::command]` + `#[specta::specta]`, then regenerate `app/src/lib/bindings.ts` with `cargo test -p launcher-app`. Never call raw `invoke("...")` from UI components.
 - **No `unsafe`, no `unwrap()`**: `crates/core` and `app/src-tauri` contain no `unsafe` (Win32 calls live only in `crates/winmem`), and non-test Rust code avoids `unwrap()` / `expect()`.
 - **Design tokens and i18n**: use the semantic tokens in `app/src/styles/tokens.css` (no color literals in components) and keep `app/src/locales/zh-CN.json` and `app/src/locales/en.json` in sync.
-- **Performance and motion**: respect reduced motion and Lightweight mode, and keep first-screen JS within 250 KiB gzipped (`pnpm --dir app build && pnpm check:bundle`).
+- **Performance and motion**: respect reduced motion and Lightweight mode, and keep first-screen JS within 320 KiB gzipped (`pnpm --dir app build && pnpm check:bundle`).
+- **Original visual assets**: custom icons, emblems, and illustrations under `app/src/components/art/` and `app/src/assets/art/` are Copyright (C) 2026 kokoa-77, All Rights Reserved (see [TRADEMARK.md](TRADEMARK.md)).
 
 #### Required Checks
 
@@ -124,7 +125,8 @@ Lumi 有一套严格的设计与工程规矩，每一处改动都由维护者人
 - **只用强类型接口**：命令用 `#[tauri::command]` + `#[specta::specta]` 导出，再用 `cargo test -p launcher-app` 重新生成 `app/src/lib/bindings.ts`；界面组件里不直接调用 `invoke("...")`。
 - **不写 `unsafe`、不用 `unwrap()`**：`crates/core` 和 `app/src-tauri` 里没有 `unsafe`（Win32 调用只在 `crates/winmem`），非测试的 Rust 代码不用 `unwrap()` / `expect()`。
 - **设计令牌与多语言**：样式只用 `app/src/styles/tokens.css` 里的语义令牌（组件里不写颜色字面量），`app/src/locales/zh-CN.json` 和 `app/src/locales/en.json` 保持同步。
-- **性能与动效**：尊重「减少动效」和流畅模式，首屏 JS 压缩后不超过 250 KiB（`pnpm --dir app build && pnpm check:bundle`）。
+- **性能与动效**：尊重「减少动效」和流畅模式，首屏 JS 压缩后不超过 320 KiB（`pnpm --dir app build && pnpm check:bundle`）。
+- **原创视觉资产**：`app/src/components/art/` 与 `app/src/assets/art/` 下的自绘图标、纹章与原创插画为 Copyright (C) 2026 kokoa-77 保留所有权利（详见 [TRADEMARK.md](TRADEMARK.md)）。
 
 #### 必须通过的检查
 

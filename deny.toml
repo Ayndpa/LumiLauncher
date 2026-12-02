@@ -34,6 +34,11 @@ allow = [
 multiple-versions = "allow"
 wildcards = "deny"
 highlight = "all"
+deny = [
+  { name = "wasmtime", reason = "Use lightweight pure-Rust wasmi to stay within the installer size budget" },
+  { name = "window-vibrancy", reason = "Use Tauri 2 native window APIs instead of duplicate vibrancy bindings" },
+  { name = "terracotta", reason = "AGPL-3.0 is incompatible with Lumi's GPL-3.0-only licensing boundary" },
+]
 
 [sources]
 unknown-registry = "deny"

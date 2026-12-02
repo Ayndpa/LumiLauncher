@@ -1,3 +1,7 @@
+/*
+ * Copyright (C) 2026 kokoa-77. All Rights Reserved.
+ * Original Lumi cover emblems and artwork — excluded from GPL-3.0-only (see LICENSE §B and TRADEMARK.md).
+ */
 import { useId } from "react";
 import type { InstanceSummary } from "@/lib/bindings";
 

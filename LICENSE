@@ -674,15 +674,47 @@ Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 
 ===============================================================================
-Lumi Launcher · Copyright Notice and Additional Terms (GPL-3.0 Section 7)
+Lumi Launcher · Copyright Notice, Original Artwork Reservation, and GPL-3.0
+Section 7 Additional Terms
 ===============================================================================
 
 Copyright (C) 2026 kokoa-77 and Lumi Contributors
 
-This program is licensed exclusively under the GNU General Public License
-version 3 (GPL-3.0-only), with the following additional permissions and
-requirements permitted under Section 7 of the GNU General Public License v3:
+A. Source Code License (GPL-3.0-only)
+-------------------------------------------------------------------------------
+Except for the Original Brand and Visual Assets excluded in Section B below,
+the source code of Lumi Launcher is licensed exclusively under the GNU General
+Public License version 3 (GPL-3.0-only), with the additional terms permitted
+under Section 7 of the GPL-3.0 below. Any modified or derivative software
+incorporating Lumi's GPL-3.0-only source code (including UI components, styles,
+scripts, or backend code) MUST also be distributed under GPL-3.0-only with
+complete corresponding source code; incorporating it into closed-source or
+differently licensed software is a violation of copyright and this License.
 
+B. Original Brand and Visual Assets (All Rights Reserved — Excluded from GPL)
+-------------------------------------------------------------------------------
+Copyright (C) 2026 kokoa-77. All Rights Reserved.
+
+The following original brand assets, iconography, and visual artwork are NOT
+licensed under GPL-3.0-only and remain the exclusive copyrighted property of
+kokoa-77:
+  - Application icons, logos, and author avatar:
+      app/src-tauri/icons/**
+      app/src/assets/art/**
+  - Original custom vector iconography, cover emblems, and illustrations:
+      app/src/components/art/**
+  - Promotional banners, marketing graphics, and official showcase media:
+      docs/screenshots/**
+
+Limited permission is granted solely to include these assets unmodified when
+compiling or mirroring official, unmodified Lumi Launcher releases, or to use
+the unmodified logo and screenshots for neutral reference, review, or news.
+Any fork, modified distribution, or third-party project (whether open-source
+or closed-source) MUST remove and replace all assets listed above and may NOT
+copy, trace, adapt, or redistribute them without prior written permission.
+
+C. Additional Terms under GPL-3.0 Section 7
+-------------------------------------------------------------------------------
 1. Reasonable Legal Notices and Author Attributions (Section 7(b)):
    You must preserve the original copyright notices, license notices, and
    third-party acknowledgments in all copies and modified versions.
@@ -690,13 +722,13 @@ requirements permitted under Section 7 of the GNU General Public License v3:
 2. Misrepresentation of Origin and Brand Protection (Section 7(c) & 7(e)):
    If you distribute a modified version of this software, you must clearly
    mark your distribution as modified and must NOT use the names "Lumi",
-   "Lumi Launcher", or "微光", nor the original Lumi application icon or
-   original Lumi illustrations, nor reuse Lumi's official Microsoft Entra
-   Application (Client) ID (which displays the Lumi identity and publisher
-   domain on Microsoft's authorization screen), in a way that misrepresents
-   the origin of the material or implies endorsement by or official
-   affiliation with the original Lumi project. Modified distributions must
-   use a distinct application name, identifier, icon, and credentials.
+   "Lumi Launcher", or "微光", nor any of the brand or visual assets listed
+   in Section B, nor reuse Lumi's official Microsoft Entra Application (Client)
+   ID (which displays the Lumi identity and publisher domain on Microsoft's
+   authorization screen), in a way that misrepresents the origin of the
+   material or implies endorsement by or official affiliation with the
+   original Lumi project. Modified distributions must use a distinct
+   application name, identifier, icon, artwork, and credentials.
 
 3. No Trademark or Official Affiliation Grant (Section 7(e)):
    This license does not grant permission to use the trade names, trademarks,
