@@ -13,9 +13,11 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::MetaError;
+use super::maven::MavenCoord;
 use super::rules::Rule;
 use super::version::{
-    Argument, Arguments, Extract, JavaVersionReq, Library, LibraryDownloads, VersionJson, merge,
+    Argument, Arguments, Extract, JavaVersionReq, Library, LibraryDownloads, VersionDownloads,
+    VersionJson,
 };
 use crate::fs::{AtomicWriteError, safe_join, write_json_atomic};
 
@@ -219,6 +221,33 @@ impl PatchLibrary {
             .is_some_and(|hint| hint.eq_ignore_ascii_case("local"))
     }
 
+    /// 解析 `MMC-hint: "local"` 对应的相对文件名：
+    /// 优先使用显式 `MMC-filename`；缺省时按 MultiMC / Prism 规范从 Maven 坐标推导
+    /// `<artifact>-<version>[-<classifier>].<ext>`（例如 `lwjgl3ify-3.1.0-forgePatches.jar`）。
+    fn resolved_local_filename(&self, uid: Option<&str>) -> Result<String, MetaError> {
+        let prefix = uid.map(|u| format!("补丁 {u} 的")).unwrap_or_default();
+        let file = match self
+            .mmc_filename
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(explicit) => explicit.to_owned(),
+            None => MavenCoord::parse(&self.name)
+                .map(|coord| coord.file_name())
+                .ok_or_else(|| {
+                    MetaError::InvalidPatch(format!(
+                        "{prefix}本地库 {} 缺少 MMC-filename 且无法解析 Maven 坐标",
+                        self.name
+                    ))
+                })?,
+        };
+        safe_join(Path::new(LOCAL_LIBS_DIR), &file).map_err(|reason| {
+            MetaError::InvalidPatch(format!("{prefix}本地库路径不安全（{file}：{reason}）"))
+        })?;
+        Ok(file)
+    }
+
     /// 转为运行期 [`Library`]；本地库映射到 `instances/<id>/Lumi/libraries/<filename>`。
     fn into_library(
         self,
@@ -226,13 +255,26 @@ impl PatchLibrary {
         download_only: bool,
     ) -> Result<Library, MetaError> {
         let local_path = if self.is_local() {
-            let file_name = self.mmc_filename.as_deref().ok_or_else(|| {
-                MetaError::InvalidPatch(format!("本地库 {} 缺少 MMC-filename", self.name))
-            })?;
-            let path = safe_join(local_libs_root, file_name).map_err(|reason| {
+            let file_name = self.resolved_local_filename(None)?;
+            let flat = safe_join(local_libs_root, &file_name).map_err(|reason| {
                 MetaError::InvalidPatch(format!("本地库路径不安全（{file_name}：{reason}）"))
             })?;
-            Some(path)
+            // 缺省 MMC-filename 时优先平铺路径 `libraries/<file>`，不存在再回退 Maven 分层路径
+            let resolved = if self
+                .mmc_filename
+                .as_deref()
+                .map(str::trim)
+                .is_none_or(str::is_empty)
+                && !flat.exists()
+                && let Some(coord) = MavenCoord::parse(&self.name)
+                && let Ok(nested) = safe_join(local_libs_root, &coord.path())
+                && nested.exists()
+            {
+                nested
+            } else {
+                flat
+            };
+            Some(resolved)
         } else {
             None
         };
@@ -382,15 +424,7 @@ fn validate_library(uid: &str, lib: &PatchLibrary) -> Result<(), MetaError> {
         }
     }
     if lib.is_local() {
-        let file = lib.mmc_filename.as_deref().ok_or_else(|| {
-            MetaError::InvalidPatch(format!(
-                "补丁 {uid} 的本地库 {} 缺少 MMC-filename",
-                lib.name
-            ))
-        })?;
-        safe_join(Path::new("libraries"), file).map_err(|reason| {
-            MetaError::InvalidPatch(format!("补丁 {uid} 的本地库路径不安全（{file}：{reason}）"))
-        })?;
+        lib.resolved_local_filename(Some(uid))?;
     }
     Ok(())
 }
@@ -460,17 +494,32 @@ pub fn apply(
             patch_libs.push(lib.clone().into_library(&local_libs_root, true)?);
         }
         if let Some(main_jar) = &patch.main_jar {
-            patch_libs.push(main_jar.clone().into_library(&local_libs_root, false)?);
+            if patch.uid.eq_ignore_ascii_case("net.minecraft") {
+                if let Some(artifact) = main_jar
+                    .downloads
+                    .as_ref()
+                    .and_then(|d| d.artifact.as_ref())
+                {
+                    base.downloads
+                        .get_or_insert_with(VersionDownloads::default)
+                        .client = Some(artifact.clone());
+                }
+            } else {
+                patch_libs.push(main_jar.clone().into_library(&local_libs_root, false)?);
+            }
         }
 
-        let overlay = VersionJson {
-            id: base.id.clone(),
-            main_class: patch.main_class.clone(),
-            minecraft_arguments: patch.minecraft_arguments.clone(),
-            libraries: patch_libs,
-            ..VersionJson::default()
-        };
-        base = merge(overlay, base);
+        // 遵循 Prism / MultiMC 组件合并语义：
+        // - `mainClass` / `minecraftArguments` 由靠后的补丁覆写；
+        // - 同标识依赖库原地替换为靠后补丁版本（如 Forge 的 guava 17 替换 15），
+        //   新增库按补丁顺序追加，确保 `LWJGL3ify Early Classpath` 位于 `Forge-LWJGL3` 之前。
+        if let Some(main_class) = &patch.main_class {
+            base.main_class = Some(main_class.clone());
+        }
+        if let Some(mc_args) = &patch.minecraft_arguments {
+            base.minecraft_arguments = Some(mc_args.clone());
+        }
+        merge_patch_libraries(&mut base.libraries, patch_libs);
 
         for tweaker in &patch.tweakers {
             if !all_tweakers.contains(tweaker) {
@@ -510,6 +559,39 @@ pub fn apply(
 
 fn is_lwjgl2_library(coord: &str) -> bool {
     coord.starts_with("org.lwjgl.lwjgl:")
+}
+
+fn merge_patch_libraries(base_libs: &mut Vec<Library>, patch_libs: Vec<Library>) {
+    for lib in patch_libs {
+        let identity = lib.identity();
+        let unconditional = lib.rules.as_ref().is_none_or(Vec::is_empty);
+        let mut replaced_at = None;
+        for (idx, existing) in base_libs.iter_mut().enumerate() {
+            let same = existing.identity() == identity
+                && existing.natives == lib.natives
+                && (unconditional || existing.rules == lib.rules);
+            if same {
+                *existing = lib.clone();
+                replaced_at = Some(idx);
+                break;
+            }
+        }
+        if let Some(kept_idx) = replaced_at {
+            // 若新库无条件覆盖，清理后面同标识的旧平台变体，避免残余旧版本
+            if unconditional {
+                let mut i = kept_idx + 1;
+                while i < base_libs.len() {
+                    if base_libs[i].identity() == identity && base_libs[i].natives == lib.natives {
+                        base_libs.remove(i);
+                    } else {
+                        i += 1;
+                    }
+                }
+            }
+        } else {
+            base_libs.push(lib);
+        }
+    }
 }
 
 fn append_tweakers(version: &mut VersionJson, tweakers: &[String]) {
@@ -735,5 +817,166 @@ mod tests {
             parse_patch("evil.json", bad_main),
             Err(MetaError::InvalidPatch(_))
         ));
+
+        let bad_local_coord = br#"{
+            "uid": "evil.local.coord",
+            "libraries": [{
+                "name": "not-a-maven-coord",
+                "MMC-hint": "local"
+            }]
+        }"#;
+        assert!(matches!(
+            parse_patch("evil.json", bad_local_coord),
+            Err(MetaError::InvalidPatch(_))
+        ));
+
+        let traversal_coord = br#"{
+            "uid": "evil.local.traversal",
+            "libraries": [{
+                "name": "com.evil:../escape:1.0",
+                "MMC-hint": "local"
+            }]
+        }"#;
+        assert!(matches!(
+            parse_patch("evil.json", traversal_coord),
+            Err(MetaError::InvalidPatch(_))
+        ));
+    }
+
+    #[test]
+    fn resolves_gtnh_2_9_2_local_lib_without_mmc_filename_and_preserves_early_classpath_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let lwjgl3 = parse_patch(
+            "org.lwjgl3.json",
+            br#"{
+                "uid": "org.lwjgl3",
+                "name": "LWJGL 3",
+                "version": "3.4.3",
+                "libraries": [
+                    { "name": "org.lwjgl:lwjgl:3.4.3", "url": "https://repo1.maven.org/maven2" }
+                ]
+            }"#,
+        )
+        .unwrap();
+        let minecraft = parse_patch(
+            "net.minecraft.json",
+            br#"{
+                "uid": "net.minecraft",
+                "name": "Minecraft with LWJGL3",
+                "version": "1.7.10",
+                "compatibleJavaMajors": [17, 21, 25, 26],
+                "mainClass": "net.minecraft.client.main.Main",
+                "mainJar": {
+                    "name": "com.mojang:minecraft:1.7.10:client",
+                    "downloads": {
+                        "artifact": {
+                            "sha1": "e80d9b3bf5085002218d4be59e668bac718abbc6",
+                            "size": 5256245,
+                            "url": "https://launcher.mojang.com/v1/objects/e80d9b3bf5085002218d4be59e668bac718abbc6/client.jar"
+                        }
+                    }
+                },
+                "libraries": [
+                    { "name": "com.google.guava:guava:15.0", "url": "https://libraries.minecraft.net" }
+                ]
+            }"#,
+        )
+        .unwrap();
+        let forgepatches = parse_patch(
+            "me.eigenraven.lwjgl3ify.forgepatches.json",
+            br#"{
+                "uid": "me.eigenraven.lwjgl3ify.forgepatches",
+                "name": "LWJGL3ify Early Classpath",
+                "version": "3.1.0",
+                "+jvmArgs": [
+                    "-Djava.system.class.loader=com.gtnewhorizons.retrofuturabootstrap.RfbSystemClassLoader",
+                    "--enable-native-access",
+                    "ALL-UNNAMED"
+                ],
+                "libraries": [
+                    {
+                        "name": "com.github.GTNewHorizons:lwjgl3ify:3.1.0:forgePatches",
+                        "MMC-hint": "local"
+                    }
+                ]
+            }"#,
+        )
+        .unwrap();
+        let forge = parse_patch(
+            "net.minecraftforge.json",
+            br#"{
+                "uid": "net.minecraftforge",
+                "name": "Forge-LWJGL3",
+                "version": "10.13.4.1614",
+                "mainClass": "com.gtnewhorizons.retrofuturabootstrap.Main",
+                "+tweakers": ["cpw.mods.fml.common.launcher.FMLTweaker"],
+                "libraries": [
+                    { "name": "net.minecraftforge:forge:1.7.10-10.13.4.1614-1.7.10:universal", "url": "https://maven.minecraftforge.net" },
+                    { "name": "com.google.guava:guava:17.0", "url": "https://libraries.minecraft.net" }
+                ]
+            }"#,
+        )
+        .unwrap();
+        let launchargs = parse_patch(
+            "me.eigenraven.lwjgl3ify.launchargs.json",
+            br#"{
+                "uid": "me.eigenraven.lwjgl3ify.launchargs",
+                "name": "LWJGL3ify launch args",
+                "version": "3.1.0",
+                "mainClass": "com.gtnewhorizons.retrofuturabootstrap.MainStartOnFirstThread"
+            }"#,
+        )
+        .unwrap();
+
+        let bundle = InstancePatches::new(
+            vec![lwjgl3, minecraft, forgepatches, forge, launchargs],
+            true,
+        );
+        let merged = apply(vanilla_1_7_10(), &bundle, dir.path()).unwrap();
+
+        assert_eq!(
+            merged.main_class.as_deref(),
+            Some("com.gtnewhorizons.retrofuturabootstrap.MainStartOnFirstThread")
+        );
+        assert_eq!(merged.required_java(), 21);
+
+        // 缺少 MMC-filename 时按 Maven 坐标推导平铺文件名
+        let early_idx = merged
+            .libraries
+            .iter()
+            .position(|l| l.name == "com.github.GTNewHorizons:lwjgl3ify:3.1.0:forgePatches")
+            .unwrap();
+        let forge_idx = merged
+            .libraries
+            .iter()
+            .position(|l| l.name == "net.minecraftforge:forge:1.7.10-10.13.4.1614-1.7.10:universal")
+            .unwrap();
+        assert!(
+            early_idx < forge_idx,
+            "LWJGL3ify Early Classpath 必须位于 Forge-LWJGL3 之前"
+        );
+        assert_eq!(
+            merged.libraries[early_idx].local_path.as_deref(),
+            Some(
+                dir.path()
+                    .join("Lumi")
+                    .join("libraries")
+                    .join("lwjgl3ify-3.1.0-forgePatches.jar")
+                    .as_path()
+            )
+        );
+
+        // Forge 的 guava 17 替换了 Minecraft 的 guava 15，且 net.minecraft mainJar 不重复塞入 libraries
+        let names: Vec<&str> = merged.libraries.iter().map(|l| l.name.as_str()).collect();
+        assert!(names.contains(&"com.google.guava:guava:17.0"));
+        assert!(!names.contains(&"com.google.guava:guava:15.0"));
+        assert!(!names.contains(&"com.mojang:minecraft:1.7.10:client"));
+        assert!(
+            merged
+                .downloads
+                .as_ref()
+                .and_then(|d| d.client.as_ref())
+                .is_some()
+        );
     }
 }

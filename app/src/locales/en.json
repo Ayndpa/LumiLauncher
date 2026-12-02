@@ -447,6 +447,11 @@
       "linked": "Use the original launcher to verify and repair this linked instance's game files.",
       "action": "Repair game files"
     },
+    "quickPlay": {
+      "title": "Quick Play triggered a mod compatibility issue",
+      "hint": "Some mods rely on reaching the title screen before loading a world. Launch normally to the main menu, then open your world from there.",
+      "action": "Launch normally"
+    },
     "unknown": {
       "title": "Unknown launch failure",
       "hint": "Check the launch log or export diagnostics for more details."

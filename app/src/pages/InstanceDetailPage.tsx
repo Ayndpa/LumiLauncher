@@ -360,6 +360,7 @@ export function InstanceDetailPage() {
                 setParams(next, { replace: true });
               },
               onRepair: instance.linked ? undefined : () => setAction("repair"),
+              onNormalLaunch: () => void useGameStore.getState().launch(instance.id),
             }}
           />
         )}

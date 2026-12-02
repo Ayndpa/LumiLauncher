@@ -37,23 +37,28 @@ impl MavenCoord {
         })
     }
 
-    /// 库文件在 `libraries/` 下的相对路径（用 `/` 分隔）。
-    /// 注意：坐标来自外部 json，拼到磁盘路径前必须经过 `fs::safe_join`。
-    pub fn path(&self) -> String {
+    /// 库文件本身的文件名（不含目录前缀，供 MultiMC/Prism `MMC-hint: "local"` 缺省文件名推导）。
+    pub fn file_name(&self) -> String {
         let classifier = self
             .classifier
             .as_ref()
             .map(|c| format!("-{c}"))
             .unwrap_or_default();
         format!(
-            "{}/{}/{}/{}-{}{}.{}",
+            "{}-{}{}.{}",
+            self.artifact, self.version, classifier, self.extension
+        )
+    }
+
+    /// 库文件在 `libraries/` 下的相对路径（用 `/` 分隔）。
+    /// 注意：坐标来自外部 json，拼到磁盘路径前必须经过 `fs::safe_join`。
+    pub fn path(&self) -> String {
+        format!(
+            "{}/{}/{}/{}",
             self.group.replace('.', "/"),
             self.artifact,
             self.version,
-            self.artifact,
-            self.version,
-            classifier,
-            self.extension
+            self.file_name()
         )
     }
 
@@ -101,6 +106,10 @@ mod tests {
             c.path(),
             "de/oceanlabs/mcp/mcp_config/1.21.1/mcp_config-1.21.1.zip"
         );
+
+        let gtnh =
+            MavenCoord::parse("com.github.GTNewHorizons:lwjgl3ify:3.1.0:forgePatches").unwrap();
+        assert_eq!(gtnh.file_name(), "lwjgl3ify-3.1.0-forgePatches.jar");
     }
 
     #[test]

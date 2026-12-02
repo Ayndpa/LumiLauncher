@@ -13,6 +13,14 @@ fn recognizes_five_failures_and_keeps_an_unknown_fallback() {
             CrashKind::Java,
         ),
         (
+            "java.lang.ClassCastException: class jdk.internal.loader.ClassLoaders$AppClassLoader cannot be cast to class java.net.URLClassLoader\n\tat net.minecraft.launchwrapper.Launch.<init>(Launch.java:34)",
+            CrashKind::Java,
+        ),
+        (
+            "java.lang.ExceptionInInitializerError\n\tat org.anti_ad.mc.ipnext.config.Features.<clinit>(Unknown Source)\n\tat net.minecraft.client.quickplay.QuickPlay.joinSingleplayerWorld(QuickPlay.java:55)",
+            CrashKind::QuickPlay,
+        ),
+        (
             "java.lang.OutOfMemoryError: Java heap space",
             CrashKind::Memory,
         ),

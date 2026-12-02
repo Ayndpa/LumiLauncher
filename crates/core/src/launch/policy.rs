@@ -278,6 +278,14 @@ fn safe_system_property(property: &str, version: bool) -> bool {
     {
         return version && property == "libraryDirectory=${library_directory}";
     }
+    // GTNH / lwjgl3ify（1.7.10 on Java 17–26）需要版本补丁声明官方 RetroFuturaBootstrap 系统类加载器；
+    // 仅允许来自版本/补丁描述（禁止用户自定义 JVM 参数），且精确锁定唯一类名。
+    if version
+        && property
+            == "java.system.class.loader=com.gtnewhorizons.retrofuturabootstrap.RfbSystemClassLoader"
+    {
+        return true;
+    }
     let key = property
         .split_once('=')
         .map_or(property, |(key, _)| key)
@@ -464,6 +472,21 @@ mod tests {
             .chain(["-javaagent:authlib-injector.jar"]);
         assert_eq!(
             validate_version_jvm(blocked),
+            Err(LaunchParameterError::Version)
+        );
+
+        // GTNH 2.9+ lwjgl3ify / RetroFuturaBootstrap 仅在版本补丁内精确放行，用户自定义 JVM 参数与其他类名仍拒绝
+        let rfb = "-Djava.system.class.loader=com.gtnewhorizons.retrofuturabootstrap.RfbSystemClassLoader";
+        assert!(
+            validate_version_jvm([rfb, "--enable-native-access", "ALL-UNNAMED"].into_iter())
+                .is_ok()
+        );
+        assert_eq!(
+            validate_custom_jvm(&[rfb.to_owned()]),
+            Err(LaunchParameterError::CustomJvm)
+        );
+        assert_eq!(
+            validate_version_jvm(["-Djava.system.class.loader=com.example.EvilLoader"].into_iter()),
             Err(LaunchParameterError::Version)
         );
     }

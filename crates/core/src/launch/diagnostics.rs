@@ -23,6 +23,7 @@ pub enum CrashKind {
     Dependency,
     Conflict,
     Files,
+    QuickPlay,
     Unknown,
 }
 
@@ -38,6 +39,8 @@ pub fn classify(text: &str, error_code: Option<&str>) -> CrashKind {
             "unsupported class file major version",
             "compiled by a more recent version of the java runtime",
             "could not create the java virtual machine: java version",
+            "cannot be cast to class java.net.urlclassloader",
+            "appclassloader cannot be cast to",
         ])
     {
         CrashKind::Java
@@ -93,6 +96,13 @@ pub fn classify(text: &str, error_code: Option<&str>) -> CrashKind {
             .any(|line| line.contains(".jar") && has_game_file_path(line)))
     {
         CrashKind::Files
+    } else if has(&[
+        "net.minecraft.client.quickplay.quickplay.joinsingleplayerworld",
+        "net.minecraft.client.quickplay.quickplay.joinmultiplayerworld",
+        "net.minecraft.client.quickplay.quickplay.joinrealmsworld",
+        "net.minecraft.client.quickplay.quickplay.connect",
+    ]) {
+        CrashKind::QuickPlay
     } else {
         CrashKind::Unknown
     }
@@ -179,7 +189,15 @@ fn reason(record: &LaunchRecord, log: Option<&str>, report: Option<&str>) -> Cra
         log.unwrap_or_default(),
     ]
     .join("\n");
-    classify(&text, record.error_code.as_deref())
+    let kind = classify(&text, record.error_code.as_deref());
+    if kind == CrashKind::Unknown
+        && record.quick_play.is_some()
+        && !record.reached_world
+        && text.to_ascii_lowercase().contains("quickplay")
+    {
+        return CrashKind::QuickPlay;
+    }
+    kind
 }
 
 pub fn diagnose(dir: &Path, id: &str) -> io::Result<CrashKind> {

@@ -11,6 +11,7 @@ export interface RecoveryActions {
   onMemory: () => void;
   onMods: () => void;
   onRepair?: () => void;
+  onNormalLaunch?: () => void;
 }
 
 export function CrashAdvice({
@@ -49,6 +50,7 @@ export function CrashAdvice({
     dependency: actions.onMods,
     conflict: actions.onMods,
     files: actions.onRepair,
+    quickPlay: actions.onNormalLaunch,
     unknown: undefined,
   }[kind];
   return (
