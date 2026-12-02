@@ -89,9 +89,10 @@ const settings: Settings = {
 };
 useAppStore.setState({
   info: {
-    version: "0.8.1（展示页）",
+    version: "0.8.2（展示页）",
     backdrop: "solid",
     memoryMb: 32768,
+    gpuRenderer: null,
   },
   settings,
   gameDir: { path: String.raw`C:\Games\Lumi\.minecraft`, locked: true },
