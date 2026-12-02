@@ -331,8 +331,8 @@ async function captureLocale(cdp, lang, outDir) {
 }
 
 /**
- * 截取 1280×760 (2x) Lumi 3.4 英文深色首页，并像素级合成至 social-preview.png 右侧窗口框内
- * （保留左侧品牌 Logo、字标、波点底纹、白色外框与投影不动）。
+ * 截取 1200×800 (2x) Lumi 3.4 英文深色首页，按真实 3:2 窗口比例合成至 social-preview.png 右侧
+ * （保留左侧品牌 Logo、字标与蓝白波点底纹不动，重绘精准 3:2 窗口白边与柔和投影）。
  */
 async function updateSocialPreview(cdp, websiteDir) {
   const socialPath = path.join(DOCS_SHOTS, "social-preview.png");
@@ -340,10 +340,10 @@ async function updateSocialPreview(cdp, websiteDir) {
     throw new Error(`缺少封面底图：${socialPath}`);
   }
 
-  // 右侧内窗精确几何：x=583, y=126, w=654, h=388（比例 1.6856 ≈ 1280×760），内圆角 9px
+  // 严格匹配启动器默认 1200×800（3:2）窗口比例
   await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 1280,
-    height: 760,
+    width: WIDTH,
+    height: HEIGHT,
     deviceScaleFactor: 2,
     mobile: false,
   });
@@ -377,7 +377,19 @@ async function updateSocialPreview(cdp, websiteDir) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(base, 0, 0);
 
-    const x = 583, y = 126, w = 654, h = 388, r = 9;
+    // 精确 3:2（1200×800 × 0.555 = 666×444），居中覆盖旧宽屏窗口并重绘 3px 浅白外框与柔和投影
+    const x = 577, y = 98, w = 666, h = 444, r = 10, border = 3;
+    ctx.save();
+    ctx.shadowColor = "rgba(18, 48, 88, 0.24)";
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = "#ececed";
+    ctx.beginPath();
+    ctx.roundRect(x - border, y - border, w + border * 2, h + border * 2, r + border);
+    ctx.fill();
+    ctx.restore();
+
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, r);
