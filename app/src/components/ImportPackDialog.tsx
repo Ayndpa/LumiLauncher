@@ -21,11 +21,14 @@ import {
   type PackVersion,
 } from "@/lib/bindings";
 import { logError, reportError, userMessage } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
+import { ActionChip } from "./ui/ActionChip";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { Field, TextInput } from "./ui/Field";
 import { HoverHint, Truncated } from "./ui/HoverCard";
+import { IconTile } from "./ui/IconTile";
 import { LightSpinner } from "./ui/LightSpinner";
 import { Select } from "./ui/Select";
 
@@ -53,7 +56,7 @@ type RowState = "ok" | "auto";
 
 function ReadyRow({ state, label, value }: { state: RowState; label: string; value: string }) {
   const Icon = state === "ok" ? CircleCheck : Download;
-  const tone = state === "ok" ? "text-accent" : "text-fg-muted";
+  const tone = state === "ok" ? "text-accent-text" : "text-fg-muted";
   return (
     <li className="flex items-center gap-2">
       <Icon className={`size-4 shrink-0 ${tone}`} aria-hidden />
@@ -438,18 +441,15 @@ export function ImportPackDialog({
                   <span />
                 )}
                 {hasBetaVersions && (
-                  <button
-                    type="button"
+                  <ActionChip
+                    selected={releaseOnly}
                     disabled={busy}
-                    onClick={() => applyFilter(mcFilter, !releaseOnly)}
-                    className={`rounded-control border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
-                      releaseOnly
-                        ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                        : "border-line bg-surface text-fg-muted hover:text-fg"
-                    }`}
-                  >
-                    {t("packUpdate.releaseOnly")}
-                  </button>
+                    label={t("packUpdate.releaseOnly")}
+                    onClick={() => {
+                      playLumiSound("tick");
+                      applyFilter(mcFilter, !releaseOnly);
+                    }}
+                  />
                 )}
               </div>
             )}
@@ -473,7 +473,7 @@ export function ImportPackDialog({
                   }))}
                 />
               ) : (
-                <p className="rounded-row border border-line bg-surface/50 px-3 py-2 text-fg-muted text-sm">
+                <p className="rounded-row lumi-mat-card px-3 py-2 text-fg-muted text-sm">
                   {t("packUpdate.noFilterMatch")}
                 </p>
               )}
@@ -493,7 +493,7 @@ export function ImportPackDialog({
                   <dt className="text-fg-muted">{t("import.packFile")}</dt>
                   <dd>{t("import.packFileValue", { size: formatMb(version.size ?? 0) })}</dd>
                 </dl>
-                <div className="rounded-row border border-line bg-surface/50">
+                <div className="rounded-row lumi-mat-card">
                   <button
                     type="button"
                     onClick={() => void toggleChangelog()}
@@ -501,9 +501,9 @@ export function ImportPackDialog({
                   >
                     <span>{t("packUpdate.changelog")}</span>
                     {changelogOpen ? (
-                      <ChevronUp className="size-3.5 text-fg-muted" aria-hidden />
+                      <ChevronUp className="size-4 text-fg-muted" aria-hidden />
                     ) : (
-                      <ChevronDown className="size-3.5 text-fg-muted" aria-hidden />
+                      <ChevronDown className="size-4 text-fg-muted" aria-hidden />
                     )}
                   </button>
                   {changelogOpen && (
@@ -550,9 +550,7 @@ export function ImportPackDialog({
         {p && choice && (
           <>
             <div className="flex items-start gap-3">
-              <div className="grid size-11 shrink-0 place-items-center rounded-row bg-accent-soft text-accent">
-                <Package className="size-5" aria-hidden />
-              </div>
+              <IconTile icon={Package} />
               <div className="min-w-0">
                 <p className="font-medium">
                   {p.name} <span className="font-normal text-fg-muted text-sm">{p.version}</span>
@@ -594,8 +592,23 @@ export function ImportPackDialog({
                 </>
               )}
               <dt className="text-fg-muted">{t("import.safety")}</dt>
-              <dd className="text-accent">{t("import.safetyOk")}</dd>
+              <dd className={p.securityWarnings.length > 0 ? "text-warning" : "text-accent-text"}>
+                {p.securityWarnings.length > 0
+                  ? t("import.safetyWarn", { n: p.securityWarnings.length })
+                  : t("import.safetyOk")}
+              </dd>
             </dl>
+            {p.securityWarnings.length > 0 && (
+              <div className="flex items-start gap-3 rounded-panel lumi-mat-well p-3">
+                <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-medium text-warning">{t("import.safetyWarnTitle")}</p>
+                  <p className="mt-1 break-all font-mono text-fg-muted text-xs">
+                    {p.securityWarnings.join(" · ")}
+                  </p>
+                </div>
+              </div>
+            )}
             {p.fromModrinth > 0 && (
               <div className="flex items-start gap-3 rounded-panel border border-line p-3">
                 <CircleCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />

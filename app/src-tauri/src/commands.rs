@@ -72,17 +72,32 @@ pub fn app_log(level: FrontendLogLevel, message: String) {
     }
 }
 
-/// 前端界面语言变更时同步给后端（供「默认游戏语言：跟随启动器」使用）。
+/// 前端界面语言变更时同步给后端（供「默认游戏语言：跟随启动器」与系统托盘菜单使用）。
 #[tauri::command]
 #[specta::specta]
-pub fn app_set_ui_language(state: State<'_, AppState>, language: String) {
+pub fn app_set_ui_language(app: AppHandle, state: State<'_, AppState>, language: String) {
     let trimmed = language.trim();
     if !trimmed.is_empty() && trimmed.len() <= 32 {
         *state
             .ui_language
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = trimmed.to_owned();
+        crate::window::update_tray_language(&app, trimmed);
     }
+}
+
+/// 使用原生 WebView 整页等比缩放（85%–125%），避免高缩放倍率下固定 px 与 vw 控件重叠。
+#[tauri::command]
+#[specta::specta]
+pub fn app_set_ui_scale(app: AppHandle, percent: u16) -> Result<(), AppError> {
+    let clamped = percent.clamp(85, 125);
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        window.set_zoom(f64::from(clamped) / 100.0).map_err(|e| {
+            tracing::warn!(%e, percent = clamped, "设置窗口缩放比例失败");
+            AppError::new("window.zoom_failed", "调整界面缩放比例失败").with_detail(e)
+        })?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -228,4 +243,11 @@ pub fn jobs_list(state: State<'_, AppState>) -> Vec<JobSnapshot> {
 #[specta::specta]
 pub fn jobs_cancel(state: State<'_, AppState>, id: String) -> bool {
     state.jobs.cancel(&id)
+}
+
+/// 前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化。
+#[tauri::command]
+#[specta::specta]
+pub fn window_finish_minimize(app: AppHandle) {
+    crate::window::finish_minimize(&app);
 }

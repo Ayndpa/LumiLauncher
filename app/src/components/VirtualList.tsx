@@ -5,13 +5,13 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from "
 function RowContent<T>({
   item,
   index,
-  render,
+  renderRef,
 }: {
   item: T;
   index: number;
-  render: (item: T, index: number) => ReactNode;
+  renderRef: { current: (item: T, index: number) => ReactNode };
 }) {
-  return useMemo(() => render(item, index), [item, index, render]);
+  return useMemo(() => renderRef.current(item, index), [item, index, renderRef]);
 }
 
 interface VirtualListProps<T> {
@@ -74,6 +74,8 @@ export function VirtualList<T>({
   const lastIndex = virtualItems[virtualItems.length - 1]?.index ?? -1;
   const endRef = useRef(onEndReached);
   endRef.current = onEndReached;
+  const renderRef = useRef(render);
+  renderRef.current = render;
 
   useEffect(() => {
     if (lastIndex >= 0 && lastIndex >= items.length - 3) endRef.current?.();
@@ -112,9 +114,9 @@ export function VirtualList<T>({
             data-index={row.index}
             ref={virtualizer.measureElement}
             className={`absolute top-0 left-0 w-full ${itemClassName}`}
-            style={{ transform: `translateY(${row.start}px)` }}
+            style={{ transform: `translateY(${row.start}px)`, contain: "layout style paint" }}
           >
-            <RowContent item={items[row.index] as T} index={row.index} render={render} />
+            <RowContent item={items[row.index] as T} index={row.index} renderRef={renderRef} />
           </div>
         ))}
       </div>

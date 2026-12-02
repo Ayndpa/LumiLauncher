@@ -14,8 +14,10 @@ mod game;
 mod images;
 mod installer;
 mod instances;
+mod lab;
 mod linked;
 mod logging;
+mod news;
 mod pack_update;
 mod portable;
 mod records;
@@ -30,6 +32,7 @@ mod turns;
 mod updates;
 mod window;
 mod window_lifecycle;
+mod window_size;
 mod worlds;
 
 use std::sync::atomic::AtomicBool;
@@ -69,6 +72,9 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_info,
             commands::app_ready,
             commands::app_set_ui_language,
+            commands::app_set_ui_scale,
+            commands::window_finish_minimize,
+            news::news_feed,
             drops::drops_shell_ready,
             commands::app_log,
             updates::updates_mode,
@@ -169,6 +175,11 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             backups::backups_dir_reset,
             worlds::worlds_notes_get,
             worlds::worlds_notes_set,
+            worlds::worlds_album_list,
+            worlds::worlds_datapacks_list,
+            worlds::worlds_datapacks_set_enabled,
+            worlds::worlds_datapacks_remove,
+            records::stats_weekly_report,
             game::game_dir_info,
             game::game_dir_choose,
             game::modpack_pick,
@@ -198,6 +209,12 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             discover::favorites_toggle,
             discover::maps_search,
             discover::maps_install,
+            discover::datapacks_search,
+            discover::datapacks_install,
+            discover::curseforge_key_status,
+            discover::curseforge_key_set,
+            discover::curseforge_key_test,
+            shortcuts::deep_link_take,
             discover::servers_search,
             discover::servers_add,
             discover::servers_list,
@@ -279,6 +296,22 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             accounts::accounts_skin_upload,
             accounts::accounts_skin_reset,
             accounts::accounts_cape_set,
+            lab::lab_atlas_inspect,
+            lab::lab_atlas_slime_grid,
+            lab::lab_atlas_triangulate,
+            lab::lab_keybinds_scan,
+            lab::lab_keybinds_set,
+            lab::lab_packs_audit,
+            lab::lab_mod_diff,
+            lab::lab_presets_list,
+            lab::lab_presets_save,
+            lab::lab_presets_apply,
+            lab::lab_presets_delete,
+            lab::lab_bisect_get,
+            lab::lab_bisect_start,
+            lab::lab_bisect_step,
+            lab::lab_bisect_abort,
+            lab::lab_bisect_disable_culprit,
         ])
         .events(collect_events![
             events::JobUpdated,
@@ -294,6 +327,9 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::AuthProgressUpdated,
             events::AccountHealthUpdated,
             events::InstancesChanged,
+            events::DeepLinkReceived,
+            events::WindowRestored,
+            events::WindowMinimizeRequested,
             updates::UpdateProgress,
             backups::BackupAsk,
             shortcuts::ShortcutPlay
@@ -408,7 +444,14 @@ pub fn run() {
             let main_window = app
                 .get_webview_window(window::MAIN_WINDOW)
                 .ok_or("找不到主窗口")?;
+            // 第一次打开按屏幕算大小；记住的大小在这块屏幕上放不下时也重算（窗口还没显示，看不到跳动）
+            window_size::fit_to_screen(
+                &main_window,
+                window_size::remembered(app.handle(), window::MAIN_WINDOW),
+            );
+            window_size::mark_rule_applied(app.handle());
             let backdrop = window::apply_backdrop(&main_window);
+            window::install_smooth_transitions(app.handle(), &main_window);
 
             let data_dir = match &isolated_data {
                 Some(directory) => directory.clone(),
@@ -460,15 +503,21 @@ pub fn run() {
             let proxy_watcher = std::sync::Arc::new(ProxyWatcher::new());
             let doh = std::sync::Arc::new(Doh::new(current_download.doh_enabled)?);
             let snap = proxy_watcher.snapshot();
+            let hydrator: std::sync::Arc<dyn launcher_core::hydrator::Hydrator> =
+                std::sync::Arc::new(launcher_core::storage_v2::LocalHydrator::new(
+                    game_root.clone(),
+                    Some(data_dir.clone()),
+                ));
             let engine = match doh
                 .sync_proxy_with_snapshot(&current_download.proxy, Some(&snap))
                 .and_then(|()| {
-                    DownloadEngine::new_with_paths(
+                    DownloadEngine::new_with_hydrator(
                         doh.clone(),
                         proxy_watcher.clone(),
                         &current_download.proxy,
                         data_dir.clone(),
                         game_root.clone(),
+                        hydrator.clone(),
                     )
                 }) {
                 Ok(engine) => std::sync::Arc::new(engine),
@@ -476,12 +525,13 @@ pub fn run() {
                     tracing::warn!(%error, "启动时自定义代理无效，回退为系统代理");
                     let fallback = launcher_core::config::ProxySettings::default();
                     let _ = doh.sync_proxy_with_snapshot(&fallback, Some(&snap));
-                    std::sync::Arc::new(DownloadEngine::new_with_paths(
+                    std::sync::Arc::new(DownloadEngine::new_with_hydrator(
                         doh.clone(),
                         proxy_watcher.clone(),
                         &fallback,
                         data_dir.clone(),
                         game_root.clone(),
+                        hydrator,
                     )?)
                 }
             };
@@ -636,6 +686,9 @@ pub fn run() {
                 }
             });
 
+            if let Err(error) = window::init_tray(app.handle()) {
+                tracing::warn!(%error, "初始化系统托盘图标失败");
+            }
             window::spawn_show_fallback(app.handle());
             Ok(())
         });

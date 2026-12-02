@@ -1,10 +1,98 @@
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LightField } from "@/components/art/LightField";
-import { SceneBackground } from "@/components/art/SceneBackground";
+import type { HeroTone } from "@/lib/cover";
 import { duration, ease } from "@/lib/motion";
 import { type Backdrop, useEffectsLevel } from "@/stores/app";
 import { WorldPicture } from "./WorldPicture";
+
+const SceneBackground = lazy(async () => ({
+  default: (await import("@/components/art/SceneBackground")).SceneBackground,
+}));
+
+function sameBackdrop(a: Backdrop | null, b: Backdrop | null): boolean {
+  return (
+    a?.url === b?.url &&
+    a?.kind === b?.kind &&
+    a?.fit === b?.fit &&
+    Boolean(a?.isVideo) === Boolean(b?.isVideo)
+  );
+}
+
+function useSystemPaused(): boolean {
+  const [paused, setPaused] = useState(() => {
+    if (typeof document === "undefined") return false;
+    return (
+      document.hidden ||
+      document.documentElement.dataset.lumiPaused === "true" ||
+      !document.hasFocus()
+    );
+  });
+
+  useEffect(() => {
+    const sync = () => {
+      setPaused(
+        document.hidden ||
+          document.documentElement.dataset.lumiPaused === "true" ||
+          !document.hasFocus(),
+      );
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("blur", sync);
+    window.addEventListener("focus", sync);
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-lumi-paused"],
+    });
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("blur", sync);
+      window.removeEventListener("focus", sync);
+      observer.disconnect();
+    };
+  }, []);
+
+  return paused;
+}
+
+function BackdropVideoLayer({
+  url,
+  paused,
+  onReady,
+  onError,
+}: {
+  url: string;
+  paused: boolean;
+  onReady: () => void;
+  onError?: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (paused) {
+      el.pause();
+    } else {
+      void el.play().catch(() => undefined);
+    }
+  }, [paused, url]);
+
+  return (
+    <video
+      ref={videoRef}
+      src={url}
+      autoPlay={!paused}
+      loop
+      muted
+      playsInline
+      onLoadedData={onReady}
+      onError={onError}
+      className="absolute inset-0 size-full object-cover"
+    />
+  );
+}
 
 /** 窗口变宽时才换一张更大的图（缩小不换，免得拖动窗口时一直重新取图） */
 function useWindowWidth(): number {
@@ -25,20 +113,97 @@ function useWindowWidth(): number {
 }
 
 /**
- * 首页铺满整个窗口的背景，在标题栏和侧栏后面。没有世界封面时使用 Lumi 插画。
- * 图片按窗口宽度缩小后再取（省内存）。三层渐变（上：标题栏，左：侧栏，下：世界名和按钮）用的是窗口底色：
- * 浅色是白天，截图融进浅色底；深色是夜晚，整张图再压一层夜空蓝。不用实时模糊。
- * 截图、自动封面、自己选的立绘、只有小图标的世界各怎么画，见 `WorldPicture`。
+ * 首页 2.5 电影宽银幕背景：
+ * - 真实截图/自动封面/自定义横图：100% 全幅电影呈像 + 32×32 自适应去雾探针（data-hero-tone）；
+ * - 仅有 64×64 原版小图标的世界：不再把马赛克绿雾裸铺全屏，改为以该世界 OKLCH 主色实时染色的昼夜微光天穹画布；
+ * - 启动游戏瞬间触发细腻 1.035× 电影推镜入界效果，纯 transform 零模糊。
  */
-export function HomeBackdrop({ backdrop, ready }: { backdrop: Backdrop | null; ready: boolean }) {
+/** 同一张图的预模糊小图地址（后端缓存，约 128 像素宽，铺满整窗时自然柔化） */
+function blurredUrl(url: string): string {
+  return `${url}${url.includes("?") ? "&" : "?"}blur=1`;
+}
+
+export function HomeBackdrop({
+  backdrop,
+  ready,
+  heroTone = null,
+  launching = false,
+  receded = false,
+}: {
+  backdrop: Backdrop | null;
+  ready: boolean;
+  /** 首页舞台上这张图偏亮还是偏暗；离开首页（receded）时不用，背景只是模糊的底 */
+  heroTone?: HeroTone | null;
+  launching?: boolean;
+  receded?: boolean;
+}) {
   const animated = useEffectsLevel() === "rich";
+  const systemPaused = useSystemPaused();
   const width = useWindowWidth();
-  const [loaded, setLoaded] = useState(false);
+
+  const [activeLayer, setActiveLayer] = useState<Backdrop | null>(backdrop);
+  const [activeLoaded, setActiveLoaded] = useState(false);
+  const [incomingLayer, setIncomingLayer] = useState<Backdrop | null>(null);
+  const [incomingReady, setIncomingReady] = useState(false);
+  const currentShownRef = useRef<Backdrop | null>(backdrop);
+  currentShownRef.current = incomingLayer ?? activeLayer;
+
+  // 零黑帧双层溶图：新图后台解码完成再叠加淡入并推镜，完成后再接管底层
+  useEffect(() => {
+    const shown = currentShownRef.current;
+    if (sameBackdrop(backdrop, shown)) return;
+    if (!backdrop || backdrop.kind === "icon" || !shown || shown.kind === "icon") {
+      setIncomingLayer(null);
+      setIncomingReady(false);
+      setActiveLoaded(false);
+      setActiveLayer(backdrop);
+      return;
+    }
+    setIncomingLayer(backdrop);
+    setIncomingReady(false);
+  }, [backdrop]);
+
+  useEffect(() => {
+    if (!incomingLayer || !incomingReady) return;
+    const ms = animated ? 360 : 40;
+    const timer = window.setTimeout(() => {
+      setActiveLayer(incomingLayer);
+      setActiveLoaded(true);
+      setIncomingLayer(null);
+      setIncomingReady(false);
+    }, ms);
+    return () => window.clearTimeout(timer);
+  }, [incomingLayer, incomingReady, animated]);
+
+  // 兜底：避免极端情况下浏览器缓存图片未触发 onLoad 导致覆盖层长期停滞
+  useEffect(() => {
+    if (!incomingLayer || incomingReady) return;
+    const fallback = window.setTimeout(() => setIncomingReady(true), 2400);
+    return () => window.clearTimeout(fallback);
+  }, [incomingLayer, incomingReady]);
+
+  const effectiveBackdrop = incomingLayer && incomingReady ? incomingLayer : activeLayer;
+  const hasPhoto = Boolean(effectiveBackdrop && effectiveBackdrop.kind !== "icon");
+  // 第一次离开首页才去取预模糊小图，之后一直留着，来回切页直接淡入淡出
+  const [blurMounted, setBlurMounted] = useState(false);
+  const [blurLoaded, setBlurLoaded] = useState(false);
+  useEffect(() => {
+    if (receded) setBlurMounted(true);
+  }, [receded]);
+  const blurSource = activeLayer && !activeLayer.isVideo ? activeLayer.url : null;
+  useEffect(() => {
+    if (blurSource) setBlurLoaded(false);
+  }, [blurSource]);
+  const videoPaused = receded || systemPaused;
+
   return (
     <motion.div
       aria-hidden
       className="pointer-events-none absolute inset-0 overflow-hidden"
-      data-home-backdrop={backdrop?.kind ?? "default"}
+      data-home-backdrop={effectiveBackdrop?.kind ?? "default"}
+      data-hero-tone={!receded && hasPhoto && heroTone ? heroTone : undefined}
+      // 离开首页：光点和封面呼吸停在当前一帧（不跳回原位），内容板的模糊不必每帧重算
+      data-receded={receded || undefined}
       initial={animated ? { opacity: 0 } : false}
       animate={{
         opacity: 1,
@@ -49,36 +214,186 @@ export function HomeBackdrop({ backdrop, ready }: { backdrop: Backdrop | null; r
         transition: { duration: animated ? duration.page : 0, ease: ease.inOut },
       }}
     >
-      {backdrop ? (
-        <>
-          <WorldPicture
-            url={backdrop.url}
-            kind={backdrop.kind}
-            fit={backdrop.fit}
-            width={width}
-            onLoad={() => setLoaded(true)}
-            className={`transition-opacity duration-(--motion-page) ease-out ${
-              backdrop.kind !== "icon" && backdrop.fit !== "contain" ? "lumi-hero-breathe" : ""
-            } ${loaded ? "opacity-100" : "opacity-0"}`}
-          />
-          <div className="absolute inset-0 bg-hero-tint" />
-          {/* 有世界截图的首页在精美模式下仍保留少量淡微光尘埃，颜色随世界主色变化 */}
-          {ready && animated && (
-            <LightField count={7} seed={47} area="low" className="absolute inset-0 opacity-65" />
-          )}
-        </>
-      ) : (
-        <div className="absolute inset-0 bg-linear-to-b from-sky-top to-sky-bottom">
-          {ready && <SceneBackground kind="home" showInLite />}
-          {ready && animated && (
-            <LightField count={18} seed={41} area="low" className="absolute inset-0" />
-          )}
-        </div>
-      )}
-      <div className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-hero-scrim/80 via-hero-scrim/35 via-55% to-transparent" />
-      <div className="absolute inset-y-0 left-0 w-64 bg-linear-to-r from-hero-scrim/75 via-hero-scrim/30 via-55% to-transparent" />
-      {/* 非线性多段缓动遮罩：消除高对比截图上的渐变断层，同时保持画面通透 */}
-      <div className="absolute inset-x-0 bottom-0 h-[56%] bg-linear-to-t from-hero-scrim from-0% via-hero-scrim/72 via-28% via-hero-scrim/28 via-62% to-transparent" />
+      <div
+        className={`absolute inset-0 transition-transform duration-(--motion-page) ease-out ${
+          receded
+            ? animated
+              ? "scale-[0.97]"
+              : "scale-[0.985]"
+            : animated && launching
+              ? "scale-[1.045]"
+              : "scale-100"
+        }`}
+      >
+        {activeLayer && activeLayer.kind !== "icon" ? (
+          <>
+            {/* 中景实景画幅：预缩放 1.045 防视差露边，直接由 rAF lerp 驱动 0.55x 相机微位移，不触发 CSS 过渡重启 */}
+            <div
+              className="absolute inset-0"
+              style={{
+                transform:
+                  "scale(1.045) translate3d(calc(var(--cam-x, 0) * -12px), calc(var(--cam-y, 0) * -8px), 0)",
+              }}
+            >
+              {activeLayer.isVideo ? (
+                <BackdropVideoLayer
+                  url={activeLayer.url}
+                  paused={videoPaused}
+                  onReady={() => setActiveLoaded(true)}
+                  onError={() => setActiveLoaded(true)}
+                />
+              ) : (
+                <WorldPicture
+                  url={activeLayer.url}
+                  kind={activeLayer.kind}
+                  fit={activeLayer.fit}
+                  width={width}
+                  priority
+                  onLoad={() => setActiveLoaded(true)}
+                  onError={() => setActiveLoaded(true)}
+                  className={`transition-opacity duration-(--motion-page) ease-out ${
+                    activeLayer.fit !== "contain" ? "lumi-hero-breathe" : ""
+                  } ${activeLoaded ? "opacity-100" : "opacity-0"}`}
+                />
+              )}
+              {incomingLayer && incomingLayer.kind !== "icon" && (
+                <div
+                  className={`absolute inset-0 transition-[opacity,transform] duration-(--motion-page) ease-out ${
+                    incomingReady ? "scale-100 opacity-100" : "scale-[1.03] opacity-0"
+                  }`}
+                >
+                  {incomingLayer.isVideo ? (
+                    <BackdropVideoLayer
+                      url={incomingLayer.url}
+                      paused={videoPaused}
+                      onReady={() => setIncomingReady(true)}
+                      onError={() => setIncomingReady(true)}
+                    />
+                  ) : (
+                    <WorldPicture
+                      url={incomingLayer.url}
+                      kind={incomingLayer.kind}
+                      fit={incomingLayer.fit}
+                      width={width}
+                      priority
+                      onLoad={() => setIncomingReady(true)}
+                      onError={() => setIncomingReady(true)}
+                      className={incomingLayer.fit !== "contain" ? "lumi-hero-breathe" : ""}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+            {/*
+              离开首页时内容浮板后面的世界背景：用后端预先模糊、提过饱和的小图（图片协议 ?blur=1）盖在清晰图上淡入，
+              运行时不再做 CSS 模糊和滤镜；视频封面没有预模糊版本，只压暗
+            */}
+            {/* 外层后退时缩到 97%：这几层各往外多铺 3%，窗口边上不会露出一圈没模糊、没压色的图 */}
+            {!activeLayer.isVideo && (receded || blurMounted) && (
+              <img
+                alt=""
+                src={blurredUrl(activeLayer.url)}
+                onLoad={() => setBlurLoaded(true)}
+                className={`absolute -inset-[3%] h-[106%] w-[106%] max-w-none object-cover transition-opacity duration-(--motion-page) ease-out ${
+                  receded && blurLoaded ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            )}
+            {ready && animated && (
+              <div
+                className={`absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+                  receded ? "opacity-0" : "opacity-100"
+                }`}
+                style={{
+                  transform:
+                    "translate3d(calc(var(--cam-x, 0) * 20px), calc(var(--cam-y, 0) * 14px), 0)",
+                }}
+              >
+                <LightField
+                  count={6}
+                  seed={47}
+                  area="low"
+                  className="absolute inset-0 opacity-60"
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-linear-to-b from-sky-top to-sky-bottom">
+            {/* 远景氛围微光层：0.25x 缓动视差 */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(ellipse 75% 58% at 72% 38%, var(--glow) 0%, transparent 72%)",
+                transform:
+                  "translate3d(calc(var(--cam-x, 0) * -6px), calc(var(--cam-y, 0) * -4px), 0)",
+              }}
+            />
+            {ready && (
+              <div
+                className="absolute inset-0"
+                style={{
+                  transform:
+                    "scale(1.04) translate3d(calc(var(--cam-x, 0) * -12px), calc(var(--cam-y, 0) * -7px), 0)",
+                }}
+              >
+                <Suspense fallback={null}>
+                  <SceneBackground kind="home" showInLite />
+                </Suspense>
+              </div>
+            )}
+            {ready && animated && (
+              <div
+                className={`absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+                  receded ? "opacity-0" : "opacity-100"
+                }`}
+                style={{
+                  transform:
+                    "translate3d(calc(var(--cam-x, 0) * 22px), calc(var(--cam-y, 0) * 14px), 0)",
+                }}
+              >
+                <LightField
+                  count={14}
+                  seed={41}
+                  area="low"
+                  className="absolute inset-0 opacity-80"
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/*
+        离开首页：整窗铺一层跟主题走的纱——浅色是一层亮白瓷（标题栏、侧栏那一圈也是白瓷的亮），
+        深色压暗成夜色（原来的 68% 亮度）。只动透明度。
+      */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+          receded ? "opacity-100" : "opacity-0"
+        }`}
+        style={{ background: "var(--backdrop-veil)" }}
+      />
+
+      {/*
+        首页托字的纱（3.4）：只在字和按钮后面——左下托世界名、右下托开始游戏，再加标题栏、侧栏那两条窄边；
+        不横贯全宽、不整幅压色，画面中间保持原图的亮度和颜色。离开首页时淡掉。
+      */}
+      <div
+        className={`lumi-hero-scrim absolute inset-0 transition-opacity duration-(--motion-page) ease-out ${
+          receded ? "opacity-0" : "opacity-100"
+        }`}
+      />
+
+      {/* 右下角主色氛围微光渗出 */}
+      <div
+        className="absolute right-0 bottom-0 h-72 w-96"
+        style={{
+          background:
+            "radial-gradient(circle at 82% 86%, var(--ambient-bleed) 0%, transparent 70%)",
+        }}
+      />
     </motion.div>
   );
 }

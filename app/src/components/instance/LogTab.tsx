@@ -1,6 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  Check,
   CircleAlert,
   Copy,
   ExternalLink,
@@ -50,7 +49,10 @@ import {
   recordTime,
 } from "@/lib/records";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { isActive, useGameStore } from "@/stores/game";
+import { ActionChip } from "../ui/ActionChip";
+import { ListOption } from "../ui/ListOption";
 import { CrashAdvice, type RecoveryActions } from "./CrashAdvice";
 
 type View = "output" | "crash" | "mods";
@@ -109,7 +111,7 @@ export function LogTab({
 
   return (
     <div className="flex h-full min-h-0 gap-4">
-      <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+      <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-panel lumi-mat-card">
         <SectionTitle
           title={t("detail.logTab.recent")}
           count={records.length}
@@ -160,24 +162,22 @@ function RecordRow({
             .filter(Boolean)
             .join(" · ");
   return (
-    <button
-      type="button"
-      aria-pressed={active}
+    <ListOption
+      role="button"
+      layout="stack"
+      shape="row"
+      selected={active}
       onClick={onClick}
-      className={`flex w-full flex-col gap-1 rounded-row px-3 py-2.5 text-left transition-colors duration-(--motion-press) ${
-        active ? "bg-accent-soft" : "hover:bg-surface-hover"
-      }`}
+      className="px-3 py-2.5"
     >
       <span className="flex items-center gap-2">
-        <span
-          className={`min-w-0 flex-1 truncate font-medium text-sm ${active ? "text-accent" : "text-fg"}`}
-        >
+        <span className="min-w-0 flex-1 truncate font-medium text-sm">
           {recordTime(record.startedAt ?? 0, t)}
         </span>
         <Tag tone={outcomeTone[record.outcome]}>{t(`detail.logTab.outcome.${record.outcome}`)}</Tag>
       </span>
       <span className="truncate text-fg-muted text-xs">{detail}</span>
-    </button>
+    </ListOption>
   );
 }
 
@@ -423,7 +423,7 @@ function RecordDetail({
               <button
                 type="button"
                 onClick={() => setView("crash")}
-                className="ml-2 rounded-control px-1.5 text-accent transition-colors duration-(--motion-press) hover:bg-accent-soft"
+                className="ml-2 rounded-pill px-1.5 text-accent transition-colors duration-(--motion-press) hover:bg-accent-soft"
               >
                 {t("detail.logTab.seeCrashReport")}
               </button>
@@ -433,9 +433,10 @@ function RecordDetail({
       )}
 
       {/* 窗口窄的时候（最小 960）错误 / 警告 / 信息换到第二行 */}
-      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2">
+      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-2">
         <Segmented<View>
           label={t("detail.logTab.view")}
+          size="sm"
           value={view}
           onChange={setView}
           options={views}
@@ -452,7 +453,7 @@ function RecordDetail({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t("detail.logTab.search")}
                 aria-label={t("detail.logTab.search")}
-                className="h-9 w-full rounded-control border border-line bg-surface pr-4 pl-10 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent"
+                className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
               />
             </div>
             <LevelChips value={levels} counts={counts} onChange={setLevels} />
@@ -470,18 +471,18 @@ function RecordDetail({
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel lumi-mat-card">
         {view === "output" && (
           <>
             {!live && (saved?.skipped ?? 0) > 0 && (
               <p className="flex shrink-0 items-center gap-2 border-line border-b px-4 py-2 text-fg-muted text-xs">
-                <Info className="size-3.5 shrink-0" aria-hidden />
+                <Info className="size-4 shrink-0" aria-hidden />
                 {t("detail.logTab.skipped", { n: saved?.skipped ?? 0 })}
               </p>
             )}
             {record.omittedLines > 0 && (
               <p className="flex shrink-0 items-center gap-2 border-line border-b px-4 py-2 text-fg-muted text-xs">
-                <Info className="size-3.5 shrink-0" aria-hidden />
+                <Info className="size-4 shrink-0" aria-hidden />
                 {t("detail.logTab.omitted", { n: record.omittedLines })}
               </p>
             )}
@@ -612,23 +613,17 @@ function LevelChips({
       {LEVEL_GROUPS.map((group) => {
         const active = value.has(group);
         return (
-          <button
+          <ActionChip
             key={group}
-            type="button"
-            aria-pressed={active}
-            onClick={() => toggle(group)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-control border px-3.5 text-sm shadow-raised transition-colors duration-(--motion-press) ${
-              active
-                ? "border-transparent bg-accent-soft font-medium text-accent"
-                : "border-line bg-surface text-fg hover:bg-surface-hover"
-            }`}
-          >
-            {active && <Check className="size-3.5" aria-hidden />}
-            {t(`detail.logTab.levels.${group}`)}
-            <span className={`text-xs ${active ? "text-accent" : "text-fg-muted"}`}>
-              {counts[group]}
-            </span>
-          </button>
+            size="md"
+            selected={active}
+            label={t(`detail.logTab.levels.${group}`)}
+            count={counts[group]}
+            onClick={() => {
+              playLumiSound("tick");
+              toggle(group);
+            }}
+          />
         );
       })}
     </fieldset>
@@ -656,7 +651,7 @@ function LiveOnly({ instance }: { instance: InstanceSummary }) {
     );
   }
   return (
-    <div className="h-full min-h-0 overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+    <div className="h-full min-h-0 overflow-hidden rounded-panel lumi-mat-card">
       <LogLines lines={lines} className="h-full px-4 py-2" />
     </div>
   );

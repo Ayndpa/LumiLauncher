@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   Archive,
   Box,
-  Check,
   ChevronDown,
   ChevronRight,
   FileCode2,
@@ -35,11 +34,15 @@ import {
 import { formatSize } from "@/lib/format";
 import { logError, reportError, userMessage } from "@/lib/report";
 import { useGameStore } from "@/stores/game";
+import { ActionChip } from "../ui/ActionChip";
 import { Button } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
+import { ChoiceCard } from "../ui/ChoiceCard";
 import { Dialog } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
+import { Notice } from "../ui/Notice";
 import { Segmented } from "../ui/Segmented";
+import { Tag } from "../ui/Tag";
 
 type ViewMode = "semantic" | "tree";
 
@@ -234,7 +237,7 @@ function SemanticGroupRow({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="font-medium text-fg text-sm">{title}</span>
-              <span className="rounded-tag bg-surface-2 px-1.5 py-0.5 text-2xs text-fg-muted tabular-nums">
+              <span className="rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted tabular-nums">
                 {selectedCount}/{items.length}
               </span>
             </div>
@@ -251,7 +254,7 @@ function SemanticGroupRow({
         </button>
       </div>
       {expanded && (
-        <ul className="max-h-44 divide-y divide-line overflow-y-auto border-line border-t bg-surface-2/60">
+        <ul className="max-h-44 divide-y divide-line overflow-y-auto border-line border-t bg-mat-well">
           {items.map((item) => {
             const linked = isLinkedInFormat(item, format, modrinthSet, curseforgeSet);
             return (
@@ -265,12 +268,12 @@ function SemanticGroupRow({
                   {group === "modConfigs" || group === "other" ? item.key : item.label}
                 </span>
                 {linked && (
-                  <span className="shrink-0 rounded-tag bg-accent-soft px-1.5 py-0.5 text-2xs text-accent">
+                  <Tag tone="accent">
                     {format === "modrinth" ? t("export.tagModrinth") : t("export.tagCurseForge")}
-                  </span>
+                  </Tag>
                 )}
                 {item.disabled && (
-                  <span className="shrink-0 rounded-tag bg-surface px-1.5 py-0.5 text-2xs text-fg-muted">
+                  <span className="shrink-0 rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
                     {t("export.tagDisabled")}
                   </span>
                 )}
@@ -330,13 +333,9 @@ function TreeBranch({
                   type="button"
                   onClick={() => onToggleDir(node.path)}
                   aria-label={node.name}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-inner text-fg-muted hover:bg-surface-2 hover:text-fg"
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-pill text-fg-muted hover:bg-hover hover:text-fg"
                 >
-                  {open ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  )}
+                  {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                 </button>
                 <Checkbox
                   checked={all}
@@ -349,7 +348,7 @@ function TreeBranch({
                   onClick={() => onToggleDir(node.path)}
                   className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                 >
-                  <Folder className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+                  <Folder className="size-4 shrink-0 text-fg-muted" />
                   <span className="truncate font-medium text-fg">{node.name}/</span>
                   <span className="shrink-0 text-2xs text-fg-muted tabular-nums">
                     {selectedCount}/{node.itemKeys.length}
@@ -391,25 +390,25 @@ function TreeBranch({
               onChange={(on) => onToggleKeys([item.key], on)}
             />
             {item.folder ? (
-              <Folder className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+              <Folder className="size-4 shrink-0 text-fg-muted" />
             ) : (
-              <FileCode2 className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+              <FileCode2 className="size-4 shrink-0 text-fg-muted" />
             )}
             <span className="min-w-0 flex-1 truncate text-fg" title={item.key}>
               {node.name}
             </span>
             {linked && (
-              <span className="shrink-0 rounded-tag bg-accent-soft px-1.5 py-0.5 text-2xs text-accent">
+              <Tag tone="accent">
                 {format === "modrinth" ? t("export.tagModrinth") : t("export.tagCurseForge")}
-              </span>
+              </Tag>
             )}
             {item.group === "privacy" && (
-              <span className="shrink-0 rounded-tag bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
+              <span className="shrink-0 rounded-badge bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
                 {t("export.tagPrivacy")}
               </span>
             )}
             {item.disabled && (
-              <span className="shrink-0 rounded-tag bg-surface-2 px-1.5 py-0.5 text-2xs text-fg-muted">
+              <span className="shrink-0 rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
                 {t("export.tagDisabled")}
               </span>
             )}
@@ -683,7 +682,7 @@ export function ExportDialog({
         <p className="text-fg-muted text-sm">{t("export.intro")}</p>
 
         {error ? (
-          <div className="flex items-center justify-between gap-4 rounded-panel border border-line bg-surface px-4 py-3">
+          <div className="flex items-center justify-between gap-4 rounded-panel lumi-mat-card px-4 py-3">
             <p className="min-w-0 flex-1 text-danger text-sm">{error}</p>
             <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>
               {t("export.retry")}
@@ -705,36 +704,31 @@ export function ExportDialog({
                   {preview.loader ? ` · ${preview.loader}` : ""}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div
+                role="radiogroup"
+                aria-label={t("export.formatLabel")}
+                className="grid grid-cols-2 gap-2"
+              >
                 {FORMATS.map((fmt) => {
                   const active = format === fmt;
                   return (
-                    <button
+                    <ChoiceCard
                       key={fmt}
-                      type="button"
-                      aria-pressed={active}
+                      selected={active}
+                      shape="panel"
                       onClick={() => setFormat(fmt)}
-                      className={`flex flex-col gap-1 rounded-panel border p-3 text-left transition-colors ${
-                        active
-                          ? "border-accent bg-accent-soft/45"
-                          : "border-line bg-surface hover:bg-surface-hover"
-                      }`}
+                      className="flex flex-col gap-1 p-3"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 pr-5">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate font-medium text-fg text-sm">
+                          <span className="truncate font-medium text-sm">
                             {t(`export.formats.${fmt}.name`)}
                           </span>
-                          <span className="shrink-0 rounded-tag bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
+                          <span className="shrink-0 rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
                             {t(`export.formats.${fmt}.ext`)}
                           </span>
-                          {fmt === "modrinth" && (
-                            <span className="shrink-0 rounded-tag bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent">
-                              {t("export.recommended")}
-                            </span>
-                          )}
+                          {fmt === "modrinth" && <Tag tone="accent">{t("export.recommended")}</Tag>}
                         </div>
-                        {active && <Check className="h-4 w-4 shrink-0 text-accent" />}
                       </div>
                       <p className="text-fg-muted text-xs leading-snug">
                         {t(`export.formats.${fmt}.desc`)}
@@ -742,34 +736,31 @@ export function ExportDialog({
                       {fmt === "multiMc" && (preview.patchCount > 0 || preview.hasNotes) && (
                         <div className="mt-0.5 flex flex-wrap gap-1.5">
                           {preview.patchCount > 0 && (
-                            <span className="rounded-tag bg-surface-2 px-1.5 py-0.5 text-2xs text-fg-muted">
+                            <span className="rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
                               {t("export.multiMcMeta", { patches: preview.patchCount })}
                             </span>
                           )}
                           {preview.hasNotes && (
-                            <span className="rounded-tag bg-surface-2 px-1.5 py-0.5 text-2xs text-fg-muted">
+                            <span className="rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted">
                               {t("export.multiMcNotes")}
                             </span>
                           )}
                         </div>
                       )}
-                    </button>
+                    </ChoiceCard>
                   );
                 })}
               </div>
 
               {format === "curseForge" && !preview.curseforgeAvailable && (
-                <div className="flex items-start gap-2 rounded-panel border border-line bg-surface-2 px-3 py-2 text-fg-muted text-xs">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+                <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3 py-2 text-fg-muted text-xs">
+                  <Info className="mt-0.5 size-4 shrink-0 text-accent" />
                   <span>{t("export.cfUnavailable")}</span>
                 </div>
               )}
 
               {format === "fullOffline" && (
-                <div className="flex items-start gap-2 rounded-panel border border-line bg-warning-soft px-3 py-2 text-warning text-xs">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>{t("export.offlineNotice")}</span>
-                </div>
+                <Notice tone="warning">{t("export.offlineNotice")}</Notice>
               )}
             </section>
 
@@ -824,15 +815,15 @@ export function ExportDialog({
 
             {/* 3. 后台匹配实时状态条 */}
             {formatUsesLinks && (matching || hasMatchWarning) && (
-              <div className="flex items-center gap-2 rounded-panel border border-line bg-surface px-3.5 py-2 text-xs">
+              <div className="flex items-center gap-2 rounded-panel lumi-mat-card px-3.5 py-2 text-xs">
                 {matching ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
+                    <Loader2 className="size-4 shrink-0 animate-spin text-accent" />
                     <span className="text-fg-muted">{t("export.matching")}</span>
                   </>
                 ) : (
                   <>
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" />
+                    <AlertTriangle className="size-4 shrink-0 text-warning" />
                     <span className="text-warning">{t("export.matchPartialWarn")}</span>
                   </>
                 )}
@@ -854,7 +845,7 @@ export function ExportDialog({
 
               {viewMode === "semantic" ? (
                 <div className="flex flex-col gap-3">
-                  <div className="divide-y divide-line overflow-hidden rounded-panel border border-line bg-surface">
+                  <div className="divide-y divide-line overflow-hidden rounded-panel lumi-mat-card">
                     {SEMANTIC_GROUPS.filter((g) => itemsByGroup[g].length > 0).map((group) => (
                       <SemanticGroupRow
                         key={group}
@@ -885,7 +876,7 @@ export function ExportDialog({
                   </div>
 
                   {/* 隐私与个人缓存保护卡片 */}
-                  <div className="overflow-hidden rounded-panel border border-line bg-surface">
+                  <div className="overflow-hidden rounded-panel lumi-mat-card">
                     <button
                       type="button"
                       onClick={() => privacyItems.length > 0 && setPrivacyOpen((v) => !v)}
@@ -900,10 +891,10 @@ export function ExportDialog({
                           </span>
                           {privacyItems.length > 0 && (
                             <span
-                              className={`rounded-tag px-1.5 py-0.5 text-2xs tabular-nums ${
+                              className={`rounded-badge px-1.5 py-0.5 text-2xs tabular-nums ${
                                 privacySelectedCount > 0
                                   ? "bg-warning-soft text-warning"
-                                  : "bg-accent-soft text-accent"
+                                  : /* ui-allow: hand-selection 隐私项的状态（都没带上是好消息），不是选中 */ "bg-accent-soft text-accent-text"
                               }`}
                             >
                               {privacySelectedCount > 0
@@ -932,7 +923,7 @@ export function ExportDialog({
                         ))}
                     </button>
                     {privacyOpen && privacyItems.length > 0 && (
-                      <ul className="max-h-44 divide-y divide-line overflow-y-auto border-line border-t bg-surface-2/60">
+                      <ul className="max-h-44 divide-y divide-line overflow-y-auto border-line border-t bg-mat-well">
                         {privacyItems.map((item) => (
                           <li
                             key={item.key}
@@ -962,35 +953,28 @@ export function ExportDialog({
                 <div className="flex flex-col gap-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative min-w-44 flex-1">
-                      <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-fg-muted" />
+                      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" />
                       <input
                         type="text"
                         value={treeQuery}
                         onChange={(e) => setTreeQuery(e.target.value)}
                         placeholder={t("export.treeSearch")}
-                        className="h-8 w-full rounded-control border border-line bg-surface pr-3 pl-8 text-fg text-xs outline-none placeholder:text-fg-muted focus:border-accent"
+                        className="h-8 w-full rounded-pill lumi-mat-well pr-3 pl-8 text-fg text-xs outline-none placeholder:text-fg-muted focus:border-accent"
                       />
                     </div>
-                    <button
-                      type="button"
-                      aria-pressed={treeSelectedOnly}
+                    <ActionChip
+                      selected={treeSelectedOnly}
+                      icon={<Layers className="size-4" aria-hidden />}
+                      label={t("export.treeSelectedOnly")}
                       onClick={() => setTreeSelectedOnly((v) => !v)}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs transition-colors ${
-                        treeSelectedOnly
-                          ? "border-accent bg-accent-soft text-accent"
-                          : "border-line bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg"
-                      }`}
-                    >
-                      <Layers className="h-3.5 w-3.5" />
-                      <span>{t("export.treeSelectedOnly")}</span>
-                    </button>
+                    />
                     <Button variant="ghost" size="sm" onClick={resetDefaults}>
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      <RotateCcw className="size-4" />
                       <span>{t("export.treeReset")}</span>
                     </Button>
                   </div>
 
-                  <div className="max-h-72 overflow-y-auto rounded-panel border border-line bg-surface py-1">
+                  <div className="max-h-72 overflow-y-auto rounded-panel lumi-mat-card py-1">
                     {filteredTreeNodes.length === 0 ? (
                       <p className="py-6 text-center text-fg-muted text-xs">
                         {t("export.treeEmpty")}

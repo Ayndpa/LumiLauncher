@@ -84,23 +84,28 @@ export function ScreenshotsTab({ instance }: { instance: InstanceSummary }) {
           minWidth={200}
           estimate={(width) => (width * 9) / 16}
           getKey={(shot) => shot.name}
-          render={(shot, index) => (
-            <button
-              type="button"
-              onClick={() => setViewing(index)}
-              aria-label={t("detail.screenshots.view", { name: shot.name })}
-              title={shot.takenAt ? formatAgo(shot.takenAt, t) : shot.name}
-              className="group relative block aspect-video w-full overflow-hidden rounded-item border border-line bg-surface-2"
-            >
-              <img
-                src={imageAt(shot.url, 320)}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="hover-zoom size-full object-cover transition-[scale] duration-(--motion-page) ease-out group-hover:scale-[1.04]"
-              />
-            </button>
-          )}
+          render={(shot, index) => {
+            const label = shot.takenAt ? formatAgo(shot.takenAt, t) : shot.name;
+            return (
+              <button
+                type="button"
+                onClick={() => setViewing(index)}
+                aria-label={t("detail.screenshots.view", { name: shot.name })}
+                className="group relative block aspect-video w-full cursor-pointer overflow-hidden rounded-panel-inner lumi-mat-well transition-colors duration-(--motion-press) hover:border-line-accent"
+              >
+                <img
+                  src={imageAt(shot.url, 320)}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="hover-zoom size-full object-cover transition-[scale] duration-(--motion-page) ease-out group-hover:scale-[1.04]"
+                />
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-hero-scrim/85 to-transparent px-2.5 pt-5 pb-1.5 text-left text-2xs text-on-hero opacity-0 transition-opacity duration-(--motion-press) group-hover:opacity-100">
+                  {label}
+                </span>
+              </button>
+            );
+          }}
         />
       )}
       <Lightbox

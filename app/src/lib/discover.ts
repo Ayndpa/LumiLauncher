@@ -20,11 +20,11 @@ export function pickTarget(instances: InstanceSummary[], param: string | null): 
   return (first?.loader ? first : instances.find((i) => i.loader))?.id ?? first?.id ?? "";
 }
 
-/** 能装的东西：整合包（装成新实例）、实例里的内容、地图（进存档）、服务器（进多人游戏列表） */
-export type InstallKind = "modpack" | ContentKind | "map" | "server";
+/** 能装的东西：整合包（装成新实例）、实例里的内容、地图（进存档）、数据包（进存档）、服务器（进多人游戏列表） */
+export type InstallKind = "modpack" | ContentKind | "map" | "datapack" | "server";
 
 /**
- * 资源中心的七类（顺序就是页面上的顺序，全站同名）。收藏夹不是平台上的类型，是自己存的。
+ * 资源中心的八类（顺序就是页面上的顺序，全站同名）。收藏夹不是平台上的类型，是自己存的。
  */
 export type DiscoverKind = InstallKind | "favorites";
 export const KINDS: DiscoverKind[] = [
@@ -32,14 +32,15 @@ export const KINDS: DiscoverKind[] = [
   "mod",
   "resourcePack",
   "map",
+  "datapack",
   "shader",
   "server",
   "favorites",
 ];
 
-/** 只在一个平台上有的类：地图只有 CurseForge，服务器只有 Modrinth */
+/** 只在一个平台上有的类：地图只有 CurseForge，服务器与数据包只走 Modrinth */
 export const fixedSource = (kind: DiscoverKind): ContentSource | null =>
-  kind === "map" ? "curseForge" : kind === "server" ? "modrinth" : null;
+  kind === "map" ? "curseForge" : kind === "server" || kind === "datapack" ? "modrinth" : null;
 /** 装进已有实例的类型（整合包装成新实例） */
 export const isContentKind = (kind: DiscoverKind): kind is ContentKind =>
   kind === "mod" || kind === "shader" || kind === "resourcePack";

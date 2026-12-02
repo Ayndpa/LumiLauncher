@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { useFolderStore } from "@/stores/folders";
 import type { PackSourceRef } from "./ImportPackDialog";
 import { Dialog } from "./ui/Dialog";
+import { IconTile } from "./ui/IconTile";
 
 const CreateInstanceDialog = lazy(async () => ({
   default: (await import("./CreateInstanceDialog")).CreateInstanceDialog,
@@ -28,11 +29,9 @@ function Choice({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-start gap-3 rounded-panel border border-line bg-surface p-4 text-left transition-[background-color,border-color] duration-(--motion-press) hover:border-accent hover:bg-surface-hover focus-visible:border-accent"
+      className="group lumi-press-wide flex cursor-pointer items-start gap-3 rounded-panel lumi-mat-card p-4 text-left"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-row bg-accent-soft text-accent">
-        <Icon className="size-5" aria-hidden />
-      </span>
+      <IconTile icon={Icon} />
       <span className="min-w-0">
         <span className="block font-medium">{title}</span>
         <span className="block text-fg-muted text-sm">{hint}</span>

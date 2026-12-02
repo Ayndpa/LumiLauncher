@@ -3,10 +3,29 @@ import type { Backdrop, ThemeMode } from "./bindings";
 export type ResolvedTheme = "light" | "dark";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
+const THEME_CACHE_KEY = "lumi.themeMode";
 
 export function resolveTheme(mode: ThemeMode, systemPrefersDark: boolean): ResolvedTheme {
   if (mode === "light" || mode === "dark") return mode;
   return systemPrefersDark ? "dark" : "light";
+}
+
+export function cachedThemeMode(): ThemeMode | null {
+  try {
+    const raw = window.localStorage.getItem(THEME_CACHE_KEY);
+    if (raw === "light" || raw === "dark" || raw === "system") return raw;
+  } catch {
+    // 隐私模式或无持久化存储环境下忽略
+  }
+  return null;
+}
+
+export function rememberThemeMode(mode: ThemeMode): void {
+  try {
+    window.localStorage.setItem(THEME_CACHE_KEY, mode);
+  } catch {
+    // 忽略存储不可用异常
+  }
 }
 
 export function systemPrefersDark(): boolean {
@@ -23,6 +42,7 @@ export function watchSystemTheme(onChange: (prefersDark: boolean) => void): () =
 
 export function applyTheme(theme: ResolvedTheme): void {
   document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
 }
 
 export function applyBackdrop(backdrop: Backdrop): void {

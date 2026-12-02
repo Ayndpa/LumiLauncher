@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { AlertTriangle, BellOff, Coffee, Package, Play } from "lucide-react";
+import { BellOff, Coffee, Package, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { PreflightIssue } from "@/lib/bindings";
@@ -7,6 +7,7 @@ import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
+import { Notice } from "./ui/Notice";
 import { Tag } from "./ui/Tag";
 
 function issueSummary(issue: PreflightIssue, t: TFunction) {
@@ -115,16 +116,13 @@ export function PreflightDialog() {
     >
       {ask && (
         <div className="flex flex-col gap-3">
-          <div className="flex items-start gap-2.5 rounded-panel bg-warning-soft px-3.5 py-2.5 text-sm">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-            <p className="min-w-0 flex-1">
-              {t("preflight.intro", {
-                count: issues.length,
-                mods: ask.report.checkedMods,
-                ms: ask.report.elapsedMs,
-              })}
-            </p>
-          </div>
+          <Notice tone="warning">
+            {t("preflight.intro", {
+              count: issues.length,
+              mods: ask.report.checkedMods,
+              ms: ask.report.elapsedMs,
+            })}
+          </Notice>
           <ul className="flex max-h-72 flex-col divide-y divide-line overflow-y-auto rounded-panel border border-line">
             {issues.map((issue, index) => (
               <li

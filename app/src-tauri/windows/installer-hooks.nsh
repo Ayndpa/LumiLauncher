@@ -3,6 +3,7 @@
 !define LUMI_GAME_LOCATION ".lumi-setup-game-dir"
 !define LUMI_PACK_CLASS "Software\Classes\${BUNDLEID}.mrpack"
 !define LUMI_PACK_EXT "Software\Classes\.mrpack"
+!define LUMI_URI_CLASS "Software\Classes\lumi"
 !tempfile LUMI_COMPILED_UI
 !system 'powershell.exe -NoLogo -NoProfile -NonInteractive -File "${LUMI_SETUP_DIR}\frontend\Build-SetupFrontend.ps1" -OutputPath "${LUMI_COMPILED_UI}"' = 0
 
@@ -125,6 +126,11 @@ FunctionEnd
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  ; Always ensure HKCU lumi:// deep-link protocol points to the installed binary (fresh install & update).
+  WriteRegStr HKCU "${LUMI_URI_CLASS}" "" "URL:Lumi Launcher Protocol"
+  WriteRegStr HKCU "${LUMI_URI_CLASS}" "URL Protocol" ""
+  WriteRegStr HKCU "${LUMI_URI_CLASS}\DefaultIcon" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\",0"
+  WriteRegStr HKCU "${LUMI_URI_CLASS}\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
   ${If} $LumiFreshInstall = 1
     ClearErrors
     FileOpen $0 "$INSTDIR\${LUMI_ONBOARDING_MARKER}" w
@@ -189,6 +195,10 @@ FunctionEnd
       ${EndIf}
       DeleteRegKey /ifempty HKCU "${LUMI_PACK_EXT}"
       System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+    ${EndIf}
+    ReadRegStr $0 HKCU "${LUMI_URI_CLASS}\shell\open\command" ""
+    ${If} $0 == "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
+      DeleteRegKey HKCU "${LUMI_URI_CLASS}"
     ${EndIf}
     !insertmacro LumiStatus "done"
   ${EndIf}

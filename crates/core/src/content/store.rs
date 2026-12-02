@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::net::sha1_file;
 
-pub const STORE_DIR: &str = ".mcl-store";
+pub use lumi_foundation::paths::STORE_DIR;
 
 #[derive(Debug, Clone)]
 pub struct ContentStore {

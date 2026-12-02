@@ -61,42 +61,42 @@ export function LoaderBadgeIcon({
   }
 
   if (kind === "fabric") {
-    // 原创高清羊皮卷轴（清晰双卷边 + 卷芯阴影 + 暖米纸面）
+    // 原创高清羊皮卷轴（16px 下仍具鲜明双卷边与高对比折线轮廓）
     return (
       <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden={!title}>
         {title && <title>{title}</title>}
         {/* 卷轴展开纸身（斜 45°） */}
         <path
-          d="M12.8 4.4L19.6 11.2L11.2 19.6L4.4 12.8Z"
-          fill="#ebe0c3"
-          stroke="#4b4231"
-          strokeWidth="1.4"
+          d="M12.8 4.2L19.8 11.2L11.2 19.8L4.2 12.8Z"
+          fill="#f2e6c8"
+          stroke="#463a28"
+          strokeWidth="1.65"
           strokeLinejoin="round"
         />
         {/* 纸面阴影层次与织纹 */}
-        <path d="M15.4 7L18.4 10L10.6 17.8L7.6 14.8Z" fill="#d9cba4" />
+        <path d="M15.4 7L18.4 10L10.6 17.8L7.6 14.8Z" fill="#d5c294" />
         <path
           d="M10.8 9.6L14.4 13.2M8.8 11.6L11.8 14.6"
-          stroke="#8c7d5c"
-          strokeWidth="1.2"
+          stroke="#7c6b49"
+          strokeWidth="1.45"
           strokeLinecap="round"
         />
         {/* 右上卷边（圆筒卷芯） */}
         <path
-          d="M11.6 3.6C12.7 2.5 14.4 2.5 15.4 3.6L20.4 8.6C21.5 9.6 21.5 11.3 20.4 12.4C19.3 13.5 17.6 13.5 16.6 12.4L11.6 7.4C10.5 6.4 10.5 4.7 11.6 3.6Z"
-          fill="#f6eed8"
-          stroke="#4b4231"
-          strokeWidth="1.4"
+          d="M11.6 3.5C12.7 2.4 14.4 2.4 15.5 3.5L20.5 8.5C21.6 9.6 21.6 11.3 20.5 12.4C19.4 13.5 17.7 13.5 16.6 12.4L11.6 7.4C10.5 6.3 10.5 4.6 11.6 3.5Z"
+          fill="#faf3e0"
+          stroke="#463a28"
+          strokeWidth="1.65"
         />
-        <circle cx="18.5" cy="10.5" r="1.4" fill="#635742" />
+        <circle cx="18.5" cy="10.5" r="1.5" fill="#463a28" />
         {/* 左下卷边 */}
         <path
-          d="M3.6 11.6C4.7 10.5 6.4 10.5 7.4 11.6L12.4 16.6C13.5 17.6 13.5 19.3 12.4 20.4C11.3 21.5 9.6 21.5 8.6 20.4L3.6 15.4C2.5 14.4 2.5 12.7 3.6 11.6Z"
-          fill="#dfd2ae"
-          stroke="#4b4231"
-          strokeWidth="1.4"
+          d="M3.5 11.6C4.6 10.5 6.3 10.5 7.4 11.6L12.4 16.6C13.5 17.7 13.5 19.4 12.4 20.5C11.3 21.6 9.6 21.6 8.5 20.5L3.5 15.5C2.4 14.4 2.4 12.7 3.5 11.6Z"
+          fill="#dfd0a8"
+          stroke="#463a28"
+          strokeWidth="1.65"
         />
-        <circle cx="5.5" cy="13.5" r="1.2" fill="#635742" />
+        <circle cx="5.5" cy="13.5" r="1.3" fill="#463a28" />
       </svg>
     );
   }

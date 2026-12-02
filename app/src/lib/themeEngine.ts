@@ -3,7 +3,8 @@
 import type { CSSProperties } from "react";
 import { type SolvedAccent, solveAccent } from "./color";
 
-export type RadiusKey = "row" | "control" | "panel" | "dialog" | "cta" | "icon" | "tag";
+/** 圆角五档（tokens.css 的 --r-*）；像素头像和同心内层由这几档派生，不单独改 */
+export type RadiusKey = "badge" | "row" | "panel" | "dialog" | "pill";
 
 /** 一个主题能改的东西。没写的项保持底层默认值。以后的主题包（贴纸手帐、泡泡……）就是一份这样的数据。 */
 export interface ThemeTokens {
@@ -15,11 +16,11 @@ export interface ThemeTokens {
 
 export const DEFAULT_ACCENT = { hue: 245, chroma: 0.15 } as const;
 
-/** 圆角预设：「分级」是底层默认；另外两个给组件展示页对比用，也是主题包可以怎么改的例子 */
+/** 圆角预设：「分级」就是 tokens.css 的默认值；另外两个给组件展示页对比用，也是主题包可以怎么改的例子 */
 export const RADIUS_PRESETS = {
-  tiered: { row: 8, control: 999, panel: 16, dialog: 20, cta: 999, icon: 999, tag: 999 },
-  small: { row: 6, control: 8, panel: 10, dialog: 12, cta: 12, icon: 10, tag: 6 },
-  round: { row: 999, control: 999, panel: 28, dialog: 32, cta: 999, icon: 999, tag: 999 },
+  tiered: { badge: 6, row: 14, panel: 22, dialog: 28, pill: 999 },
+  small: { badge: 4, row: 6, panel: 10, dialog: 12, pill: 8 },
+  round: { badge: 999, row: 999, panel: 28, dialog: 32, pill: 999 },
 } satisfies Record<string, Record<RadiusKey, number>>;
 
 const root = () => document.documentElement.style;

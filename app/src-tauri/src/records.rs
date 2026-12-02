@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use launcher_core::content::{ContentKind, InstanceContent};
 use launcher_core::instance::Instance;
 use launcher_core::launch::record::{self, read_crash_report, read_log};
+use launcher_core::launch::stats::{self, WeeklyReport};
 use launcher_core::launch::{LaunchRecord, LogLine, QuickPlayRecord, RecordEnd, RecordLog};
 use launcher_core::launch::{PreparedLaunch, RecordWriter};
 use tauri::{AppHandle, State};
@@ -97,10 +98,8 @@ pub(crate) fn finish(
     instance_id: &str,
     mut end: RecordEnd,
     prepared: Option<&PreparedLaunch>,
-) {
-    let Some(writer) = recorder.lock().unwrap_or_else(|e| e.into_inner()).take() else {
-        return;
-    };
+) -> Option<LaunchRecord> {
+    let writer = recorder.lock().unwrap_or_else(|e| e.into_inner()).take()?;
     end.ended_at = now();
     let record = match prepared {
         Some(launch) => writer.finish_with_launch(end, launch),
@@ -117,9 +116,22 @@ pub(crate) fn finish(
         app,
         LaunchRecordSaved {
             instance_id: instance_id.to_owned(),
-            record_id: record.id,
+            record_id: record.id.clone(),
         },
     );
+    Some(record)
+}
+
+/// 纯本地生成近 7 个自然日的游玩统计周报（不联网）。
+#[tauri::command]
+#[specta::specta]
+pub fn stats_weekly_report(state: State<'_, AppState>, utc_offset_minutes: i32) -> WeeklyReport {
+    let live_names: std::collections::HashMap<String, String> =
+        launcher_core::instance::list(&state.game())
+            .into_iter()
+            .map(|inst| (inst.id, inst.config.name))
+            .collect();
+    stats::weekly_report_named(state.game().root(), now(), utc_offset_minutes, &live_names)
 }
 
 fn instance_dir(state: &AppState, instance_id: &str) -> Result<PathBuf, AppError> {

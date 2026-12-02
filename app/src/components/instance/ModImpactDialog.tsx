@@ -1,4 +1,4 @@
-import { AlertTriangle, Link2, Search, Sparkles } from "lucide-react";
+import { Link2, Search, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ImpactAction, ModDepInfo, ModImpactReport } from "@/lib/bindings";
@@ -6,6 +6,7 @@ import { formatSize } from "@/lib/format";
 import { Button } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
 import { Dialog } from "../ui/Dialog";
+import { Notice } from "../ui/Notice";
 import { Tag } from "../ui/Tag";
 
 export interface PendingModImpact {
@@ -97,7 +98,7 @@ export function ModDepsDetailDialog({
         <div className="flex select-text flex-col gap-4">
           <div className="relative">
             <Search
-              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-3.5 text-fg-muted"
+              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-fg-muted"
               aria-hidden
             />
             <input
@@ -105,14 +106,14 @@ export function ModDepsDetailDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("content.deps.detailSearch")}
-              className="h-9 w-full rounded-control border border-line bg-surface pr-3 pl-9 text-fg text-sm outline-none placeholder:text-fg-muted focus:border-accent"
+              className="h-9 w-full rounded-pill lumi-mat-well pr-3 pl-9 text-fg text-sm outline-none placeholder:text-fg-muted focus:border-accent"
             />
           </div>
 
           {inspecting.info.requiredBy.length > 0 && (
             <section className="flex flex-col gap-2">
               <div className="flex items-center gap-2 px-0.5">
-                <Link2 className="size-3.5 text-accent" aria-hidden />
+                <Link2 className="size-4 text-accent" aria-hidden />
                 <h3 className="font-medium text-fg text-xs">
                   {t("content.deps.detailRequiredBy", {
                     n: inspecting.info.requiredBy.length,
@@ -125,7 +126,7 @@ export function ModDepsDetailDialog({
               {requiredBy.length === 0 ? (
                 <p className="px-1 py-2 text-fg-muted text-xs">{t("content.deps.detailEmpty")}</p>
               ) : (
-                <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+                <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
                   {requiredBy.map((dep) => (
                     <li
                       key={dep.fileName}
@@ -163,7 +164,7 @@ export function ModDepsDetailDialog({
           {inspecting.info.requires.length > 0 && (
             <section className="flex flex-col gap-2">
               <div className="flex items-center gap-2 px-0.5">
-                <Sparkles className="size-3.5 text-fg-muted" aria-hidden />
+                <Sparkles className="size-4 text-fg-muted" aria-hidden />
                 <h3 className="font-medium text-fg text-xs">
                   {t("content.deps.detailRequires", {
                     n: inspecting.info.requires.length,
@@ -173,7 +174,7 @@ export function ModDepsDetailDialog({
               {requires.length === 0 ? (
                 <p className="px-1 py-2 text-fg-muted text-xs">{t("content.deps.detailEmpty")}</p>
               ) : (
-                <ul className="max-h-44 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+                <ul className="max-h-44 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
                   {requires.map((dep) => (
                     <li
                       key={dep.fileName}
@@ -321,14 +322,11 @@ export function ModImpactDialog({
       {pending && (
         <div className="flex select-text flex-col gap-4">
           {hasWarnings && (
-            <section className="flex flex-col gap-2.5 rounded-panel border border-line bg-warning-soft px-4 py-3">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                <p className="text-fg text-sm">
-                  {t(isRemove ? "content.deps.warnRemoveIntro" : "content.deps.warnDisableIntro")}
-                </p>
-              </div>
-              <ul className="flex flex-col gap-2.5 pl-6">
+            <Notice
+              tone="warning"
+              title={t(isRemove ? "content.deps.warnRemoveIntro" : "content.deps.warnDisableIntro")}
+            >
+              <ul className="mt-2 flex flex-col gap-2.5">
                 {warnings.map((w) => (
                   <li key={w.targetFile} className="flex flex-col gap-1.5">
                     <div className="flex items-center gap-2">
@@ -350,7 +348,7 @@ export function ModImpactDialog({
                   </li>
                 ))}
               </ul>
-            </section>
+            </Notice>
           )}
 
           {hasOrphans && (
@@ -364,11 +362,11 @@ export function ModImpactDialog({
                     setCheckedOrphans(new Set(on ? orphans.map((o) => o.fileName) : []))
                   }
                 />
-                <Sparkles className="size-3.5 shrink-0 text-accent" aria-hidden />
+                <Sparkles className="size-4 shrink-0 text-accent" aria-hidden />
                 <h3 className="font-medium text-fg text-sm">{t("content.deps.orphanHeading")}</h3>
               </div>
               <p className="px-1 text-fg-muted text-xs">{t("content.deps.orphanIntro")}</p>
-              <ul className="max-h-52 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+              <ul className="max-h-52 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
                 {orphans.map((orphan) => {
                   const label = depLabel(orphan.fileName, orphan.title, titleByFile);
                   return (

@@ -11,7 +11,7 @@ use launcher_core::content::{ContentSource, SearchSort};
 use launcher_core::instance::Instance;
 use launcher_core::jobs::ProgressUnit;
 use launcher_core::net::status::{self, ServerStatus};
-use launcher_core::saves::servers;
+use launcher_core::saves::{datapacks, servers};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use tauri::{AppHandle, Manager};
@@ -271,6 +271,155 @@ pub fn maps_install(
     Ok(job_id)
 }
 
+// ---------- 世界数据包（Modrinth datapack 频道 8） ----------
+
+/// 搜世界数据包（Modrinth `project_type:datapack`）。
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+#[specta::specta]
+pub async fn datapacks_search(
+    state: State<'_, AppState>,
+    query: String,
+    instance_id: Option<String>,
+    game_version: Option<String>,
+    sort: SearchSort,
+    category: Option<String>,
+    offset: u32,
+) -> Result<SearchPage, AppError> {
+    let instance = instance_id
+        .map(|id| load_instance(&state, &id))
+        .transpose()?;
+    let gv = game_version
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| instance.as_ref().map(|i| i.config.game_version.as_str()));
+    let key = SearchKey {
+        source: "modrinth",
+        kind: "datapack",
+        text: &query,
+        game_version: gv,
+        loader: None,
+        client_only: false,
+        sort,
+        category: category.as_deref(),
+        offset,
+    }
+    .build();
+    let client = state.http_client();
+    let search = modrinth::search_datapacks(
+        &client,
+        &query,
+        gv,
+        sort,
+        category.as_deref(),
+        offset,
+        SEARCH_PAGE,
+    );
+    cached_search(&state, key, search).await
+}
+
+/// 下载并校验一个 Modrinth 数据包到指定世界的 `saves/<world>/datapacks/`（后台任务），返回任务编号。
+#[tauri::command]
+#[specta::specta]
+pub fn datapacks_install(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    instance_id: String,
+    world_folder: String,
+    project_id: String,
+    title: String,
+) -> Result<String, AppError> {
+    let instance = load_instance(&state, &instance_id)?;
+    let job = state.jobs.start_with(
+        format!("datapack-install:{instance_id}:{world_folder}:{project_id}"),
+        format!("安装数据包 {title}"),
+        ProgressUnit::Bytes,
+        crate::downloads::meta(
+            launcher_core::jobs::JobSource::Modrinth,
+            Some(&instance_id),
+            None,
+            None,
+        ),
+    )?;
+    let job_id = job.id().to_owned();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        let result: Result<String, AppError> = async {
+            let game = state.game();
+            let dir = instance.game_dir(&game)?;
+            let Some(_turn) = state.turns.wait(&dir, &job).await else {
+                return Err(AppError::new("job.cancelled", "已取消"));
+            };
+            let client = state.http_client();
+            let (_ver_id, file) = modrinth::pick_datapack_file(
+                &client,
+                &project_id,
+                Some(&instance.config.game_version),
+            )
+            .await?;
+            let temp_dir = game.root().join(".mcl-tmp").join("datapacks");
+            std::fs::create_dir_all(&temp_dir)
+                .map_err(|e| AppError::new("datapacks.io", "创建临时目录失败").with_detail(e))?;
+            let safe_name = launcher_core::fs::safe_file_name(&file.filename)
+                .unwrap_or("datapack.zip")
+                .to_owned();
+            let temp_file = temp_dir.join(format!("{project_id}-{safe_name}"));
+            let downloader = crate::game::downloader_for_job(
+                &state,
+                launcher_core::net::DownloadPriority::Interactive,
+                &job,
+            );
+            let cancel = job.cancel_token();
+            let item = launcher_core::net::DownloadItem {
+                urls: vec![file.url],
+                path: temp_file.clone(),
+                sha1: file.hashes.get("sha1").cloned(),
+                size: Some(file.size),
+            };
+            downloader
+                .download_all(std::slice::from_ref(&item), &cancel, |p| {
+                    report(&job, "下载数据包", &p);
+                })
+                .await
+                .map_err(|e| {
+                    state.capture_app_error(
+                        &job,
+                        "下载数据包",
+                        launcher_core::content::ContentError::Download(e),
+                    )
+                })?;
+            let installed = tauri::async_runtime::spawn_blocking(move || {
+                let res = datapacks::install_zip(&dir, &world_folder, &temp_file, &safe_name);
+                if let Err(error) = std::fs::remove_file(&temp_file)
+                    && error.kind() != std::io::ErrorKind::NotFound
+                {
+                    tracing::warn!(%error, file = %temp_file.display(), "清理临时数据包失败");
+                }
+                res
+            })
+            .await
+            .map_err(|e| {
+                AppError::new("datapacks.install_failed", "写入数据包失败").with_detail(e)
+            })?
+            .map_err(|e| {
+                AppError::new("datapacks.install_failed", "写入数据包失败").with_detail(e)
+            })?;
+            Ok(installed)
+        }
+        .await;
+        match result {
+            Ok(file) => {
+                tracing::info!(instance = %instance.id, file, "数据包已安装");
+                job.succeed();
+            }
+            Err(_) if job.is_cancelled() => job.cancelled(),
+            Err(error) => state.finish_failed_job(job, error.message),
+        }
+    });
+    Ok(job_id)
+}
+
 // ---------- 多人服务器（Modrinth 的服务器列表） ----------
 
 /// 搜多人服务器。`category` 是 Modrinth 的服务器分类名（生存、空岛、角色扮演……）。
@@ -427,4 +576,53 @@ pub async fn servers_status(address: String, fresh: bool) -> ServerStatus {
     }
     entries.insert(key, (std::time::Instant::now(), status.clone()));
     status
+}
+
+/// 查询当前 CurseForge API Key 配置来源与凭据库状态（绝不返回明文 Key）。
+#[tauri::command]
+#[specta::specta]
+pub fn curseforge_key_status(state: State<'_, AppState>) -> cf::CurseForgeKeyStatus {
+    state.curseforge.key_status()
+}
+
+/// 在系统原生凭据管理器中保存或清空用户自填 CurseForge API Key 并实时热更新状态。
+#[tauri::command]
+#[specta::specta]
+pub fn curseforge_key_set(
+    state: State<'_, AppState>,
+    key: Option<String>,
+) -> Result<cf::CurseForgeKeyStatus, AppError> {
+    let trimmed = key.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+    if let Some(raw) = trimmed {
+        let secret = launcher_core::redact::Secret::new(raw);
+        let persisted = launcher_core::auth::tokens::save_curseforge_key(&secret).map_err(|e| {
+            tracing::warn!(%e, "保存 CurseForge API Key 失败");
+            AppError::new(
+                "curseforge.key_save_failed",
+                "保存 CurseForge API Key 失败，请检查系统凭据管理器权限",
+            )
+            .with_detail(e)
+        })?;
+        Ok(state.curseforge.set_custom_key(Some(secret), !persisted))
+    } else {
+        launcher_core::auth::tokens::remove_curseforge_key().map_err(|e| {
+            tracing::warn!(%e, "清除 CurseForge API Key 失败");
+            AppError::new(
+                "curseforge.key_clear_failed",
+                "清除 CurseForge API Key 失败，请稍后重试",
+            )
+            .with_detail(e)
+        })?;
+        Ok(state.curseforge.set_custom_key(None, false))
+    }
+}
+
+/// 测试当前 CurseForge API Key 连通性与有效性（仅返回布尔状态）。
+#[tauri::command]
+#[specta::specta]
+pub async fn curseforge_key_test(state: State<'_, AppState>) -> Result<bool, AppError> {
+    state.curseforge.test_connection().await.map_err(|e| {
+        tracing::warn!(%e, "测试 CurseForge API Key 失败");
+        AppError::from(e)
+    })
 }

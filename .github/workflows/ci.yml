@@ -49,6 +49,11 @@ jobs:
       - name: Run full check suite
         run: pnpm check
 
+      - name: Check dependencies and licenses (cargo-deny)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          arguments: --all-features check advisories licenses bans sources
+
       - name: Build production UI bundle
         run: pnpm --dir app build
 
@@ -57,3 +62,43 @@ jobs:
 
       - name: Verify generated bindings and lockfiles are clean
         run: git diff --exit-code -- app/src/lib/bindings.ts Cargo.lock pnpm-lock.yaml
+
+  check-cross-platform:
+    name: Cross-Platform Full Workspace Check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Linux Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf
+
+      - name: Show pinned Rust toolchain
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: lumi-ci-cross-${{ matrix.os }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Prepare minimal frontend dist stub for Tauri macro
+        run: mkdir -p app/dist
+
+      - name: Verify entire workspace (including launcher-app) compiles on ${{ matrix.os }}
+        run: cargo check --workspace --all-targets

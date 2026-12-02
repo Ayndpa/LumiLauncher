@@ -11,6 +11,8 @@ import { applyBackdrop, applyTheme, resolveTheme, systemPrefersDark } from "./li
 applyTheme(resolveTheme("system", systemPrefersDark()));
 applyBackdrop("solid");
 installGlobalErrorHandlers();
+// 截图矩阵（pnpm visual）用的钩子：只在开发版里有，正式包里这一行和整个文件都会被删掉
+if (import.meta.env.DEV) void import("./dev/visualHooks");
 
 const container = document.getElementById("root");
 if (!container) throw new Error("页面缺少 #root 容器");

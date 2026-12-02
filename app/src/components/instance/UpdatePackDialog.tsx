@@ -1,6 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  AlertTriangle,
   ArrowRight,
   ChevronDown,
   ChevronUp,
@@ -36,12 +35,15 @@ import {
 import { formatSince } from "@/lib/discover";
 import { formatSize } from "@/lib/format";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
+import { ActionChip } from "../ui/ActionChip";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { TextInput } from "../ui/Field";
 import { HoverHint, Truncated } from "../ui/HoverCard";
 import { LightSpinner } from "../ui/LightSpinner";
+import { Notice } from "../ui/Notice";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
@@ -80,7 +82,7 @@ function CategoryIcon({ category }: { category: PackFileCategory }) {
           : category === "config"
             ? FileCode2
             : FileText;
-  return <Icon className="size-3.5 shrink-0 text-fg-muted" aria-hidden />;
+  return <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />;
 }
 
 function DiffBadge({ item, overwriteConfigs }: { item: PackDiffItem; overwriteConfigs: boolean }) {
@@ -95,7 +97,7 @@ function DiffBadge({ item, overwriteConfigs }: { item: PackDiffItem; overwriteCo
     item.kind === "removed" || willOverwrite
       ? "text-danger"
       : item.kind === "added" || item.kind === "updated"
-        ? "text-accent"
+        ? "text-accent-text"
         : "text-fg-muted";
 
   const Icon =
@@ -115,7 +117,7 @@ function DiffBadge({ item, overwriteConfigs }: { item: PackDiffItem; overwriteCo
 
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 text-xs ${tone}`}>
-      <Icon className="size-3.5" aria-hidden />
+      <Icon className="size-4" aria-hidden />
       {label}
     </span>
   );
@@ -455,54 +457,111 @@ export default function UpdatePackDialog({
 
   const vanillaLabel = t("create.vanilla");
 
+  const dialogFooter = !preview ? (
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      {isOnlineManaged ? (
+        <Button variant="ghost" onClick={previewLocalFile} disabled={checking}>
+          <FolderOpen className="size-4" aria-hidden />
+          {t("packUpdate.pickLocal")}
+        </Button>
+      ) : (
+        <span />
+      )}
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" onClick={handleClose} disabled={checking}>
+          {t("common.cancel")}
+        </Button>
+        {isOnlineManaged && (
+          <Button
+            variant="primary"
+            onClick={previewRemote}
+            disabled={!selectedVersionId || checking}
+          >
+            {checking ? t("packUpdate.checking") : t("packUpdate.compare")}
+          </Button>
+        )}
+      </div>
+    </div>
+  ) : (
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            releaseToken(tokenRef.current);
+            tokenRef.current = null;
+            setChoice(null);
+          }}
+          disabled={starting}
+        >
+          {t("packUpdate.back")}
+        </Button>
+        {(preview.downloadBytes ?? 0) > 0 && (
+          <span className="text-fg-muted text-xs tabular-nums">
+            {t("packUpdate.downloadSize", {
+              size: formatSize(preview.downloadBytes ?? 0),
+            })}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" onClick={handleClose} disabled={starting}>
+          {t("common.cancel")}
+        </Button>
+        <Button variant="primary" onClick={startUpdate} disabled={starting || !hasChanges}>
+          {starting ? t("packUpdate.starting") : t("packUpdate.confirm")}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <Dialog
       open={open}
       onClose={handleClose}
       title={t("packUpdate.title", { name: instance.name })}
+      footer={dialogFooter}
       wide
     >
       <div className="flex flex-col gap-4">
         {instance.packRollback && !preview && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-accent/35 bg-accent-soft px-3.5 py-2.5 text-sm">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <RotateCcw className="size-4 shrink-0 text-accent" aria-hidden />
-              <div className="min-w-0">
-                <p className="font-medium text-fg">{t("packUpdate.rollbackAvailable")}</p>
-                <p className="text-fg-muted text-xs">
-                  {t("packUpdate.rollbackHint", {
-                    from: instance.packRollback.fromVersion,
-                    to: instance.packRollback.toVersion,
-                  })}
-                </p>
-              </div>
-            </div>
-            {confirmRollback ? (
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setConfirmRollback(false)}
-                  disabled={rollingBack}
-                >
-                  {t("common.cancel")}
+          <Notice
+            tone="info"
+            icon={RotateCcw}
+            title={t("packUpdate.rollbackAvailable")}
+            action={
+              confirmRollback ? (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirmRollback(false)}
+                    disabled={rollingBack}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={runRollback} disabled={rollingBack}>
+                    {rollingBack ? t("packUpdate.rollingBack") : t("packUpdate.rollbackConfirm")}
+                  </Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="secondary" onClick={() => setConfirmRollback(true)}>
+                  <RotateCcw className="size-4" aria-hidden />
+                  {t("packUpdate.rollbackAction")}
                 </Button>
-                <Button size="sm" variant="primary" onClick={runRollback} disabled={rollingBack}>
-                  {rollingBack ? t("packUpdate.rollingBack") : t("packUpdate.rollbackConfirm")}
-                </Button>
-              </div>
-            ) : (
-              <Button size="sm" variant="secondary" onClick={() => setConfirmRollback(true)}>
-                <RotateCcw className="size-3.5" aria-hidden />
-                {t("packUpdate.rollbackAction")}
-              </Button>
-            )}
-          </div>
+              )
+            }
+          >
+            {t("packUpdate.rollbackHint", {
+              from: instance.packRollback.fromVersion,
+              to: instance.packRollback.toVersion,
+            })}
+          </Notice>
         )}
 
         {!preview ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line bg-surface-2 px-3.5 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel lumi-mat-well px-3.5 py-2.5 text-sm">
               <div className="flex flex-wrap items-center gap-2 text-fg-muted">
                 <span>{t("packUpdate.current")}</span>
                 <span className="font-medium text-fg">
@@ -557,41 +616,42 @@ export default function UpdatePackDialog({
                       <span />
                     )}
                     {hasBetaVersions && (
-                      <button
-                        type="button"
+                      <ActionChip
+                        selected={releaseOnly}
                         disabled={checking}
-                        onClick={() => applyVersionFilter(mcFilter, !releaseOnly)}
-                        className={`rounded-control border px-3 py-1.5 text-xs transition-colors duration-(--motion-press) ${
-                          releaseOnly
-                            ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                            : "border-line bg-surface text-fg-muted hover:text-fg"
-                        }`}
-                      >
-                        {t("packUpdate.releaseOnly")}
-                      </button>
+                        label={t("packUpdate.releaseOnly")}
+                        onClick={() => {
+                          playLumiSound("tick");
+                          applyVersionFilter(mcFilter, !releaseOnly);
+                        }}
+                      />
                     )}
                   </div>
                 )}
 
                 {versionsError ? (
-                  <div className="flex items-center justify-between gap-3 rounded-panel border border-danger/35 bg-danger-soft px-3.5 py-3 text-sm">
-                    <span className="text-danger">{versionsError}</span>
-                    <Button size="sm" variant="secondary" onClick={previewLocalFile}>
-                      <FolderOpen className="size-3.5" aria-hidden />
-                      {t("packUpdate.pickLocal")}
-                    </Button>
-                  </div>
+                  <Notice
+                    tone="danger"
+                    action={
+                      <Button size="sm" variant="secondary" onClick={previewLocalFile}>
+                        <FolderOpen className="size-4" aria-hidden />
+                        {t("packUpdate.pickLocal")}
+                      </Button>
+                    }
+                  >
+                    {versionsError}
+                  </Notice>
                 ) : versions === null ? (
-                  <div className="flex items-center justify-center gap-2 rounded-row border border-line bg-surface/60 py-10 text-fg-muted text-sm">
+                  <div className="flex items-center justify-center gap-2 rounded-row lumi-mat-card py-10 text-fg-muted text-sm">
                     <LightSpinner className="size-4" />
                     <span>{t("packUpdate.loadingVersions")}</span>
                   </div>
                 ) : visibleVersions.length === 0 ? (
-                  <div className="rounded-row border border-line bg-surface/60 px-4 py-6 text-center text-fg-muted text-sm">
+                  <div className="rounded-row lumi-mat-card px-4 py-6 text-center text-fg-muted text-sm">
                     {versions.length === 0 ? t("import.noVersion") : t("packUpdate.noFilterMatch")}
                   </div>
                 ) : (
-                  <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-row border border-line bg-surface/50 p-2">
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-row lumi-mat-card p-2">
                     {visibleVersions.map((v) => {
                       const isCurrent =
                         (instance.packVersionId && v.id === instance.packVersionId) ||
@@ -605,11 +665,8 @@ export default function UpdatePackDialog({
                       return (
                         <div
                           key={v.id}
-                          className={`rounded-row border transition-colors ${
-                            isSelected
-                              ? "border-accent/40 bg-accent-soft"
-                              : "border-transparent bg-surface-2/60 hover:border-line hover:bg-surface-hover"
-                          }`}
+                          data-selected={isSelected || undefined}
+                          className="lumi-option rounded-row"
                         >
                           <div className="flex items-center gap-2 px-3 py-2">
                             <button
@@ -619,7 +676,7 @@ export default function UpdatePackDialog({
                             >
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="truncate font-medium text-fg text-sm">
+                                  <span className="truncate font-medium text-sm">
                                     {v.versionNumber}
                                   </span>
                                   {isCurrent && <Tag>{t("packUpdate.currentTag")}</Tag>}
@@ -641,13 +698,13 @@ export default function UpdatePackDialog({
                             <button
                               type="button"
                               onClick={() => void toggleVersionChangelog(v)}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-fg-muted text-xs transition-colors duration-(--motion-press) hover:bg-surface hover:text-fg"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-fg-muted text-xs transition-colors duration-(--motion-press) hover:bg-hover hover:text-fg"
                             >
                               {t("packUpdate.changelog")}
                               {expanded ? (
-                                <ChevronUp className="size-3.5" aria-hidden />
+                                <ChevronUp className="size-4" aria-hidden />
                               ) : (
-                                <ChevronDown className="size-3.5" aria-hidden />
+                                <ChevronDown className="size-4" aria-hidden />
                               )}
                             </button>
                           </div>
@@ -686,7 +743,7 @@ export default function UpdatePackDialog({
                 )}
               </div>
             ) : (
-              <div className="flex flex-col items-start gap-3 rounded-panel border border-line bg-surface-2 p-4 text-sm">
+              <div className="flex flex-col items-start gap-3 rounded-panel lumi-mat-well p-4 text-sm">
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
                   <div className="space-y-1">
@@ -702,43 +759,18 @@ export default function UpdatePackDialog({
                 </Button>
               </div>
             )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              {isOnlineManaged ? (
-                <Button variant="ghost" onClick={previewLocalFile} disabled={checking}>
-                  <FolderOpen className="size-4" aria-hidden />
-                  {t("packUpdate.pickLocal")}
-                </Button>
-              ) : (
-                <span />
-              )}
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" onClick={handleClose} disabled={checking}>
-                  {t("common.cancel")}
-                </Button>
-                {isOnlineManaged && (
-                  <Button
-                    variant="primary"
-                    onClick={previewRemote}
-                    disabled={!selectedVersionId || checking}
-                  >
-                    {checking ? t("packUpdate.checking") : t("packUpdate.compare")}
-                  </Button>
-                )}
-              </div>
-            </div>
           </>
         ) : (
           <>
             {/* 三方比对预览头：整合包版本 & MC/加载器变化 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-surface-2 px-3.5 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel lumi-mat-well px-3.5 py-2.5 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-fg">{preview.packName}</span>
                 <span className="text-fg-muted tabular-nums">
                   {preview.currentPackVersion ?? preview.currentGameVersion}
                 </span>
-                <ArrowRight className="size-3.5 text-fg-muted" aria-hidden />
-                <span className="font-semibold text-accent tabular-nums">
+                <ArrowRight className="size-4 text-fg-muted" aria-hidden />
+                <span className="font-semibold text-accent-text tabular-nums">
                   {preview.targetPackVersion}
                 </span>
               </div>
@@ -765,57 +797,44 @@ export default function UpdatePackDialog({
 
             {/* 安心保护提示 & 风险提示 */}
             <div className="space-y-2">
-              <div className="flex items-start gap-2 rounded-panel border border-accent/30 bg-accent-soft px-3 py-2 text-xs">
-                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-                <p className="text-fg">
-                  {preview.playerAddedCount > 0 && preview.playerModifiedCount > 0
-                    ? t("packUpdate.losslessGuarantee", {
+              <Notice tone="info" icon={ShieldCheck}>
+                {preview.playerAddedCount > 0 && preview.playerModifiedCount > 0
+                  ? t("packUpdate.losslessGuarantee", {
+                      playerAdded: preview.playerAddedCount,
+                      playerModified: preview.playerModifiedCount,
+                    })
+                  : preview.playerAddedCount > 0
+                    ? t("packUpdate.losslessGuaranteeAddedOnly", {
                         playerAdded: preview.playerAddedCount,
-                        playerModified: preview.playerModifiedCount,
                       })
-                    : preview.playerAddedCount > 0
-                      ? t("packUpdate.losslessGuaranteeAddedOnly", {
-                          playerAdded: preview.playerAddedCount,
+                    : preview.playerModifiedCount > 0
+                      ? t("packUpdate.losslessGuaranteeModifiedOnly", {
+                          playerModified: preview.playerModifiedCount,
                         })
-                      : preview.playerModifiedCount > 0
-                        ? t("packUpdate.losslessGuaranteeModifiedOnly", {
-                            playerModified: preview.playerModifiedCount,
-                          })
-                        : t("packUpdate.losslessGuaranteeNone")}
-                </p>
-              </div>
+                      : t("packUpdate.losslessGuaranteeNone")}
+              </Notice>
 
               {!preview.hasOriginBaseline && (
-                <div className="flex items-start gap-2 rounded-panel border border-warning/40 bg-warning/10 px-3 py-2 text-fg text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                  <p>{t("packUpdate.noOriginHint")}</p>
-                </div>
+                <Notice tone="warning">{t("packUpdate.noOriginHint")}</Notice>
               )}
 
               {preview.isDowngrade && (
-                <div className="flex items-start gap-2 rounded-panel border border-danger/35 bg-danger-soft px-3 py-2 text-danger text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <p>{t("packUpdate.downgradeWarning")}</p>
-                </div>
+                <Notice tone="danger">{t("packUpdate.downgradeWarning")}</Notice>
               )}
 
               {preview.mcVersionChanged && preview.hasWorlds && !preview.isDowngrade && (
-                <div className="flex items-start gap-2 rounded-panel border border-line bg-surface-2 px-3 py-2 text-fg-muted text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-                  <p>{t("packUpdate.worldVersionHint")}</p>
-                </div>
+                <Notice tone="warning">{t("packUpdate.worldVersionHint")}</Notice>
               )}
 
               {preview.manualFiles.length > 0 && (
-                <div className="flex items-start gap-2 rounded-panel border border-line bg-surface-2 px-3 py-2 text-fg-muted text-xs">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-                  <p>{t("packUpdate.manualHint", { n: preview.manualFiles.length })}</p>
-                </div>
+                <Notice tone="warning">
+                  {t("packUpdate.manualHint", { n: preview.manualFiles.length })}
+                </Notice>
               )}
             </div>
 
             {preview.changelog && (
-              <div className="rounded-panel border border-line bg-surface/50">
+              <div className="rounded-panel lumi-mat-card">
                 <button
                   type="button"
                   onClick={() => setPreviewChangelogOpen((v) => !v)}
@@ -823,9 +842,9 @@ export default function UpdatePackDialog({
                 >
                   <span>{t("packUpdate.changelog")}</span>
                   {previewChangelogOpen ? (
-                    <ChevronUp className="size-3.5 text-fg-muted" aria-hidden />
+                    <ChevronUp className="size-4 text-fg-muted" aria-hidden />
                   ) : (
-                    <ChevronDown className="size-3.5 text-fg-muted" aria-hidden />
+                    <ChevronDown className="size-4 text-fg-muted" aria-hidden />
                   )}
                 </button>
                 {previewChangelogOpen && (
@@ -842,7 +861,11 @@ export default function UpdatePackDialog({
 
             {/* 筛选胶囊 + 搜索框 */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div
+                role="radiogroup"
+                aria-label={t("packUpdate.filter.all")}
+                className="flex flex-wrap items-center gap-1.5"
+              >
                 {(
                   [
                     ["all", preview.items.length],
@@ -856,26 +879,24 @@ export default function UpdatePackDialog({
                   if (key !== "all" && count === 0) return null;
                   const active = filter === key;
                   return (
-                    <button
+                    <ActionChip
                       key={key}
-                      type="button"
-                      onClick={() => setFilter(key)}
-                      className={`inline-flex items-center gap-1 rounded-control border px-2.5 py-1 text-xs tabular-nums transition-colors duration-(--motion-press) ${
-                        active
-                          ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                          : "border-line bg-surface text-fg-muted hover:text-fg"
-                      }`}
-                    >
-                      <span>{t(`packUpdate.filter.${key}`)}</span>
-                      <span>{count}</span>
-                    </button>
+                      radio
+                      selected={active}
+                      label={t(`packUpdate.filter.${key}`)}
+                      count={count}
+                      onClick={() => {
+                        if (!active) playLumiSound("tick");
+                        setFilter(key);
+                      }}
+                    />
                   );
                 })}
               </div>
               {preview.items.length > 6 && (
                 <div className="relative w-48">
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-muted"
                     aria-hidden
                   />
                   <TextInput
@@ -889,10 +910,7 @@ export default function UpdatePackDialog({
             </div>
 
             {/* 虚拟滚动差异文件列表 */}
-            <div
-              ref={listRef}
-              className="h-52 overflow-y-auto rounded-row border border-line bg-surface/50"
-            >
+            <div ref={listRef} className="h-52 overflow-y-auto rounded-row lumi-mat-card">
               {filteredItems.length === 0 ? (
                 <div className="flex h-full items-center justify-center px-4 text-center text-fg-muted text-sm">
                   {preview.items.length === 0
@@ -945,7 +963,7 @@ export default function UpdatePackDialog({
 
             {/* 可选开关：是否覆盖玩家改过的配置文件（默认关） */}
             {preview.playerModifiedCount > 0 && (
-              <div className="flex items-center justify-between gap-3 rounded-panel border border-line bg-surface-2 px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-panel lumi-mat-well px-3.5 py-2.5">
                 <div className="min-w-0">
                   <p className="font-medium text-fg text-sm">{t("packUpdate.overwriteConfigs")}</p>
                   <p className="text-fg-muted text-xs">{t("packUpdate.overwriteConfigsHint")}</p>
@@ -957,37 +975,6 @@ export default function UpdatePackDialog({
                 />
               </div>
             )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    releaseToken(tokenRef.current);
-                    tokenRef.current = null;
-                    setChoice(null);
-                  }}
-                  disabled={starting}
-                >
-                  {t("packUpdate.back")}
-                </Button>
-                {(preview.downloadBytes ?? 0) > 0 && (
-                  <span className="text-fg-muted text-xs tabular-nums">
-                    {t("packUpdate.downloadSize", {
-                      size: formatSize(preview.downloadBytes ?? 0),
-                    })}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" onClick={handleClose} disabled={starting}>
-                  {t("common.cancel")}
-                </Button>
-                <Button variant="primary" onClick={startUpdate} disabled={starting || !hasChanges}>
-                  {starting ? t("packUpdate.starting") : t("packUpdate.confirm")}
-                </Button>
-              </div>
-            </div>
           </>
         )}
       </div>

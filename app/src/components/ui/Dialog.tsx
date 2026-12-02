@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { duration, ease, spring } from "@/lib/motion";
 import { IconButton } from "./IconButton";
@@ -23,6 +24,13 @@ interface DialogProps {
 /** 开着的弹窗，后开的在后面（Esc 只关最后一个） */
 const openDialogs: number[] = [];
 let nextDialogId = 0;
+
+/** 有弹窗开着时根节点挂 data-dialog-open：内容板退回不透明，大面积模糊最多两层（docs/DESIGN.md 第 5 节） */
+function syncDialogFlag() {
+  const root = document.documentElement.dataset;
+  if (openDialogs.length > 0) root.dialogOpen = "";
+  else delete root.dialogOpen;
+}
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -52,6 +60,7 @@ function focusFirst(panel: HTMLElement) {
 /**
  * 弹窗：弹簧展开；背后压暗但不模糊（实时模糊在老电脑上最吃力）。Esc、点背后、右上角「×」都能关。
  * 圆角用「弹窗」档，是全界面最圆的面板。自己排版的（`bare`，设置弹窗）自己画「×」，位置和这里一样。
+ * 挂到 body 上（不在内容板里）：内容板开着模糊时，里面的 fixed 元素会被它困住、跟着档位变几何。
  */
 export function Dialog({
   open,
@@ -73,6 +82,7 @@ export function Dialog({
     if (!open) return;
     const id = ++nextDialogId;
     openDialogs.push(id);
+    syncDialogFlag();
     // 键盘用户：打开时焦点进弹窗，关掉后回到打开它的那个按钮（外部审阅指出）
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (panelRef.current) focusFirst(panelRef.current);
@@ -109,6 +119,7 @@ export function Dialog({
       window.removeEventListener("keydown", onKey);
       const index = openDialogs.indexOf(id);
       if (index >= 0) openDialogs.splice(index, 1);
+      syncDialogFlag();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, [open]);
@@ -116,14 +127,18 @@ export function Dialog({
   const hasCustomWidth = /\bmax-w-/.test(className);
   const size = bare || hasCustomWidth ? "" : wider ? "max-w-4xl" : wide ? "max-w-xl" : "max-w-md";
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-40 flex items-center justify-center p-6"
+          className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
-          exit={{ opacity: 0, transition: { duration: duration.overlay, ease: ease.in } }}
+          exit={{
+            opacity: 0,
+            pointerEvents: "none",
+            transition: { duration: duration.overlay, ease: ease.in },
+          }}
         >
           <button
             type="button"
@@ -138,9 +153,9 @@ export function Dialog({
             aria-modal="true"
             aria-label={title}
             tabIndex={-1}
-            className={`relative flex max-h-full w-full flex-col overflow-hidden rounded-dialog border border-line bg-overlay shadow-dialog outline-none ${size} ${className}`}
+            className={`lumi-mat-panel relative flex max-h-full w-full flex-col overflow-hidden rounded-dialog outline-none ${size} ${className}`}
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.sheet }}
             exit={{
               opacity: 0,
               scale: 0.98,
@@ -154,10 +169,10 @@ export function Dialog({
                 <IconButton
                   label={t("dialog.close")}
                   onClick={onClose}
-                  className="absolute top-3 right-3 z-10"
+                  className="group/close absolute top-3 right-3 z-10"
                   data-dialog-close
                 >
-                  <X className="size-4" aria-hidden />
+                  <X className="lumi-icon-close size-4" aria-hidden />
                 </IconButton>
                 <h2 className="shrink-0 truncate pt-5 pr-14 pl-6 font-semibold text-lg leading-snug">
                   {title}
@@ -171,6 +186,7 @@ export function Dialog({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

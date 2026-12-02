@@ -1,8 +1,9 @@
 // 世界封面：按需要的宽度取缩小版的截图，从截图里挑主色（招牌 2「随实例变色」），
 // 只有小图标的世界再做一张顺滑的颜色背景。
 import { useEffect, useState } from "react";
+import { resolveDefaultCover } from "@/components/art/InstanceDefaultCover";
 import { useAppStore } from "@/stores/app";
-import type { Settings } from "./bindings";
+import type { InstanceSummary, Settings, WorldView } from "./bindings";
 import { type AccentColor, pickAccent } from "./color";
 import { logError } from "./report";
 import { applyAccent, DEFAULT_ACCENT } from "./themeEngine";
@@ -20,11 +21,54 @@ const STEP = 320;
 
 /** 给启动器图片协议的地址加上宽度：后端把大图缩到这么宽（小图原样返回） */
 export function imageAt(url: string, cssWidth: number): string {
-  const px = Math.ceil((cssWidth * (window.devicePixelRatio || 1)) / STEP) * STEP;
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const px = Math.ceil((cssWidth * dpr) / STEP) * STEP;
   return `${url}${url.includes("?") ? "&" : "?"}w=${px}`;
 }
 
-/** 一张封面采样一次得到的两样东西 */
+/** 判断图片地址是否属于启动器本地或自定义协议资源（含 Windows 下 http://*.localhost）。 */
+export function isLocalImageUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  if (
+    url.startsWith("mcl-image:") ||
+    url.startsWith("asset:") ||
+    url.startsWith("data:") ||
+    url.startsWith("blob:")
+  ) {
+    return true;
+  }
+  if (/^https?:\/\/(mcl-image|asset)\.localhost(?:\/|$)/i.test(url)) {
+    return true;
+  }
+  return !url.startsWith("http://") && !url.startsWith("https://");
+}
+
+/** 按封面来源决定展示 URL：本地资源按展示宽度请求缩略图，外部图保持原 URL。 */
+export function resolveCoverUrl(url: string, cssWidth: number): string {
+  return isLocalImageUrl(url) ? imageAt(url, cssWidth) : url;
+}
+
+export type HeroTone = "bright-photo" | "dark-photo";
+
+/**
+ * 首页侧栏、标题栏右上那组图标后面这一块截图亮不亮、花不花（3.4）：
+ * 太亮或太花（`bright`）时那一小块的暗角压重一点（tokens.css 的 data-hero-rail / data-hero-bar），
+ * 图标照旧直接压在画面上，不加底（沉浸感和镜面通透感是这么设计的）。
+ */
+export interface HeroChrome {
+  rail: "calm" | "bright";
+  bar: "calm" | "bright";
+}
+
+/** 一块区域的平均亮度和起伏：平均很亮，或者亮的地方很多（平均 + 1.5 倍起伏），白图标就托不住了 */
+function stripIsBright(sum: number, sumSq: number, count: number): boolean {
+  if (count === 0) return false;
+  const mean = sum / count;
+  const spread = Math.sqrt(Math.max(0, sumSq / count - mean * mean));
+  return mean >= 0.6 || mean + 1.5 * spread >= 0.85;
+}
+
+/** 一张封面采样一次得到的四样东西 */
 interface CoverSample {
   /** 主色；整张很灰、挑不出来时是 null */
   accent: AccentColor | null;
@@ -32,19 +76,42 @@ interface CoverSample {
   soft: string | null;
   /** 有一块地方是透明的（透明底的立绘）：后面不垫它自己的颜色格，不然会多出一个糊掉的影子 */
   transparent: boolean;
+  /** 左下角主视觉区与顶部区域平均亮度，决定首页托字的纱轻一点还是重一点 */
+  heroTone: HeroTone;
+  /** 侧栏那一竖条、标题栏右上那一块是不是太亮、太花 */
+  chrome: HeroChrome;
 }
 
 const cache = new Map<string, CoverSample>();
+const CACHE_MAX = 128;
 const pending = new Map<string, Promise<CoverSample>>();
 const SAMPLE = 32;
 const SOFT = 8;
-const EMPTY: CoverSample = { accent: null, soft: null, transparent: false };
+const EMPTY: CoverSample = {
+  accent: null,
+  soft: null,
+  transparent: false,
+  heroTone: "dark-photo",
+  chrome: { rail: "calm", bar: "calm" },
+};
 /** 透明的像素超过这么多算「透明底」 */
 const TRANSPARENT_SHARE = 0.05;
 
+function touchCache(url: string, value: CoverSample) {
+  if (cache.has(url)) cache.delete(url);
+  cache.set(url, value);
+  if (cache.size > CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+}
+
 function sample(url: string, idle: boolean): Promise<CoverSample> {
   const cached = cache.get(url);
-  if (cached) return Promise.resolve(cached);
+  if (cached) {
+    touchCache(url, cached);
+    return Promise.resolve(cached);
+  }
   const running = pending.get(url);
   if (running) return running;
   const task = new Promise<CoverSample>((resolve) => {
@@ -62,8 +129,51 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
         const pixels = ctx.getImageData(0, 0, SAMPLE, SAMPLE).data;
         const accent = pickAccent(pixels);
         let clear = 0;
-        for (let i = 3; i < pixels.length; i += 4) if ((pixels[i] ?? 255) < 128) clear += 1;
+        let bottomLumaSum = 0;
+        let bottomCount = 0;
+        let topLumaSum = 0;
+        let topCount = 0;
+        // 侧栏：最左边 3 格（约 9% 宽）、中间那一段高；标题栏右边：最上面 3 格、右边那组图标的位置
+        const rail = { sum: 0, sq: 0, n: 0 };
+        const bar = { sum: 0, sq: 0, n: 0 };
+        for (let y = 0; y < SAMPLE; y += 1) {
+          for (let x = 0; x < SAMPLE; x += 1) {
+            const idx = (y * SAMPLE + x) * 4;
+            const alpha = pixels[idx + 3] ?? 255;
+            if (alpha < 128) {
+              clear += 1;
+              continue;
+            }
+            const luma =
+              (0.2126 * (pixels[idx] ?? 0) +
+                0.7152 * (pixels[idx + 1] ?? 0) +
+                0.0722 * (pixels[idx + 2] ?? 0)) /
+              255;
+            if (x < 20 && y >= 18) {
+              bottomLumaSum += luma;
+              bottomCount += 1;
+            }
+            if (y < 6) {
+              topLumaSum += luma;
+              topCount += 1;
+            }
+            if (x < 3 && y >= 9 && y < 23) {
+              rail.sum += luma;
+              rail.sq += luma * luma;
+              rail.n += 1;
+            }
+            if (y < 3 && x >= 20 && x < 30) {
+              bar.sum += luma;
+              bar.sq += luma * luma;
+              bar.n += 1;
+            }
+          }
+        }
         const transparent = clear / (SAMPLE * SAMPLE) > TRANSPARENT_SHARE;
+        const bottomLuma = bottomCount > 0 ? bottomLumaSum / bottomCount : 0.35;
+        const topLuma = topCount > 0 ? topLumaSum / topCount : 0.35;
+        const heroTone: HeroTone =
+          bottomLuma * 0.72 + topLuma * 0.28 >= 0.44 ? "bright-photo" : "dark-photo";
         // 再缩一次到 8×8：每一格是一小片的平均色，放大后没有马赛克的硬边
         const small = document.createElement("canvas");
         small.width = SOFT;
@@ -75,7 +185,11 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
           smallCtx.drawImage(canvas, 0, 0, SOFT, SOFT);
           soft = small.toDataURL("image/png");
         }
-        resolve({ accent, soft, transparent });
+        const chrome: HeroChrome = {
+          rail: stripIsBright(rail.sum, rail.sq, rail.n) ? "bright" : "calm",
+          bar: stripIsBright(bar.sum, bar.sq, bar.n) ? "bright" : "calm",
+        };
+        resolve({ accent, soft, transparent, heroTone, chrome });
       } catch (error) {
         logError(error, "从截图取色");
         resolve(EMPTY);
@@ -86,10 +200,10 @@ function sample(url: string, idle: boolean): Promise<CoverSample> {
       else readPixels();
     };
     img.onerror = () => resolve(EMPTY);
-    // 取色只要一张很小的图
-    img.src = imageAt(url, 64);
+    // 取色只要一张很小的图（远端 HTTPS 图不附加 ?w=64，避免污染外部 CDN URL）
+    img.src = resolveCoverUrl(url, 64);
   }).then((result) => {
-    cache.set(url, result);
+    touchCache(url, result);
     pending.delete(url);
     return result;
   });
@@ -107,13 +221,14 @@ function useCoverSample(
   );
   useEffect(() => {
     if (!url) {
-      setResult(null);
+      setResult((prev) => (prev === null ? prev : null));
       return;
     }
     let cancelled = false;
-    setResult(cache.get(url));
+    const hit = cache.get(url);
+    setResult((prev) => (prev === hit ? prev : hit));
     void sample(url, idle).then((r) => {
-      if (!cancelled) setResult(r);
+      if (!cancelled) setResult((prev) => (prev === r ? prev : r));
     });
     return () => {
       cancelled = true;
@@ -155,6 +270,22 @@ export function useCoverTransparent(
 }
 
 /**
+ * 区域亮度探针输出：决定首页遮罩采取亮图或暗图护眼策略（零额外图像解码）。
+ * 没有图时返回 null（不挂 data-hero-tone，用主题默认值）；有图还在算时先按暗图处理，保证字看得清。
+ */
+export function useHeroTone(url: string | null | undefined): HeroTone | null {
+  const result = useCoverSample(url, false);
+  if (!url) return null;
+  return result?.heroTone ?? "dark-photo";
+}
+
+/** 侧栏、标题栏右上那一块是不是太亮、太花（和亮度探针是同一次采样）；没有图时都算不亮 */
+export function useHeroChrome(url: string | null | undefined): HeroChrome {
+  const result = useCoverSample(url, false);
+  return (url && result?.chrome) || EMPTY.chrome;
+}
+
+/**
  * 整套界面换成这个世界的颜色（招牌 2）。算不出颜色（整张很灰、还没有世界）时用自己选的主色；还在算时不动。
  * 设置里关了「跟着世界变」时一直用自己选的主色。
  */
@@ -180,4 +311,31 @@ export function useOwnAccent(): void {
   useEffect(() => {
     applyAccent(hue, chroma);
   }, [hue, chroma]);
+}
+
+/** 统一解析单个实例的主色（实例库卡片与实例详情页共享同一算法，彻底消除切页跳变） */
+export function resolveInstanceAccent(
+  instance: InstanceSummary,
+  sampled: AccentColor | null | undefined,
+): AccentColor {
+  const { palette, isCustomPreset } = resolveDefaultCover(instance);
+  if (isCustomPreset) {
+    return { hue: palette.hue, chroma: palette.chroma };
+  }
+  return sampled ?? { hue: palette.hue, chroma: palette.chroma };
+}
+
+/** 实例详情页专用：统一取 `instance.coverUrl` / `world.imageUrl` / 预设色板并同步应用至整套界面 */
+export function useInstanceAccent(
+  instance: InstanceSummary | undefined,
+  world: WorldView | undefined,
+  ready: boolean,
+): void {
+  const isLocalCover = isLocalImageUrl(instance?.coverUrl);
+  const sampled = useCoverAccent(isLocalCover ? instance?.coverUrl : world?.imageUrl);
+  const accent =
+    instance && ready && sampled !== undefined
+      ? resolveInstanceAccent(instance, sampled)
+      : undefined;
+  useWorldAccent(accent);
 }

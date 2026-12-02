@@ -1,13 +1,14 @@
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InstanceDefaultCover } from "@/components/art/InstanceDefaultCover";
 import { LoaderBadgeIcon } from "@/components/art/LoaderBadgeIcon";
-import { instanceSubtitle } from "@/components/InstanceCard";
 import type { InstanceSummary, WorldView } from "@/lib/bindings";
 import { imageAt, useCoverAccent } from "@/lib/cover";
+import { instanceSubtitle } from "@/lib/format";
 import { duration, ease, spring } from "@/lib/motion";
+import { ListOption } from "../ui/ListOption";
 
 /**
  * 实例的小封面（全站共用：资源中心「装到」、添加内容页头、下载任务、命令面板）：
@@ -31,7 +32,7 @@ export function InstanceThumb({
   const iconTone = useCoverAccent(iconToneUrl);
 
   return (
-    <span className={`relative block shrink-0 overflow-hidden bg-surface-2 ${className}`}>
+    <span className={`relative block shrink-0 overflow-hidden bg-placeholder ${className}`}>
       {customUrl ? (
         <img
           src={customUrl.startsWith("http") ? customUrl : imageAt(customUrl, 128)}
@@ -106,14 +107,12 @@ export function TargetPicker({
         aria-expanded={open}
         aria-label={t("discover.target")}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-9 max-w-80 items-center gap-2.5 rounded-control border bg-surface pr-3 pl-1 text-sm shadow-raised transition-colors duration-(--motion-press) hover:bg-surface-hover ${
-          open ? "border-accent" : "border-line"
-        }`}
+        className="lumi-press flex h-9 max-w-80 cursor-pointer items-center gap-2.5 rounded-pill lumi-mat-card pr-3 pl-1 text-sm"
       >
         <InstanceThumb
           instance={current}
           world={worldOf.get(current.id)}
-          className="h-7 w-10 rounded-control"
+          className="h-7 w-10 rounded-pill"
         />
         <span className="shrink-0 text-fg-muted">{t("discover.installToShort")}</span>
         <span className="truncate font-medium">{current.name}</span>
@@ -127,7 +126,7 @@ export function TargetPicker({
           <motion.div
             role="listbox"
             aria-label={t("discover.target")}
-            className="absolute top-full right-0 z-30 mt-2 max-h-96 w-96 origin-top-right overflow-y-auto rounded-panel border border-line bg-overlay p-1.5 shadow-overlay"
+            className="absolute top-full right-0 z-(--z-popover) mt-2 max-h-96 w-96 origin-top-right overflow-y-auto rounded-panel lumi-mat-float p-1.5"
             initial={{ opacity: 0, scale: 0.97, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
             exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
@@ -136,18 +135,14 @@ export function TargetPicker({
             {instances.map((instance) => {
               const selected = instance.id === value;
               return (
-                <button
+                <ListOption
                   key={instance.id}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
+                  selected={selected}
                   onClick={() => {
                     setOpen(false);
                     onChange(instance.id);
                   }}
-                  className={`flex w-full items-center gap-3 rounded-item p-1.5 text-left transition-colors duration-(--motion-press) ${
-                    selected ? "bg-accent-soft" : "hover:bg-surface-hover"
-                  }`}
+                  className="gap-3 p-1.5"
                 >
                   <InstanceThumb
                     instance={instance}
@@ -155,22 +150,17 @@ export function TargetPicker({
                     className="h-10 w-16 rounded-row"
                   />
                   <span className="min-w-0 flex-1">
-                    <span
-                      className={`block truncate font-medium text-sm ${selected ? "text-accent" : ""}`}
-                    >
-                      {instance.name}
-                    </span>
+                    <span className="block truncate font-medium text-sm">{instance.name}</span>
                     <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
                       <LoaderBadgeIcon
                         loader={instance.loader}
                         title={instance.loader ?? t("create.vanilla")}
-                        className="size-3.5 shrink-0"
+                        className="size-4 shrink-0"
                       />
                       <span className="truncate">{instanceSubtitle(instance)}</span>
                     </span>
                   </span>
-                  {selected && <Check className="size-4 shrink-0 text-accent" aria-hidden />}
-                </button>
+                </ListOption>
               );
             })}
           </motion.div>

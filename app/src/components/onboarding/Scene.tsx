@@ -65,7 +65,7 @@ export function Scene({
           {step === "language" && (
             <div aria-hidden className="relative grid place-items-center">
               <GlowOrb className="size-56" />
-              <span className="absolute grid size-20 place-items-center rounded-panel border border-line bg-overlay text-accent shadow-overlay">
+              <span className="absolute grid size-20 place-items-center rounded-panel lumi-mat-float text-accent">
                 <Languages className="size-9" />
               </span>
             </div>
@@ -100,7 +100,37 @@ function FoundStack({ found }: { found: Found }) {
   if (found.loading || cards.length === 0) {
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        <GlowOrb />
+        <div className="relative grid size-48 place-items-center">
+          <GlowOrb className="size-40" />
+          {found.loading && (
+            <svg
+              viewBox="0 0 120 120"
+              aria-hidden
+              className="pointer-events-none absolute inset-0 size-full"
+            >
+              <circle
+                cx="60"
+                cy="60"
+                r="34"
+                fill="none"
+                stroke="var(--color-accent)"
+                strokeOpacity="0.45"
+                strokeWidth="1.25"
+                className="animate-ping motion-reduce:animate-none"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke="var(--color-accent)"
+                strokeOpacity="0.25"
+                strokeWidth="1"
+                strokeDasharray="4 4"
+              />
+            </svg>
+          )}
+        </div>
         <p className="text-fg-muted text-sm">
           {found.loading ? t("onboarding.find.searching") : t("onboarding.find.nothing")}
         </p>
@@ -114,7 +144,7 @@ function FoundStack({ found }: { found: Found }) {
       {shown.map((card, i) => (
         <div
           key={card.key}
-          className={`relative -mt-3 first:mt-0 rounded-panel border border-line bg-overlay p-4 shadow-overlay ${tilt[i] ?? ""}`}
+          className={`relative -mt-3 first:mt-0 rounded-panel lumi-mat-float p-4 ${tilt[i] ?? ""}`}
           style={{ zIndex: shown.length - i }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -122,7 +152,7 @@ function FoundStack({ found }: { found: Found }) {
             <Tag className="text-2xs">{card.tag}</Tag>
           </div>
           <p className="mt-1 flex items-center gap-1.5 truncate text-fg-muted text-xs">
-            <span aria-hidden className="size-1.5 shrink-0 rounded-icon bg-accent" />
+            <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-accent" />
             {card.sub}
           </p>
         </div>
@@ -143,7 +173,7 @@ function Stage() {
     <div className="relative flex flex-col items-center">
       <div
         aria-hidden
-        className="-translate-x-1/2 absolute bottom-2 left-1/2 h-10 w-56 rounded-icon bg-radial from-glow to-transparent to-70%"
+        className="-translate-x-1/2 absolute bottom-2 left-1/2 h-10 w-56 rounded-pill bg-radial from-glow to-transparent to-70%"
       />
       {current?.hasSkin ? (
         <SkinPreview account={current} width={260} height={380} className="bg-transparent" />
@@ -177,7 +207,7 @@ function ReadyPicture({
         <img
           src={url}
           alt=""
-          className="absolute size-20 rounded-row shadow-overlay [image-rendering:pixelated]"
+          className="absolute size-20 rounded-row lumi-image-lift [image-rendering:pixelated]"
         />
       </div>
     );
@@ -186,9 +216,9 @@ function ReadyPicture({
     <div className="relative w-full max-w-80">
       <div
         aria-hidden
-        className="-inset-10 absolute rounded-icon bg-radial from-glow to-transparent to-70%"
+        className="-inset-10 absolute rounded-pill bg-radial from-glow to-transparent to-70%"
       />
-      <div className="relative aspect-video overflow-hidden rounded-panel border border-line shadow-dialog">
+      <div className="relative aspect-video overflow-hidden rounded-panel lumi-image-lift">
         <img src={imageAt(url, 640)} alt="" className="size-full object-cover" />
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 mod args;
 pub mod autocover;
+pub mod bisect;
 pub mod diagnostics;
 pub mod discord;
 pub mod gpu;
@@ -15,6 +16,7 @@ pub mod prepare;
 pub mod record;
 pub mod session;
 mod session_pipe;
+pub mod stats;
 
 pub use args::QuickPlay;
 pub use log::{LogLevel, LogLine, LogParser, decode_line};

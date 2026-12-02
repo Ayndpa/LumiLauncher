@@ -23,6 +23,7 @@ import i18n from "@/lib/i18n";
 import { logError, reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
 import { initAccountEvents, microsoftLoginReasons, useAccountStore } from "./accounts";
+import { useAppStore } from "./app";
 import { initClaimEvents } from "./claims";
 import { initDropEvents } from "./drops";
 
@@ -742,6 +743,9 @@ export async function initGameEvents(): Promise<() => void> {
     events.shortcutPlay.listen(({ payload }) => {
       void instancesReady.then(() => playFromShortcut(payload));
     }),
+    events.deepLinkReceived.listen(({ payload }) => {
+      useAppStore.getState().setDeepLink(payload);
+    }),
     events.sessionUpdated.listen(({ payload }) => {
       store.setState((s) => ({ sessions: { ...s.sessions, [payload.instanceId]: payload } }));
       // 启动后「上次游玩」变了，首页顺序要更新
@@ -775,7 +779,14 @@ export async function initGameEvents(): Promise<() => void> {
     }),
   ]);
 
-  const [jobs, sessions] = await Promise.all([commands.jobsList(), commands.launchSessions()]);
+  const [jobs, sessions, pendingDeepLink] = await Promise.all([
+    commands.jobsList(),
+    commands.launchSessions(),
+    commands.deepLinkTake().catch(() => null),
+  ]);
+  if (pendingDeepLink) {
+    useAppStore.getState().setDeepLink(pendingDeepLink);
+  }
   store.setState((current) => ({
     jobs: { ...Object.fromEntries(jobs.map((j) => [j.id, j])), ...current.jobs },
     sessions: {

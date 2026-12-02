@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { duration, ease, spring } from "@/lib/motion";
+import { useGameStore } from "@/stores/game";
 import { LumiIcon } from "../art/LumiIcon";
 import type { InstallKind, InstallState } from "./useInstall";
 
@@ -35,6 +36,13 @@ export function InstallButton({
   onClick: () => void;
 }) {
   const { t } = useTranslation();
+  const liveProgress = useGameStore((s) => {
+    if (state.kind !== "running" || !state.jobId) return undefined;
+    const progress = s.jobs[state.jobId]?.progress;
+    return progress?.total ? (progress.done ?? 0) / progress.total : null;
+  });
+  const runningProgress =
+    state.kind === "running" ? (liveProgress !== undefined ? liveProgress : state.progress) : null;
   // 「去下载」和「安装」长得一样（都是能点的、反复出现的操作），只是字和图标不同
   const idle = state.kind === "idle" || state.kind === "manual";
   const clickable = idle || state.kind === "joined";
@@ -54,7 +62,7 @@ export function InstallButton({
     state.kind === "done" ? (
       <Check className="size-4" aria-hidden />
     ) : state.kind === "joined" ? (
-      <LumiIcon name="play" className="size-3.5" />
+      <LumiIcon name="play" />
     ) : state.kind === "manual" ? (
       <ExternalLink className="size-4" aria-hidden />
     ) : state.kind === "idle" ? (
@@ -76,29 +84,37 @@ export function InstallButton({
         event.stopPropagation();
         onClick();
       }}
-      className={`relative inline-flex h-9 w-28 shrink-0 items-center justify-center overflow-hidden rounded-control font-medium text-sm transition-[background-color,color,border-color,opacity] duration-(--motion-toggle) ${
+      // 颜色角色（docs/DESIGN.md 第 5 节）：每张卡上的「安装」是反复出现的操作——主色描边 + 主色字，悬停才铺浅底；
+      // 「已安装」是好消息——主色浅底 + 主色字 + 勾，再加一道主色发丝边（深色里像黑曜石胶囊那样有一圈细亮边），
+      // 两种一眼分得开。整页只有一个的「安装」（prominent）才是实心主色。
+      className={`relative inline-flex h-9 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-pill border font-medium text-sm lumi-press transition-[background-color,color,border-color,opacity,scale] duration-(--motion-toggle) disabled:cursor-default ${
         idle
           ? prominent
-            ? "bg-accent text-on-accent shadow-raised hover:bg-accent-hover disabled:bg-surface disabled:text-fg-muted disabled:opacity-60"
-            : "border border-accent/55 bg-surface text-accent hover:bg-accent-soft disabled:border-line disabled:text-fg-muted disabled:opacity-60"
+            ? "lumi-btn-solid border-transparent bg-accent text-on-accent hover:bg-accent-hover disabled:bg-hover disabled:text-fg-muted disabled:opacity-60"
+            : "border-line-accent bg-transparent text-accent-text hover:bg-accent-soft disabled:border-line disabled:text-fg-muted disabled:opacity-55"
           : state.kind === "joined"
-            ? "border border-transparent bg-accent-soft text-accent hover:border-accent/55"
-            : "border border-transparent bg-accent-soft text-accent"
+            ? /* ui-allow: hand-selection 「已加入」是做完了的好消息，不是选中 */ "border-line-accent bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent"
+            : /* ui-allow: hand-selection 「已安装」是做完了的好消息，不是选中 */ "border-line-accent/70 bg-accent-soft text-accent-text"
       }`}
     >
-      {state.kind === "running" && state.progress !== null && (
+      {runningProgress !== null && (
         <span
           aria-hidden
-          className="lumi-install-fill absolute inset-0 origin-left bg-linear-to-r from-accent/10 to-accent/35"
-          style={{ transform: `scaleX(${state.progress})` }}
+          className="lumi-install-fill absolute inset-0 origin-left bg-linear-to-r from-accent/15 to-accent/40"
+          style={{ transform: `scaleX(${runningProgress})` }}
         />
       )}
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={state.kind}
           className="relative inline-flex items-center gap-1.5"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0, transition: spring.snappy }}
+          initial={{ opacity: 0, y: 8, scale: state.kind === "done" ? 0.85 : 1 }}
+          animate={{
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            transition: state.kind === "done" ? spring.ritual : spring.snap,
+          }}
           exit={{ opacity: 0, y: -8, transition: { duration: duration.press, ease: ease.in } }}
         >
           {icon}

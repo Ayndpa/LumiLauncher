@@ -100,7 +100,7 @@ export function EnvVarsEditor({
           size="sm"
           onClick={() => setRows([...latest.current, { name: "", value: "" }])}
         >
-          <Plus className="size-3.5" aria-hidden />
+          <Plus className="size-4" aria-hidden />
           {t("env.add")}
         </Button>
       </div>

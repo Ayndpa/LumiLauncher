@@ -1,9 +1,10 @@
-import { Check, ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { duration, ease } from "@/lib/motion";
 import { VirtualList } from "../VirtualList";
+import { ListOption } from "./ListOption";
 
 export interface SelectOption {
   value: string;
@@ -205,9 +206,7 @@ export function Select({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className={`flex h-9 w-full items-center justify-between gap-2 rounded-control border bg-surface pr-3 pl-4 text-left text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus-visible:border-accent disabled:opacity-45 ${
-          open ? "border-accent" : "border-line"
-        } ${className}`}
+        className={`lumi-mat-card flex h-9 w-full items-center justify-between gap-2 rounded-pill pr-3 pl-4 text-left text-sm outline-none disabled:opacity-45 ${className}`}
       >
         <span className="truncate">{selected?.label ?? placeholder}</span>
         <ChevronDown
@@ -223,7 +222,7 @@ export function Select({
                 ref={listRef}
                 role="listbox"
                 aria-label={label}
-                className="fixed z-50 overflow-hidden rounded-panel border border-line bg-overlay p-1.5 shadow-overlay"
+                className="lumi-mat-float fixed z-(--z-portal-menu) overflow-hidden rounded-panel p-1.5"
                 style={{
                   left: placement.left,
                   width: placement.width,
@@ -241,8 +240,8 @@ export function Select({
                 exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
               >
                 {searchable && (
-                  <div className="mb-1 flex items-center gap-2 rounded-item border border-line bg-surface px-2.5 py-1.5">
-                    <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+                  <div className="lumi-mat-well mb-1 flex items-center gap-2 rounded-panel-inner px-2.5 py-1.5">
+                    <Search className="size-4 shrink-0 text-fg-muted" aria-hidden />
                     <input
                       ref={searchInputRef}
                       type="text"
@@ -277,28 +276,20 @@ export function Select({
                     render={(option, index) => {
                       const isSelected = option.value === value;
                       return (
-                        <div
-                          role="option"
-                          aria-selected={isSelected}
+                        <ListOption
+                          as="div"
+                          selected={isSelected}
+                          active={index === active}
                           tabIndex={-1}
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => choose(index)}
                           onMouseEnter={() => setActive(index)}
                           onKeyDown={() => undefined}
-                          // 选中的是主色浅底 + 主色字（docs/DESIGN.md 第 5 节「选中」）；
-                          // 移到的是灰底，移到选中的那项上还是浅底
-                          className={`flex items-center justify-between gap-2 rounded-item px-2.5 text-sm ${
-                            isSelected
-                              ? "bg-accent-soft text-accent"
-                              : index === active
-                                ? "bg-surface-hover text-fg"
-                                : "text-fg"
-                          }`}
+                          className="px-2.5 text-sm"
                           style={{ height: ROW_HEIGHT }}
                         >
-                          <span className="truncate">{option.label}</span>
-                          {isSelected && <Check className="size-4 shrink-0" aria-hidden />}
-                        </div>
+                          <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                        </ListOption>
                       );
                     }}
                   />

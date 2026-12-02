@@ -10,7 +10,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
 
 use super::GameState;
-use crate::saves::cover;
+use crate::saves::{album, cover};
+
+/// 自动封面与世界成长相册各自的开关。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CaptureSettings {
+    pub auto_cover: bool,
+    pub album_enabled: bool,
+}
 
 /// 进世界多久以后截第一张（等地形加载完、人站稳）
 const FIRST: Duration = Duration::from_secs(60);
@@ -38,7 +45,7 @@ pub async fn run(
     instance_dir: PathBuf,
     pid: u32,
     mut state: watch::Receiver<GameState>,
-    enabled: impl Fn() -> bool + Send + 'static,
+    enabled: impl Fn() -> CaptureSettings + Send + 'static,
 ) {
     loop {
         if state.wait_for(|s| *s == GameState::InWorld).await.is_err() {
@@ -59,12 +66,15 @@ pub async fn run(
                     continue;
                 }
             }
-            if !enabled() {
+            let capture = enabled();
+            if !capture.auto_cover {
                 wait = EVERY;
                 continue;
             }
             let dir = instance_dir.clone();
-            wait = match tokio::task::spawn_blocking(move || tick(&dir, pid, entered)).await {
+            wait = match tokio::task::spawn_blocking(move || tick(&dir, pid, entered, capture))
+                .await
+            {
                 Ok(Tick::Saved) => EVERY,
                 Ok(Tick::NotNow) => RETRY,
                 Ok(Tick::Blank | Tick::Failed) => EVERY,
@@ -83,7 +93,10 @@ fn now_ms() -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-fn tick(instance_dir: &Path, pid: u32, entered: SystemTime) -> Tick {
+fn tick(instance_dir: &Path, pid: u32, entered: SystemTime, capture: CaptureSettings) -> Tick {
+    if !capture.auto_cover {
+        return Tick::NotNow;
+    }
     let since = entered.checked_sub(LOCK_SLACK).unwrap_or(UNIX_EPOCH);
     let Some(world) = cover::open_world(instance_dir, since) else {
         return Tick::NotNow;
@@ -96,7 +109,14 @@ fn tick(instance_dir: &Path, pid: u32, entered: SystemTime) -> Tick {
             return Tick::Failed;
         }
     };
-    match cover::save_auto(instance_dir, &world, &image, now_ms()) {
+    let now = now_ms();
+    if capture.auto_cover
+        && capture.album_enabled
+        && let Err(error) = album::record_if_due(instance_dir, &world, &image, now)
+    {
+        tracing::warn!(%error, %world, "保存世界成长相册快照失败");
+    }
+    match cover::save_auto(instance_dir, &world, &image, now) {
         Ok(Some(path)) => {
             tracing::info!(%world, file = %path.display(), "存了一张自动封面");
             Tick::Saved
@@ -119,8 +139,15 @@ mod tests {
     #[test]
     fn does_nothing_outside_a_singleplayer_world() {
         let dir = tempfile::tempdir().unwrap();
+        let all = CaptureSettings {
+            auto_cover: true,
+            album_enabled: true,
+        };
         // 没有打开的存档（多人游戏、还没进世界）：不截图，过一会儿再看
-        assert_eq!(tick(dir.path(), u32::MAX, SystemTime::now()), Tick::NotNow);
+        assert_eq!(
+            tick(dir.path(), u32::MAX, SystemTime::now(), all),
+            Tick::NotNow
+        );
     }
 
     #[test]
@@ -129,16 +156,42 @@ mod tests {
         let world = dir.path().join("saves/w");
         std::fs::create_dir_all(&world).unwrap();
         std::fs::write(world.join("session.lock"), "☃").unwrap();
+        let all = CaptureSettings {
+            auto_cover: true,
+            album_enabled: true,
+        };
         // 这个进程号没有窗口：当作窗口不在最前面
-        assert_eq!(tick(dir.path(), u32::MAX, SystemTime::now()), Tick::NotNow);
+        assert_eq!(
+            tick(dir.path(), u32::MAX, SystemTime::now(), all),
+            Tick::NotNow
+        );
         assert!(!cover::covers_dir(dir.path()).exists(), "什么都没存");
+    }
+
+    #[test]
+    fn disabled_auto_cover_never_captures_or_touches_album() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = CaptureSettings {
+            auto_cover: false,
+            album_enabled: true,
+        };
+        assert_eq!(
+            tick(dir.path(), u32::MAX, SystemTime::now(), settings),
+            Tick::NotNow
+        );
+        assert!(!cover::covers_dir(dir.path()).exists());
     }
 
     #[tokio::test]
     async fn stops_when_the_game_ends() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = watch::channel(GameState::Starting);
-        let task = tokio::spawn(run(dir.path().to_path_buf(), u32::MAX, rx, || true));
+        let task = tokio::spawn(run(dir.path().to_path_buf(), u32::MAX, rx, || {
+            CaptureSettings {
+                auto_cover: true,
+                album_enabled: true,
+            }
+        }));
         tx.send_replace(GameState::InWorld);
         tokio::time::sleep(Duration::from_millis(20)).await;
         tx.send_replace(GameState::MainMenu);

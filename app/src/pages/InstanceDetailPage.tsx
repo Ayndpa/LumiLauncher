@@ -2,15 +2,11 @@ import {
   ArrowUpCircle,
   Copy,
   FolderOpen,
-  Globe,
-  Image as ImageIcon,
   Layers,
   MonitorUp,
   MoreHorizontal,
-  NotebookPen,
   PackageCheck,
   PackageOpen,
-  ScrollText,
   Share,
   Wrench,
 } from "lucide-react";
@@ -35,12 +31,13 @@ import { ScreenshotsTab } from "@/components/instance/ScreenshotsTab";
 import { WorldsTab } from "@/components/instance/WorldsTab";
 import { PlayButton } from "@/components/PlayButton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { HoverHint } from "@/components/ui/HoverCard";
 import { IconButton } from "@/components/ui/IconButton";
 import { Menu } from "@/components/ui/Menu";
 import { Tabs } from "@/components/ui/Tabs";
 import { unwrap } from "@/lib/api";
 import { type ContentKind, commands } from "@/lib/bindings";
-import { imageAt, useCoverAccent, useWorldAccent } from "@/lib/cover";
+import { imageAt, useInstanceAccent } from "@/lib/cover";
 import { PAGE } from "@/lib/layout";
 import { duration, ease } from "@/lib/motion";
 import { useGameStore } from "@/stores/game";
@@ -61,10 +58,10 @@ const KINDS: ContentKind[] = ["mod", "shader", "resourcePack"];
 
 const TAB_ICON = {
   content: Layers,
-  worlds: Globe,
-  screenshots: ImageIcon,
-  log: ScrollText,
-  notes: NotebookPen,
+  worlds: "world",
+  screenshots: "screenshot",
+  log: "log",
+  notes: "notes",
 } as const;
 
 /**
@@ -84,9 +81,8 @@ export function InstanceDetailPage() {
   const [action, setAction] = useState<Action | null>(null);
   const [settingsSection, setSettingsSection] = useState<InstanceSection | null>(null);
   const [packUpdateVersion, setPackUpdateVersion] = useState<string | null>(null);
-  // 整套界面换成这个实例最近那个世界的颜色（招牌 2）
-  const color = useCoverAccent(world?.imageUrl);
-  useWorldAccent(recentLoaded ? color : undefined);
+  // 整套界面与实例库保持统一主色来源（自定义预设 → 封面/世界采样 → 默认微光色板）
+  useInstanceAccent(instance, world, recentLoaded);
 
   const packCacheKey =
     instance && !instance.linked && instance.packSource && instance.packProjectId
@@ -163,7 +159,7 @@ export function InstanceDetailPage() {
         只有小图标的世界铺它的颜色，图标放到名字左边当头像；没有存档时头像是名字的第一个字。
         右边三个按钮一样高（48 像素）：实例设置、「⋯」更多操作 + 中号的开始游戏。
       */}
-      <header className="relative flex h-36 shrink-0 items-center overflow-hidden rounded-panel">
+      <header className="relative flex h-32 shrink-0 items-center overflow-hidden rounded-panel">
         <InstanceCover
           instance={instance}
           world={world}
@@ -171,12 +167,12 @@ export function InstanceDetailPage() {
           bare
           className="absolute inset-0"
         />
-        {onHero && <div className="absolute inset-0 bg-hero-tint" />}
         <div className="absolute inset-0 bg-linear-to-r from-hero-scrim from-10% via-hero-scrim/75 via-40% to-hero-scrim/0" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-linear-to-r from-transparent via-accent/70 to-transparent" />
         <div className="relative flex w-full items-center gap-4 px-6 text-on-hero">
           {(iconOnly || figure || !onHero) && (
             <div
-              className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-row bg-surface shadow-raised ring-1 ring-hero-chip-line"
+              className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-row lumi-mat-card ring-1 ring-hero-chip-line"
               style={
                 !iconOnly && !figure
                   ? {
@@ -208,13 +204,16 @@ export function InstanceDetailPage() {
             </div>
           )}
           <div className="min-w-0 flex-1 select-text">
-            <h1 className="truncate font-semibold text-3xl leading-tight">{instance.name}</h1>
-            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5 text-on-hero-muted text-sm tabular-nums">
-              <LoaderBadgeIcon
-                loader={instance.loader}
-                title={instance.loader ?? t("create.vanilla")}
-                className="size-4 shrink-0"
-              />
+            <div className="flex min-w-0 items-center gap-2.5">
+              <h1 className="truncate font-semibold text-3xl leading-tight">{instance.name}</h1>
+              <HoverHint
+                hint={instance.loader ?? t("create.vanilla")}
+                className="inline-flex shrink-0"
+              >
+                <LoaderBadgeIcon loader={instance.loader} className="size-6 shrink-0" />
+              </HoverHint>
+            </div>
+            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-on-hero-muted text-sm tabular-nums">
               <span className="truncate">
                 {[
                   instance.gameVersion,
@@ -230,9 +229,9 @@ export function InstanceDetailPage() {
                 <button
                   type="button"
                   onClick={() => setAction("packUpdate")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-hero-chip px-2 py-0.5 font-medium text-on-hero text-xs ring-1 ring-hero-chip-line ring-inset backdrop-blur-md transition-colors duration-(--motion-press) hover:bg-hero-chip-hover"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-pill lumi-mat-float px-2 py-0.5 font-medium text-on-hero text-xs transition-[background-color,scale] duration-(--motion-press) lumi-press"
                 >
-                  <ArrowUpCircle className="size-3.5 text-accent" aria-hidden />
+                  <ArrowUpCircle className="size-4 text-accent" aria-hidden />
                   <span>{t("packUpdate.updatePill", { version: packUpdateVersion })}</span>
                 </button>
               )}
@@ -245,8 +244,9 @@ export function InstanceDetailPage() {
               size="cta"
               pressed={settingsSection !== null}
               onClick={() => setSettingsSection("general")}
+              className="group/btn"
             >
-              <LumiIcon name="settings" className="size-[18px]" />
+              <LumiIcon name="settings" size={20} />
             </IconButton>
             <Menu
               label={t("detail.more")}

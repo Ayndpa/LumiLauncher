@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dedupeRecentServers, WorldPicker } from "@/components/WorldPicker";
+import { dedupeRecentServers, normalizeServerAddress } from "@/components/HomeQuickStrip";
 import type { InstanceSummary } from "@/lib/bindings";
 import { useGameStore } from "@/stores/game";
 import { HomePage } from "./HomePage";
@@ -137,20 +137,23 @@ describe("首页未游玩实例标题", () => {
         address: "127.0.0.1:25565",
       },
     ];
-    expect(dedupeRecentServers(dupServers)).toHaveLength(2);
-
-    const markup = renderToStaticMarkup(
-      <WorldPicker
-        worlds={[]}
-        servers={dupServers}
-        instances={[{ ...base, name: "未寻旅境" }]}
-        current={{ kind: "server", instanceId: "test", address: "play.lumi.example" }}
-        open
-        onOpenChange={() => undefined}
-        onPick={() => undefined}
-      />,
+    const deduped = dedupeRecentServers(dupServers);
+    expect(deduped).toHaveLength(2);
+    expect(normalizeServerAddress("play.lumi.example")).toBe(
+      normalizeServerAddress(" PLAY.LUMI.EXAMPLE "),
     );
-    expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
-    expect(markup.match(/role="option"/g)).toHaveLength(2);
+
+    useGameStore.setState({
+      instances: [{ ...base, name: "未寻旅境" }],
+      instancesLoaded: true,
+      recentWorlds: [],
+      recentServers: dupServers,
+    });
+    const markup = renderToStaticMarkup(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+    expect(markup).toContain("play.lumi.example");
   });
 });

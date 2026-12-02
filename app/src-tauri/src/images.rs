@@ -1,18 +1,22 @@
-//! 启动器自己的图片协议 `mcl-image`：把本地图片（存档截图、世界缩略图）交给界面显示。
+//! 启动器自己的图片与动态封面协议 `mcl-image`：把本地封面媒体（存档截图、世界缩略图、动态视频/GIF）交给界面显示。
 //!
 //! 界面拿到的是 `http://mcl-image.localhost/<编号>` 这种地址，**编号是一次性生成的，不是路径**；
-//! 只有后端登记过的图片能被读到（docs/DESIGN.md 第 3 节：界面不碰路径）。只认 png / jpg。
+//! 只有后端登记过的文件能被读到（docs/DESIGN.md 第 3 节：界面不碰路径）。只认 png / jpg / webp / gif / mp4 / webm。
 //!
-//! 地址后面可以带 `?w=<宽度>`：大图按这个宽度缩小（缓存在内容仓库的 `thumbs/` 里），
-//! 首页铺满整窗时只要窗口那么大，不用把 4K 截图整张交给网页内核。
+//! 地址后面可以带 `?w=<宽度>`：静态大图按这个宽度缩小（缓存在内容仓库的 `thumbs/` 里），
+//! 首页铺满整窗时只要窗口那么大，不用把 4K 截图整张交给网页内核；动态视频支持 HTTP `Range` 分片流式读取。
 
 use std::collections::HashMap;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use launcher_core::content::store::STORE_DIR;
 use launcher_core::saves::thumb;
-use tauri::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CACHE_CONTROL, CONTENT_TYPE, HeaderValue};
+use tauri::http::header::{
+    ACCEPT_RANGES, ACCESS_CONTROL_ALLOW_ORIGIN, CACHE_CONTROL, CONTENT_LENGTH, CONTENT_RANGE,
+    CONTENT_TYPE, HeaderValue, RANGE,
+};
 use tauri::http::{Request, Response, StatusCode};
 use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
@@ -26,6 +30,12 @@ const ORIGIN: &str = "http://mcl-image.localhost";
 const ORIGIN: &str = "mcl-image://localhost";
 /// 单张图片最大多少（4K 截图也就十来 MB）
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
+/// 单个动态视频封面最大多少
+const MAX_VIDEO_BYTES: u64 = 64 * 1024 * 1024;
+/// 开放式 Range 单次最多下发 4 MiB，避免整视频一次拉满内存
+const MAX_RANGE_CHUNK: u64 = 4 * 1024 * 1024;
+/// 明确给出 Range 终点时的最大分片上限
+const MAX_EXPLICIT_RANGE: u64 = 16 * 1024 * 1024;
 /// 界面能要的宽度范围；按 64 像素一档取整，免得每个窗口宽度都生成一张缓存
 const MIN_WIDTH: u32 = 64;
 const MAX_WIDTH: u32 = 3840;
@@ -40,6 +50,11 @@ fn requested_width(query: Option<&str>) -> Option<u32> {
         .ok()?;
     let rounded = value.clamp(MIN_WIDTH, MAX_WIDTH).div_ceil(WIDTH_STEP) * WIDTH_STEP;
     Some(rounded.min(MAX_WIDTH))
+}
+
+/// 查询串里带 `blur=1`：要预模糊的背景小图（非首页铺在内容浮板后面的世界背景）
+fn wants_blur(query: Option<&str>) -> bool {
+    query.is_some_and(|q| q.split('&').any(|pair| pair == "blur=1"))
 }
 
 /// 登记过的图片：编号 ↔ 路径
@@ -85,8 +100,55 @@ fn content_type(path: &Path) -> Option<&'static str> {
     match ext.as_str() {
         "png" => Some("image/png"),
         "jpg" | "jpeg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        "gif" => Some("image/gif"),
+        "mp4" => Some("video/mp4"),
+        "webm" => Some("video/webm"),
         _ => None,
     }
+}
+
+fn is_animated_or_video(mime: &str) -> bool {
+    matches!(
+        mime,
+        "image/gif" | "image/webp" | "video/mp4" | "video/webm"
+    )
+}
+
+fn parse_byte_range(header: &str, total: u64) -> Option<(u64, u64)> {
+    if total == 0 {
+        return None;
+    }
+    let spec = header
+        .trim()
+        .strip_prefix("bytes=")?
+        .split(',')
+        .next()?
+        .trim();
+    let (start_str, end_str) = spec.split_once('-')?;
+    if start_str.is_empty() {
+        let suffix = end_str.trim().parse::<u64>().ok()?;
+        if suffix == 0 {
+            return None;
+        }
+        let start = total.saturating_sub(suffix);
+        let end = (start + MAX_EXPLICIT_RANGE - 1).min(total - 1);
+        return Some((start, end));
+    }
+    let start = start_str.trim().parse::<u64>().ok()?;
+    if start >= total {
+        return None;
+    }
+    let end = if end_str.trim().is_empty() {
+        (start + MAX_RANGE_CHUNK - 1).min(total - 1)
+    } else {
+        let requested = end_str.trim().parse::<u64>().ok()?.min(total - 1);
+        if requested < start {
+            return None;
+        }
+        requested.min(start + MAX_EXPLICIT_RANGE - 1)
+    };
+    Some((start, end))
 }
 
 fn response(status: StatusCode, mime: Option<&'static str>, body: Vec<u8>) -> Response<Vec<u8>> {
@@ -108,6 +170,17 @@ fn response(status: StatusCode, mime: Option<&'static str>, body: Vec<u8>) -> Re
     response
 }
 
+fn read_bounded_file(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
+    let meta = std::fs::metadata(path)?;
+    if meta.len() > limit {
+        return Err(std::io::Error::other("文件超过安全上限"));
+    }
+    let file = std::fs::File::open(path)?;
+    let mut bytes = Vec::with_capacity(usize::try_from(meta.len()).unwrap_or(0));
+    file.take(limit).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 /// 处理 `mcl-image` 请求（在后台线程读文件，不卡界面）。
 pub fn handle<R: Runtime>(
     ctx: UriSchemeContext<'_, R>,
@@ -117,6 +190,12 @@ pub fn handle<R: Runtime>(
     let app = ctx.app_handle().clone();
     let token = request.uri().path().trim_start_matches('/').to_owned();
     let width = requested_width(request.uri().query());
+    let blur = wants_blur(request.uri().query());
+    let range_header = request
+        .headers()
+        .get(RANGE)
+        .and_then(|value| value.to_str().ok())
+        .map(ToOwned::to_owned);
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let Some(path) = state.images.lookup(&token) else {
@@ -128,7 +207,19 @@ pub fn handle<R: Runtime>(
             return;
         };
         let mut path = path;
-        if let Some(width) = width {
+        if blur && !is_animated_or_video(mime) {
+            let cache = state.game().root().join(STORE_DIR).join("thumbs");
+            match thumb::blurred_backdrop(&path, &cache) {
+                Ok(soft) => {
+                    mime = "image/jpeg";
+                    path = soft;
+                }
+                // 模糊不了就给原图（界面那边仍是一层压暗的背景，不影响使用）
+                Err(error) => tracing::warn!(%error, file = %path.display(), "生成预模糊背景失败"),
+            }
+        } else if let Some(width) = width
+            && !is_animated_or_video(mime)
+        {
             let cache = state.game().root().join(STORE_DIR).join("thumbs");
             match thumb::thumbnail(&path, width, &cache) {
                 Ok(small) => {
@@ -142,15 +233,90 @@ pub fn handle<R: Runtime>(
                 Err(error) => tracing::warn!(%error, file = %path.display(), "生成缩略图失败"),
             }
         }
-        let read = std::fs::metadata(&path).and_then(|meta| {
-            if meta.len() > MAX_BYTES {
-                Err(std::io::Error::other("图片太大"))
-            } else {
-                std::fs::read(&path)
+        let is_video = mime.starts_with("video/");
+        let limit = if is_video { MAX_VIDEO_BYTES } else { MAX_BYTES };
+
+        if is_video {
+            let meta = match std::fs::metadata(&path) {
+                Ok(meta) if meta.len() <= limit => meta,
+                Ok(_) => {
+                    responder.respond(response(StatusCode::PAYLOAD_TOO_LARGE, None, Vec::new()));
+                    return;
+                }
+                Err(error) => {
+                    tracing::warn!(%error, file = %path.display(), "读取视频属性失败");
+                    responder.respond(response(StatusCode::NOT_FOUND, None, Vec::new()));
+                    return;
+                }
+            };
+            let total = meta.len();
+            if let Some(header) = range_header.as_deref() {
+                let Some((start, end)) = parse_byte_range(header, total) else {
+                    let mut resp = response(StatusCode::RANGE_NOT_SATISFIABLE, None, Vec::new());
+                    resp.headers_mut()
+                        .insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+                    if let Ok(val) = HeaderValue::from_str(&format!("bytes */{total}")) {
+                        resp.headers_mut().insert(CONTENT_RANGE, val);
+                    }
+                    responder.respond(resp);
+                    return;
+                };
+                let slice_len = end - start + 1;
+                let read = std::fs::File::open(&path).and_then(|mut file| {
+                    file.seek(SeekFrom::Start(start))?;
+                    let mut buf = Vec::with_capacity(usize::try_from(slice_len).unwrap_or(0));
+                    file.take(slice_len).read_to_end(&mut buf)?;
+                    Ok(buf)
+                });
+                match read {
+                    Ok(bytes) if bytes.is_empty() => {
+                        let mut resp =
+                            response(StatusCode::RANGE_NOT_SATISFIABLE, None, Vec::new());
+                        resp.headers_mut()
+                            .insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+                        if let Ok(val) = HeaderValue::from_str(&format!("bytes */{total}")) {
+                            resp.headers_mut().insert(CONTENT_RANGE, val);
+                        }
+                        responder.respond(resp);
+                    }
+                    Ok(bytes) => {
+                        let actual_len = bytes.len();
+                        let actual_end = start + (actual_len as u64) - 1;
+                        let mut resp = response(StatusCode::PARTIAL_CONTENT, Some(mime), bytes);
+                        resp.headers_mut()
+                            .insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+                        if let Ok(val) =
+                            HeaderValue::from_str(&format!("bytes {start}-{actual_end}/{total}"))
+                        {
+                            resp.headers_mut().insert(CONTENT_RANGE, val);
+                        }
+                        if let Ok(val) = HeaderValue::from_str(&actual_len.to_string()) {
+                            resp.headers_mut().insert(CONTENT_LENGTH, val);
+                        }
+                        responder.respond(resp);
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, file = %path.display(), "读取视频分片失败");
+                        responder.respond(response(StatusCode::NOT_FOUND, None, Vec::new()));
+                    }
+                }
+                return;
             }
-        });
-        match read {
-            Ok(bytes) => responder.respond(response(StatusCode::OK, Some(mime), bytes)),
+        }
+
+        match read_bounded_file(&path, limit) {
+            Ok(bytes) => {
+                let len = bytes.len();
+                let mut resp = response(StatusCode::OK, Some(mime), bytes);
+                if is_video {
+                    resp.headers_mut()
+                        .insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+                    if let Ok(val) = HeaderValue::from_str(&len.to_string()) {
+                        resp.headers_mut().insert(CONTENT_LENGTH, val);
+                    }
+                }
+                responder.respond(resp);
+            }
             Err(error) => {
                 tracing::warn!(%error, file = %path.display(), "读图片失败");
                 responder.respond(response(StatusCode::NOT_FOUND, None, Vec::new()));
@@ -188,13 +354,35 @@ mod tests {
         assert_eq!(requested_width(Some("w=99999")), Some(3840));
         assert_eq!(requested_width(Some("w=abc")), None);
         assert_eq!(requested_width(None), None);
+        assert!(wants_blur(Some("blur=1")));
+        assert!(wants_blur(Some("w=128&blur=1")));
+        assert!(!wants_blur(Some("w=1280")));
+        assert!(!wants_blur(None));
     }
 
     #[test]
-    fn only_serves_pictures() {
+    fn only_serves_supported_media() {
         assert_eq!(content_type(Path::new("a.PNG")), Some("image/png"));
         assert_eq!(content_type(Path::new("a.jpg")), Some("image/jpeg"));
+        assert_eq!(content_type(Path::new("a.webp")), Some("image/webp"));
+        assert_eq!(content_type(Path::new("a.gif")), Some("image/gif"));
+        assert_eq!(content_type(Path::new("a.mp4")), Some("video/mp4"));
+        assert_eq!(content_type(Path::new("a.webm")), Some("video/webm"));
+        assert!(is_animated_or_video("video/mp4"));
+        assert!(is_animated_or_video("image/gif"));
+        assert!(!is_animated_or_video("image/png"));
         assert_eq!(content_type(Path::new("level.dat")), None);
         assert_eq!(content_type(Path::new("noext")), None);
+    }
+
+    #[test]
+    fn parses_http_byte_ranges_safely() {
+        assert_eq!(parse_byte_range("bytes=0-1023", 5000), Some((0, 1023)));
+        assert_eq!(parse_byte_range("bytes=0-", 5000), Some((0, 4999)));
+        assert_eq!(parse_byte_range("bytes=100-99999", 5000), Some((100, 4999)));
+        assert_eq!(parse_byte_range("bytes=-500", 5000), Some((4500, 4999)));
+        assert_eq!(parse_byte_range("bytes=5000-", 5000), None);
+        assert_eq!(parse_byte_range("bytes=100-50", 5000), None);
+        assert_eq!(parse_byte_range("bytes=0-", 0), None);
     }
 }

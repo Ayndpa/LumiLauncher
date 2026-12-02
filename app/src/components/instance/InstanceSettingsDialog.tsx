@@ -2,13 +2,9 @@ import {
   ArrowUpCircle,
   ChevronDown,
   ChevronUp,
-  Coffee,
   FolderOpen,
-  Gamepad2,
   Globe,
   Image as ImageIcon,
-  Info,
-  type LucideIcon,
   Pencil,
   RotateCcw,
   Trash2,
@@ -18,6 +14,9 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import type { LumiIconName } from "@/components/art/LumiIcon";
+import { HoverHint } from "@/components/ui/HoverCard";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -45,18 +44,19 @@ import { ArgsInput, Group, Row, StackedRow } from "../settings/parts";
 import { SettingsShell } from "../settings/SettingsShell";
 import { WindowPicker } from "../settings/WindowPicker";
 import { Button } from "../ui/Button";
+import { ChoiceCard } from "../ui/ChoiceCard";
 import { TextInput } from "../ui/Field";
-import { HoverHint } from "../ui/HoverCard";
+import { Swatch } from "../ui/Swatch";
 import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
 import { JavaField, JavaPickerDialog } from "./JavaPicker";
 
 export type InstanceSection = "general" | "game" | "java";
 
-const SECTIONS: { id: InstanceSection; icon: LucideIcon }[] = [
-  { id: "general", icon: Info },
-  { id: "game", icon: Gamepad2 },
-  { id: "java", icon: Coffee },
+const SECTIONS: { id: InstanceSection; icon: LumiIconName }[] = [
+  { id: "general", icon: "general" },
+  { id: "game", icon: "game" },
+  { id: "java", icon: "coffee" },
 ];
 
 /**
@@ -81,7 +81,7 @@ function ScopedGroup({
       title={title}
       badge={
         own ? (
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-tag bg-accent-soft py-0.5 pr-0.5 pl-2 text-accent text-xs">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-badge bg-accent-soft py-0.5 pr-0.5 pl-2 font-medium text-accent-text text-xs">
             <Pencil className="size-3" aria-hidden />
             {t("instanceSettings.ownTag")}
             <HoverHint hint={t("instanceSettings.resetToGlobal")}>
@@ -89,7 +89,7 @@ function ScopedGroup({
                 type="button"
                 aria-label={`${title}：${t("instanceSettings.resetToGlobal")}`}
                 onClick={onReset}
-                className="grid size-4 place-items-center rounded-icon transition-colors duration-(--motion-press) hover:bg-accent/15"
+                className="grid size-4 place-items-center rounded-pill transition-colors duration-(--motion-press) hover:bg-accent/15"
               >
                 <X className="size-3" aria-hidden />
               </button>
@@ -226,7 +226,7 @@ export function InstanceSettingsDialog({
               hint={t("instanceSettings.coverHint")}
               control={
                 <div className="flex items-center gap-2.5">
-                  <div className="relative h-9 w-16 overflow-hidden rounded-inner border border-line">
+                  <div className="relative h-9 w-16 overflow-hidden rounded-pill border border-line">
                     <InstanceCover
                       instance={instance}
                       world={undefined}
@@ -242,7 +242,7 @@ export function InstanceSettingsDialog({
                     aria-expanded={coverPickerOpen}
                     onClick={() => setCoverPickerOpen((v) => !v)}
                   >
-                    <ImageIcon className="size-3.5" aria-hidden />
+                    <ImageIcon className="size-4" aria-hidden />
                     {coverPickerOpen
                       ? t("settings.advanced.collapse")
                       : t("instanceSettings.changeCover")}
@@ -268,16 +268,24 @@ export function InstanceSettingsDialog({
                   }
                 };
                 const pickImage = async () => {
+                  const id = toast.loading(t("background.loading"));
                   try {
                     const picked = unwrap(await commands.instancesCoverPick(instance.id));
-                    if (picked) void refreshInstances();
+                    if (picked) {
+                      toast.success(t("background.saved"), { id });
+                      void refreshInstances();
+                    } else {
+                      toast.dismiss(id);
+                    }
                   } catch (error) {
+                    toast.dismiss(id);
                     reportError(error, "上传实例封面");
                   }
                 };
                 const resetCover = async () => {
                   try {
                     unwrap(await commands.instancesCoverClear(instance.id));
+                    toast.success(t("background.saved"));
                     void refreshInstances();
                   } catch (error) {
                     reportError(error, "恢复默认封面");
@@ -291,34 +299,36 @@ export function InstanceSettingsDialog({
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Button variant="secondary" size="sm" onClick={() => void pickImage()}>
-                          <Upload className="size-3.5" aria-hidden />
+                          <Upload className="size-4" aria-hidden />
                           {t("instanceSettings.coverUpload")}
                         </Button>
                         {(instance.coverUrl || instance.coverPreset) && (
                           <Button variant="ghost" size="sm" onClick={() => void resetCover()}>
-                            <RotateCcw className="size-3.5" aria-hidden />
+                            <RotateCcw className="size-4" aria-hidden />
                             {t("instanceSettings.coverReset")}
                           </Button>
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div
+                      role="radiogroup"
+                      aria-label={t("instanceSettings.coverPalette")}
+                      className="flex flex-wrap gap-2.5"
+                    >
                       {COVER_PALETTES.map((pal) => {
-                        const selected = !instance.coverUrl && activePalette.id === pal.id;
+                        const label = t(`instanceSettings.coverPalettes.${pal.id}`);
                         return (
-                          <button
-                            key={pal.id}
-                            type="button"
-                            aria-label={t(`instanceSettings.coverPalettes.${pal.id}`)}
-                            title={t(`instanceSettings.coverPalettes.${pal.id}`)}
-                            onClick={() => void applyPreset(activeEmblem, pal.id)}
-                            style={{
-                              background: `linear-gradient(135deg, ${pal.deep} 0%, ${pal.mid} 55%, ${pal.glow} 100%)`,
-                            }}
-                            className={`size-7 rounded-control border transition-transform duration-(--motion-press) hover:scale-105 ${
-                              selected ? "border-accent ring-2 ring-accent/40" : "border-line/70"
-                            }`}
-                          />
+                          <HoverHint key={pal.id} hint={label}>
+                            <Swatch
+                              size="sm"
+                              label={label}
+                              selected={!instance.coverUrl && activePalette.id === pal.id}
+                              onClick={() => void applyPreset(activeEmblem, pal.id)}
+                              style={{
+                                background: `linear-gradient(135deg, ${pal.deep} 0%, ${pal.mid} 55%, ${pal.glow} 100%)`,
+                              }}
+                            />
+                          </HoverHint>
                         );
                       })}
                     </div>
@@ -326,29 +336,30 @@ export function InstanceSettingsDialog({
                       <span className="text-fg-muted text-xs">
                         {t("instanceSettings.coverEmblem")}
                       </span>
-                      <div className="grid grid-cols-8 gap-1.5">
+                      <div
+                        role="radiogroup"
+                        aria-label={t("instanceSettings.coverEmblem")}
+                        className="grid grid-cols-5 gap-1.5 sm:grid-cols-10"
+                      >
                         {COVER_EMBLEMS.map((emb) => {
-                          const selected = !instance.coverUrl && activeEmblem === emb;
+                          const label = t(`instanceSettings.coverEmblems.${emb}`);
                           return (
-                            <button
-                              key={emb}
-                              type="button"
-                              aria-label={t(`instanceSettings.coverEmblems.${emb}`)}
-                              title={t(`instanceSettings.coverEmblems.${emb}`)}
-                              onClick={() => void applyPreset(emb, activePalette.id)}
-                              className={`grid aspect-square place-items-center rounded-inner border bg-bg transition-colors duration-(--motion-press) hover:border-accent/50 ${
-                                selected
-                                  ? "border-accent bg-accent-soft/60 ring-1 ring-accent/35"
-                                  : "border-line"
-                              }`}
-                            >
-                              <CoverEmblem
-                                emblem={emb}
-                                accent={activePalette.accent}
-                                glow={activePalette.glow}
-                                className="size-6"
-                              />
-                            </button>
+                            <HoverHint key={emb} hint={label}>
+                              <ChoiceCard
+                                selected={!instance.coverUrl && activeEmblem === emb}
+                                badge={false}
+                                aria-label={label}
+                                onClick={() => void applyPreset(emb, activePalette.id)}
+                                className="grid aspect-square w-full place-items-center"
+                              >
+                                <CoverEmblem
+                                  emblem={emb}
+                                  accent={activePalette.accent}
+                                  glow={activePalette.glow}
+                                  className="size-6"
+                                />
+                              </ChoiceCard>
+                            </HoverHint>
                           );
                         })}
                       </div>
@@ -445,9 +456,9 @@ export function InstanceSettingsDialog({
                           onClick={() => setSyncDetailOpen((v) => !v)}
                         >
                           {syncDetailOpen ? (
-                            <ChevronUp className="size-3.5" aria-hidden />
+                            <ChevronUp className="size-4" aria-hidden />
                           ) : (
-                            <ChevronDown className="size-3.5" aria-hidden />
+                            <ChevronDown className="size-4" aria-hidden />
                           )}
                           {syncDetailOpen
                             ? t("settings.advanced.collapse")
@@ -700,7 +711,7 @@ export function InstanceSettingsDialog({
       headerAction={
         current === "general" ? null : (
           <Button variant="secondary" size="sm" onClick={openGlobal(current)}>
-            <Globe className="size-3.5" aria-hidden />
+            <Globe className="size-4" aria-hidden />
             {t("instanceSettings.openGlobal")}
           </Button>
         )

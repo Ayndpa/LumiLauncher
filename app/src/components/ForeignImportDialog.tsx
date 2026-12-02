@@ -92,7 +92,7 @@ export function ForeignImportDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3 rounded-panel bg-surface-2 px-3 py-2">
+        <div className="flex items-center justify-between gap-3 rounded-panel lumi-mat-well px-3 py-2">
           <p className="min-w-0 text-fg-muted text-xs">{t("foreign.linkHint")}</p>
           <Button
             size="sm"
@@ -110,7 +110,7 @@ export function ForeignImportDialog({
         ) : items.length === 0 ? (
           <p className="py-6 text-center text-fg-muted text-sm">{t("foreign.empty")}</p>
         ) : (
-          <div className="max-h-80 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+          <div className="max-h-80 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
             {items.map((item) => (
               <div key={item.id} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">

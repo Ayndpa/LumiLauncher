@@ -14,6 +14,29 @@ use crate::fs::safe_join;
 const MAX_OVERRIDES_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// Windows 快捷方式：可能指向任何地方，一律拒绝
 const SHORTCUT_EXTENSIONS: &[&str] = &[".lnk", ".url"];
+/// 高风险脚本与原生可执行后缀：允许存在于作者声明的覆盖包中，但会在预览里触发危险后缀预警雷达（`.js` 多为 KubeJS 玩法脚本，不误报）
+const RISKY_OVERRIDE_EXTENSIONS: &[&str] = &[
+    ".exe", ".bat", ".cmd", ".ps1", ".vbs", ".jse", ".wsf", ".hta", ".msi", ".dll", ".so",
+    ".dylib", ".sh",
+];
+
+/// 扫描整合包覆盖文件中含有的高危可执行/脚本扩展名，返回最多 10 条警告，绝不静默放行。
+pub(super) fn scan_override_warnings(overrides: &[(String, String)]) -> Vec<String> {
+    let mut warnings = Vec::new();
+    for (_, relative) in overrides {
+        let lower = relative.to_ascii_lowercase();
+        if let Some(ext) = RISKY_OVERRIDE_EXTENSIONS
+            .iter()
+            .find(|ext| lower.ends_with(**ext))
+        {
+            warnings.push(format!("包含可执行或脚本文件（{ext}）：{relative}"));
+            if warnings.len() >= 10 {
+                break;
+            }
+        }
+    }
+    warnings
+}
 
 pub(super) type Archive = zip::ZipArchive<std::fs::File>;
 
@@ -142,4 +165,37 @@ pub(super) fn collect_overrides(
         )));
     }
     Ok(overrides)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn override_warning_radar_flags_executables_and_ignores_configs() {
+        let safe = vec![
+            (
+                "overrides/config/sodium.json".to_owned(),
+                "config/sodium.json".to_owned(),
+            ),
+            ("overrides/options.txt".to_owned(), "options.txt".to_owned()),
+            (
+                "overrides/kubejs/server_scripts/recipes.js".to_owned(),
+                "kubejs/server_scripts/recipes.js".to_owned(),
+            ),
+        ];
+        assert!(scan_override_warnings(&safe).is_empty());
+
+        let risky = vec![
+            ("overrides/run.bat".to_owned(), "run.bat".to_owned()),
+            (
+                "overrides/bin/helper.exe".to_owned(),
+                "bin/helper.exe".to_owned(),
+            ),
+        ];
+        let warnings = scan_override_warnings(&risky);
+        assert_eq!(warnings.len(), 2);
+        assert!(warnings[0].contains(".bat"));
+        assert!(warnings[1].contains(".exe"));
+    }
 }

@@ -311,6 +311,61 @@ pub async fn search_modpacks(
     fetch_page(client, url).await
 }
 
+/// 搜索 Modrinth 数据包（`project_type:datapack`）。
+pub async fn search_datapacks(
+    client: &Client,
+    text: &str,
+    game_version: Option<&str>,
+    sort: SearchSort,
+    category: Option<&str>,
+    offset: u32,
+    limit: u32,
+) -> Result<SearchPage, ContentError> {
+    let mut facets = vec![vec!["project_type:datapack".to_owned()]];
+    if let Some(version) = game_version.filter(|v| !v.trim().is_empty()) {
+        facets.push(vec![format!("versions:{version}")]);
+    }
+    push_category(&mut facets, category);
+    let url = search_url(&format!("{API}/search"), &facets, text, sort, offset, limit)?;
+    fetch_page(client, url).await
+}
+
+/// 挑一个匹配游戏版本（没有匹配时取最新）的 Modrinth 数据包版本主文件。
+pub async fn pick_datapack_file(
+    client: &Client,
+    project_id: &str,
+    game_version: Option<&str>,
+) -> Result<(String, VersionFile), ContentError> {
+    let encoded_id = encode(project_id);
+    let versions: Vec<Version> = if let Some(gv) = game_version.filter(|s| !s.trim().is_empty()) {
+        let json = serde_json::to_string(&[gv]).map_err(|e| ContentError::Api(e.to_string()))?;
+        let filtered_url = format!(
+            "{API}/project/{encoded_id}/version?game_versions={}",
+            encode(&json)
+        );
+        let matched: Vec<Version> = get_json(client, &[filtered_url]).await?;
+        if matched.is_empty() {
+            let fallback_url = format!("{API}/project/{encoded_id}/version");
+            get_json(client, &[fallback_url]).await?
+        } else {
+            matched
+        }
+    } else {
+        let fallback_url = format!("{API}/project/{encoded_id}/version");
+        get_json(client, &[fallback_url]).await?
+    };
+    let chosen = versions
+        .iter()
+        .find(|v| v.version_type == "release" && v.primary_file().is_some())
+        .or_else(|| versions.iter().find(|v| v.primary_file().is_some()))
+        .ok_or_else(|| ContentError::Api("没有可用的数据包版本文件".to_owned()))?;
+    let file = chosen
+        .primary_file()
+        .ok_or_else(|| ContentError::Api("数据包版本缺少文件".to_owned()))?
+        .clone();
+    Ok((chosen.id.clone(), file))
+}
+
 /// 拼搜索地址（v2、v3 共用）
 fn search_url(
     endpoint: &str,

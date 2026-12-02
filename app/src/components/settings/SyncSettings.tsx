@@ -14,6 +14,7 @@ import { formatSize } from "@/lib/format";
 import { reportError } from "@/lib/report";
 import { useGameStore } from "@/stores/game";
 import { Button } from "../ui/Button";
+import { ChoiceCard } from "../ui/ChoiceCard";
 import { Dialog } from "../ui/Dialog";
 import { LightSpinner } from "../ui/LightSpinner";
 import { Select } from "../ui/Select";
@@ -218,7 +219,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 disabled={seeding || !seedInstanceId}
                 onClick={() => void seedFromInstance()}
               >
-                {seeding && <LightSpinner className="size-3.5" />}
+                {seeding && <LightSpinner className="size-4" />}
                 {t("settings.syncPage.emptySeedAction")}
               </Button>
             </div>
@@ -242,7 +243,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setOptionsEditorOpen(true)}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.options")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -268,7 +269,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setServersEditorOpen(true)}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.servers")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -294,7 +295,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setPacksEditorKind("resourcePacks")}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.resourcePacks")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -320,7 +321,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setPacksEditorKind("shaderPacks")}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.shaderPacks")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -346,7 +347,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setCommandsEditorOpen(true)}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.commandHistory")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -378,7 +379,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
                 onClick={() => setHotbarEditorOpen(true)}
                 aria-label={`${t("settings.syncPage.edit")} ${t("settings.syncPage.hotbar")}`}
               >
-                <Pencil className="size-3.5" aria-hidden />
+                <Pencil className="size-4" aria-hidden />
                 {t("settings.syncPage.edit")}
               </Button>
               <Switch
@@ -400,7 +401,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
               {previewBusy ? (
                 <LightSpinner className="size-4" />
               ) : (
-                <RefreshCw className="size-3.5" aria-hidden />
+                <RefreshCw className="size-4" aria-hidden />
               )}
               {previewBusy
                 ? t("settings.syncPage.previewBusy")
@@ -479,31 +480,22 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
               <p className="font-medium text-xs text-fg-muted">
                 {t("settings.syncPage.strategyLabel")}
               </p>
-              <div className="flex flex-col gap-1.5">
-                {STRATEGIES.map((item) => {
-                  const selected = strategy === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setStrategy(item.id)}
-                      className={`flex flex-col items-start gap-0.5 rounded-row border px-3.5 py-2.5 text-left transition-colors duration-(--motion-press) ${
-                        selected
-                          ? "border-accent bg-accent-soft"
-                          : "border-line bg-surface hover:bg-surface-hover"
-                      }`}
-                    >
-                      <span
-                        className={`text-sm font-medium ${selected ? "text-accent" : "text-fg"}`}
-                      >
-                        {t(item.labelKey)}
-                      </span>
-                      <span className="text-fg-muted text-xs">{t(item.hintKey)}</span>
-                    </button>
-                  );
-                })}
+              <div
+                role="radiogroup"
+                aria-label={t("settings.syncPage.strategyLabel")}
+                className="flex flex-col gap-1.5"
+              >
+                {STRATEGIES.map((item) => (
+                  <ChoiceCard
+                    key={item.id}
+                    selected={strategy === item.id}
+                    onClick={() => setStrategy(item.id)}
+                    className="flex flex-col items-start gap-0.5 py-2.5 pr-9 pl-3.5"
+                  >
+                    <span className="font-medium text-sm">{t(item.labelKey)}</span>
+                    <span className="text-fg-muted text-xs">{t(item.hintKey)}</span>
+                  </ChoiceCard>
+                ))}
               </div>
               {strategy === "pullFromInstance" && preview && preview.instances.length > 0 && (
                 <div className="mt-1 flex items-center justify-between gap-3">
@@ -526,7 +518,7 @@ export function SyncSettings({ settings, update }: { settings: Settings; update:
             </div>
 
             {preview && (
-              <div className="max-h-56 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+              <div className="max-h-56 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
                 {preview.instances.map((inst) => {
                   const parts: string[] = [];
                   if (inst.optionsConflicts > 0) {

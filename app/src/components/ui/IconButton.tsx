@@ -5,22 +5,22 @@ type Variant = "ghost" | "secondary" | "card" | "primary" | "hero";
 type Size = "sm" | "md" | "cta" | "lg";
 
 const variants: Record<Variant, string> = {
-  ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg",
-  secondary: "border border-line bg-surface text-fg shadow-raised hover:bg-surface-hover",
+  /** 静止无底，悬停、按下不放时浮出卡片材质（lumi-btn-ghost） */
+  ghost: "lumi-btn-ghost text-fg-muted hover:text-fg",
+  secondary: "lumi-mat-card text-fg",
   /**
    * 每张卡片上的主操作（实例卡片的开始游戏）：平时主色描边（「反复出现的操作」不许每张一个实心），
-   * 鼠标移到卡片上（外面要有 `group`）或按钮上才铺满主色
+   * 鼠标移到卡片上（外面要有 `group`）或按钮上才铺满主色，铺满时是实心釉面（lumi-btn-card）
    */
-  card: "border border-accent/55 bg-surface text-accent group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent hover:border-accent hover:bg-accent hover:text-on-accent",
-  primary: "bg-accent text-on-accent hover:bg-accent-hover",
-  /** 压在截图上：白天是半透明白底，夜晚是半透明浅色底，加一圈细线，不用毛玻璃 */
-  hero: "bg-hero-chip text-on-hero ring-1 ring-hero-chip-line ring-inset hover:bg-hero-chip-hover",
+  card: "lumi-btn-card",
+  primary: "lumi-btn-solid bg-accent text-on-accent hover:bg-accent-hover",
+  /** 压在截图上：浮层材质（跟主题走：浅色白瓷、深色黑曜石），悬停、按下由材质自己换亮一档 */
+  hero: "lumi-mat-float",
 };
 
-/** 按下去不放的样子（菜单开着时的「⋯」）：和悬停一样的底色，鼠标移开也不变回去 */
+/** 按下去不放的样子（菜单开着时的「⋯」）：和悬停一样（材质由 aria-pressed 浮出），鼠标移开也不变回去 */
 const pressedVariants: Partial<Record<Variant, string>> = {
-  ghost: "bg-surface-hover text-fg",
-  hero: "bg-hero-chip-hover text-on-hero ring-1 ring-hero-chip-line ring-inset",
+  ghost: "lumi-btn-ghost text-fg",
 };
 
 const sizes: Record<Size, string> = {
@@ -68,7 +68,8 @@ export function IconButton({
         ref={ref}
         type="button"
         aria-label={label}
-        className={`grid shrink-0 place-items-center rounded-icon transition-[background-color,color,scale,opacity] duration-(--motion-press) ease-out active:scale-95 disabled:pointer-events-none disabled:opacity-45 ${sizes[size]} ${look} ${danger ? "hover:text-danger" : ""} ${className}`}
+        aria-pressed={pressed || undefined}
+        className={`grid shrink-0 place-items-center rounded-pill lumi-press transition-[background-color,border-color,color,scale,opacity] duration-(--motion-press) ease-out disabled:pointer-events-none disabled:opacity-45 ${sizes[size]} ${look} ${danger ? "hover:text-danger" : ""} ${className}`}
         onMouseEnter={(event) => {
           handlers.onMouseEnter();
           onMouseEnter?.(event);

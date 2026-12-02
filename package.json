@@ -7,9 +7,11 @@
     "dev": "pnpm --dir app tauri dev",
     "build": "pnpm --dir app tauri build",
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
-    "check:ui": "pnpm --dir app typecheck && pnpm --dir app lint && pnpm --dir app test",
-    "check": "pnpm check:rust && pnpm check:ui",
+    "check:dag": "node scripts/check-workspace-dag.mjs",
+    "check:ui": "pnpm --dir app typecheck && pnpm --dir app lint && pnpm --dir app test && node scripts/check-ui-consistency.mjs",
+    "check": "pnpm check:rust && pnpm check:dag && pnpm check:ui",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "visual": "node scripts/visual/matrix.mjs",
     "test:e2e": "node scripts/e2e/run-e2e.mjs"
   }
 }

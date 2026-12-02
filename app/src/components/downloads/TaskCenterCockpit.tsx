@@ -20,6 +20,8 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { LightSpinner } from "@/components/ui/LightSpinner";
+import { Notice } from "@/components/ui/Notice";
+import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -54,13 +56,15 @@ const W = 384;
 const H = 56;
 const PAD_Y = 6;
 
-/** 纯 SVG 60 点实时速率折线图（固定仅 4 个 SVG 节点，React.memo 隔离 60fps 主线程零抖动）。 */
+/** 纯 SVG 60 点实时速率发光折线图 2.0（末端呼吸光珠，React.memo 隔离主线程零抖动）。 */
 const SpeedSparkline = memo(function SpeedSparkline({
   samples,
   limitBps,
+  active,
 }: {
   samples: number[];
   limitBps: number;
+  active: boolean;
 }) {
   const maxSample = Math.max(0, ...samples);
   const ceiling = Math.max(maxSample * 1.15, limitBps > 0 ? limitBps * 1.1 : 0, 512 * 1024);
@@ -72,22 +76,24 @@ const SpeedSparkline = memo(function SpeedSparkline({
     const x = +(idx * dx).toFixed(1);
     const ratio = Math.min(1, Math.max(0, val / ceiling));
     const y = +(H - PAD_Y - ratio * innerH).toFixed(1);
-    return `${x},${y}`;
+    return { x, y };
   });
-  const linePath = `M${coords.join(" L")}`;
+  const pts = coords.map((p) => `${p.x},${p.y}`);
+  const linePath = `M${pts.join(" L")}`;
   const areaPath = `${linePath} L${W},${H - PAD_Y} L0,${H - PAD_Y} Z`;
+  const last = coords[coords.length - 1] ?? { x: W, y: H - PAD_Y };
   const limitY =
     limitBps > 0 ? +(H - PAD_Y - Math.min(1, limitBps / ceiling) * innerH).toFixed(1) : null;
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="h-14 w-full overflow-hidden rounded-control bg-surface-2/80"
+      className="h-16 w-full overflow-hidden rounded-row lumi-mat-well"
       aria-hidden
     >
       <defs>
         <linearGradient id="lumi-speed-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.28" />
+          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.34" />
           <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.02" />
         </linearGradient>
       </defs>
@@ -110,6 +116,12 @@ const SpeedSparkline = memo(function SpeedSparkline({
           strokeWidth="1"
           strokeDasharray="4 3"
         />
+      )}
+      {active && (
+        <>
+          <circle cx={last.x} cy={last.y} r="6.5" fill="var(--color-accent)" fillOpacity="0.24" />
+          <circle cx={last.x} cy={last.y} r="3" fill="var(--color-accent)" />
+        </>
       )}
     </svg>
   );
@@ -149,40 +161,43 @@ function DiagnosisCard({
   };
 
   return (
-    <div className="mx-3 mt-2 rounded-panel border border-warning/40 bg-warning/10 p-3 text-xs">
-      <div className="flex items-start gap-2">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="font-medium text-fg">
-            {diagnosis.summary}
-            {diagnosis.host && (
-              <span className="ml-1.5 font-mono text-2xs text-fg-muted">· {diagnosis.host}</span>
-            )}
-          </p>
-          <p className="mt-0.5 text-fg-muted leading-relaxed">{diagnosis.explanation}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+    <Notice
+      tone="warning"
+      icon={ShieldAlert}
+      className="mx-3 mt-2"
+      title={
+        <>
+          {diagnosis.summary}
+          {diagnosis.host && (
+            <span className="ml-1.5 font-mono text-2xs text-fg-muted">· {diagnosis.host}</span>
+          )}
+        </>
+      }
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => void runFix(diagnosis.primaryFix)}
+          >
+            {fixActionLabel(diagnosis.primaryFix, t)}
+          </Button>
+          {diagnosis.secondaryFix && (
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => void runFix(diagnosis.primaryFix)}
+              onClick={() => void runFix(diagnosis.secondaryFix as QuickFixAction)}
             >
-              {fixActionLabel(diagnosis.primaryFix, t)}
+              {fixActionLabel(diagnosis.secondaryFix, t)}
             </Button>
-            {diagnosis.secondaryFix && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => void runFix(diagnosis.secondaryFix as QuickFixAction)}
-              >
-                {fixActionLabel(diagnosis.secondaryFix, t)}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+          )}
+        </>
+      }
+    >
+      {diagnosis.explanation}
+    </Notice>
   );
 }
 
@@ -231,24 +246,24 @@ function JobCard({ job }: { job: JobSnapshot }) {
               className="-my-1 -mr-1.5"
               onClick={() => dismiss(job.id)}
             >
-              <X className="size-3.5" aria-hidden />
+              <X className="size-4" aria-hidden />
             </IconButton>
           )}
         </div>
         {active && fraction !== null && <ProgressBar value={fraction} label={title} />}
         <p className={`flex items-center gap-1.5 text-xs ${stateTone(job.state)}`}>
-          {running && <LightSpinner className="size-3.5 shrink-0" />}
-          {paused && <Pause className="size-3.5 shrink-0" aria-hidden />}
-          {job.state === "succeeded" && <CircleCheck className="size-3.5 shrink-0" aria-hidden />}
-          {job.state === "failed" && <CircleAlert className="size-3.5 shrink-0" aria-hidden />}
+          {running && <LightSpinner className="size-4 shrink-0" />}
+          {paused && <Pause className="size-4 shrink-0" aria-hidden />}
+          {job.state === "succeeded" && <CircleCheck className="size-4 shrink-0" aria-hidden />}
+          {job.state === "failed" && <CircleAlert className="size-4 shrink-0" aria-hidden />}
           {(job.state === "cancelled" || job.state === "interrupted") && (
-            <CircleSlash className="size-3.5 shrink-0" aria-hidden />
+            <CircleSlash className="size-4 shrink-0" aria-hidden />
           )}
           <span className={job.state === "failed" ? "line-clamp-2" : "truncate"}>{status}</span>
         </p>
         {pace && <p className="text-fg-muted text-xs tabular-nums">{pace}</p>}
         {(job.reusedBytes ?? 0) > 0 && (
-          <p className="text-accent text-2xs tabular-nums">
+          <p className="text-accent-text text-2xs tabular-nums">
             {t("tasks.reusedInline", {
               size: formatSize(job.reusedBytes ?? 0),
               n: job.reusedFiles,
@@ -262,44 +277,44 @@ function JobCard({ job }: { job: JobSnapshot }) {
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
             {running && claim && !isComplete(claim) && (
               <Button variant="outline" size="sm" onClick={() => showClaim(claim.id)}>
-                <FileDown className="size-3.5" aria-hidden />
+                <FileDown className="size-4" aria-hidden />
                 {t("tasks.claim", { n: claim.entries.length - settledCount(claim) })}
               </Button>
             )}
             {running && (
               <Button variant="outline" size="sm" onClick={() => void pause(job.id)}>
-                <Pause className="size-3.5" aria-hidden />
+                <Pause className="size-4" aria-hidden />
                 {t("tasks.pause")}
               </Button>
             )}
             {paused && (
               <Button variant="outline" size="sm" onClick={() => void resume(job.id)}>
-                <Play className="size-3.5 fill-current" aria-hidden />
+                <Play className="size-4 fill-current" aria-hidden />
                 {t("tasks.resume")}
               </Button>
             )}
             {active && (
               <Button variant="danger" size="sm" onClick={() => void cancel(job.id)}>
-                <X className="size-3.5" aria-hidden />
+                <X className="size-4" aria-hidden />
                 {t("tasks.cancel")}
               </Button>
             )}
             {failedPartialCount > 0 ? (
               <Button variant="outline" size="sm" onClick={() => void retryFailed(job.id)}>
-                <RotateCw className="size-3.5" aria-hidden />
+                <RotateCw className="size-4" aria-hidden />
                 {t("tasks.retryFailed", { n: failedPartialCount })}
               </Button>
             ) : (
               retryable && (
                 <Button variant="outline" size="sm" onClick={() => void retry(job.id)}>
-                  <RotateCw className="size-3.5" aria-hidden />
+                  <RotateCw className="size-4" aria-hidden />
                   {t("tasks.retry")}
                 </Button>
               )
             )}
             {job.state === "succeeded" && playableAfter(job.key) && !gameRunning && instanceId && (
               <Button variant="outline" size="sm" onClick={() => void launch(instanceId)}>
-                <Play className="size-3.5 fill-current" aria-hidden />
+                <Play className="size-4 fill-current" aria-hidden />
                 {t("tasks.play")}
               </Button>
             )}
@@ -391,7 +406,7 @@ export default function TaskCenterCockpit({
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between gap-2 border-line border-b px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-line-hairline border-b px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span className="font-medium text-sm">{t("tasks.cockpitTitle")}</span>
           {(runningCount > 0 || pausedCount > 0) && (
@@ -409,7 +424,7 @@ export default function TaskCenterCockpit({
                 for (const id of runningIds) void pauseJob(id);
               }}
             >
-              <Pause className="size-3.5" aria-hidden />
+              <Pause className="size-4" aria-hidden />
               {t("tasks.pauseAll")}
             </Button>
           )}
@@ -421,7 +436,7 @@ export default function TaskCenterCockpit({
                 for (const id of pausedIds) void resumeJob(id);
               }}
             >
-              <Play className="size-3.5 fill-current" aria-hidden />
+              <Play className="size-4 fill-current" aria-hidden />
               {t("tasks.resumeAll")}
             </Button>
           )}
@@ -429,22 +444,25 @@ export default function TaskCenterCockpit({
       </div>
 
       {metrics?.metered && settings?.download.meteredPolicy === "warn" && (
-        <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-panel border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
-          <span className="flex min-w-0 items-center gap-1.5 text-fg">
-            <Wifi className="size-3.5 shrink-0 text-warning" aria-hidden />
-            <span className="truncate">{t("tasks.meteredBanner")}</span>
-          </span>
-          <Button variant="secondary" size="sm" onClick={enableMeteredThrottle}>
-            {t("tasks.meteredThrottleNow")}
-          </Button>
-        </div>
+        <Notice
+          tone="warning"
+          icon={Wifi}
+          className="mx-3 mt-2"
+          action={
+            <Button variant="secondary" size="sm" onClick={enableMeteredThrottle}>
+              {t("tasks.meteredThrottleNow")}
+            </Button>
+          }
+        >
+          <p className="truncate">{t("tasks.meteredBanner")}</p>
+        </Notice>
       )}
 
       {showMetricsBlock && metrics && (
-        <div className="flex flex-col gap-2 border-line border-b px-4 py-2.5">
+        <div className="flex flex-col gap-2 border-line-hairline border-b px-4 py-2.5">
           <div className="flex items-baseline justify-between gap-2 text-xs">
-            <div className="flex items-baseline gap-2 tabular-nums">
-              <span className="font-semibold text-sm text-fg">
+            <div className="lumi-num flex items-baseline gap-2">
+              <span className="font-semibold text-base text-fg">
                 {speedBps > 0 ? `${formatSize(speedBps)}/s` : t("tasks.idleRate")}
               </span>
               {peakSpeed > 0 && (
@@ -453,26 +471,30 @@ export default function TaskCenterCockpit({
                 </span>
               )}
             </div>
-            <span className="text-fg-muted tabular-nums">
+            <span className="lumi-num text-fg-muted">
               {limitKib > 0
                 ? t("tasks.speedLimitActive", { limit: `${formatSize(limitBps)}/s` })
                 : t("tasks.speedLimitNone")}
             </span>
           </div>
 
-          <SpeedSparkline samples={samples} limitBps={limitBps} />
+          <SpeedSparkline samples={samples} limitBps={limitBps} active={speedBps > 0} />
 
-          <div className="flex flex-wrap gap-1.5 text-2xs text-fg-muted tabular-nums">
-            <span className="inline-flex items-center gap-1 rounded-tag bg-surface-2 px-2 py-0.5">
+          <div className="lumi-num flex flex-wrap gap-1.5 text-2xs text-fg-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-badge lumi-mat-card px-2 py-0.5">
+              <span
+                className={`size-1.5 rounded-pill ${speedBps > 0 ? "bg-success" : "bg-accent"}`}
+                aria-hidden
+              />
               <Gauge className="size-3 text-accent" aria-hidden />
               {metrics.routeLabel}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-tag bg-surface-2 px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-badge lumi-mat-card px-2 py-0.5">
               <Activity className="size-3 text-accent" aria-hidden />
               {t(`tasks.proto.${metrics.protocol}`)} · {metrics.activeConnections}/
               {metrics.maxConnections}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-tag bg-surface-2 px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-badge lumi-mat-card px-2 py-0.5">
               <HardDrive className="size-3 text-accent" aria-hidden />
               {metrics.diskKind.toUpperCase()} · {metrics.diskWritersActive}/
               {metrics.diskWritersLimit} · {Math.round(metrics.diskWriteEwmaMs ?? 0)}ms
@@ -480,15 +502,15 @@ export default function TaskCenterCockpit({
           </div>
 
           {(metrics.reusedBytes ?? 0) > 0 && (
-            <div className="flex items-center gap-1.5 rounded-panel bg-accent-soft px-2.5 py-1 text-2xs text-accent tabular-nums">
-              <Sparkles className="size-3.5 shrink-0" aria-hidden />
+            <Tag tone="accent" className="gap-1.5 self-start tabular-nums">
+              <Sparkles className="size-3 shrink-0" aria-hidden />
               <span>
                 {t("tasks.reusedBanner", {
                   size: formatSize(metrics.reusedBytes ?? 0),
                   n: metrics.reusedFiles,
                 })}
               </span>
-            </div>
+            </Tag>
           )}
 
           {latestEvent && (
@@ -496,16 +518,16 @@ export default function TaskCenterCockpit({
               <button
                 type="button"
                 onClick={() => setEventsOpen((v) => !v)}
-                className="flex w-full items-center justify-between gap-2 rounded-tag py-0.5 text-left hover:text-fg"
+                className="flex w-full items-center justify-between gap-2 rounded-badge py-0.5 text-left hover:text-fg"
               >
                 <span className="truncate">{latestEvent.message}</span>
                 <ChevronDown
-                  className={`size-3 shrink-0 transition-transform ${eventsOpen ? "rotate-180" : ""}`}
+                  className={`size-3 shrink-0 transition-transform duration-(--motion-toggle) ${eventsOpen ? "rotate-180" : ""}`}
                   aria-hidden
                 />
               </button>
               {eventsOpen && (
-                <ul className="mt-1 max-h-28 space-y-1 overflow-y-auto border-line border-t pt-1.5">
+                <ul className="mt-1 max-h-28 space-y-1 overflow-y-auto border-line-hairline border-t pt-1.5">
                   {[...recentEvents].reverse().map((ev, i) => (
                     <li
                       key={`${ev.atMs}-${i}`}
@@ -535,16 +557,16 @@ export default function TaskCenterCockpit({
           <p className="text-fg-muted text-xs">{t("tasks.emptyHint")}</p>
         </div>
       ) : (
-        <ul className="max-h-[24rem] divide-y divide-line overflow-y-auto">
+        <ul className="max-h-[24rem] divide-y divide-line-hairline overflow-y-auto">
           {list.map((job) => (
             <JobCard key={job.id} job={job} />
           ))}
         </ul>
       )}
 
-      <div className="flex justify-end border-line border-t px-4 py-2.5">
+      <div className="flex justify-end border-line-hairline border-t px-4 py-2.5">
         <Button variant="secondary" size="sm" onClick={() => openHistory(true)}>
-          <History className="size-3.5" aria-hidden />
+          <History className="size-4" aria-hidden />
           {t("tasks.history")}
         </Button>
       </div>

@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { SpotArt, type SpotArtKind } from "../art/SpotArt";
+import { IconTile } from "./IconTile";
 
 const SPOT_KINDS = new Set<string>([
   "rollback",
@@ -28,11 +29,7 @@ export function EmptyState({ icon: Icon, title, hint, action, illustration }: Em
           <SpotArt src={illustration} />
         )
       ) : (
-        (illustration ?? (
-          <div className="grid size-12 place-items-center rounded-icon bg-accent-soft text-accent">
-            <Icon className="size-6" aria-hidden />
-          </div>
-        ))
+        (illustration ?? <IconTile icon={Icon} size={48} />)
       )}
       <div>
         <p className="font-medium text-fg">{title}</p>

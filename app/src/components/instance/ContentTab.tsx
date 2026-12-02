@@ -328,7 +328,8 @@ function ContentRow({
   const { author, authorUrl } = item;
   const platform = platformOf(item);
   const nameClass = `truncate text-sm ${
-    selected ? "text-accent" : item.enabled ? "text-fg" : "text-fg-muted"
+    // 选中的行（lumi-option）自己把字换成选中色，这里不再写
+    selected ? "" : item.enabled ? "text-fg" : "text-fg-muted"
   }`;
   // 点名字进资源详情页（从实例进来的那种：标出「已安装」，返回回到这个实例）
   const openDetail = () => {
@@ -342,9 +343,10 @@ function ContentRow({
     // 多选时点整行就是选它（里面的按钮自己拦住点击；勾选框本身能用键盘）
     <div
       onClick={selecting ? (event) => onSelect(event.shiftKey) : undefined}
-      className={`group flex items-center gap-3 rounded-item px-2 py-2 transition-colors duration-(--motion-press) ${
-        selected ? "bg-accent-soft" : "hover:bg-surface-hover"
-      } ${selecting ? "cursor-pointer" : ""}`}
+      data-selected={selected || undefined}
+      className={`lumi-option group flex items-center gap-3 rounded-panel-inner px-2 py-2 ${
+        selecting ? "cursor-pointer" : ""
+      }`}
     >
       {/* 勾选框单独一列、一直在：不压住图标，选不选都不会挤动别的东西 */}
       <Checkbox
@@ -361,7 +363,7 @@ function ContentRow({
           loading="lazy"
         />
       ) : (
-        <div className="grid size-9 shrink-0 place-items-center rounded-row bg-surface-2 text-fg-muted">
+        <div className="grid size-9 shrink-0 place-items-center rounded-row bg-placeholder text-fg-muted">
           <PackageOpen className="size-4" aria-hidden />
         </div>
       )}
@@ -410,7 +412,9 @@ function ContentRow({
               <span className="max-w-40 shrink-0 truncate">{author}</span>
             ))}
           {author && <span aria-hidden>·</span>}
-          <Truncated className="min-w-0 truncate" text={item.versionNumber ?? item.fileName} />
+          <span className="inline-flex min-w-0 max-w-44 items-center rounded-badge bg-surface-chip px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
+            <Truncated className="truncate" text={item.versionNumber ?? item.fileName} />
+          </span>
           {item.locked && (
             <HoverHint hint={t("content.lockedHint")} className="inline-flex shrink-0 items-center">
               <Lock className="size-3 text-accent" aria-label={t("content.lockedHint")} />
@@ -440,9 +444,9 @@ function ContentRow({
                   event.stopPropagation();
                   onInspectDeps();
                 }}
-                className="inline-flex items-center gap-1 rounded-tag bg-surface-2 px-1.5 py-0.5 text-2xs text-fg-muted transition-colors hover:bg-accent-soft hover:text-accent"
+                className="inline-flex items-center gap-1 rounded-badge bg-surface-chip px-1.5 py-0.5 text-2xs text-fg-muted transition-colors hover:bg-accent-soft hover:text-accent"
               >
-                <Link2 className="size-2.5 shrink-0" aria-hidden />
+                <Link2 className="size-3 shrink-0" aria-hidden />
                 {depInfo.requiredBy.length === 1
                   ? t("content.deps.requiredByOne", {
                       name: depInfo.requiredBy[0] ? depTitle(depInfo.requiredBy[0]) : "",
@@ -459,13 +463,17 @@ function ContentRow({
               hint={t("content.deps.orphanBadgeHint")}
               className="inline-flex shrink-0 items-center"
             >
-              <span className="inline-flex items-center rounded-tag bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
+              <span className="inline-flex items-center rounded-badge bg-warning-soft px-1.5 py-0.5 text-2xs text-warning">
                 {t("content.deps.orphanBadge")}
               </span>
             </HoverHint>
           )}
           {update && !item.locked && (
-            <span className="shrink-0 text-accent">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-badge bg-accent-soft px-1.5 py-0.5 font-medium text-2xs text-accent-text">
+              <span
+                className="size-1.5 rounded-pill bg-accent lumi-skeleton motion-reduce:animate-none"
+                aria-hidden
+              />
               {t("content.updateTo", { version: update.versionNumber })}
             </span>
           )}
@@ -482,9 +490,9 @@ function ContentRow({
           }}
         >
           {updating ? (
-            <LightSpinner className="size-3.5" />
+            <LightSpinner className="size-4" />
           ) : (
-            <ArrowUpCircle className="size-3.5" aria-hidden />
+            <ArrowUpCircle className="size-4" aria-hidden />
           )}
           {t("content.update")}
         </Button>
@@ -1076,7 +1084,7 @@ export function ContentTab({
 
       {running && (
         <p className="flex shrink-0 items-center gap-2 text-fg-muted text-xs">
-          <Lock className="size-3.5 shrink-0" aria-hidden />
+          <Lock className="size-4 shrink-0" aria-hidden />
           {t("content.lockedWhileRunning")}
         </p>
       )}
@@ -1092,7 +1100,7 @@ export function ContentTab({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("content.search")}
               aria-label={t("content.search")}
-              className="h-9 w-full rounded-control border border-line bg-surface pr-4 pl-10 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent"
+              className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
             />
           </div>
           <Segmented
@@ -1158,7 +1166,7 @@ export function ContentTab({
             }
           />
         ) : (
-          <div className="flex h-full flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
+          <div className="flex h-full flex-col overflow-hidden rounded-panel lumi-mat-card">
             {/* 表头：勾选框和每一行的勾选框对齐 */}
             <div className="flex h-12 shrink-0 items-center gap-2 border-line border-b px-3.5">
               <Checkbox
@@ -1201,7 +1209,7 @@ export function ContentTab({
                         setSelected(new Set());
                       }}
                     >
-                      <ArrowUpCircle className="size-3.5" aria-hidden />
+                      <ArrowUpCircle className="size-4" aria-hidden />
                       {t("content.batch.update", { n: chosenUpdates.length })}
                     </Button>
                   )}
@@ -1211,7 +1219,7 @@ export function ContentTab({
                     disabled={batchBusy || removable.length === 0}
                     onClick={() => void removeMany()}
                   >
-                    <Trash2 className="size-3.5" aria-hidden />
+                    <Trash2 className="size-4" aria-hidden />
                     {t("content.batch.remove", { n: removable.length })}
                   </Button>
                   <Button

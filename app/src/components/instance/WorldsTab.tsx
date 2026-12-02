@@ -3,6 +3,8 @@ import {
   Compass,
   FolderOpen,
   Globe,
+  Images,
+  Layers,
   ListTodo,
   Map as MapIcon,
   MonitorUp,
@@ -27,8 +29,10 @@ import { VirtualGrid } from "@/components/VirtualGrid";
 import { WorldPicture } from "@/components/WorldPicture";
 import { AutoCoverDialog, type AutoCoverTarget } from "@/components/worlds/AutoCoverDialog";
 import { BackupsDialog, type BackupTarget } from "@/components/worlds/BackupsDialog";
+import type { DatapacksTarget } from "@/components/worlds/DatapacksDialog";
 import { NotesDialog, type NotesTarget } from "@/components/worlds/NotesDialog";
 import type { ShareCardTarget } from "@/components/worlds/ShareCardDialog";
+import type { WorldAlbumTarget } from "@/components/worlds/WorldAlbumDialog";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -43,6 +47,12 @@ import { isActive, useGameStore } from "@/stores/game";
 
 const ShareCardDialog = lazy(async () => ({
   default: (await import("@/components/worlds/ShareCardDialog")).ShareCardDialog,
+}));
+const DatapacksDialog = lazy(async () => ({
+  default: (await import("@/components/worlds/DatapacksDialog")).DatapacksDialog,
+}));
+const WorldAlbumDialog = lazy(async () => ({
+  default: (await import("@/components/worlds/WorldAlbumDialog")).WorldAlbumDialog,
 }));
 
 /**
@@ -69,19 +79,19 @@ function WorldThumb({ world }: { world: WorldView }) {
               src={world.imageUrl}
               alt=""
               loading="lazy"
-              className="-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-1/2 aspect-square h-1/2 rounded-row shadow-overlay ring-1 ring-hero-chip-line [image-rendering:pixelated]"
+              className="-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-1/2 aspect-square h-1/2 rounded-row lumi-image-lift [image-rendering:pixelated]"
             />
           )}
         </>
       ) : (
-        <span className="absolute inset-0 grid place-items-center font-semibold text-2xl text-accent">
+        <span className="absolute inset-0 grid place-items-center font-semibold text-2xl text-accent-text">
           {letter}
         </span>
       )}
       {/* 世界笔记：压在图上，不让卡片有高有矮 */}
       {world.note && (
         <Tag tone="hero" className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] gap-1.5">
-          {world.note.kind === "todo" && <ListTodo className="size-3.5 shrink-0" aria-hidden />}
+          {world.note.kind === "todo" && <ListTodo className="size-4 shrink-0" aria-hidden />}
           <span className="truncate">
             {world.note.kind === "todo"
               ? t("notes.next", { text: world.note.text })
@@ -104,6 +114,8 @@ function WorldCard({
   onNotes,
   onAutoCovers,
   onShareCard,
+  onDatapacks,
+  onAlbum,
   onShortcut,
 }: {
   world: WorldView;
@@ -117,6 +129,8 @@ function WorldCard({
   onNotes: () => void;
   onAutoCovers: () => void;
   onShareCard: () => void;
+  onDatapacks: () => void;
+  onAlbum: () => void;
   onShortcut: () => void;
 }) {
   const { t } = useTranslation();
@@ -134,8 +148,42 @@ function WorldCard({
       })
     : factsLine;
   return (
-    <article className="group flex flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-raised">
-      <WorldThumb world={world} />
+    <article className="group flex flex-col overflow-hidden rounded-panel lumi-mat-card transition-colors duration-(--motion-press) hover:border-line-accent">
+      <div className="relative">
+        <WorldThumb world={world} />
+        <div className="pointer-events-none absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity duration-(--motion-press) group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+          <HoverHint hint={t("notes.menu")}>
+            <button
+              type="button"
+              onClick={onNotes}
+              aria-label={t("notes.menu")}
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+            >
+              <NotebookPen className="size-4" aria-hidden />
+            </button>
+          </HoverHint>
+          <HoverHint hint={t("backup.menu")}>
+            <button
+              type="button"
+              onClick={onBackups}
+              aria-label={t("backup.menu")}
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+            >
+              <Archive className="size-4" aria-hidden />
+            </button>
+          </HoverHint>
+          <HoverHint hint={t("shareCard.menu")}>
+            <button
+              type="button"
+              onClick={onShareCard}
+              aria-label={t("shareCard.menu")}
+              className="grid size-7 cursor-pointer place-items-center rounded-pill lumi-mat-float text-on-hero transition-colors duration-(--motion-press)"
+            >
+              <Share2 className="size-4" aria-hidden />
+            </button>
+          </HoverHint>
+        </div>
+      </div>
       <div className="flex items-center gap-2 p-3">
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-sm">{world.name}</p>
@@ -147,6 +195,8 @@ function WorldCard({
           label={t("detail.worlds.more", { name: world.name })}
           items={[
             { key: "notes", label: t("notes.menu"), icon: NotebookPen, onSelect: onNotes },
+            { key: "album", label: t("album.menu"), icon: Images, onSelect: onAlbum },
+            { key: "datapacks", label: t("datapacks.menu"), icon: Layers, onSelect: onDatapacks },
             { key: "shareCard", label: t("shareCard.menu"), icon: Share2, onSelect: onShareCard },
             { key: "backups", label: t("backup.menu"), icon: Archive, onSelect: onBackups },
             { key: "shortcut", label: t("shortcut.menu"), icon: MonitorUp, onSelect: onShortcut },
@@ -191,7 +241,7 @@ function ServerRow({
   const { t } = useTranslation();
   const status = useServerStatus(server.address, refresh);
   return (
-    <div className="flex items-center gap-3 rounded-item px-2 py-2 transition-colors duration-(--motion-press) hover:bg-surface-hover">
+    <div className="flex items-center gap-3 rounded-panel-inner px-2 py-2 transition-colors duration-(--motion-press) hover:bg-surface-hover">
       <ServerIcon status={status} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{server.name || server.address}</p>
@@ -228,6 +278,8 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
   const [notesOf, setNotesOf] = useState<NotesTarget | null>(null);
   const [autoCoverOf, setAutoCoverOf] = useState<AutoCoverTarget | null>(null);
   const [shareOf, setShareOf] = useState<ShareCardTarget | null>(null);
+  const [datapacksOf, setDatapacksOf] = useState<DatapacksTarget | null>(null);
+  const [albumOf, setAlbumOf] = useState<WorldAlbumTarget | null>(null);
   const [refresh, setRefresh] = useState(0);
   const createShortcut = useGameStore((s) => s.createShortcut);
 
@@ -319,6 +371,8 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
                 }
                 onAutoCovers={() => setAutoCoverOf({ folder: world.folder, name: world.name })}
                 onShareCard={() => setShareOf({ instance, world })}
+                onDatapacks={() => setDatapacksOf({ folder: world.folder, name: world.name })}
+                onAlbum={() => setAlbumOf({ folder: world.folder, name: world.name })}
                 onShortcut={() => void createShortcut(instance.id, world.folder)}
               />
             )}
@@ -326,7 +380,7 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
         )}
       </section>
 
-      <aside className="flex min-h-0 flex-col self-start rounded-panel border border-line bg-surface shadow-raised max-h-full">
+      <aside className="flex min-h-0 flex-col self-start rounded-panel lumi-mat-card max-h-full">
         <header className="flex items-center gap-2 px-4 pt-4 pb-2">
           <SectionTitle
             title={t("detail.servers.title")}
@@ -386,6 +440,25 @@ export function WorldsTab({ instance }: { instance: InstanceSummary }) {
       {shareOf && (
         <Suspense fallback={null}>
           <ShareCardDialog target={shareOf} onClose={() => setShareOf(null)} />
+        </Suspense>
+      )}
+      {datapacksOf && (
+        <Suspense fallback={null}>
+          <DatapacksDialog
+            instanceId={instance.id}
+            linked={instance.linked !== null}
+            world={datapacksOf}
+            onClose={() => setDatapacksOf(null)}
+          />
+        </Suspense>
+      )}
+      {albumOf && (
+        <Suspense fallback={null}>
+          <WorldAlbumDialog
+            instanceId={instance.id}
+            world={albumOf}
+            onClose={() => setAlbumOf(null)}
+          />
         </Suspense>
       )}
     </div>

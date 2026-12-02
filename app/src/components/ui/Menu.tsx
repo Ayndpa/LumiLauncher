@@ -79,7 +79,7 @@ export function Menu({
     anchor != null && (up || (window.innerHeight - anchor.bottom < ROOM && anchor.top > ROOM));
   // 平时和按钮右边对齐、往左展开；按钮靠窗口左边（分组标题旁边）时和按钮左边对齐、往右展开
   const rightward = anchor != null && anchor.right < ROOM_X;
-  const iconSize = size === "md" ? "size-4" : size === "cta" ? "size-[18px]" : "size-5";
+  const iconSize = size === "md" ? "size-4" : "size-5";
   // 菜单项从按钮那边滑进来：往上弹的从下面来，往下弹的从上面来
   const from = upward ? 6 : -6;
 
@@ -97,7 +97,7 @@ export function Menu({
           setAnchor(open ? null : event.currentTarget.getBoundingClientRect());
         }}
       >
-        {/* 两个图标叠在一起：打开时「⋯」转着淡出、「×」转着进来 */}
+        {/* 两个图标叠在一起：打开时「⋯」转着淡出、「×」转着进来；「×」只在打开时挂着，关上就卸载 */}
         {anchor === undefined ? (
           <TriggerIcon className={iconSize} aria-hidden />
         ) : (
@@ -112,16 +112,20 @@ export function Menu({
             >
               <TriggerIcon className={iconSize} aria-hidden />
             </motion.span>
-            <motion.span
-              className="grid place-items-center"
-              initial={{ opacity: 0, rotate: -90, scale: 0.6 }}
-              animate={
-                open ? { opacity: 1, rotate: 0, scale: 1 } : { opacity: 0, rotate: -90, scale: 0.6 }
-              }
-              transition={spring.snappy}
-            >
-              <X className={iconSize} aria-hidden />
-            </motion.span>
+            <AnimatePresence initial={false}>
+              {open && (
+                <motion.span
+                  key="close"
+                  className="grid place-items-center"
+                  initial={{ opacity: 0, rotate: -90, scale: 0.6 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: -90, scale: 0.6 }}
+                  transition={spring.snappy}
+                >
+                  <X className={iconSize} aria-hidden />
+                </motion.span>
+              )}
+            </AnimatePresence>
           </span>
         )}
       </IconButton>
@@ -132,7 +136,7 @@ export function Menu({
               <motion.div
                 ref={menuRef}
                 role="menu"
-                className={`fixed z-50 min-w-48 overflow-hidden rounded-panel border border-line bg-overlay p-1.5 text-fg shadow-overlay ${
+                className={`lumi-mat-float fixed z-(--z-portal-menu) min-w-48 overflow-hidden rounded-panel p-1.5 ${
                   upward
                     ? rightward
                       ? "origin-bottom-left"
@@ -179,7 +183,7 @@ export function Menu({
                         setAnchor(null);
                         onSelect();
                       }}
-                      className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-item px-2.5 py-2 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
+                      className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-panel-inner px-2.5 py-2 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
                         (separated || (danger && !items[index - 1]?.danger)) && index > 0
                           ? "relative mt-2 before:absolute before:inset-x-1 before:-top-1 before:h-px before:bg-line"
                           : ""

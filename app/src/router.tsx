@@ -29,6 +29,14 @@ export const router = createHashRouter([
         path: "discover/:source/:projectId",
         lazy: async () => ({ Component: (await import("./pages/ProjectPage")).ProjectPage }),
       },
+      {
+        path: "lab",
+        lazy: async () => ({ Component: (await import("./pages/LabPage")).LabPage }),
+      },
+      {
+        path: "lab/:toolId",
+        lazy: async () => ({ Component: (await import("./pages/LabPage")).LabPage }),
+      },
       // 组件展示页：只在开发版里有，正式包里这一项和整个页面都会被删掉
       ...(import.meta.env.DEV
         ? [
@@ -42,4 +50,15 @@ export const router = createHashRouter([
         : []),
     ],
   },
+  // 设计系统页：开发版专用，不套外壳（标题栏、侧栏、内容板），整页自己滚动，截图矩阵能一次截全
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: "/dev/system",
+          lazy: async () => ({
+            Component: (await import("./dev/DesignSystemPage")).DesignSystemPage,
+          }),
+        },
+      ]
+    : []),
 ]);

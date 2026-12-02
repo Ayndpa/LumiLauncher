@@ -4,6 +4,7 @@
   },
   "common": {
     "cancel": "Cancel",
+    "close": "Close",
     "loading": "Loading…"
   },
   "titlebar": {
@@ -16,22 +17,27 @@
     "back": "Back",
     "forward": "Forward",
     "home": "Go to Home",
-    "project": "Project details"
+    "project": "Project details",
+    "searchChip": "Search or jump…",
+    "themeToggle": "Switch light or dark theme"
   },
   "nav": {
     "home": "Home",
     "instances": "Instances",
     "discover": "Discover",
+    "lab": "Lab",
     "newInstance": "New instance"
   },
   "account": {
     "menu": "Account",
     "none": "Sign in",
+    "signInShort": "Sign in",
     "list": "Accounts",
     "add": "Add Microsoft account",
     "addTitle": "Sign in to Minecraft",
     "signOut": "Sign out",
     "confirmSignOut": "Confirm",
+    "refreshSession": "Refresh",
     "reopenBrowser": "Reopen browser",
     "copyUrl": "Copy sign-in link",
     "copiedUrl": "Link copied",
@@ -183,7 +189,10 @@
       "coral": "Coral",
       "sakura": "Cherry blossom",
       "violet": "Wisteria"
-    }
+    },
+    "previewSample": "Optical contrast preview",
+    "previewTag": "Shimmer tag",
+    "previewCta": "Action"
   },
   "skin": {
     "title": "Skin & Cape Studio · {{name}}",
@@ -207,7 +216,34 @@
     "reset": "Reset to default",
     "capesTitle": "Official capes",
     "noCapes": "No official capes available on this account",
-    "capeNone": "No cape"
+    "capeNone": "No cape",
+    "poseLabel": "Character pose",
+    "pose": {
+      "walk": "Walk",
+      "idle": "Idle",
+      "wave": "Wave",
+      "run": "Run"
+    },
+    "lightingLabel": "Studio lighting",
+    "lighting": {
+      "studio": "Studio",
+      "daylight": "Daylight",
+      "twilight": "Twilight"
+    },
+    "outerLayer": "Outer layer",
+    "autoRotate": "Auto-rotate",
+    "resetView": "Reset view",
+    "exportPng": "Export 3D PNG",
+    "exportedPng": "Saved 3D character render as PNG",
+    "dragHint": "Drag 360° to orbit · Scroll to zoom",
+    "uploadHint": "64×64 or 64×32 PNG, synced directly to your Mojang profile",
+    "activeBadge": "Equipped",
+    "syncStatus": "Official Microsoft profile",
+    "modelDesc": {
+      "auto": "Infer from PNG",
+      "classic": "4px arms",
+      "slim": "3px arms"
+    }
   },
   "security": {
     "open": "Account security & isolation",
@@ -248,6 +284,7 @@
     "shader": "Shaders",
     "favorites": "Favorites",
     "map": "Maps",
+    "datapack": "Datapacks",
     "server": "Servers"
   },
   "home": {
@@ -292,6 +329,77 @@
     },
     "instance": {
       "title": "Minecraft {{version}}"
+    },
+    "character": {
+      "stageLabel": "Active character preview",
+      "view3d": "Toggle 3D preview (loaded on demand)",
+      "view2d": "Switch back to 2D pixel figure",
+      "workshop": "Skin studio",
+      "signInTitle": "Sign in to your profile",
+      "signInHint": "Sync official skin, capes & multiplayer",
+      "switchAccount": "Switch or manage account"
+    },
+    "dock": {
+      "ready": "Account and launch preflight ready",
+      "needsAuth": "Session needs refresh or sign-in",
+      "noAccount": "Sign in with Microsoft to launch",
+      "directMode": "Direct join",
+      "titleMode": "Title screen",
+      "switchToTitleMode": "Default launch: title screen",
+      "switchToDirectMode": "Default launch: direct join"
+    },
+    "quickStrip": {
+      "allCount": "All {{count}}",
+      "keyHint": "[ / ] Quick switch",
+      "serverPulse": "Server pulse",
+      "playPulse": "Play pulse",
+      "readyCount": "{{count}} instances ready",
+      "worldsCount": "{{count}} recent worlds",
+      "statusTitle": "Sync & updates",
+      "updateAvailable": "Update available",
+      "linkedCount": "{{count}} linked",
+      "syncedIdle": "Everything ready",
+      "manageInstances": "Manage instances",
+      "openUpdate": "View update details"
+    },
+    "portal": {
+      "preparing": "Verifying session & assets · Preparing “{{name}}”",
+      "entering": "Entering “{{name}}”…"
+    },
+    "deck": {
+      "label": "News & inspiration deck",
+      "expand": "News & sparks",
+      "collapse": "Collapse deck",
+      "tabs": {
+        "news": "News",
+        "spark": "Sparks"
+      },
+      "newsEmpty": "No official news right now — check back later.",
+      "newsSlide": "Show news item {{n}}",
+      "addTodo": "Add to world to-do",
+      "todoAdded": "Added to world to-dos",
+      "challenges": {
+        "0": "Build a tidy stone-brick archway framing your main mine entrance",
+        "1": "Collect two stacks of honey bottles and ring the pasture with lanterns",
+        "2": "Craft a cozy bookshelf reading nook beside your enchanting table",
+        "3": "Place lightning rods and a coastal beacon tower to watch over the bay",
+        "4": "Re-sort your storage chest wall with clear item-frame labels",
+        "5": "Lay a protected rail shuttle linking your base to the Nether portal",
+        "6": "Tuck moss blocks and flowering azaleas along the eaves of your house",
+        "7": "Build a warm timber shelter for the pets guarding your camp",
+        "8": "Brew a fresh batch of Night Vision or Slow Falling potions for caving",
+        "9": "Forge a lodestone compass bound to a scenic landmark",
+        "10": "Plant a neat amethyst bud grove with clear harvesting paths",
+        "11": "Edge a pond with sugar cane and lily pads for a calm campfire view"
+      },
+      "unread": "{{n}} new",
+      "kinds": {
+        "update": "Update",
+        "snapshot": "Snapshot",
+        "patch": "Patch notes",
+        "article": "Article",
+        "event": "Event"
+      }
     }
   },
   "play": {
@@ -484,8 +592,10 @@
     "fromPack": "From the {{pack}} modpack",
     "search": "Search instances",
     "view": "View",
-    "grid": "Cards",
+    "grid": "Gallery",
+    "featured": "Featured",
     "list": "List",
+    "filterAll": "All",
     "noMatch": "No instances match “{{query}}”",
     "noMatchHint": "Try the modpack's name or a shorter search.",
     "lastPlayed": "Last played {{ago}}",
@@ -915,8 +1025,10 @@
       "shader": "Search shaders",
       "favorites": "Search favorites",
       "map": "Search maps",
+      "datapack": "Search datapacks",
       "server": "Search servers"
     },
+    "datapackStarted": "Installing datapack “{{name}}”",
     "filtered": "Showing content for Minecraft {{version}} · {{loader}}",
     "modpackHint": "Each modpack installs as a new instance.",
     "noResult": "No results",
@@ -1100,6 +1212,7 @@
     "favoritesEmptyHint": "Click ♡ on any project to save it here.",
     "view": "View",
     "cards": "Cards",
+    "featuredPick": "Featured pick",
     "list": "List",
     "end": "End of results",
     "addTo": "Add content to this instance",
@@ -1465,10 +1578,10 @@
       "mirrorFirst": "Mirror first"
     },
     "customMirrorLabel": "Custom compatible mirror root (optional)",
-    "customMirrorHint": "Public HTTPS (port 443) URLs only, used strictly for public artifacts with verified official hashes.",
-    "customMirrorPlaceholder": "Leave blank to disable, e.g. https://mirror.example.com",
-    "customMirrorInvalid": "Only valid public HTTPS (port 443) URLs are allowed; HTTP and private/loopback IPs are rejected.",
-    "customMirrorSaved": "Custom mirror root updated",
+    "customMirrorHint": "Leave blank to use official sources directly. When set (format: <root>/<official-host>/<path>, e.g. https://mirror.example.com/libraries.minecraft.net/<path>), every file verifies official SHA-1/size and falls back automatically on mismatch; Microsoft auth and CurseForge keys never traverse it.",
+    "customMirrorPlaceholder": "Leave blank for official sources (https://example.com)",
+    "customMirrorInvalid": "Enter a valid public HTTPS URL without private IPs or custom ports.",
+    "customMirrorSaved": "Custom download endpoint saved",
     "modrinthFallback": "Modrinth emergency fallback on failure",
     "modrinthFallbackHint": "Off by default; only used as fallback when Modrinth CDN fails repeatedly (CurseForge always uses official edges).",
     "game": "Game",
@@ -1690,6 +1803,10 @@
     "homeGroup": "Home",
     "autoCover": "Automatic world covers",
     "autoCoverHint": "Capture screenshots while you play to use as world covers.",
+    "uiScale": "Interface scale",
+    "uiScaleHint": "Scale text, spacing, and controls proportionally across the launcher.",
+    "modChinesePrefix": "Prefix mod filenames with Chinese titles",
+    "modChinesePrefixHint": "Optional localized title prefix applied when downloading or updating mods from Discover.",
     "worlds": "Storage & backups",
     "launchDefaultsGroup": "Launch behavior",
     "defaultGameLanguage": "Default game language",
@@ -1795,6 +1912,9 @@
     },
     "autoBackup": "Back up worlds automatically",
     "autoBackupHint": "Automatically back up a world after playing when its files have changed.",
+    "worldAlbum": "World growth album",
+    "worldAlbumHint": "Archive one HUD-free snapshot per in-game day while playing singleplayer for timeline comparisons.",
+    "worldAlbumDisabledByAutoCover": "Enable auto world covers in Appearance first; the album never captures screenshots while auto cover is off.",
     "keepBackups": "Backups to keep per world",
     "keepBackupsHint": "When the limit is reached, Lumi deletes the oldest automatic backups.",
     "backupUsage": "Backup storage",
@@ -1818,7 +1938,87 @@
     "claimFolderHint": "Choose where your browser saves files Lumi asks you to download.",
     "claimFolderSystem": "System Downloads folder",
     "claimFolderChange": "Change",
-    "claimFolderReset": "Reset to default folder"
+    "claimFolderReset": "Reset to default folder",
+    "customMirror": "Custom HTTPS download endpoint",
+    "customMirrorCleared": "Restored direct official downloads",
+    "customMirrorClear": "Clear",
+    "customMirrorActive": "Custom endpoint active",
+    "customMirrorOfficial": "Direct official sources",
+    "curseforgeKey": "CurseForge API Key",
+    "curseforgeKeyHint": "Used ahead of any built-in key and stored in the OS native keyring (DPAPI / Keychain / Secret Service), never in plaintext config or logs.",
+    "curseforgeKeyPlaceholder": "Enter your CurseForge API key",
+    "curseforgeKeyBuiltIn": "Built-in key active",
+    "curseforgeKeyCustom": "Custom key active",
+    "curseforgeKeyCustomMemory": "Custom key active (session only)",
+    "curseforgeKeyUnset": "No key configured",
+    "curseforgeKeySave": "Save",
+    "curseforgeKeyClear": "Clear",
+    "curseforgeKeyEmpty": "Enter a CurseForge API key first",
+    "curseforgeKeySaved": "Custom CurseForge API key saved securely",
+    "curseforgeKeyMemoryOnly": "OS keyring unavailable — custom CurseForge API key is kept in session memory only",
+    "curseforgeKeyCleared": "Custom CurseForge API key cleared",
+    "curseforgeKeyTestOk": "CurseForge API key verified",
+    "curseforgeKeyTestFail": "CurseForge API key check failed"
+  },
+  "deepLink": {
+    "title": "Confirm external link preview",
+    "description": "This `lumi://` link opens a read-only project preview page only and never downloads or launches automatically.",
+    "safetyNote": "Passed scheme, source allowlist, and length validation.",
+    "openPreview": "Open Preview"
+  },
+  "datapacks": {
+    "menu": "Datapacks",
+    "title": "Datapacks · {{name}}",
+    "browse": "Find datapacks",
+    "empty": "No datapacks in this world yet",
+    "emptyHint": "Browse the Datapacks tab in Discover or place a `.zip` pack inside this world's `datapacks/` folder.",
+    "folder": "Folder",
+    "remove": "Remove datapack",
+    "removed": "Moved datapack “{{name}}” to Recycle Bin",
+    "confirmRemoveTitle": "Move to Recycle Bin? · {{name}}",
+    "confirmRemoveHint": "This moves `{{file}}` to the Recycle Bin so you can still restore it if needed.",
+    "confirmTrashBtn": "Move to Recycle Bin",
+    "linkedReadonly": "Linked external launcher folders are read-only for deletion; toggle packs off or manage them in the original launcher.",
+    "targetWorld": "Target world",
+    "noWorldsInInstance": "This instance has no singleplayer worlds yet. Create or launch a world first.",
+    "pickWorldFirst": "Choose a singleplayer world first."
+  },
+  "album": {
+    "menu": "Growth album",
+    "title": "Growth album · {{name}}",
+    "empty": "No growth snapshots yet",
+    "emptyHint": "Lumi saves one HUD-free snapshot per in-game day while you play singleplayer.",
+    "day": "Day {{n}}",
+    "beforeDay": "Before · Day {{n}}",
+    "afterDay": "After · Day {{n}}",
+    "compareSlider": "Comparison slider",
+    "pickHint": "Click thumbnails below to compare any two days:",
+    "export": "Export comparison",
+    "exported": "World comparison saved",
+    "exportStrip": "Export growth strip",
+    "stripTitle": "{{name}} · World Growth",
+    "stripSubtitle": "{{count}} snapshots · Day {{first}} to Day {{last}}",
+    "stripExported": "World growth strip saved"
+  },
+  "weekly": {
+    "menu": "Weekly play report",
+    "title": "Local 7-day play report",
+    "cardHeader": "My Minecraft week in review",
+    "total": "Total playtime",
+    "sessionTitle": "Sessions",
+    "sessions": "{{n}} sessions",
+    "longest": "Longest session",
+    "topInstance": "Top instances",
+    "topWorld": "Top worlds",
+    "empty": "No sessions recorded in the past 7 days",
+    "emptyHint": "Play a session and Lumi will build your 7-day chart strictly on this device.",
+    "minutes": "{{n}} min",
+    "hours": "{{h}} hr",
+    "hoursMinutes": "{{h}} hr {{m}} min",
+    "cardTheme": "Card theme",
+    "export": "Export PNG card",
+    "exported": "Weekly play card saved",
+    "localNote": "All play stats are stored locally on this device and never uploaded."
   },
   "error": {
     "unexpected": "Something went wrong. The error was logged.",
@@ -2075,6 +2275,8 @@
     "filesValue": "Mods and other files: {{n}} ({{size}}). Config files: {{overrides}}.",
     "safety": "Safety check",
     "safetyOk": "Passed (paths, links, download sources, and checksums)",
+    "safetyWarn": "{{n}} risky override files flagged — verify pack trust",
+    "safetyWarnTitle": "Override files with executable or script extensions detected:",
     "name": "Instance name",
     "nameHint": "Import creates a separate instance and keeps your existing instances and worlds intact.",
     "started": "Importing “{{name}}”. Track progress under Instances or in the Task Center.",
@@ -2243,17 +2445,32 @@
       "move": "↑↓ Select",
       "run": "Enter Run",
       "close": "Esc Close"
-    }
+    },
+    "scope": {
+      "all": "All",
+      "worlds": "Worlds",
+      "instances": "Instances",
+      "pages": "Pages & Settings",
+      "actions": "Actions"
+    },
+    "themeLight": "Switch to Light shimmer theme",
+    "themeDark": "Switch to Dark night theme",
+    "themeSystem": "Match system theme",
+    "accentTo": "Switch accent to {{name}}",
+    "previewHint": "Live preview · Enter to run"
   },
   "dialog": {
     "close": "Close"
   },
   "background": {
-    "pick": "Change background…",
-    "change": "Choose a background image…",
+    "pick": "Change background / live cover…",
+    "change": "Choose another background / live cover…",
     "contain": "Fit background image",
     "cover": "Fill with background image",
     "reset": "Reset background",
+    "nextSlide": "Next dynamic cover",
+    "dynamicPlay": "Resume live cover slideshow",
+    "dynamicPause": "Pause live cover slideshow",
     "autoMenu": "Pick auto cover…",
     "autoTitle": "Auto covers · {{name}}",
     "autoHint": "Lumi keeps up to 5 recent auto-captured covers while you play. Click one to pin it so future sessions won't overwrite it.",
@@ -2265,7 +2482,9 @@
     "autoUse": "Pin as cover",
     "autoUnlock": "Resume auto-update",
     "autoLocked": "Auto cover pinned",
-    "autoUnlocked": "Auto cover updates resumed"
+    "autoUnlocked": "Auto cover updates resumed",
+    "loading": "Processing & optimizing cover…",
+    "saved": "Cover updated"
   },
   "preflight": {
     "title": "Issues found before launching “{{name}}”",
@@ -2519,14 +2738,26 @@
       "frost": "Glacier Frost"
     },
     "coverEmblems": {
-      "lantern": "Lumi Lantern",
+      "coffee": "Coffee Mug",
+      "potion": "Healing Potion",
+      "honey": "Honey Bottle",
+      "disc": "Music Disc",
       "grass": "Grass Block",
+      "campfire": "Campfire",
+      "chest": "Treasure Chest",
+      "lantern": "Lumi Lantern",
       "compass": "Compass",
       "crystal": "Starlight Crystal",
       "anvil": "Forge Anvil",
       "scroll": "Fabric Scroll",
       "book": "Enchanted Tome",
-      "portal": "Nether Portal"
+      "portal": "Nether Portal",
+      "sword": "Diamond Sword",
+      "ender": "Eye of Ender",
+      "redstone": "Redstone Spark",
+      "cake": "Strawberry Cake",
+      "clock": "Pocket Clock",
+      "axolotl": "Axolotl"
     },
     "version": "Game & loader version",
     "versionLinkedHint": "{{version}} · Linked instances are copied into a standalone Lumi instance before upgrading without touching the original launcher.",
@@ -3009,5 +3240,216 @@
     "saving": "Saving…",
     "savedToast": "Instance notes saved",
     "clearedToast": "Instance notes cleared"
+  },
+  "lab": {
+    "title": "Lab",
+    "subtitle": "Offline, reversible native studios built for real player and modpack pain points",
+    "betaBadge": "Beta",
+    "backToHall": "Back to Lab",
+    "contextInstance": "Active instance",
+    "noInstancesShort": "No instances",
+    "needInstanceTitle": "Create or select an instance first",
+    "needInstanceHint": "This studio reads mods, configuration, or saves from a specific instance.",
+    "comingSoonTitle": "This studio is in development",
+    "comingSoonHint": "It will open in the next Beta milestone. Stay tuned.",
+    "betaNoticeTitle": "Welcome to Lumi Lab",
+    "betaNoticeBody": "Every tool that edits configs or toggles mods saves a safety snapshot first so you can always restore cleanly.",
+    "searchPlaceholder": "Search Lab studios…",
+    "filterLabel": "Filter Lab studios by category",
+    "hallTitle": "All Studios",
+    "emptySearchTitle": "No matching Lab studios",
+    "emptySearchHint": "Try another keyword or switch back to the All category.",
+    "statusReady": "Open Beta",
+    "statusUpcoming": "Coming Soon",
+    "starTool": "Pin to top",
+    "unstarTool": "Remove pin",
+    "enterTool": "Open Studio",
+    "upcomingMilestone": "Next milestone",
+    "categories": {
+      "all": "All",
+      "diagnose": "Diagnostics",
+      "server": "Multiplayer",
+      "world": "Worlds & Builds",
+      "visual": "Visuals",
+      "starred": "Pinned"
+    },
+    "tools": {
+      "bisect": {
+        "title": "Conflict Surgeon (Bisect)",
+        "desc": "Dependency-aware binary search that isolates crashing mods in ~8 rounds with one-click full restore."
+      },
+      "server-doctor": {
+        "title": "Server Doctor & Mod Diff",
+        "desc": "Compare mod lists side by side across instances and switch scene presets with one click."
+      },
+      "keybinds": {
+        "title": "Keybind Conflict Radar",
+        "desc": "Scan options.txt and mod language files offline to visualize conflicts and rebind keys before launch."
+      },
+      "atlas": {
+        "title": "Coord & Seed Atlas",
+        "desc": "Safely read world seeds and player coords from level.dat with slime grid, stronghold triangulation, and portal pairing."
+      },
+      "packs": {
+        "title": "Shader & Pack Inspector",
+        "desc": "Audit resource pack formats, asset override conflicts, and Iris / OptiFine shader mod chains offline."
+      },
+      "world-repair": {
+        "title": "World Repair Bench",
+        "desc": "Read-only diagnostics for corrupted chunks and runaway entities with safe quarantine and portable export."
+      },
+      "timemachine": {
+        "title": "Lumi Time Machine",
+        "desc": "Content-defined deduplicated world backup timeline with instant inspection and atomic rollback."
+      },
+      "sandbox": {
+        "title": "Copy-on-Write Sandbox",
+        "desc": "Clone instances in milliseconds for risky mod trials or upgrades, then merge back only when verified."
+      },
+      "schematic": {
+        "title": "Schematic Workshop",
+        "desc": "Parse .litematic and .schem builds natively for exact material checklists and cross-instance sharing."
+      }
+    },
+    "bisect": {
+      "startedToast": "Started round 1 of dependency-aware bisect",
+      "foundToast": "Isolated the suspected crashing mod",
+      "abortedToast": "Bisect aborted and original mod state 100% restored",
+      "disabledToast": "Restored innocent mods and disabled {{count}} culprit file(s)",
+      "howItWorksTitle": "How it works & safety guarantees",
+      "howItWorksBody": "Shared library dependencies (such as Fabric API) are automatically pinned while remaining mods are tested in halves. You can abort and restore 100% of your original mod state at any time.",
+      "readyTitle": "Ready to start mod bisect",
+      "readyDesc": "Scans all enabled mods in \"{{instance}}\", snapshots their original state, and applies round 1.",
+      "startBtn": "Start Dependency-Aware Bisect",
+      "metricRound": "Round / Est. Total",
+      "metricSuspects": "Suspects / Total",
+      "metricPinned": "Pinned Libraries",
+      "metricActive": "Active This Round",
+      "foundTitle": "Culprit Isolated",
+      "foundFallback": "Bisect finished. Choose whether to disable the culprit or restore everything.",
+      "disableCulpritBtn": "Disable Culprit & Restore Others",
+      "abortBtn": "Abort & Restore All",
+      "roundTitle": "Round {{round}} active",
+      "roundHint": "Launch the game to test this mod subset, then report whether it crashed or ran cleanly.",
+      "launchTestBtn": "Launch Test Round",
+      "markCrashed": "Still Crashed (In This Half)",
+      "markHealthy": "Ran Cleanly (In Other Half)",
+      "markSkip": "Inconclusive (Rotate)",
+      "activeListTitle": "Mods enabled in this test round",
+      "testingTag": "Testing"
+    },
+    "serverDoctor": {
+      "diffTab": "Instance Mod Diff",
+      "presetsTab": "Scene Mod Presets",
+      "leftInstance": "Current instance (left)",
+      "rightInstance": "Comparison instance (right)",
+      "noPeerInstance": "No other instance available",
+      "compareBtn": "Compare Mods",
+      "needSecondTitle": "At least two instances are required",
+      "needSecondBody": "Import a friend's or server's modpack as a second instance to diff missing or mismatched mods here.",
+      "statMatched": "Matched {{count}}",
+      "statVersionDiff": "Version diff {{count}}",
+      "statOnlyLeft": "Only current {{count}}",
+      "statOnlyRight": "Only target {{count}}",
+      "onlyDiffToggle": "Differences only",
+      "allMatchedTitle": "Both instances have identical mods",
+      "allMatchedBody": "No missing, extra, or version-mismatched mods were found.",
+      "kind": {
+        "matched": "Matched",
+        "versionDiff": "Version diff",
+        "onlyLeft": "Only left",
+        "onlyRight": "Only right"
+      },
+      "newPresetTitle": "Save currently enabled mods as a scene preset",
+      "presetNamePlaceholder": "Preset name (e.g. Vanilla SMP / Singleplayer Lab)",
+      "presetDescPlaceholder": "Optional notes",
+      "savePresetBtn": "Save Preset",
+      "savedPresetsTitle": "Saved Scene Presets",
+      "noPresetsTitle": "No scene presets yet",
+      "noPresetsHint": "Save multiple enabled mod sets in one instance to switch cleanly before joining different servers.",
+      "presetModCount": "{{count}} enabled mods",
+      "applyBtn": "Apply",
+      "deleteBtn": "Delete",
+      "presetSaved": "Saved preset \"{{name}}\"",
+      "presetApplied": "Switched to \"{{name}}\" (enabled {{enabled}}, disabled {{disabled}})",
+      "presetDeleted": "Deleted preset \"{{name}}\""
+    },
+    "keybinds": {
+      "savedToast": "Saved keybind to options.txt",
+      "unsupportedKey": "That special key cannot be captured here; try a standard key",
+      "noOptionsTitle": "options.txt not found",
+      "noOptionsHint": "Launch this instance at least once so Minecraft creates options.txt, then scan again.",
+      "rescanBtn": "Rescan",
+      "statTotal": "{{count}} keybindings",
+      "statConflicts": "{{keys}} conflicting keys ({{entries}} bindings)",
+      "capturingTitle": "Listening for a new key…",
+      "capturingHint": "Press any keyboard key to assign it, or press Esc to cancel.",
+      "heatmapTitle": "Interactive Keyboard Heatmap (red keys have conflicts; click to filter)",
+      "clearKeyFilter": "Clear key filter",
+      "searchPlaceholder": "Filter by action, mod name, or key…",
+      "onlyConflictsBtn": "Conflicts only",
+      "conflictBadge": "{{count}} conflicts",
+      "pressAnyKey": "Press key…",
+      "rebindBtn": "Rebind",
+      "unbindBtn": "Unbind"
+    },
+    "atlas": {
+      "worldLoadedToast": "Imported world seed and coordinates",
+      "pickWorldLabel": "Import from singleplayer world",
+      "loadWorldBtn": "Load Seed & Coords",
+      "seedTag": "Seed {{seed}}",
+      "spawnTag": "Spawn ({{x}}, {{z}})",
+      "slimeTab": "Slime Chunks",
+      "strongholdTab": "Stronghold Locator",
+      "portalTab": "Portal Calculator",
+      "seedInputLabel": "World seed (64-bit integer or text seed)",
+      "chunkXLabel": "Center Chunk X",
+      "chunkZLabel": "Center Chunk Z",
+      "computeSlimeBtn": "Compute 17×17 Grid",
+      "slimeFoundStat": "{{count}} / {{total}} slime chunks found",
+      "slimeLegend": "Green tiles are slime chunks; the highlighted \"+\" marks your center chunk.",
+      "strongholdGuideTitle": "How to record Eye of Ender measurements",
+      "strongholdGuideBody": "Throw an Eye of Ender, aim straight at it, and record X, Z, and Facing Yaw from F3. Move 200+ blocks sideways and measure a second throw to triangulate the stronghold.",
+      "rayA": "Observation 1",
+      "rayB": "Observation 2",
+      "triangulateBtn": "Triangulate Stronghold",
+      "overworldCoord": "Overworld Coordinates",
+      "netherCoord": "Nether Equivalent",
+      "angleConfidence": "Intersection Angle & Confidence",
+      "confidence": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Narrow angle"
+      },
+      "portalTitle": "Overworld ↔ Nether Portal Pairing",
+      "fromOverworld": "Overworld → Nether",
+      "fromNether": "Nether → Overworld"
+    },
+    "packs": {
+      "gameVersionTag": "Game {{version}}",
+      "expectedFormatTag": "Expected pack_format {{format}}",
+      "conflictCountTag": "{{count}} asset override conflicts",
+      "rescanBtn": "Rescan",
+      "resourcePacksTitle": "Resource Packs & Format Audit",
+      "noResourcePacksTitle": "No resource packs installed",
+      "noResourcePacksHint": "Install resource packs in this instance to audit version compatibility and texture overrides.",
+      "enabledTag": "Enabled",
+      "disabledTag": "Disabled",
+      "formatStatus": {
+        "compatible": "Compatible",
+        "mismatch": "Format mismatch",
+        "unknown": "Unknown"
+      },
+      "assetCount": "{{count}} assets",
+      "overrideConflictsTitle": "Texture / Model / Lang Override Conflicts",
+      "noConflictsTitle": "No override conflicts among enabled packs",
+      "noConflictsBody": "All enabled resource packs touch distinct asset paths.",
+      "winnerTag": "Active: {{pack}}",
+      "shadowedBy": "Overridden: {{packs}}",
+      "shaderPacksTitle": "Installed Shader Packs",
+      "noShaderPacksTitle": "No shader packs installed",
+      "noShaderPacksHint": "Add shader packs to check Iris, Oculus, and Sodium compatibility automatically.",
+      "shaderTag": "Shader"
+    }
   }
 }

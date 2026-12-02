@@ -4,15 +4,26 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RouterProvider } from "react-router/dom";
 import { Toaster, toast } from "sonner";
+import { TooltipLayer } from "./components/ui/Tooltip";
 import { unwrap } from "./lib/api";
 import { commands } from "./lib/bindings";
-import { applyEffects, isLowEnd, probeRenderer, rememberLowEnd } from "./lib/effects";
+import {
+  applyEffects,
+  isLowEnd,
+  probeRenderer,
+  rememberLowEnd,
+  resolveGpuTier,
+} from "./lib/effects";
+import { installIconMotion } from "./lib/iconMotion/director";
+import { installIconStroke } from "./lib/iconStroke";
 import { logError, reportError } from "./lib/report";
 import {
   applyBackdrop,
   applyReduceMotion,
   applyTheme,
+  cachedThemeMode,
   type ResolvedTheme,
+  rememberThemeMode,
   resolveTheme,
   systemPrefersDark,
   watchSystemTheme,
@@ -22,8 +33,18 @@ import { router } from "./router";
 import { useAccountStore } from "./stores/accounts";
 import { useAppStore, useEffectsLevel } from "./stores/app";
 import { initDownloadMetricsEvents } from "./stores/downloadMetrics";
-import { initGameEvents } from "./stores/game";
+import { initGameEvents, useGameStore } from "./stores/game";
 import { useUpdateStore } from "./stores/updates";
+
+let windowThemeQueue: Promise<void> = Promise.resolve();
+
+function syncNativeWindowTheme(resolved: ResolvedTheme): void {
+  windowThemeQueue = windowThemeQueue.then(() =>
+    getCurrentWindow()
+      .setTheme(resolved)
+      .catch((error: unknown) => logError(error, "设置窗口深浅色")),
+  );
+}
 
 export function App() {
   const { t, i18n } = useTranslation();
@@ -31,14 +52,43 @@ export function App() {
   const loadAppDetails = useAppStore((s) => s.loadAppDetails);
   const effectsMode = useAppStore((s) => s.settings?.appearance.effects ?? "auto");
   const info = useAppStore((s) => s.info);
-  const themeMode = useAppStore((s) => s.settings?.appearance.theme ?? "system");
+  const settingsLoaded = useAppStore((s) => s.settings !== null);
+  const savedThemeMode = useAppStore((s) => s.settings?.appearance.theme ?? null);
+  const themeMode = savedThemeMode ?? cachedThemeMode() ?? "system";
   const reduceMotion = useAppStore((s) => s.settings?.appearance.reduceMotion ?? false);
+  const uiScalePercent = useAppStore((s) => s.settings?.appearance.uiScalePercent ?? 100);
   const setLowEnd = useAppStore((s) => s.setLowEnd);
+  const lowEnd = useAppStore((s) => s.lowEnd);
   const effects = useEffectsLevel();
-  const [booted, setBooted] = useState(false);
-  const [theme, setTheme] = useState<ResolvedTheme>(() =>
-    resolveTheme("system", systemPrefersDark()),
+  const hasRunningJob = useGameStore((s) =>
+    Object.values(s.jobs).some((job) => job.state === "running"),
   );
+  const sessionUiState = useGameStore((s) => {
+    const activeSessions = Object.values(s.sessions);
+    if (
+      activeSessions.some(
+        (item) =>
+          item.state.kind === "loading" ||
+          item.state.kind === "mainMenu" ||
+          item.state.kind === "connecting" ||
+          item.state.kind === "inWorld",
+      )
+    ) {
+      return "playing" as const;
+    }
+    if (activeSessions.some((item) => item.state.kind === "starting")) return "launching" as const;
+    if (activeSessions.some((item) => Boolean(item.error))) return "error" as const;
+    return "idle" as const;
+  });
+  const [booted, setBooted] = useState(false);
+  const [windowActive, setWindowActive] = useState(() =>
+    typeof document === "undefined" ? true : document.visibilityState === "visible",
+  );
+  const [theme, setTheme] = useState<ResolvedTheme>(() => {
+    const initial = resolveTheme(themeMode, systemPrefersDark());
+    applyTheme(initial);
+    return initial;
+  });
 
   // 读取版本信息和设置；失败也要继续显示界面（用默认值），并报告错误
   useEffect(() => {
@@ -81,22 +131,32 @@ export function App() {
     void useAccountStore.getState().refresh();
   }, []);
 
-  // 主题：手动选择或跟随系统，系统切换时实时生效
+  // 主题：手动选择或跟随系统，系统切换时实时生效；等待设置加载完成后再同步原生窗口深浅色，避免 F5 刷新前误发 setTheme(null) 把云母刷灰
   useEffect(() => {
     const apply = (prefersDark: boolean) => {
       const resolved = resolveTheme(themeMode, prefersDark);
       applyTheme(resolved);
       setTheme(resolved);
+      // 窗口自己也换深浅色：Windows 11 的云母背景跟着窗口走，显式传入已解析的深浅色以保证 DWM 与 CSS 永不错位
+      if (settingsLoaded) syncNativeWindowTheme(resolved);
     };
+    if (savedThemeMode) rememberThemeMode(savedThemeMode);
     apply(systemPrefersDark());
-    // 窗口自己也换深浅色：Windows 11 的云母背景跟着窗口走，不换的话深色界面底下垫着浅色云母，整片发灰
-    getCurrentWindow()
-      .setTheme(themeMode === "system" ? null : themeMode)
-      .catch((error: unknown) => logError(error, "设置窗口深浅色"));
     return watchSystemTheme(apply);
-  }, [themeMode]);
+  }, [themeMode, savedThemeMode, settingsLoaded]);
 
   useEffect(() => applyReduceMotion(reduceMotion), [reduceMotion]);
+
+  // 图标动效导演：全局事件委托，悬停入场 → 停留循环 → 离开弹簧回位（docs/DESIGN.md 第 6 节）
+  useEffect(() => installIconMotion(), []);
+  useEffect(() => installIconStroke(), []);
+
+  useEffect(() => {
+    void commands
+      .appSetUiScale(uiScalePercent)
+      .then(unwrap)
+      .catch((error: unknown) => logError(error, "设置界面缩放比例"));
+  }, [uiScalePercent]);
 
   // 关了「跟着世界变」：在哪一页都是自己选的主色（开着时由首页、实例页按世界换）
   const followWorld = useAppStore((s) => s.settings?.appearance.accentFollowWorld ?? true);
@@ -108,7 +168,16 @@ export function App() {
   }, [followWorld, ownHue, ownChroma]);
 
   // 画面效果：先用上次的检测结果（避免先按精美画再变流畅），空闲时重新检测一次这台电脑
-  useEffect(() => applyEffects(effects), [effects]);
+  useEffect(() => {
+    const hardware = info
+      ? {
+          cores: navigator.hardwareConcurrency || 4,
+          memoryMb: info.memoryMb,
+          renderer: lowEnd ? "software" : "hardware",
+        }
+      : null;
+    applyEffects(effects, resolveGpuTier(effects, hardware));
+  }, [effects, info, lowEnd]);
   useEffect(() => {
     if (!info || effectsMode !== "auto") return;
     const id = requestIdleCallback(
@@ -121,6 +190,7 @@ export function App() {
         const low = isLowEnd(hardware);
         rememberLowEnd(low);
         setLowEnd(low);
+        applyEffects(effects, resolveGpuTier(effects, hardware));
         // 记进启动器日志：用户说「卡」时能看出是哪种电脑、自动选了什么
         void commands
           .appLog(
@@ -132,11 +202,40 @@ export function App() {
       { timeout: 3000 },
     );
     return () => cancelIdleCallback(id);
-  }, [effectsMode, info, setLowEnd]);
+  }, [effects, effectsMode, info, setLowEnd]);
+
+  // 窗口看不见（最小化、被别的窗口完全挡住——WebView2 被挡住时也报 hidden）或游戏运行中，
+  // 挂 data-lumi-paused="true"，零 GPU 抢帧；失焦但仍可见时照常播放首页视频、人物与微光特效。
+  useEffect(() => {
+    const updateActive = () => setWindowActive(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", updateActive);
+    return () => document.removeEventListener("visibilitychange", updateActive);
+  }, []);
 
   useEffect(() => {
-    if (info) applyBackdrop(info.backdrop);
-  }, [info]);
+    const playing = sessionUiState === "playing";
+    const lumiState =
+      sessionUiState === "playing"
+        ? "playing"
+        : sessionUiState === "launching"
+          ? "launching"
+          : hasRunningJob
+            ? "downloading"
+            : sessionUiState;
+    const root = document.documentElement.dataset;
+    root.lumiState = lumiState;
+    if (playing || !windowActive) {
+      root.lumiPaused = "true";
+    } else {
+      delete root.lumiPaused;
+    }
+  }, [hasRunningJob, sessionUiState, windowActive]);
+
+  useEffect(() => {
+    if (!info) return;
+    applyBackdrop(info.backdrop);
+    if (settingsLoaded) syncNativeWindowTheme(theme);
+  }, [info, settingsLoaded, theme]);
 
   // 上次改到一半启动器被关掉的实例：后端启动时已经退回改之前，这里告诉用户一声
   useEffect(() => {
@@ -215,7 +314,8 @@ export function App() {
     // 流畅模式和减少动效：位移、缩放类动画关掉，只留淡入淡出
     <MotionConfig reducedMotion={reduceMotion || effects === "lite" ? "always" : "user"}>
       <RouterProvider router={router} />
-      <Toaster position="bottom-right" theme={theme} />
+      <TooltipLayer />
+      <Toaster position="top-right" offset={{ top: 56, right: 16 }} theme={theme} />
     </MotionConfig>
   );
 }

@@ -22,15 +22,34 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-recessed: var(--surface-recessed);
+  --color-surface-elevated: var(--surface-elevated);
   --color-overlay: var(--overlay);
+  --color-overlay-card: var(--overlay-card);
   --color-surface-hover: var(--surface-hover);
+  --color-surface-chip: var(--surface-chip);
+  /* 材质派生的纯底色：只有一边有边框的子面板（侧栏、页头、列表脚）、粘性页头用；占位底色给还没加载的图和图标格 */
+  --color-mat-panel: var(--mat-panel-bg);
+  --color-mat-card: var(--mat-card-bg);
+  --color-mat-well: var(--mat-well-bg);
+  --color-placeholder: var(--surface-2);
+  --color-line-hairline: var(--line-hairline);
   --color-line: var(--line);
+  --color-line-subtle: var(--line-subtle);
+  --color-line-strong: var(--line-strong);
+  --color-line-accent: var(--line-accent);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
+  /* 组件层：选中（bg-sel / text-sel-fg / border-sel-edge）、移到（bg-hover） */
+  --color-sel: var(--sel-bg);
+  --color-sel-fg: var(--sel-fg);
+  --color-sel-edge: var(--sel-edge);
+  --color-hover: var(--hover-bg);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
@@ -40,7 +59,6 @@
   --color-success-soft: var(--success-soft);
   --color-scrim: var(--scrim);
   --color-hero-scrim: var(--hero-scrim);
-  --color-hero-tint: var(--hero-tint);
   --color-on-hero: var(--on-hero);
   --color-on-hero-muted: var(--on-hero-muted);
   --color-hero-chip: var(--hero-chip);
@@ -55,25 +73,534 @@
   --font-sans: var(--font-ui);
   --font-mono: var(--font-code);
 
-  /* 圆角分级（tokens.css）：rounded-row / control / panel / dialog / cta / icon / tag / inner / item */
+  /* 圆角五档（tokens.css）：rounded-badge / row / panel / dialog / pill，加像素头像 rounded-pixel 和同心内层 rounded-panel-inner */
+  --radius-badge: var(--r-badge);
   --radius-row: var(--r-row);
-  --radius-control: var(--r-control);
   --radius-panel: var(--r-panel);
   --radius-dialog: var(--r-dialog);
-  --radius-cta: var(--r-cta);
-  --radius-icon: var(--r-icon);
-  --radius-tag: var(--r-tag);
-  --radius-inner: var(--r-inner);
-  --radius-item: var(--r-item);
+  --radius-pill: var(--r-pill);
+  --radius-pixel: var(--r-pixel);
+  --radius-panel-inner: var(--r-panel-inner);
 
   --ease-out: var(--motion-ease-out);
   --ease-in: var(--motion-ease-in);
   --ease-in-out: var(--motion-ease-in-out);
 
   --shadow-raised: var(--shadow-raised);
+  --shadow-card-hover: var(--shadow-card-hover);
   --shadow-overlay: var(--shadow-overlay);
-  --shadow-dialog: var(--shadow-dialog);
   --shadow-cta: var(--shadow-cta);
+}
+
+@utility lumi-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * ── Lumi Glass 3.3：全站唯一的四层材质 ──
+ * 用 @utility 定义（在工具类层），不会再被组件上的 bg-* / shadow-* 悄悄盖掉；反过来，材质类自己负责
+ * 背景、边框、阴影，同一元素上不许再叠这些类（scripts/check-ui-consistency.mjs 检查）。
+ * 色调由上下文决定（tokens.css）：深色 = 黑曜石、浅色 = 白瓷，不混搭。
+ * 能点的材质（按钮、链接、菜单项）悬停时只换变量，不另写底色。
+ */
+@utility lumi-mat-float {
+  color: var(--fg);
+  background-color: var(--mat-float-bg);
+  /* 极淡的斜向光泽：左上受光，到 38% 处消失 */
+  background-image: linear-gradient(150deg, var(--mat-float-specular) 0%, transparent 38%);
+  /* 发丝边上亮下暗：上沿受光、两侧中间、下沿压暗 */
+  border: 1px solid var(--mat-float-edge);
+  border-top-color: var(--mat-float-edge-top);
+  border-bottom-color: var(--mat-float-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-float-sheen),
+    var(--mat-float-shadow);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(button, a[href], [role="button"], [role="menuitem"], [role="option"]):not(
+      :disabled,
+      [aria-disabled="true"]
+    ):hover,
+  &:where([aria-expanded="true"], [aria-pressed="true"]) {
+    --mat-float-bg: var(--mat-float-bg-hover);
+    --mat-float-glass: var(--mat-float-glass-hover);
+    --mat-float-glass-balanced: var(--mat-float-bg-hover);
+    --mat-float-edge: var(--mat-float-edge-hover);
+    --mat-float-edge-top: var(--mat-float-edge-top-hover);
+  }
+  /*
+   * 玻璃只在游戏运行时退回不透明（让出 GPU）。窗口失焦不撤玻璃（也不停动画）：
+   * 撤了的话截图、切到别的窗口时黑曜石会突然变成实心平板。
+   * 提饱和只留在浮层上（它压在清晰的世界截图上）；面板压在已经提过饱和的预模糊图上，不再叠。
+   */
+  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-state="playing"]) & {
+    background-color: var(--mat-float-glass-balanced);
+    backdrop-filter: blur(10px) saturate(1.22);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"]) & {
+    background-color: var(--mat-float-glass);
+    backdrop-filter: blur(22px) saturate(1.45);
+    box-shadow:
+      inset 0 1px 0 var(--mat-float-sheen),
+      var(--mat-float-shadow),
+      var(--mat-float-glow);
+  }
+  /* 虚拟列表的行里（容器挂 data-mat-flat）：不开模糊，退回不透明底（docs/DESIGN.md 第 7 节） */
+  :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-state="playing"]) [data-mat-flat] & {
+    background-color: var(--mat-float-bg);
+    backdrop-filter: none;
+  }
+}
+
+/*
+ * 面板（内容板、弹窗、设置外壳）：一块压在电影画面上的玻璃。
+ * 高配：半透 + 实时模糊，只为出景深、不再提饱和（预模糊图在后端已经提过一次）：
+ * 内容板 14px，弹窗 24px；弹窗开着时内容板退回不透明（根节点 data-dialog-open），
+ * 大面积同时开着的模糊最多两层。中配：不模糊，靠半透的底和预模糊背景；流畅、游戏运行中：接近不透明。
+ * 左上一道斜向镜面高光 + 顶脊光 + 上亮下暗的发丝边，是「玻璃」而不是「蒙板」。
+ */
+@utility lumi-mat-panel {
+  color: var(--fg);
+  background-color: var(--mat-panel-solid);
+  background-image: linear-gradient(145deg, var(--mat-panel-specular) 0%, transparent 42%);
+  border: 1px solid var(--mat-panel-edge);
+  border-top-color: var(--mat-panel-edge-top);
+  border-bottom-color: var(--mat-panel-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-panel-sheen),
+    var(--mat-panel-shadow);
+  :root[data-fx="rich"][data-gpu-tier="balanced"]:not([data-lumi-state="playing"]) & {
+    background-color: var(--mat-panel-bg);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"]) & {
+    background-color: var(--mat-panel-glass);
+    backdrop-filter: blur(14px);
+  }
+  :root[data-fx="rich"][data-gpu-tier="high"]:not([data-lumi-state="playing"])
+    &:where([role="dialog"]) {
+    backdrop-filter: blur(24px);
+  }
+  :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-state="playing"])[data-dialog-open]
+    &:where([data-board]) {
+    background-color: var(--mat-panel-solid);
+    backdrop-filter: none;
+  }
+}
+
+@utility lumi-mat-card {
+  color: var(--fg);
+  background-color: var(--mat-card-bg);
+  background-image: linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+  border: 1px solid var(--mat-card-edge);
+  border-top-color: var(--mat-card-edge-top);
+  border-bottom-color: var(--mat-card-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-card-sheen),
+    var(--mat-card-shadow);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(button, a[href], [role="button"], [data-lift]):not(
+      :disabled,
+      [aria-disabled="true"]
+    ):hover,
+  &:where([data-lift]):focus-within,
+  &:where([aria-expanded="true"]) {
+    background-color: var(--mat-card-bg-hover);
+    border-color: var(--mat-card-edge-hover);
+    box-shadow:
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow-hover);
+  }
+}
+
+/* 发现卡没有画廊图时的封面舞台：按项目色相（--cover-h，组件写在 style 上）铺一层夜色渐变、底纹和中心柔光 */
+@utility lumi-cover-stage {
+  background: linear-gradient(
+    142deg,
+    oklch(20% 0.032 var(--cover-h)) 0%,
+    oklch(28% 0.052 var(--cover-h)) 100%
+  );
+}
+@utility lumi-cover-stage-grain {
+  background-image:
+    radial-gradient(circle at 50% 48%, oklch(72% 0.11 var(--cover-h) / 0.24) 0%, transparent 66%),
+    radial-gradient(oklch(95% 0.02 var(--cover-h) / 0.12) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    18px 18px;
+}
+@utility lumi-cover-stage-halo {
+  background: radial-gradient(circle, oklch(76% 0.12 var(--cover-h) / 0.22) 0%, transparent 72%);
+}
+
+/*
+ * 首页托字的纱（3.4）：局部形状，只在字和按钮后面。左下一大团托世界名、游玩数据和资讯胶囊，
+ * 右下一小团托开始游戏，顶边、左边两条窄带托标题栏和侧栏的图标；画面中间不压。
+ * 浓淡由 --hero-scrim-text / --hero-scrim-edge 决定（亮图更重，tokens.css 里按 data-hero-tone 换）。
+ * 侧栏、标题栏右上那一块截图太亮或太花时（data-hero-rail / data-hero-bar），只在那一小块再叠一团暗角，
+ * 图标照旧直接压在画面上；平时这两团是 0（透明）。
+ */
+@utility lumi-hero-scrim {
+  background-image:
+    radial-gradient(
+      ellipse 140px 38% at 0% 50%,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-rail, 0%), transparent) 0%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 30% 120px at 82% 0%,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-bar, 0%), transparent) 0%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 85% 75% at 0% 100%,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-text), transparent) 0%,
+      color-mix(in oklch, var(--hero-scrim) calc(var(--hero-scrim-text) * 0.78), transparent) 40%,
+      color-mix(in oklch, var(--hero-scrim) calc(var(--hero-scrim-text) * 0.22), transparent) 75%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 40% 36% at 100% 100%,
+      color-mix(in oklch, var(--hero-scrim) calc(var(--hero-scrim-text) * 0.62), transparent) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-edge), transparent) 0,
+      transparent 76px
+    ),
+    linear-gradient(
+      to right,
+      color-mix(in oklch, var(--hero-scrim) var(--hero-scrim-edge), transparent) 0,
+      transparent 100px
+    );
+}
+
+/* 直接压在截图上的字（首页世界名、游玩数据）：一圈很淡的同色晕，纱变轻以后亮图上也托得住 */
+@utility lumi-hero-text {
+  text-shadow:
+    0 1px 2px color-mix(in oklch, var(--hero-scrim) 40%, transparent),
+    0 2px 18px color-mix(in oklch, var(--hero-scrim) 50%, transparent);
+}
+
+/* 浮在截图或面板上的缩略图、图标格：一圈材质细边 + 浮层投影（图片自己不用材质底色） */
+@utility lumi-image-lift {
+  box-shadow:
+    0 0 0 1px var(--mat-float-edge),
+    var(--mat-float-shadow);
+}
+
+@utility lumi-mat-well {
+  color: var(--fg);
+  background-color: var(--mat-well-bg);
+  /* 凹下去的井：上沿压暗、下沿受光，和凸起的材质反过来 */
+  border: 1px solid var(--mat-well-edge);
+  border-top-color: var(--mat-well-edge-top);
+  border-bottom-color: var(--mat-well-edge-bottom);
+  box-shadow: var(--mat-well-shadow);
+  transition:
+    border-color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(input, textarea):focus,
+  &:where(:not(input, textarea)):focus-within:has(:where(input, textarea):focus) {
+    border-color: var(--accent);
+  }
+}
+
+/*
+ * ── 按钮质感（3.4）：三种按钮语言，原语只挂这几个类，组件里不写阴影 ──
+ * 实心（primary / danger / 图标 primary）：釉面——顶部 1px 高光、极淡上亮下暗、带颜色的投影。
+ * 底色由原语自己给（bg-accent / bg-danger），这里只叠光泽和投影。
+ */
+@utility lumi-btn-solid {
+  background-image: linear-gradient(
+    180deg,
+    var(--btn-solid-gloss) 0%,
+    transparent 55%,
+    var(--btn-solid-shade) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 var(--btn-solid-ridge),
+    inset 0 -1px 0 var(--btn-solid-floor),
+    var(--btn-solid-shadow);
+}
+@utility lumi-btn-solid-danger {
+  background-image: linear-gradient(
+    180deg,
+    var(--btn-solid-gloss) 0%,
+    transparent 55%,
+    var(--btn-solid-shade) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 var(--btn-solid-ridge),
+    inset 0 -1px 0 var(--btn-solid-floor),
+    var(--btn-danger-shadow);
+}
+/* 描边（outline）：和卡片同一套边线语言——卡片底、主色发丝边下沿更深、顶脊光；悬停铺主色浅底 */
+@utility lumi-btn-line {
+  color: var(--accent-text);
+  background-color: var(--mat-card-bg);
+  border: 1px solid var(--line-accent);
+  border-bottom-color: var(--btn-line-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-card-sheen),
+    var(--mat-card-shadow);
+  &:where(:not(:disabled, [aria-disabled="true"])):hover {
+    background-color: var(--accent-soft);
+  }
+}
+/*
+ * 卡片上的主操作（实例卡片的开始游戏）：平时是描边那一套；移到卡片（外面有 group）或按钮上才铺满主色，
+ * 铺满时换成实心釉面
+ */
+@utility lumi-btn-card {
+  color: var(--accent-text);
+  background-color: var(--mat-card-bg);
+  border: 1px solid var(--line-accent);
+  border-bottom-color: var(--btn-line-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-card-sheen),
+    var(--mat-card-shadow);
+  &:where(:not(:disabled)):hover,
+  :where(.group):hover &,
+  :where(.group):focus-within & {
+    color: var(--on-accent);
+    background-color: var(--accent);
+    background-image: linear-gradient(
+      180deg,
+      var(--btn-solid-gloss) 0%,
+      transparent 55%,
+      var(--btn-solid-shade) 100%
+    );
+    border-color: var(--accent);
+    box-shadow:
+      inset 0 1px 0 var(--btn-solid-ridge),
+      inset 0 -1px 0 var(--btn-solid-floor),
+      var(--btn-solid-shadow);
+  }
+}
+/* 幽灵（ghost）：静止时什么都没有；悬停、按下不放、菜单开着时浮出卡片材质（不再只是一块灰底） */
+@utility lumi-btn-ghost {
+  border: 1px solid transparent;
+  &:where(:not(:disabled, [aria-disabled="true"])):hover,
+  &:where([aria-pressed="true"], [aria-expanded="true"]) {
+    background-color: var(--mat-card-bg-hover);
+    background-image: linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+    border-color: var(--mat-card-edge);
+    border-top-color: var(--mat-card-edge-top);
+    border-bottom-color: var(--mat-card-edge-bottom);
+    box-shadow:
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow);
+  }
+}
+
+/*
+ * ── 交互原语（3.4 阶段 3）：按下、选中只有这一个来源 ──
+ * 按下：宿主元素整体缩一点，跟着元素自己的过渡走（四层材质、下面三种选中表面都把 scale 写进了过渡；
+ * 自己写过渡的元素要在 transition-[…] 里带上 scale，检查器查）。控件 0.97，整行和大卡片 0.985。
+ */
+@utility lumi-press {
+  &:where(:active):not(:disabled, [aria-disabled="true"]) {
+    scale: var(--press-scale);
+  }
+}
+@utility lumi-press-wide {
+  &:where(:active):not(:disabled, [aria-disabled="true"]) {
+    scale: var(--press-scale-wide);
+  }
+}
+
+/*
+ * 选择卡（ui/ChoiceCard）：平时是卡片材质；选中（aria-checked / aria-pressed / aria-selected / aria-current）
+ * 在卡片底上铺一层主色浅底、主色细边加一圈同色内描（图片铺满的卡上也看得出），字换成选中色。
+ * 右上角的实心勾章由组件画。
+ */
+@utility lumi-choice {
+  color: var(--fg);
+  background-color: var(--mat-card-bg);
+  background-image: linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+  border: 1px solid var(--mat-card-edge);
+  border-top-color: var(--mat-card-edge-top);
+  border-bottom-color: var(--mat-card-edge-bottom);
+  box-shadow:
+    inset 0 1px 0 var(--mat-card-sheen),
+    var(--mat-card-shadow);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out),
+    color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  /*
+   * 悬停写在 :where 里（不加优先级），选中写在后面：移到选中的那张上还是选中的样子。
+   * 只有能点的卡才换亮；里面另有按钮的复合卡（data-selected）不亮
+   */
+  &:where(
+      :is(
+        button,
+        a[href],
+        [role="button"],
+        [role="radio"],
+        [role="checkbox"],
+        [role="option"],
+        [data-lift]
+      ):not(:disabled, [aria-disabled="true"]):hover
+    ) {
+    background-color: var(--mat-card-bg-hover);
+    border-color: var(--mat-card-edge-hover);
+    box-shadow:
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow-hover);
+  }
+  &:where(
+      [aria-checked="true"],
+      [aria-pressed="true"],
+      [aria-selected="true"],
+      [aria-current]:not([aria-current="false"]),
+      [data-selected="true"]
+    ) {
+    color: var(--sel-fg);
+    background-image:
+      linear-gradient(var(--sel-bg), var(--sel-bg)),
+      linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+    border-color: var(--sel-edge);
+    box-shadow:
+      inset 0 0 0 1px var(--sel-edge),
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow);
+  }
+}
+
+/*
+ * 列表行、下拉选项、竖向导航项（ui/ListOption、ui/NavItem）：平时无底；移到（鼠标或键盘，data-active）灰底；
+ * 选中（aria-selected / aria-checked / aria-pressed / aria-current）主色浅底 + 选中色字。
+ * 里面还有别的按钮的复合行（版本行带「更新日志」）：容器本身不能当按钮，用 data-selected 标选中。
+ */
+@utility lumi-option {
+  color: var(--fg);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(:not(:disabled, [aria-disabled="true"]):hover, [data-active="true"]) {
+    background-color: var(--hover-bg);
+  }
+  &:where(
+      [aria-selected="true"],
+      [aria-checked="true"],
+      [aria-pressed="true"],
+      [aria-current]:not([aria-current="false"]),
+      [data-selected="true"]
+    ) {
+    color: var(--sel-fg);
+    background-color: var(--sel-bg);
+  }
+}
+
+/*
+ * 开关型图标按钮（ui/ToggleIconButton）：关着是幽灵（静止无底，悬停浮出卡片材质）；
+ * 开着（aria-pressed）是选中：主色浅底 + 主色细边 + 选中色图标。
+ */
+@utility lumi-toggle {
+  color: var(--fg-muted);
+  border: 1px solid transparent;
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out),
+    color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(:not(:disabled, [aria-disabled="true"], [aria-pressed="true"])):hover {
+    color: var(--fg);
+    background-color: var(--mat-card-bg-hover);
+    background-image: linear-gradient(150deg, var(--mat-card-specular) 0%, transparent 45%);
+    border-color: var(--mat-card-edge);
+    border-top-color: var(--mat-card-edge-top);
+    border-bottom-color: var(--mat-card-edge-bottom);
+    box-shadow:
+      inset 0 1px 0 var(--mat-card-sheen),
+      var(--mat-card-shadow);
+  }
+  &:where([aria-pressed="true"]) {
+    color: var(--sel-fg);
+    background-color: var(--sel-bg);
+    border-color: var(--sel-edge);
+  }
+}
+
+/*
+ * 色块（ui/Swatch：主色、封面配色）：平时一圈材质细边 + 浮层投影；悬停外面加一圈灰环；
+ * 选中（aria-checked）留一圈底色的缝、再一圈选中环（--swatch-ring，默认主色；主色色块在 accent-scope 里就是它自己的颜色）。
+ */
+@utility lumi-swatch {
+  box-shadow:
+    0 0 0 1px var(--mat-float-edge),
+    var(--mat-float-shadow);
+  transition:
+    box-shadow var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(:not(:disabled):hover) {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--line-strong);
+  }
+  &:where([aria-checked="true"]) {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--swatch-ring, var(--accent)),
+      0 6px 16px -3px var(--glow);
+  }
+}
+
+/*
+ * 缩略图（看大图下面那一排、世界相册的前后对比）：一圈细边；悬停边亮一点；
+ * 选中（aria-current / aria-pressed）一圈 2px 主色环。不放大（常驻放大会让图发糊）
+ */
+@utility lumi-thumb {
+  box-shadow: 0 0 0 1px var(--line);
+  transition:
+    opacity var(--motion-press) var(--motion-ease-out),
+    box-shadow var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(:hover) {
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+  &:where([aria-current]:not([aria-current="false"]), [aria-pressed="true"]) {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
+/*
+ * 拖放区（上传皮肤、认领文件）：虚线卡片；文件拖到上面（data-dragging）时铺主色浅底、虚线换主色。
+ * 能点的拖放区悬停时和卡片一样换亮一档。
+ */
+@utility lumi-dropzone {
+  color: var(--fg);
+  background-color: var(--mat-card-bg);
+  border: 1px dashed var(--line-strong);
+  transition:
+    background-color var(--motion-press) var(--motion-ease-out),
+    border-color var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-press) var(--motion-ease-out);
+  &:where(button:not(:disabled):hover) {
+    background-color: var(--mat-card-bg-hover);
+    border-color: var(--sel-edge);
+  }
+  &:where([data-dragging="true"]) {
+    background-color: var(--mat-card-bg);
+    background-image: linear-gradient(var(--sel-bg), var(--sel-bg));
+    border-color: var(--accent);
+  }
+}
+
+/* 昼夜虹膜的半径：注册成长度，WAAPI 才能在 ::view-transition-new(root) 上平滑地动它 */
+@property --iris-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 @layer base {
@@ -83,10 +610,14 @@
     height: 100%;
   }
 
+  html {
+    background: transparent;
+  }
+
   body {
     margin: 0;
     overflow: hidden;
-    background: var(--bg);
+    background: transparent;
     color: var(--fg);
     font-family: var(--font-ui);
     font-size: 14px;
@@ -115,6 +646,136 @@
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+  }
+
+  /* 无边框嵌入搜索栏内的裸输入框：由外层容器承担边界，避免方形焦点框裁切圆角与邻接胶囊 */
+  .lumi-bare-input:focus,
+  .lumi-bare-input:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  /* 2.0 纯 CSS mask-composite: exclude 1px 液态高光追光边框（仅高配桌面卡片启用，禁止用于虚拟列表） */
+  .lumi-specular-card {
+    position: relative;
+  }
+  :root[data-gpu-tier="high"] .lumi-specular-card::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: radial-gradient(
+      240px circle at var(--mx, 50%) var(--my, 50%),
+      var(--accent),
+      transparent 72%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity var(--motion-toggle) var(--motion-ease-out);
+  }
+  :root[data-gpu-tier="high"] .lumi-specular-card:hover::before {
+    opacity: 0.9;
+  }
+
+  /* 1C / 2B 融景裸图标：静息全透明无底框，悬停或激活时漫出同源星晕并微浮 */
+  .lumi-melted-icon {
+    position: relative;
+    isolation: isolate;
+    transition:
+      color var(--motion-press) var(--motion-ease-out),
+      opacity var(--motion-press) var(--motion-ease-out),
+      scale var(--motion-press) var(--motion-ease-out);
+  }
+  .lumi-melted-icon::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    z-index: -1;
+    border-radius: var(--r-pill);
+    background: radial-gradient(circle, var(--glow) 0%, transparent 72%);
+    opacity: 0;
+    transform: scale(0.75);
+    pointer-events: none;
+    transition:
+      opacity var(--motion-toggle) var(--motion-ease-out),
+      transform var(--motion-toggle) var(--motion-ease-out);
+  }
+  .lumi-melted-icon:hover::before,
+  .lumi-melted-icon:focus-visible::before,
+  .lumi-melted-icon.is-active::before {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  /* 浅色白瓷上 28% 的主色光晕几乎看不见：侧栏选中项换成一圈实在的主色浅底（选中的颜色角色） */
+  [data-theme="light"] .lumi-nav-link.is-active::before {
+    background: radial-gradient(
+      circle,
+      var(--accent-soft) 0%,
+      var(--accent-soft) 56%,
+      transparent 72%
+    );
+  }
+
+  /* 游戏运行或窗口失焦时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */
+  :root[data-lumi-paused="true"] .mote,
+  :root[data-lumi-paused="true"] .lumi-hero-breathe,
+  :root[data-lumi-paused="true"] .lumi-cta-breath,
+  :root[data-lumi-paused="true"] .lumi-cta-orbit,
+  :root[data-lumi-paused="true"] .lumi-cta-play-svg .lumi-icon-dot,
+  :root[data-lumi-paused="true"] .lumi-character-float,
+  :root[data-lumi-paused="true"] .lumi-character-shadow,
+  :root[data-lumi-paused="true"] .lumi-character-sparkle,
+  :root[data-lumi-paused="true"] .lumi-invite-sparkle,
+  :root[data-lumi-paused="true"] .lumi-torch-flame,
+  :root[data-lumi-paused="true"] .lumi-torch-glow,
+  :root[data-lumi-paused="true"] .lumi-rain-drop,
+  :root[data-lumi-paused="true"] .lumi-zzz,
+  :root[data-lumi-paused="true"] .lumi-sign-bob,
+  :root[data-lumi-paused="true"] .lumi-progress-shimmer,
+  :root[data-lumi-paused="true"] .lumi-skeleton,
+  :root[data-lumi-paused="true"] .animate-ping,
+  :root[data-lumi-state="playing"] .animate-ping,
+  /* 离开首页：世界背景上的光点和封面呼吸停住（光点同时淡出），内容板后面不再有东西在动 */
+  [data-receded] .mote,
+  [data-receded] .lumi-hero-breathe {
+    animation-play-state: paused !important;
+  }
+  /* 唯一允许的 Tailwind 自带循环（运行中的绿点、雷达脉冲）：流畅模式、减少动效下也停住 */
+  :root[data-fx="lite"] .animate-ping,
+  :root[data-reduce-motion="true"] .animate-ping {
+    animation: none !important;
+  }
+
+  /*
+   * 昼夜虹膜（ViewTransition）：新主题的整页快照套一个圆形遮罩，从按钮处往外铺，
+   * 边缘一圈 --iris-feather 宽的柔光；半径 --iris-r 由 lib/interactions.ts 用 450ms 正弦缓出动起来。
+   */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-new(root) {
+    z-index: var(--z-toast);
+    mask-image: radial-gradient(
+      circle at var(--iris-x, 50%) var(--iris-y, 0px),
+      black calc(var(--iris-r) - var(--iris-feather, 96px)),
+      transparent var(--iris-r)
+    );
+  }
+  /* 切换主题的那一帧不许有颜色过渡：不然新快照里卡片、按钮还是旧颜色，转场结束才跳过去 */
+  :root[data-theme-switching],
+  :root[data-theme-switching] *,
+  :root[data-theme-switching] *::before,
+  :root[data-theme-switching] *::after {
+    transition: none !important;
   }
 
   ::selection {
@@ -146,7 +807,7 @@
   }
   .ui-slider::-webkit-slider-runnable-track {
     height: 6px;
-    border-radius: var(--r-control);
+    border-radius: var(--r-pill);
     background: linear-gradient(
       to right,
       var(--accent) var(--fill, 0%),
@@ -159,7 +820,7 @@
     height: 18px;
     margin-top: -6px;
     border: 2px solid var(--accent);
-    border-radius: var(--r-icon);
+    border-radius: var(--r-pill);
     background: var(--surface);
     box-shadow: var(--shadow-raised);
     transition: transform var(--motion-press) var(--motion-ease-out);
@@ -305,8 +966,40 @@
     display: none;
   }
 
-  .lumi-icon-lit {
-    filter: drop-shadow(0 0 2px var(--mote));
+  /*
+   * lucide 统一线宽（docs/DESIGN.md 第 5 节「图标」）：它按 24 网格画、stroke-width 2，缩到 14 / 16px 时
+   * 线宽是 1.17 / 1.33 这种小数像素，发糊。改成不随图标缩放的线宽，直接用整数物理像素：
+   * 16px 及以下跟 16 网格（100% 时 1px），20px 及以上跟 20 网格（100% 时 2px）。
+   * 想要粗一档的小图标挂 lumi-stroke-wide。
+   */
+  svg.lucide {
+    stroke-width: var(--lumi-stroke-16, 1px);
+  }
+  svg.lucide:is(
+    .size-5,
+    .size-6,
+    .size-7,
+    .size-8,
+    .size-9,
+    .size-10,
+    .size-12,
+    .size-14,
+    .size-16,
+    .lumi-stroke-wide
+  ) {
+    stroke-width: var(--lumi-stroke-20, 2px);
+  }
+  svg.lucide :is(path, circle, ellipse, line, polyline, polygon, rect) {
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* 自绘图标的点击涟漪：平时看不见，每次点击由图标动效导演放一圈出去 */
+  .lumi-icon-ripple {
+    fill: none;
+    opacity: 0;
+    pointer-events: none;
+    transform-box: fill-box;
+    transform-origin: center;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -316,12 +1009,106 @@
         animation: lumi-breathe 3s var(--motion-ease-in-out) infinite;
       }
 
-      & .lumi-cta-icon {
-        transition: transform var(--motion-press) var(--motion-ease-out);
+      & .lumi-cta-orbit {
+        transition:
+          transform 420ms var(--motion-spring-silky),
+          opacity var(--motion-press) var(--motion-ease-out);
       }
 
-      & .lumi-cta:hover .lumi-cta-icon {
+      & .lumi-cta:hover .lumi-cta-orbit {
+        opacity: 0.95;
+        animation: lumi-orbit 8s linear infinite;
+      }
+
+      & .lumi-character-float {
+        animation: lumi-character-float 4.4s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-character-shadow {
+        animation: lumi-character-shadow 4.4s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-character-hop {
+        transform-origin: center bottom;
+        animation: lumi-character-hop 560ms var(--motion-spring-ritual) both;
+      }
+
+      & .lumi-character-sparkle {
+        animation: lumi-character-sparkle 2.4s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-invite-sparkle {
+        animation: lumi-invite-sparkle 3.2s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-character-hop-dot {
+        animation: lumi-character-hop-dot 560ms var(--motion-ease-out) both;
+      }
+
+      /* 首页人物的环境小精灵（docs/DESIGN.md 第 6 节「环境光效」：只动 transform / opacity，游戏中停住） */
+      & .lumi-torch-flame {
+        animation: lumi-torch-flame 900ms steps(3, jump-none) infinite;
+      }
+
+      & .lumi-torch-glow {
+        animation: lumi-torch-glow 2.6s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-rain-drop {
+        animation: lumi-rain-drop var(--rain-dur, 900ms) linear var(--rain-delay, 0ms) infinite;
+      }
+
+      & .lumi-zzz {
+        animation: lumi-zzz 2.4s var(--motion-ease-out) var(--zzz-delay, 0ms) infinite;
+      }
+
+      & .lumi-sign-bob {
+        animation: lumi-sign-bob 1.6s var(--motion-ease-in-out) infinite;
+      }
+
+      & .lumi-avatar-tilt {
+        transform-origin: center 75%;
+      }
+
+      & .group\/avatar:hover .lumi-avatar-tilt {
+        animation: lumi-avatar-tilt 480ms var(--motion-spring-snap) both;
+      }
+
+      & .lumi-orb-ripple {
+        animation: lumi-orb-ripple 520ms var(--motion-ease-out) both;
+      }
+
+      & .lumi-orb-bounce {
+        animation: lumi-orb-bounce 420ms var(--motion-spring-snap) both;
+      }
+
+      & .lumi-orb-burst-dot {
+        animation: lumi-orb-burst-dot 620ms var(--motion-ease-out) both;
+      }
+
+      & .lumi-icon-back,
+      & .lumi-icon-forward,
+      & .lumi-icon-min,
+      & .lumi-icon-max,
+      & .lumi-icon-close {
+        transition: transform 220ms var(--motion-spring-snap);
+      }
+
+      & .group\/btn:hover .lumi-icon-back {
+        transform: translateX(-2px);
+      }
+
+      & .group\/btn:hover .lumi-icon-forward {
         transform: translateX(2px);
+      }
+
+      & .group\/win:hover .lumi-icon-min {
+        transform: translateY(1px);
+      }
+
+      & .group\/win:hover .lumi-icon-close,
+      & .group\/close:hover .lumi-icon-close {
+        transform: rotate(90deg);
       }
 
       & .lumi-cta:hover .lumi-cta-breath {
@@ -362,18 +1149,6 @@
         animation: lumi-skeleton-pulse 1.6s var(--motion-ease-in-out) infinite;
       }
 
-      & .lumi-nav-hover {
-        transition: transform var(--motion-press) var(--motion-ease-out);
-      }
-
-      & .lumi-nav-link:hover .lumi-nav-hover {
-        transform: translateY(-1px);
-      }
-
-      & .lumi-rail-active {
-        animation: lumi-pulse var(--motion-toggle) var(--motion-ease-out);
-      }
-
       & .lumi-spinner-dot {
         animation: lumi-orbit 1.2s linear infinite;
       }
@@ -395,17 +1170,6 @@
   /* 光轨只是进入世界时的一次反馈，静态模式保留原来的成功图标。 */
   .lumi-launch-light {
     opacity: 0;
-  }
-
-  :root[data-fx="lite"] .lumi-cta:active,
-  :root[data-reduce-motion="true"] .lumi-cta:active {
-    scale: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .lumi-cta:active {
-      scale: none;
-    }
   }
 
   /* 流畅模式：悬停时图片放大这类缩放动效关掉（docs/DESIGN.md 第 6 节） */
@@ -440,9 +1204,10 @@
   --normal-bg: var(--overlay);
   --normal-bg-hover: var(--surface-hover);
   --normal-border: var(--line);
-  --normal-border-hover: var(--line);
+  --normal-border-hover: var(--line-strong);
   --normal-text: var(--fg);
   --border-radius: var(--r-panel);
+  z-index: var(--z-toast);
   font-family: var(--font-ui);
 }
 :root [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
@@ -492,16 +1257,6 @@
   }
 }
 
-@keyframes lumi-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  55% {
-    transform: scale(1.16);
-  }
-}
-
 @keyframes lumi-orbit {
   to {
     transform: rotate(1turn);
@@ -533,6 +1288,196 @@
   100% {
     opacity: 0;
     transform: translateX(45%);
+  }
+}
+
+/* 鹰角风格窗口淡出 / 唤起：自然柔雾渐变虚化（零向任务栏缩小） */
+@keyframes lumi-character-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes lumi-character-shadow {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(0.93);
+  }
+}
+
+@keyframes lumi-character-hop {
+  0% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+  20% {
+    transform: translateY(2px) scale(1.06, 0.94) rotate(-3deg);
+  }
+  48% {
+    transform: translateY(-13px) scale(0.97, 1.04) rotate(5deg);
+  }
+  74% {
+    transform: translateY(1px) scale(1.02, 0.98) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes lumi-character-sparkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.85) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(22deg);
+  }
+}
+
+@keyframes lumi-invite-sparkle {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.94) rotate(-6deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12) rotate(12deg);
+  }
+}
+
+@keyframes lumi-torch-flame {
+  0%,
+  100% {
+    transform: scale(1, 1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.85, 1.18);
+    opacity: 0.88;
+  }
+}
+
+@keyframes lumi-torch-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes lumi-rain-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-30%);
+  }
+  12% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--rain-fall, 220px));
+  }
+}
+
+@keyframes lumi-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.7);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -26px) scale(1.15);
+  }
+}
+
+@keyframes lumi-sign-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(2deg);
+  }
+}
+
+@keyframes lumi-character-hop-dot {
+  0% {
+    opacity: 0.95;
+    transform: translateY(0) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(1.15);
+  }
+}
+
+@keyframes lumi-orb-burst-dot {
+  0% {
+    opacity: 0.95;
+    transform: translateY(-4px) scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.35);
+  }
+}
+
+@keyframes lumi-avatar-tilt {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  35% {
+    transform: rotate(-7deg) scale(1.06);
+  }
+  70% {
+    transform: rotate(3deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes lumi-orb-ripple {
+  from {
+    opacity: 0.75;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+@keyframes lumi-orb-bounce {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.2);
+  }
+  75% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 

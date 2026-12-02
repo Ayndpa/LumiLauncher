@@ -896,6 +896,8 @@ pub fn launch_start(
 
         // 这次有没有进过世界（「永不玩坏」：进过世界并且正常退出，才算这个状态能玩）
         let reached_world = std::sync::atomic::AtomicBool::new(false);
+        // 真实进程拉起时间戳（排除资源补全与加载器解压耗时，供游玩时长统计使用）
+        let play_started_ms = std::sync::atomic::AtomicU64::new(0);
         // 这次从什么时候开始玩（自动备份按它找这次玩过的世界）
         let started_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -926,6 +928,12 @@ pub fn launch_start(
         };
         let result = run_game(&prepared, &stop, |event| match event {
             GameEvent::Spawned(pid) => {
+                play_started_ms.store(
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
+                    std::sync::atomic::Ordering::Relaxed,
+                );
                 game_pid = Some(pid);
                 if let Some(watch) = cover_watch.take() {
                     let app = app.clone();
@@ -933,7 +941,13 @@ pub fn launch_start(
                         prepared.game_dir().to_path_buf(),
                         pid,
                         watch,
-                        move || app.state::<AppState>().settings.get().appearance.auto_cover,
+                        move || {
+                            let s = app.state::<AppState>().settings.get();
+                            autocover::CaptureSettings {
+                                auto_cover: s.appearance.auto_cover,
+                                album_enabled: s.appearance.auto_cover && s.worlds.album_enabled,
+                            }
+                        },
                     ));
                 }
             }
@@ -1009,13 +1023,36 @@ pub fn launch_start(
             };
             records::with(&recorder, |writer| writer.set_failure_code(code));
         }
-        records::finish(
+        let actual_play_start = play_started_ms.load(std::sync::atomic::Ordering::Relaxed) as f64;
+        if let Some(done) = records::finish(
             &app,
             &recorder,
             &instance_id,
             record_end(&result, stop.is_cancelled(), reached),
             Some(&prepared),
-        );
+        ) && done.outcome != LaunchOutcome::Failed
+            && actual_play_start > 0.0
+            && let Some(ended_at) = done.ended_at
+            && ended_at > actual_play_start
+        {
+            let world_folder = match &done.quick_play {
+                Some(launcher_core::launch::QuickPlayRecord::World { folder }) => {
+                    Some(folder.clone())
+                }
+                _ => None,
+            };
+            launcher_core::launch::stats::append_session(
+                state.game().root(),
+                launcher_core::launch::stats::PlaySessionRecord {
+                    instance_id: instance_id.clone(),
+                    instance_name: hook_ctx.instance_name.clone(),
+                    world: world_folder,
+                    started_at_ms: actual_play_start,
+                    ended_at_ms: ended_at,
+                    duration_secs: (ended_at - actual_play_start) / 1000.0,
+                },
+            );
+        }
         if let Some(id) = release_id {
             crate::window::game_finished(&app, id);
         } else if minimized_by_launch || state.settings.get().game.refocus_on_exit {
@@ -1590,10 +1627,14 @@ pub fn content_install(
         let downloader = downloader_for_job(&state, DownloadPriority::Interactive, &job);
         let cancel = job.cancel_token();
         let result: Result<(), AppError> = async {
-            let prepared = content
+            let mut prepared = content
                 .prepare_install(&state.http_client(), &state.curseforge, &plan)
                 .await
                 .map_err(|e| state.capture_app_error(&job, "下载", e))?;
+            if state.settings.get().appearance.mod_chinese_prefix {
+                let learned = state.learned_names();
+                prepared.apply_chinese_prefixes(|source, id| learned.zh(source, id));
+            }
             // 作者禁止第三方下载、Modrinth 上也没有同样文件的：开始补件，一边下载其他文件一边等
             let claim =
                 crate::claims::start(&app, &state, &job, title.clone(), prepared.manual.clone());
@@ -1831,10 +1872,14 @@ fn start_update_job(
         let downloader = downloader_for_job(&state, DownloadPriority::Interactive, &job);
         let cancel = job.cancel_token();
         let result: Result<(), AppError> = async {
-            let prepared = content
+            let mut prepared = content
                 .prepare_update(&state.http_client(), &state.curseforge, &updates)
                 .await
                 .map_err(|e| state.capture_app_error(&job, "下载新版本", e))?;
+            if state.settings.get().appearance.mod_chinese_prefix {
+                let learned = state.learned_names();
+                prepared.apply_chinese_prefixes(|source, id| learned.zh(source, id));
+            }
             let claim =
                 crate::claims::start(&app, &state, &job, title.clone(), prepared.manual.clone());
             let staged = content
@@ -2140,8 +2185,11 @@ pub(crate) async fn pick(
                 )
                 .blocking_pick_file(),
             Pick::Image => dialog
-                .set_title("选一张图当这个世界的背景")
-                .add_filter("图片（PNG、JPG）", &["png", "jpg", "jpeg"])
+                .set_title("选择世界的背景图或动态视频")
+                .add_filter(
+                    "图片与动态视频（PNG、JPG、WebP、GIF、MP4、WebM）",
+                    &["png", "jpg", "jpeg", "webp", "gif", "mp4", "webm"],
+                )
                 .blocking_pick_file(),
             Pick::Java => dialog
                 .set_title("选择 Java（Java 文件夹里 bin 下面的 java.exe）")

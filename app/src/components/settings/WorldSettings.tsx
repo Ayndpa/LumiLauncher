@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Download, RefreshCw, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import { reportError } from "@/lib/report";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
 import { Button } from "../ui/Button";
+import { CheckboxMark } from "../ui/Checkbox";
 import { Dialog } from "../ui/Dialog";
 import { Truncated } from "../ui/HoverCard";
 import { LightSpinner } from "../ui/LightSpinner";
@@ -48,6 +49,7 @@ export function WorldSettings({
   update: UpdateSettings;
 }) {
   const { t } = useTranslation();
+  const autoCover = settings.appearance.autoCover ?? true;
   const gameDir = useAppStore((s) => s.gameDir);
   const chooseGameDir = useAppStore((s) => s.chooseGameDir);
   const backupsVersion = useGameStore((s) => s.backupsVersion);
@@ -315,9 +317,9 @@ export function WorldSettings({
               onClick={() => void refreshStorage()}
             >
               {scanning ? (
-                <LightSpinner className="size-3.5" />
+                <LightSpinner className="size-4" />
               ) : (
-                <RefreshCw className="size-3.5" aria-hidden />
+                <RefreshCw className="size-4" aria-hidden />
               )}
               {t("settings.storage.refresh")}
             </Button>
@@ -327,7 +329,7 @@ export function WorldSettings({
               <div
                 role="img"
                 aria-label={t("settings.storage.total", { size: formatSize(totalBytes) })}
-                className="relative h-2.5 overflow-hidden rounded-control bg-surface-hover"
+                className="relative h-2.5 overflow-hidden rounded-pill bg-surface-hover"
               >
                 {barSegments.map((seg) => (
                   <motion.div
@@ -342,7 +344,7 @@ export function WorldSettings({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-fg-muted text-xs">
                 {segments.map((seg) => (
                   <span key={seg.key} className="inline-flex items-center gap-1.5 tabular-nums">
-                    <span className={`size-2 rounded-tag ${seg.color}`} aria-hidden />
+                    <span className={`size-2 rounded-badge ${seg.color}`} aria-hidden />
                     {t(`settings.storage.${seg.key}`)} {formatSize(seg.bytes)}
                   </span>
                 ))}
@@ -371,7 +373,7 @@ export function WorldSettings({
                 {cleaningCache ? (
                   <LightSpinner className="size-4" />
                 ) : (
-                  <Trash2 className="size-3.5" aria-hidden />
+                  <Trash2 className="size-4" aria-hidden />
                 )}
                 {t("settings.storage.cleanCache")}
               </Button>
@@ -406,6 +408,22 @@ export function WorldSettings({
               checked={settings.worlds.autoBackup}
               onChange={(autoBackup) =>
                 update((s) => ({ ...s, worlds: { ...s.worlds, autoBackup } }))
+              }
+            />
+          }
+        />
+        <Row
+          label={t("settings.worldAlbum")}
+          hint={
+            autoCover ? t("settings.worldAlbumHint") : t("settings.worldAlbumDisabledByAutoCover")
+          }
+          control={
+            <Switch
+              label={t("settings.worldAlbum")}
+              checked={autoCover && (settings.worlds.albumEnabled ?? true)}
+              disabled={!autoCover}
+              onChange={(albumEnabled) =>
+                update((s) => ({ ...s, worlds: { ...s.worlds, albumEnabled } }))
               }
             />
           }
@@ -489,7 +507,7 @@ export function WorldSettings({
                 disabled={profileBusy}
                 onClick={() => void exportSettings()}
               >
-                <Download className="size-3.5" aria-hidden />
+                <Download className="size-4" aria-hidden />
                 {t("settings.storage.export")}
               </Button>
               <Button
@@ -497,7 +515,7 @@ export function WorldSettings({
                 disabled={profileBusy}
                 onClick={() => void importSettings()}
               >
-                <Upload className="size-3.5" aria-hidden />
+                <Upload className="size-4" aria-hidden />
                 {t("settings.storage.import")}
               </Button>
             </div>
@@ -550,7 +568,7 @@ export function WorldSettings({
               size: formatSize(unusedTotalBytes),
             })}
           </p>
-          <div className="max-h-64 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+          <div className="max-h-64 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
             {(unusedList ?? []).map((item) => {
               const checked = selectedUnused.has(item.id);
               return (
@@ -567,18 +585,9 @@ export function WorldSettings({
                       return next;
                     })
                   }
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover"
+                  className="lumi-option flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left text-sm"
                 >
-                  <span
-                    className={`grid size-4 shrink-0 place-items-center rounded-tag border transition-colors duration-(--motion-press) ${
-                      checked
-                        ? "border-accent bg-accent text-on-accent"
-                        : "border-line bg-surface-2"
-                    }`}
-                    aria-hidden
-                  >
-                    {checked && <Check className="size-3" />}
-                  </span>
+                  <CheckboxMark checked={checked} />
                   <span className="min-w-0 flex-1 truncate font-mono text-xs">{item.id}</span>
                   <span className="shrink-0 text-fg-muted text-xs tabular-nums">
                     {formatSize(item.bytes ?? 0)}

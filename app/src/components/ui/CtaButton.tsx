@@ -1,25 +1,29 @@
+import { motion } from "motion/react";
 import { type ButtonHTMLAttributes, type ReactNode, useState } from "react";
+import { useMagnetic } from "@/lib/interactions";
 import { playLumiSound } from "@/lib/sound";
 import { LumiIcon } from "../art/LumiIcon";
 import { Truncated } from "./HoverCard";
 
-const burstAngles = [-155, -125, -95, -65, -35, -5];
+const burstAngles = [-165, -140, -115, -90, -65, -40, -15, 10];
 
 type Size = "md" | "lg";
 type Variant = "accent" | "neutral";
 
-const sizes: Record<Size, { button: string; icon: string; label: string }> = {
-  lg: { button: "h-16 gap-4 pr-11 pl-2.5", icon: "size-11", label: "text-xl" },
-  md: { button: "h-12 gap-3 pr-7 pl-2", icon: "size-8", label: "text-base" },
+const sizes: Record<Size, { button: string; icon: string; glyph: 16 | 20; label: string }> = {
+  // 图标框是整数像素，里面的三角按对应网格画（40 → 20、28 → 16），不用百分比算出小数像素
+  lg: { button: "h-14 gap-3.5 pr-9 pl-2.5", icon: "size-10", glyph: 20, label: "text-xl" },
+  md: { button: "h-11 gap-3 pr-6 pl-2", icon: "size-7", glyph: 16, label: "text-base" },
 };
 
 const variants: Record<Variant, { button: string; icon: string }> = {
   accent: {
-    button: "bg-accent text-on-accent hover:bg-accent-hover",
-    icon: "bg-on-accent text-accent",
+    button: "bg-accent text-on-accent hover:bg-accent-hover shadow-cta",
+    icon: "bg-on-accent/18 text-on-accent ring-1 ring-on-accent/35 ring-inset",
   },
+  /** 次要的大按钮（游戏运行中的「结束游戏」）：浮层材质，压在截图上自动是黑曜石，不再是一块实心白板 */
   neutral: {
-    button: "bg-surface text-fg hover:bg-surface-hover",
+    button: "lumi-mat-float",
     icon: "bg-surface-hover text-fg",
   },
 };
@@ -32,13 +36,15 @@ interface CtaButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "
   icon?: ReactNode;
   size?: Size;
   variant?: Variant;
-  /** 直达世界时再散开六颗光点。 */
+  /** 直达世界时散开 8 颗微光尘埃 */
   burst?: boolean;
 }
 
 /**
- * 主按钮：一页只有一个（继续、开始游戏），胶囊形（圆角「主按钮」档），比别的按钮都大、都亮。
- * 三个参考的游戏启动器都是这样：右下角一个胶囊，旁边配一个圆形小按钮。
+ * 2.0 招牌主按钮「微光点火仪式」：
+ * - 主色星晕（--shadow-cta）+ 1px 顶脊光取代浑浊 4px 灰白外环；
+ * - 半透明微光内腔核取代沉闷深斑圆盘；
+ * - 悬停 25° 光学折射扫光 + 轻磁吸（high 档）+ 按下统一的 lumi-press，缩放走「仪式」弹簧曲线 --motion-spring-ritual（松手回弹）+ 8 颗微尘迸发。
  */
 export function CtaButton({
   label,
@@ -49,16 +55,23 @@ export function CtaButton({
   className = "",
   burst = false,
   onClick,
+  disabled,
   ...props
 }: CtaButtonProps) {
   const s = sizes[size];
   const v = variants[variant];
   const [press, setPress] = useState({ count: 0, burst: false });
+  const magnetic = useMagnetic(variant === "accent" && !disabled ? 4 : 0);
+
   return (
-    <button
+    <motion.button
       type="button"
-      className={`lumi-cta relative isolate inline-flex shrink-0 items-center whitespace-nowrap rounded-cta font-semibold shadow-cta transition-[background-color,color,scale,opacity] duration-(--motion-press) ease-out active:scale-97 disabled:pointer-events-none disabled:opacity-45 ${s.button} ${v.button} ${className}`}
-      {...props}
+      disabled={disabled}
+      style={{ x: magnetic.x, y: magnetic.y }}
+      onPointerMove={magnetic.handlers.onPointerMove}
+      onPointerLeave={magnetic.handlers.onPointerLeave}
+      className={`lumi-cta lumi-press group/cta [transition:background-color_var(--motion-press)_var(--motion-ease-out),color_var(--motion-press)_var(--motion-ease-out),opacity_var(--motion-press)_var(--motion-ease-out),scale_360ms_var(--motion-spring-ritual)] relative isolate inline-flex shrink-0 items-center overflow-visible whitespace-nowrap rounded-pill font-semibold disabled:pointer-events-none disabled:opacity-45 ${s.button} ${v.button} ${className}`}
+      {...(props as Record<string, unknown>)}
       onClick={(event) => {
         if (variant === "accent") {
           setPress((previous) => ({ count: previous.count + 1, burst }));
@@ -73,34 +86,47 @@ export function CtaButton({
           aria-hidden
           className="lumi-cta-press pointer-events-none absolute inset-0"
         >
-          <span className="lumi-cta-ring absolute inset-0 rounded-cta border border-accent" />
+          <span className="lumi-cta-ring absolute inset-0 rounded-pill border border-accent" />
           {press.burst &&
             burstAngles.map((angle) => (
               <span
                 key={angle}
-                className="lumi-cta-ray absolute top-1/2 left-8"
+                className="lumi-cta-ray absolute top-1/2 left-7"
                 style={{ transform: `rotate(${angle}deg)` }}
               >
-                <span className="lumi-cta-particle block size-2.5 rounded-full" />
+                <span className="lumi-cta-particle block size-2 rounded-pill" />
               </span>
             ))}
         </span>
       )}
-      <span className={`relative grid shrink-0 place-items-center rounded-cta ${s.icon} ${v.icon}`}>
+
+      <span
+        className={`lumi-cta-core relative grid shrink-0 place-items-center rounded-pill ${s.icon} ${v.icon}`}
+      >
         {variant === "accent" && (
-          <span aria-hidden className="lumi-cta-breath absolute inset-0 rounded-cta bg-accent/20" />
+          <>
+            <span
+              aria-hidden
+              className="lumi-cta-breath absolute inset-0 rounded-pill bg-on-accent/15"
+            />
+            <span
+              aria-hidden
+              className="lumi-cta-orbit pointer-events-none absolute -inset-1 rounded-pill border border-dashed border-on-accent/35 opacity-0"
+            />
+          </>
         )}
-        {icon ?? <LumiIcon name="play" className="lumi-cta-icon relative size-[55%]" />}
+        {icon ?? <LumiIcon name="play" size={s.glyph} className="lumi-cta-play-svg relative" />}
       </span>
-      <span className="flex flex-col items-start leading-tight">
-        <span className={`tracking-[0.14em] ${s.label}`}>{label}</span>
+
+      <span className="relative flex flex-col items-start leading-tight">
+        <span className={`tracking-[0.12em] ${s.label}`}>{label}</span>
         {sub && (
           <Truncated
-            className="max-w-64 truncate font-normal text-2xs tracking-normal opacity-85"
+            className="max-w-64 truncate font-normal text-2xs tracking-normal opacity-90"
             text={sub}
           />
         )}
       </span>
-    </button>
+    </motion.button>
   );
 }

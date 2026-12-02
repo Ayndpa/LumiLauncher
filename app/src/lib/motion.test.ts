@@ -1,5 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { pageTransition, pageVariants, routeDepth, routeDirection } from "./motion";
+import {
+  duration,
+  pageTransition,
+  pageVariants,
+  routeDepth,
+  routeDirection,
+  spring,
+  staggerDelay,
+} from "./motion";
+
+describe("6 档命名弹簧与对数交错", () => {
+  it("提供 6 档标准弹簧与兼容别名", () => {
+    for (const key of [
+      "snap",
+      "silky",
+      "magnetic",
+      "float",
+      "ritual",
+      "sheet",
+      "gentle",
+      "snappy",
+    ] as const) {
+      expect(spring[key].type).toBe("spring");
+    }
+    expect(duration.ritual).toBe(0.36);
+  });
+
+  it("交错延迟遵循 180ms 对数封顶", () => {
+    expect(staggerDelay(0)).toBe(0);
+    expect(staggerDelay(3)).toBeCloseTo(0.084, 3);
+    expect(staggerDelay(30)).toBe(0.18);
+  });
+});
 
 describe("页面过渡方向与减少动效", () => {
   it("区分平级切页、下钻与返回", () => {

@@ -129,7 +129,7 @@ export function LinkedRoots() {
         title={t("linked.group")}
         action={
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void pickFolder()}>
-            <FolderPlus className="size-3.5" aria-hidden />
+            <FolderPlus className="size-4" aria-hidden />
             {t("linked.add")}
           </Button>
         }
@@ -152,7 +152,7 @@ export function LinkedRoots() {
                       disabled={busy}
                       onClick={() => void restore(root)}
                     >
-                      <Undo2 className="size-3.5" aria-hidden />
+                      <Undo2 className="size-4" aria-hidden />
                       {t("linked.restore", { count: root.hidden })}
                     </Button>
                   )}
@@ -188,7 +188,7 @@ export function LinkedRoots() {
                     disabled={busy}
                     onClick={() => void addFound(root.id)}
                   >
-                    <Link2 className="size-3.5" aria-hidden />
+                    <Link2 className="size-4" aria-hidden />
                     {t("linked.link")}
                   </Button>
                 }

@@ -14,7 +14,7 @@ We have this policy for one reason: counterfeit launchers bundled with malware o
 
 - **Names**: `Lumi`, `Lumi Launcher` and `微光` when used for a Minecraft launcher or a related product
 - **Identifiers**: the application ID `com.lumilauncher.lumi` and the User-Agent `LumiLauncher/<version>`
-- **Visual identity**: the Lumi app icon and logo (`app/src-tauri/icons/`, `app/src/assets/art/lumi-mark.png`), the original illustrations (`app/src/assets/art/`), the promotional banner (`docs/screenshots/social-preview.png`) and the author avatar
+- **Visual identity & original artwork (`All Rights Reserved` — NOT licensed under GPL-3.0)**: the Lumi app icon and logo (`app/src-tauri/icons/`, `app/src/assets/art/lumi-mark.png`), the custom Lumi vector icon set and original UI illustrations/emblems (`app/src/components/art/`, `app/src/assets/art/`), promotional banners and showcase media (`docs/screenshots/`), and the author avatar (`app/src/assets/art/author-kokoa77.png`)
 - **Credentials**: Lumi's Microsoft Entra Client ID, updater signing key and public key, and API keys issued to Lumi
 
 ### What You Can Do Without Asking
@@ -38,7 +38,7 @@ You may mirror an **unmodified** official build if all of the following are true
 If you distribute a modified version, you must:
 
 1. **Use your own name, application ID and icon.** Do not use `Lumi`, `Lumi Launcher`, `微光` or anything confusingly similar as your product name, and do not reuse `com.lumilauncher.lumi`
-2. **Replace the brand assets** listed above with your own. They are licensed under `GPL-3.0-only` together with the code, but the Section 7 terms forbid using them in a way that implies your build is official Lumi
+2. **Remove and replace all brand and original visual assets** listed above (`app/src-tauri/icons/`, `app/src/assets/art/`, `app/src/components/art/`, `docs/screenshots/`). They are **Copyright (C) 2026 kokoa-77 — All Rights Reserved** and are **excluded from GPL-3.0-only**; copying, tracing, adapting, or redistributing them in any fork or third-party project (open-source or closed-source) is prohibited without written permission
 3. **Say clearly that your build is modified** and that it is not made, endorsed or supported by the Lumi project
 4. **Do not reuse Lumi's credentials.** Register your own Microsoft Entra application, generate your own updater keys and request your own API keys, or leave them unset
 5. **Keep the license and copyright notices**, and publish your source code under `GPL-3.0-only`, as the license requires
@@ -85,7 +85,7 @@ Lumi 的源代码是自由软件，以 `GPL-3.0-only` 发布，你可以学习�
 
 - **名称**：用于 Minecraft 启动器或相关产品的 `Lumi`、`Lumi Launcher`、`微光`
 - **标识**：应用 ID `com.lumilauncher.lumi`、User-Agent `LumiLauncher/<版本号>`
-- **视觉形象**：Lumi 应用图标和 Logo（`app/src-tauri/icons/`、`app/src/assets/art/lumi-mark.png`）、原创插画（`app/src/assets/art/`）、宣传横幅（`docs/screenshots/social-preview.png`）和作者头像
+- **视觉形象与原创美术资产（`All Rights Reserved` 保留所有权利，不随 GPL-3.0 开源授权）**：Lumi 应用图标和 Logo（`app/src-tauri/icons/`、`app/src/assets/art/lumi-mark.png`）、原创自绘图标集与矢量插画/封面纹章（`app/src/components/art/`、`app/src/assets/art/`）、宣传横幅与展示图（`docs/screenshots/`）和作者头像（`app/src/assets/art/author-kokoa77.png`）
 - **凭据**：Lumi 的 Microsoft Entra Client ID、自动更新的签名私钥和公钥，以及发给 Lumi 的各类 API Key
 
 ### 不用问就可以做的
@@ -109,7 +109,7 @@ Lumi 的源代码是自由软件，以 `GPL-3.0-only` 发布，你可以学习�
 分发修改版时必须：
 
 1. **用自己的名称、应用 ID 和图标**：产品名不得使用 `Lumi`、`Lumi Launcher`、`微光` 或容易混淆的近似名称，不得沿用 `com.lumilauncher.lumi`
-2. **换掉上面列出的品牌素材**：它们和代码一样以 `GPL-3.0-only` 发布，但第 7 条附加条款禁止用它们让人以为你的版本是官方 Lumi
+2. **删除并完全替换上面列出的品牌与原创视觉素材**（`app/src-tauri/icons/`、`app/src/assets/art/`、`app/src/components/art/`、`docs/screenshots/`）：上述素材为 **Copyright (C) 2026 kokoa-77 保留所有权利（All Rights Reserved）**，**不包含在 `GPL-3.0-only` 授权范围内**，未经书面许可禁止任何分支、衍生版或第三方项目（无论开源还是闭源）复制、描摹、改作或再分发
 3. **明确说明这是修改版**，并非由 Lumi 项目制作、认可或提供支持
 4. **不得沿用 Lumi 的凭据**：自己注册 Microsoft Entra 应用、生成自己的更新密钥、申请自己的 API Key，或者留空
 5. **保留许可证与版权声明**，并按许可证要求以 `GPL-3.0-only` 公开源代码

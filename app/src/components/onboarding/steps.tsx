@@ -12,6 +12,7 @@ import {
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { IconTile } from "@/components/ui/IconTile";
 import { unwrap } from "@/lib/api";
 import {
   commands,
@@ -34,6 +35,7 @@ import { PlayerHead } from "../PlayerHead";
 import { AccentPicker } from "../settings/AccentPicker";
 import { Button } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
+import { ChoiceCard } from "../ui/ChoiceCard";
 import { Segmented } from "../ui/Segmented";
 import { Tag } from "../ui/Tag";
 import { type FindSelection, findKey, runFindSelection } from "./findGames";
@@ -63,7 +65,7 @@ function PickRow({
   return (
     <li>
       <label
-        className={`flex items-center gap-3 rounded-panel border border-line bg-surface px-4 py-3 shadow-raised transition-colors duration-(--motion-press) ${
+        className={`flex items-center gap-3 rounded-panel lumi-mat-card px-4 py-3 transition-colors duration-(--motion-press) ${
           disabled ? "opacity-60" : done ? "" : "cursor-pointer hover:bg-surface-hover"
         }`}
       >
@@ -333,17 +335,15 @@ export function FindStep({
           <div className="flex items-center justify-between gap-3">
             <p className="text-fg-muted text-xs">{t("onboarding.find.pickHint")}</p>
             <Button size="sm" disabled={editingLocked} onClick={() => void pickFolder()}>
-              <FolderPlus className="size-3.5" aria-hidden />
+              <FolderPlus className="size-4" aria-hidden />
               {t("onboarding.find.pick")}
             </Button>
           </div>
         )}
         <section>
           <Caption>{t("onboarding.find.own")}</Caption>
-          <div className="flex items-center gap-3 rounded-panel border border-line bg-surface px-4 py-3 shadow-raised">
-            <span className="grid size-9 shrink-0 place-items-center rounded-row bg-accent-soft text-accent">
-              <FolderOpen className="size-4" aria-hidden />
-            </span>
+          <div className="flex items-center gap-3 rounded-panel lumi-mat-card px-4 py-3">
+            <IconTile icon={FolderOpen} />
             <p className="min-w-0 flex-1 wrap-anywhere text-sm">
               {info?.path ?? t("common.loading")}
             </p>
@@ -408,7 +408,7 @@ export function AccountStep({ onNext, onBack }: { onNext: () => void; onBack: ()
       ) : (
         current && (
           <div className="flex flex-col gap-6">
-            <div className="flex items-center gap-4 rounded-panel border border-line bg-surface p-4 shadow-raised">
+            <div className="flex items-center gap-4 rounded-panel lumi-mat-card p-4">
               <PlayerHead name={current.name} skin={skin} className="size-10" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{current.name}</p>
@@ -441,14 +441,11 @@ function ThemeTile({
   onPick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
+    <ChoiceCard
+      selected={selected}
+      shape="panel"
       onClick={onPick}
-      className={`flex flex-col gap-2 rounded-panel border p-2 text-left transition-colors duration-(--motion-press) ${
-        selected ? "border-accent bg-accent-soft" : "border-line bg-surface hover:bg-surface-hover"
-      }`}
+      className="flex flex-col gap-2 p-2"
     >
       <div className="relative">
         <div data-theme={mode === "dark" ? "dark" : "light"}>
@@ -463,8 +460,8 @@ function ThemeTile({
           </div>
         )}
       </div>
-      <span className={`px-1 text-sm ${selected ? "font-medium text-accent" : ""}`}>{label}</span>
-    </button>
+      <span className={`px-1 text-sm ${selected ? "font-medium" : ""}`}>{label}</span>
+    </ChoiceCard>
   );
 }
 
@@ -547,8 +544,8 @@ export function LookStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
 /** 准备好了之后做什么（欢迎页「开始使用」时照着做） */
 export type ReadyChoice = "continue" | "new" | "discover" | "library" | "later";
 
-/** 一个能选的去处：选中是主色浅底 + 主色字（docs/DESIGN.md「选中」） */
-function ChoiceCard({
+/** 一个能选的去处（选择卡：选中是主色浅底 + 选中色字 + 右上角勾章） */
+function ReadyOption({
   icon: Icon,
   title,
   hint,
@@ -562,32 +559,18 @@ function ChoiceCard({
   onSelect: () => void;
 }) {
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
+    <ChoiceCard
+      selected={selected}
+      shape="panel"
       onClick={onSelect}
-      className={`flex items-center gap-4 rounded-panel border p-4 text-left transition-colors duration-(--motion-press) ${
-        selected
-          ? "border-accent bg-accent-soft"
-          : "border-line bg-surface shadow-raised hover:bg-surface-hover"
-      }`}
+      className="flex items-center gap-4 p-4 pr-8"
     >
-      <span
-        className={`grid size-10 shrink-0 place-items-center rounded-row ${
-          selected ? "bg-accent text-on-accent" : "bg-accent-soft text-accent"
-        }`}
-      >
-        <Icon className="size-5" aria-hidden />
-      </span>
+      <IconTile icon={Icon} />
       <span className="min-w-0 flex-1">
-        <span className={`block font-medium text-sm ${selected ? "text-accent" : ""}`}>
-          {title}
-        </span>
+        <span className="block font-medium text-sm">{title}</span>
         <span className="block text-fg-muted text-xs">{hint}</span>
       </span>
-      {selected && <Check className="size-4 shrink-0 text-accent" aria-hidden />}
-    </button>
+    </ChoiceCard>
   );
 }
 
@@ -619,7 +602,7 @@ export function ReadyStep({
   const recent = ready?.world;
   const world = recent?.world;
   const card = (key: ReadyChoice, icon: LucideIcon, title: string, hint: string) => (
-    <ChoiceCard
+    <ReadyOption
       key={key}
       icon={icon}
       title={title}

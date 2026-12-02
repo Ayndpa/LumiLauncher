@@ -77,7 +77,7 @@ export function JavaArgsRows({
 
 /** 「做完了」的样子：主色浅底 + 主色字 + 勾（docs/DESIGN.md 第 5 节） */
 const DONE =
-  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control bg-accent-soft px-3 font-medium text-accent text-xs";
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill bg-accent-soft px-3 font-medium text-accent-text text-xs";
 
 /** 预设里的一行：名字 + 一句说明（+ 参数原文），右边一个按钮 */
 function PresetRow({
@@ -133,7 +133,7 @@ function PresetsDialog({
         <section className="flex flex-col gap-2">
           <h3 className="px-1 font-medium text-fg-muted text-xs">{t("java.presets.gcGroup")}</h3>
           {userGc && <p className="px-1 text-warning text-xs">{t("java.presets.gcUserWrote")}</p>}
-          <div className="divide-y divide-line rounded-panel border border-line bg-surface">
+          <div className="divide-y divide-line rounded-panel lumi-mat-card">
             {GC_OPTIONS.map((gc) => (
               <PresetRow
                 key={gc}
@@ -142,7 +142,7 @@ function PresetsDialog({
                 action={
                   gc === value.gcPreset ? (
                     <span className={DONE}>
-                      <Check className="size-3.5" aria-hidden />
+                      <Check className="size-4" aria-hidden />
                       {t("java.presets.inUse")}
                     </span>
                   ) : (
@@ -161,7 +161,7 @@ function PresetsDialog({
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="px-1 font-medium text-fg-muted text-xs">{t("java.presets.argsGroup")}</h3>
-          <div className="divide-y divide-line rounded-panel border border-line bg-surface">
+          <div className="divide-y divide-line rounded-panel lumi-mat-card">
             {ARG_PRESETS.map((preset) => {
               const added = hasArgs(value.jvmArgs, preset.args);
               return (
@@ -182,7 +182,7 @@ function PresetsDialog({
                             onChange({ ...value, jvmArgs: removeArgs(value.jvmArgs, preset.args) })
                           }
                         >
-                          <Check className="size-3.5" aria-hidden />
+                          <Check className="size-4" aria-hidden />
                           {t("java.presets.added")}
                         </button>
                       </HoverHint>

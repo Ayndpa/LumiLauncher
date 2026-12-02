@@ -108,7 +108,10 @@ describe("首次引导找游戏", () => {
         imageUrl: null,
         imageKind: null,
         imageFit: "cover",
+        isVideo: false,
         seed: null,
+        timeOfDay: "day",
+        weather: "clear",
         note: null,
       },
     };

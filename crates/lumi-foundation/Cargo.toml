@@ -1,0 +1,29 @@
+[package]
+name = "lumi-foundation"
+description = "Lumi L0 纯底座：安全路径、原子写、脱敏、配置、任务注册、根因诊断 DTO 与水合 Trait（零 HTTP / 零 SQLite）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+specta = ["dep:specta"]
+
+[dependencies]
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+specta = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "macros", "rt"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "macros", "rt", "rt-multi-thread"] }
+
+[lints]
+workspace = true

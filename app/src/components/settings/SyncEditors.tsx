@@ -16,7 +16,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { unwrap } from "@/lib/api";
@@ -31,13 +31,14 @@ import { reportError } from "@/lib/report";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { TextInput } from "../ui/Field";
-import { HoverHint } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
 import { LightSpinner } from "../ui/LightSpinner";
+import { NavItem } from "../ui/NavItem";
 import { Select } from "../ui/Select";
 import { Slider } from "../ui/Slider";
 import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
+import { ToggleIconButton } from "../ui/ToggleIconButton";
 import {
   CATALOG_OPTION_KEYS,
   domKeyCodeToMcKey,
@@ -90,35 +91,27 @@ function OptionRow({
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <div className={synced ? "" : "opacity-60"}>{control}</div>
-        <HoverHint
-          hint={
+        <ToggleIconButton
+          size="md"
+          label={
             synced
               ? t("settings.syncPage.optionsEditor.syncOn")
               : t("settings.syncPage.optionsEditor.syncOff")
           }
+          aria-label={`${label} · ${
+            synced
+              ? t("settings.syncPage.optionsEditor.syncOn")
+              : t("settings.syncPage.optionsEditor.syncOff")
+          }`}
+          on={synced}
+          onChange={onToggleSync}
         >
-          <button
-            type="button"
-            aria-pressed={synced}
-            aria-label={`${label} · ${
-              synced
-                ? t("settings.syncPage.optionsEditor.syncOn")
-                : t("settings.syncPage.optionsEditor.syncOff")
-            }`}
-            onClick={onToggleSync}
-            className={`grid size-8 shrink-0 place-items-center rounded-control border transition-colors duration-(--motion-press) ${
-              synced
-                ? "border-accent bg-accent-soft text-accent"
-                : "border-line bg-surface-2 text-fg-muted hover:bg-surface-hover hover:text-fg"
-            }`}
-          >
-            {synced ? (
-              <Link2 className="size-3.5" aria-hidden />
-            ) : (
-              <Unlink className="size-3.5" aria-hidden />
-            )}
-          </button>
-        </HoverHint>
+          {synced ? (
+            <Link2 className="size-4" aria-hidden />
+          ) : (
+            <Unlink className="size-4" aria-hidden />
+          )}
+        </ToggleIconButton>
       </div>
     </div>
   );
@@ -161,7 +154,7 @@ function ImportPicker({
         disabled={busy || !selectedId}
         onClick={() => selectedId && onImport(selectedId)}
       >
-        {busy && <LightSpinner className="size-3.5" />}
+        {busy && <LightSpinner className="size-4" />}
         {t("settings.syncPage.importFromInstance")}
       </Button>
     </div>
@@ -250,6 +243,7 @@ export function SharedOptionsEditorDialog({
   const { t, i18n } = useTranslation();
   const isZh = i18n.language.toLowerCase().startsWith("zh");
   const [tab, setTab] = useState<OptionsTabId>("skin");
+  const navId = useId();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -487,50 +481,33 @@ export function SharedOptionsEditorDialog({
             />
             {syncedCount > 0 && (
               <Button variant="secondary" size="sm" onClick={() => setDraft({})}>
-                <Unlink className="size-3.5" aria-hidden />
+                <Unlink className="size-4" aria-hidden />
                 {t("settings.syncPage.optionsEditor.unsyncAll")}
               </Button>
             )}
           </div>
         </div>
 
-        <div className="flex h-[460px] max-h-[62vh] overflow-hidden rounded-panel border border-line bg-surface">
+        <div className="flex h-[460px] max-h-[62vh] overflow-hidden rounded-panel lumi-mat-card">
           <nav
             aria-label={t("settings.syncPage.optionsEditor.title")}
-            className="flex w-44 shrink-0 flex-col gap-0.5 overflow-y-auto border-line border-r bg-surface-2/40 p-2"
+            className="flex w-44 shrink-0 flex-col gap-0.5 overflow-y-auto border-line border-r bg-mat-well p-2"
           >
-            {TABS.map(({ id, labelKey, icon: Icon }) => {
-              const active = tab === id;
-              const count = tabSyncedCount(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => {
-                    setRecordingKey(null);
-                    setTab(id);
-                  }}
-                  className={`flex items-center justify-between gap-2 rounded-row px-3 py-2 text-left text-sm transition-colors duration-(--motion-press) ${
-                    active
-                      ? "bg-accent-soft font-medium text-accent"
-                      : "text-fg-muted hover:bg-surface-hover hover:text-fg"
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <Icon className="size-4 shrink-0" aria-hidden />
-                    <span className="truncate">{t(labelKey)}</span>
-                  </span>
-                  {count > 0 && (
-                    <span
-                      className={`shrink-0 text-xs tabular-nums ${active ? "text-accent" : "text-fg-muted"}`}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {TABS.map(({ id, labelKey, icon: Icon }) => (
+              <NavItem
+                key={id}
+                active={tab === id}
+                beamId={navId}
+                count={tabSyncedCount(id)}
+                icon={<Icon className="size-4" aria-hidden />}
+                onClick={() => {
+                  setRecordingKey(null);
+                  setTab(id);
+                }}
+              >
+                {t(labelKey)}
+              </NavItem>
+            ))}
           </nav>
 
           <div className="flex min-w-0 flex-1 flex-col">
@@ -541,13 +518,13 @@ export function SharedOptionsEditorDialog({
               <div className="flex items-center gap-2">
                 {tab !== "custom" && (
                   <Button variant="ghost" size="sm" onClick={syncCurrentTabAll}>
-                    <Link2 className="size-3.5" aria-hidden />
+                    <Link2 className="size-4" aria-hidden />
                     {t("settings.syncPage.optionsEditor.syncTabAll")}
                   </Button>
                 )}
                 {currentTabSynced > 0 && (
                   <Button variant="ghost" size="sm" onClick={unsyncCurrentTabAll}>
-                    <Unlink className="size-3.5" aria-hidden />
+                    <Unlink className="size-4" aria-hidden />
                     {t("settings.syncPage.optionsEditor.unsyncTabAll")}
                   </Button>
                 )}
@@ -577,11 +554,8 @@ export function SharedOptionsEditorDialog({
                             <button
                               type="button"
                               onClick={() => setRecordingKey(recording ? null : kb.key)}
-                              className={`inline-flex h-8 min-w-28 items-center justify-center rounded-control border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
-                                recording
-                                  ? "border-accent bg-accent-soft font-medium text-accent"
-                                  : "border-line bg-surface-2 text-fg hover:bg-surface-hover"
-                              }`}
+                              aria-pressed={recording}
+                              className="lumi-choice lumi-press inline-flex h-8 min-w-28 cursor-pointer items-center justify-center rounded-pill px-3 font-mono text-xs aria-pressed:font-medium"
                             >
                               {recording
                                 ? t("settings.syncPage.optionsEditor.pressKey")
@@ -594,7 +568,7 @@ export function SharedOptionsEditorDialog({
                                 variant="ghost"
                                 onClick={() => setKey(kb.key, "key.keyboard.unknown")}
                               >
-                                <X className="size-3.5" aria-hidden />
+                                <X className="size-4" aria-hidden />
                               </IconButton>
                             )}
                           </div>
@@ -616,11 +590,8 @@ export function SharedOptionsEditorDialog({
                             <button
                               type="button"
                               onClick={() => setRecordingKey(recording ? null : key)}
-                              className={`inline-flex h-8 min-w-28 items-center justify-center rounded-control border px-3 font-mono text-xs transition-colors duration-(--motion-press) ${
-                                recording
-                                  ? "border-accent bg-accent-soft font-medium text-accent"
-                                  : "border-line bg-surface-2 text-fg hover:bg-surface-hover"
-                              }`}
+                              aria-pressed={recording}
+                              className="lumi-choice lumi-press inline-flex h-8 min-w-28 cursor-pointer items-center justify-center rounded-pill px-3 font-mono text-xs aria-pressed:font-medium"
                             >
                               {recording
                                 ? t("settings.syncPage.optionsEditor.pressKey")
@@ -636,7 +607,7 @@ export function SharedOptionsEditorDialog({
                 <div className="flex flex-col gap-3 py-2">
                   <div className="relative">
                     <Search
-                      className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-3.5 text-fg-muted"
+                      className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-fg-muted"
                       aria-hidden
                     />
                     <TextInput
@@ -680,7 +651,7 @@ export function SharedOptionsEditorDialog({
                       size="sm"
                       disabled={!newKey.trim() || newKey.includes(":")}
                     >
-                      <Plus className="size-3.5" aria-hidden />
+                      <Plus className="size-4" aria-hidden />
                       {t("settings.syncPage.optionsEditor.customAdd")}
                     </Button>
                   </form>
@@ -709,7 +680,7 @@ export function SharedOptionsEditorDialog({
                             variant="ghost"
                             onClick={() => removeKey(key)}
                           >
-                            <Trash2 className="size-3.5" aria-hidden />
+                            <Trash2 className="size-4" aria-hidden />
                           </IconButton>
                         </div>
                       ))}
@@ -876,12 +847,12 @@ export function SharedServersEditorDialog({
             />
           </div>
           <Button type="submit" variant="secondary" disabled={busy || !address.trim()}>
-            <Plus className="size-3.5" aria-hidden />
+            <Plus className="size-4" aria-hidden />
             {t("settings.syncPage.serversEditor.add")}
           </Button>
         </form>
 
-        <div className="max-h-72 overflow-y-auto rounded-panel border border-line bg-surface">
+        <div className="max-h-72 overflow-y-auto rounded-panel lumi-mat-card">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-fg-muted text-sm">
               <LightSpinner className="size-4" />
@@ -989,7 +960,7 @@ export function SharedPacksEditorDialog({
       footer={
         <>
           <Button variant="secondary" onClick={() => void openFolder()}>
-            <FolderOpen className="size-3.5" aria-hidden />
+            <FolderOpen className="size-4" aria-hidden />
             {t("settings.syncPage.openFolder")}
           </Button>
           <Button variant="primary" onClick={onClose}>
@@ -1003,7 +974,7 @@ export function SharedPacksEditorDialog({
           {t("settings.syncPage.packsEditor.hint")}
         </p>
 
-        <div className="max-h-72 overflow-y-auto rounded-panel border border-line bg-surface">
+        <div className="max-h-72 overflow-y-auto rounded-panel lumi-mat-card">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-fg-muted text-sm">
               <LightSpinner className="size-4" />
@@ -1166,12 +1137,12 @@ export function SharedCommandsEditorDialog({
             />
           </div>
           <Button type="submit" variant="secondary" disabled={saving || !input.trim()}>
-            <Plus className="size-3.5" aria-hidden />
+            <Plus className="size-4" aria-hidden />
             {t("settings.syncPage.commandsEditor.add")}
           </Button>
         </form>
 
-        <div className="max-h-72 overflow-y-auto rounded-panel border border-line bg-surface">
+        <div className="max-h-72 overflow-y-auto rounded-panel lumi-mat-card">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-fg-muted text-sm">
               <LightSpinner className="size-4" />
@@ -1192,7 +1163,7 @@ export function SharedCommandsEditorDialog({
                     disabled={saving}
                     onClick={() => void persist(lines.filter((item) => item !== cmd))}
                   >
-                    <Trash2 className="size-3.5" aria-hidden />
+                    <Trash2 className="size-4" aria-hidden />
                   </IconButton>
                 </div>
               ))}
@@ -1271,7 +1242,7 @@ export function SharedHotbarEditorDialog({
         <p className="text-fg-muted text-xs leading-relaxed">
           {t("settings.syncPage.hotbarEditor.hint")}
         </p>
-        <div className="rounded-panel border border-line bg-surface px-4 py-3 text-sm">
+        <div className="rounded-panel lumi-mat-card px-4 py-3 text-sm">
           {hotbarBytes !== null
             ? t("settings.syncPage.hotbarEditor.statusSaved", { size: formatSize(hotbarBytes) })
             : t("settings.syncPage.hotbarEditor.statusEmpty")}

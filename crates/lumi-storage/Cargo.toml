@@ -1,0 +1,37 @@
+[package]
+name = "lumi-storage"
+description = "Lumi L1 混合存储引擎：SQLite WAL+FTS5 单写者 Actor、双哈希 CAS v2、FastCDC 增量包、本地水合与零丢失迁徙"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+specta = ["dep:specta", "lumi-foundation/specta"]
+
+[dependencies]
+blake3 = { workspace = true }
+fastcdc = { workspace = true }
+lumi-foundation = { workspace = true }
+lumi-platform = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
+specta = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt", "sync"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+zip = { workspace = true }
+zstd = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread"] }
+
+[lints]
+workspace = true

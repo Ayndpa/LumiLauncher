@@ -317,8 +317,10 @@ impl ClaimSession {
         true
     }
 
-    /// 用户拖进来或选中的文件（文件夹会看里面一层）。每个文件都给一句结果。
+    /// 用户拖进来或选中的文件（文件夹会看里面一层）。并发计算校验哈希后逐项认领。
     pub async fn offer(&self, paths: Vec<PathBuf>) {
+        use futures_util::stream::{self, StreamExt};
+
         let mut files = Vec::new();
         for path in paths {
             if path.is_dir() {
@@ -327,6 +329,7 @@ impl ClaimSession {
                 files.push(path);
             }
         }
+        let mut valid_files = Vec::new();
         let mut notices = Vec::new();
         for path in files {
             let name = path
@@ -337,7 +340,29 @@ impl ClaimSession {
                 notices.push(format!("「{name}」不是 .jar 或 .zip 文件"));
                 continue;
             }
-            match self.check(&path, true, false).await {
+            valid_files.push((path, name));
+        }
+
+        // 有界并发预先计算批量文件 SHA-1，避免大批量拖入时串行阻塞 I/O
+        let hashed: Vec<(PathBuf, String, Result<String, std::io::Error>)> =
+            stream::iter(valid_files.into_iter().map(|(path, name)| async move {
+                let sha1 = sha1_file(&path).await;
+                (path, name, sha1)
+            }))
+            .buffer_unordered(4)
+            .collect()
+            .await;
+
+        for (path, name, sha1_res) in hashed {
+            let sha1 = match sha1_res {
+                Ok(h) => Some(h),
+                Err(error) => {
+                    tracing::warn!(%error, file = %path.display(), "读不了这个文件，跳过");
+                    notices.push(format!("「{name}」无法读取，已跳过"));
+                    continue;
+                }
+            };
+            match self.check_with_hash(&path, sha1, true, false).await {
                 Verdict::Claimed => {}
                 Verdict::AlreadyClaimed => notices.push(format!("「{name}」已经认领过了")),
                 Verdict::WrongVersion(index, got) => {
@@ -400,12 +425,26 @@ impl ClaimSession {
     /// 看一个文件：哈希对上了就认领；`identify` 为真时再用指纹查它是什么。
     /// `from_watched`：文件是在盯着的下载文件夹里找到的（只有这种才可能按设置移走）。
     async fn check(&self, path: &Path, identify: bool, from_watched: bool) -> Verdict {
-        let sha1 = match sha1_file(path).await {
-            Ok(sha1) => sha1,
-            Err(error) => {
-                tracing::warn!(%error, file = %path.display(), "读不了这个文件，跳过");
-                return Verdict::Unknown;
-            }
+        self.check_with_hash(path, None, identify, from_watched)
+            .await
+    }
+
+    async fn check_with_hash(
+        &self,
+        path: &Path,
+        precomputed_sha1: Option<String>,
+        identify: bool,
+        from_watched: bool,
+    ) -> Verdict {
+        let sha1 = match precomputed_sha1 {
+            Some(h) => h,
+            None => match sha1_file(path).await {
+                Ok(sha1) => sha1,
+                Err(error) => {
+                    tracing::warn!(%error, file = %path.display(), "读不了这个文件，跳过");
+                    return Verdict::Unknown;
+                }
+            },
         };
         let index = {
             let state = self.lock();
@@ -520,24 +559,58 @@ fn is_candidate_name(name: &str) -> bool {
     lower.ends_with(".jar") || lower.ends_with(".zip")
 }
 
-/// 文件夹里（只看一层）的候选文件：路径、大小、修改时间。读不了的文件夹当成空的。
+/// 文件夹及 1 层非隐藏子目录中的候选文件（不递归更深层级，且绝不跟随符号链接）。读不了的目录当成空的。
 async fn list_candidates(dir: &Path) -> Vec<(PathBuf, u64, SystemTime)> {
     let dir = dir.to_path_buf();
     let listed = tokio::task::spawn_blocking(move || {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             return Vec::new();
         };
-        entries
-            .flatten()
-            .filter(|e| is_candidate_name(&e.file_name().to_string_lossy()))
-            .filter_map(|e| {
-                let meta = e.metadata().ok()?;
-                if !meta.is_file() {
-                    return None;
+        let mut out = Vec::new();
+        for entry in entries.flatten() {
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            let Ok(sym) = std::fs::symlink_metadata(entry.path()) else {
+                continue;
+            };
+            if sym.file_type().is_symlink() {
+                continue;
+            }
+            if meta.is_file() {
+                if is_candidate_name(&entry.file_name().to_string_lossy())
+                    && let Ok(modified) = meta.modified()
+                {
+                    out.push((entry.path(), meta.len(), modified));
                 }
-                Some((e.path(), meta.len(), meta.modified().ok()?))
-            })
-            .collect()
+            } else if meta.is_dir() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.starts_with('.') {
+                    continue;
+                }
+                let Ok(sub_entries) = std::fs::read_dir(entry.path()) else {
+                    continue;
+                };
+                for sub in sub_entries.flatten() {
+                    let Ok(sub_sym) = std::fs::symlink_metadata(sub.path()) else {
+                        continue;
+                    };
+                    if sub_sym.file_type().is_symlink() {
+                        continue;
+                    }
+                    let Ok(sub_meta) = sub.metadata() else {
+                        continue;
+                    };
+                    if sub_meta.is_file()
+                        && is_candidate_name(&sub.file_name().to_string_lossy())
+                        && let Ok(modified) = sub_meta.modified()
+                    {
+                        out.push((sub.path(), sub_meta.len(), modified));
+                    }
+                }
+            }
+        }
+        out
     })
     .await;
     match listed {
@@ -790,5 +863,42 @@ mod tests {
             }
         );
         assert!(notice.contains(&want.display_name), "{notice}");
+    }
+
+    #[tokio::test]
+    async fn claims_files_from_one_level_subdir_and_ignores_depth_two() {
+        let dir = tempfile::tempdir().unwrap();
+        let downloads = dir.path().join("Downloads");
+        let sub1 = downloads.join("browser-extract");
+        let sub2 = sub1.join("nested-depth-2");
+        std::fs::create_dir_all(&sub2).unwrap();
+
+        let a = manual(dir.path(), "a.jar", b"sub1 bytes", true).await;
+        let b = manual(dir.path(), "b.jar", b"sub2 bytes", true).await;
+        let (first_session, _) = session(dir.path(), &downloads, vec![a, b]);
+
+        std::fs::write(sub1.join("a.jar"), b"sub1 bytes").unwrap();
+        std::fs::write(sub2.join("b.jar"), b"sub2 bytes").unwrap();
+        first_session.scan(&downloads).await;
+
+        let entries = first_session.snapshot().entries;
+        assert_eq!(entries[0].state, ClaimState::Claimed);
+        assert_eq!(entries[1].state, ClaimState::Waiting);
+
+        let extra1 = manual(dir.path(), "c.jar", b"batch c", true).await;
+        let extra2 = manual(dir.path(), "d.jar", b"batch d", true).await;
+        let (batch_session, _) = session(dir.path(), &downloads, vec![extra1, extra2]);
+        let f1 = dir.path().join("c.jar");
+        let f2 = dir.path().join("d.jar");
+        std::fs::write(&f1, b"batch c").unwrap();
+        std::fs::write(&f2, b"batch d").unwrap();
+        batch_session.offer(vec![f1, f2]).await;
+        assert!(
+            batch_session
+                .snapshot()
+                .entries
+                .iter()
+                .all(|e| e.state == ClaimState::Claimed)
+        );
     }
 }

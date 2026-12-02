@@ -1,10 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  AlertTriangle,
   ArrowRight,
   ArrowUpCircle,
-  Check,
   CircleAlert,
   CircleCheck,
   ExternalLink,
@@ -35,11 +33,14 @@ import {
 } from "@/lib/bindings";
 import { fallbackLoaderChoice, isLoaderCompatible, LOADER_LABELS } from "@/lib/loaders";
 import { logError, reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { rememberCopy, useGameStore } from "@/stores/game";
+import { ActionChip } from "../ui/ActionChip";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
-import { Truncated } from "../ui/HoverCard";
+import { HoverHint, Truncated } from "../ui/HoverCard";
+import { Notice } from "../ui/Notice";
 import { Segmented } from "../ui/Segmented";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
@@ -113,7 +114,7 @@ function StatusBadge({ status }: { status: ModUpgradeStatus }) {
     status === "incompatible"
       ? "text-danger"
       : status === "upgradable" || status === "compatible"
-        ? "text-accent"
+        ? "text-accent-text"
         : "text-fg-muted";
   const Icon =
     status === "incompatible"
@@ -130,7 +131,7 @@ function StatusBadge({ status }: { status: ModUpgradeStatus }) {
 
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 text-xs ${tone}`}>
-      <Icon className="size-3.5" aria-hidden />
+      <Icon className="size-4" aria-hidden />
       {t(`upgrade.status.${status}`)}
     </span>
   );
@@ -159,20 +160,20 @@ function ActionButton({
     onChange(next);
   };
 
-  const tone =
-    action === "upgrade"
-      ? "border-accent/40 bg-accent-soft text-accent"
-      : action === "disable"
-        ? "border-danger/40 bg-danger/10 text-danger"
-        : "border-line bg-bg text-fg-muted";
+  /** 这个模组要做的事（不是选中）：升级是好消息（主色），停用是危险（红），保留是灰色信息 */
+  const tone = {
+    upgrade: "border-line-accent bg-accent-soft text-accent-text",
+    disable: "border-danger/40 bg-danger/10 text-danger",
+    keep: "border-line bg-bg text-fg-muted",
+  }[action];
 
   return (
     <button
       type="button"
       onClick={nextAction}
       title={t("upgrade.action.cycleHint")}
-      className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-control border px-2 text-xs transition-colors duration-(--motion-press) hover:brightness-110 ${tone} ${
-        overridden ? "font-medium ring-1 ring-accent/30" : ""
+      className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-pill border px-2 text-xs transition-colors duration-(--motion-press) hover:brightness-110 ${tone} ${
+        overridden ? "font-medium" : ""
       }`}
     >
       {t(`upgrade.action.${action}`)}
@@ -206,17 +207,14 @@ function ModCompatibilityList({
 
   if (mods.length === 0) {
     return (
-      <div className="rounded-panel border border-line bg-surface px-4 py-6 text-center text-fg-muted text-sm">
+      <div className="rounded-panel lumi-mat-card px-4 py-6 text-center text-fg-muted text-sm">
         {t("upgrade.filter.empty")}
       </div>
     );
   }
 
   return (
-    <div
-      ref={scrollRef}
-      className="max-h-60 overflow-y-auto rounded-panel border border-line bg-surface"
-    >
+    <div ref={scrollRef} className="max-h-60 overflow-y-auto rounded-panel lumi-mat-card">
       <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
         {virtualizer.getVirtualItems().map((row) => {
           const item = mods[row.index];
@@ -247,11 +245,11 @@ function ModCompatibilityList({
                     src={item.iconUrl}
                     alt=""
                     loading="lazy"
-                    className="size-7 shrink-0 rounded-icon object-cover"
+                    className="size-7 shrink-0 rounded-pill object-cover"
                   />
                 ) : (
-                  <span className="grid size-7 shrink-0 place-items-center rounded-icon bg-bg text-fg-muted">
-                    <Package className="size-3.5" aria-hidden />
+                  <span className="grid size-7 shrink-0 place-items-center rounded-pill bg-bg text-fg-muted">
+                    <Package className="size-4" aria-hidden />
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
@@ -271,7 +269,7 @@ function ModCompatibilityList({
                       </span>
                     )}
                     {item.delivery === "manual" && (
-                      <span className="shrink-0 text-accent">{t("upgrade.manualBadge")}</span>
+                      <span className="shrink-0 text-accent-text">{t("upgrade.manualBadge")}</span>
                     )}
                   </div>
                 </div>
@@ -287,7 +285,7 @@ function ModCompatibilityList({
                     onClick={() => {
                       if (item.pageUrl) void openUrl(item.pageUrl);
                     }}
-                    className="grid size-6 place-items-center rounded-control border border-line text-fg-muted transition-colors duration-(--motion-press) hover:text-fg"
+                    className="grid size-6 place-items-center rounded-pill border border-line text-fg-muted transition-colors duration-(--motion-press) hover:text-fg"
                   >
                     <ExternalLink className="size-3" aria-hidden />
                   </button>
@@ -700,7 +698,7 @@ export default function UpgradeVersionDialog({
     >
       {!p ? (
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-3 rounded-panel border border-line bg-surface px-3.5 py-2.5 text-sm">
+          <div className="flex items-center justify-between gap-3 rounded-panel lumi-mat-card px-3.5 py-2.5 text-sm">
             <span className="text-fg-muted">{t("upgrade.current")}</span>
             <span className="font-medium tabular-nums">
               Minecraft {instance.gameVersion} · {formatLoader(currentLoader, t("create.vanilla"))}
@@ -711,19 +709,20 @@ export default function UpgradeVersionDialog({
             <span className="font-medium text-sm">{t("create.gameVersion")}</span>
             <div
               className="flex flex-wrap gap-1.5"
-              role="tablist"
+              role="group"
               aria-label={t("create.gameVersion")}
             >
               {UPGRADE_CATEGORIES.map((item) => {
                 const active = item.id === category;
                 return (
-                  <button
+                  <ActionChip
                     key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
+                    radio
+                    selected={active}
                     disabled={checking}
+                    label={t(item.labelKey)}
                     onClick={() => {
+                      if (!active) playLumiSound("tick");
                       setCategory(item.id);
                       const first = versionEntries.find((e) => e.category === item.id)?.id;
                       if (first) {
@@ -733,15 +732,7 @@ export default function UpgradeVersionDialog({
                         setLoader((prev) => fallbackLoaderChoice(prev, first));
                       }
                     }}
-                    className={`inline-flex h-7 items-center gap-1 rounded-control border px-2.5 text-xs transition-colors duration-(--motion-press) ${
-                      active
-                        ? "border-accent/45 bg-accent-soft font-medium text-accent"
-                        : "border-line bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg"
-                    }`}
-                  >
-                    {active && <Check className="size-3 shrink-0" aria-hidden />}
-                    <span>{t(item.labelKey)}</span>
-                  </button>
+                  />
                 );
               })}
             </div>
@@ -776,29 +767,23 @@ export default function UpgradeVersionDialog({
                   item.id === "vanilla" || !gameVersion || isLoaderCompatible(item.id, gameVersion);
                 const label = item.id === "vanilla" ? t("create.vanilla") : LOADER_LABELS[item.id];
                 return (
-                  <button
+                  <HoverHint
                     key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={!compatible || checking}
-                    title={compatible ? label : t("create.loaderIncompatibleHint")}
-                    onClick={() => {
-                      setPicked(null);
-                      setCatalog(null);
-                      setLoader(item.id);
-                    }}
-                    className={`inline-flex h-8 items-center gap-1 rounded-control border px-2.5 text-xs transition-colors duration-(--motion-press) ${
-                      selected
-                        ? "border-accent/45 bg-accent-soft font-medium text-accent"
-                        : compatible
-                          ? "border-line bg-surface text-fg hover:bg-surface-hover"
-                          : "cursor-not-allowed border-line/60 bg-surface/50 text-fg-muted opacity-45"
-                    }`}
+                    hint={compatible ? label : t("create.loaderIncompatibleHint")}
                   >
-                    {selected && <Check className="size-3 shrink-0" aria-hidden />}
-                    <span>{label}</span>
-                  </button>
+                    <ActionChip
+                      radio
+                      selected={selected}
+                      disabled={!compatible || checking}
+                      label={label}
+                      onClick={() => {
+                        if (!selected) playLumiSound("tick");
+                        setPicked(null);
+                        setCatalog(null);
+                        setLoader(item.id);
+                      }}
+                    />
+                  </HoverHint>
                 );
               })}
             </div>
@@ -840,97 +825,68 @@ export default function UpgradeVersionDialog({
         </div>
       ) : (
         <div className="flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-center gap-2 rounded-panel border border-line bg-surface px-3.5 py-2.5 text-sm">
+          <div className="flex flex-wrap items-center gap-2 rounded-panel lumi-mat-card px-3.5 py-2.5 text-sm">
             <span className="text-fg-muted tabular-nums">
               {p.currentGameVersion} · {formatLoader(p.currentLoader, t("create.vanilla"))}
             </span>
             <ArrowRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
-            <span className="font-medium text-accent tabular-nums">
+            <span className="font-medium text-accent-text tabular-nums">
               {p.targetGameVersion} · {formatLoader(p.targetLoader, t("create.vanilla"))}
             </span>
           </div>
 
-          {p.isDowngrade && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-danger/40 bg-danger/5 p-3 text-sm">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-              <p className="text-fg">{t("upgrade.risk.downgrade")}</p>
-            </div>
-          )}
+          {p.isDowngrade && <Notice tone="danger">{t("upgrade.risk.downgrade")}</Notice>}
 
           {!p.sameGameVersion && !p.isDowngrade && p.hasWorlds && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-              <p className="text-fg-muted">{t("upgrade.risk.worldMigration")}</p>
-            </div>
+            <Notice tone="warning">{t("upgrade.risk.worldMigration")}</Notice>
           )}
 
           {p.hasPatches && (!p.sameGameVersion || !p.sameLoaderKind) && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-              <p className="text-fg-muted">
-                {t("upgrade.risk.patches", { names: p.patchNames.join("、") })}
-              </p>
-            </div>
+            <Notice tone="warning">
+              {t("upgrade.risk.patches", { names: p.patchNames.join("、") })}
+            </Notice>
           )}
 
-          {p.hasCustomJava && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-              <p className="text-fg-muted">{t("upgrade.risk.customJava")}</p>
-            </div>
-          )}
+          {p.hasCustomJava && <Notice tone="info">{t("upgrade.risk.customJava")}</Notice>}
 
           {p.managedPackName && (!p.sameGameVersion || !p.sameLoaderKind) && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />
-              <p className="text-fg-muted">
-                {t("upgrade.risk.managedPack", { name: p.managedPackName })}
-              </p>
-            </div>
+            <Notice tone="info">
+              {t("upgrade.risk.managedPack", { name: p.managedPackName })}
+            </Notice>
           )}
 
-          {p.lookupFailed && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-              <p className="text-fg-muted">{t("upgrade.lookupFailed")}</p>
-            </div>
-          )}
+          {p.lookupFailed && <Notice tone="danger">{t("upgrade.lookupFailed")}</Notice>}
 
           {p.manualCount > 0 && (
-            <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface p-3 text-sm">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-              <p className="text-fg-muted">{t("upgrade.manualHint", { n: p.manualCount })}</p>
-            </div>
+            <Notice tone="warning">{t("upgrade.manualHint", { n: p.manualCount })}</Notice>
           )}
 
           {p.mods.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-                {filterChips.map((chip) => {
-                  const active = statusFilter === chip.key;
-                  return (
-                    <button
-                      key={chip.key}
-                      type="button"
-                      onClick={() => setStatusFilter(chip.key)}
-                      className={`rounded-control border px-2.5 py-1 transition-colors duration-(--motion-press) ${
-                        active
-                          ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                          : chip.danger
-                            ? "border-line bg-surface text-danger hover:border-danger/40"
-                            : "border-line bg-surface text-fg-muted hover:text-fg"
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  );
-                })}
+              <div
+                role="radiogroup"
+                aria-label={t("upgrade.check")}
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {filterChips.map((chip) => (
+                  <ActionChip
+                    key={chip.key}
+                    radio
+                    selected={statusFilter === chip.key}
+                    danger={chip.danger}
+                    label={chip.label}
+                    onClick={() => {
+                      if (statusFilter !== chip.key) playLumiSound("tick");
+                      setStatusFilter(chip.key);
+                    }}
+                  />
+                ))}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-44 flex-1">
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-muted"
                     aria-hidden
                   />
                   <input
@@ -938,7 +894,7 @@ export default function UpgradeVersionDialog({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t("upgrade.filter.searchPlaceholder")}
-                    className="h-8 w-full rounded-control border border-line bg-surface pr-3 pl-8 text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
+                    className="h-8 w-full rounded-pill lumi-mat-well pr-3 pl-8 text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
                   />
                 </div>
                 {hasFilteredEditable && (
@@ -958,7 +914,7 @@ export default function UpgradeVersionDialog({
                 )}
                 {effectiveCounts.customCount > 0 && (
                   <Button variant="ghost" size="sm" onClick={() => setModActions({})}>
-                    <RotateCcw className="size-3.5" aria-hidden />
+                    <RotateCcw className="size-4" aria-hidden />
                     {t("upgrade.action.reset", { n: effectiveCounts.customCount })}
                   </Button>
                 )}

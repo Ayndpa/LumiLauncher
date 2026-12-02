@@ -25,6 +25,8 @@ pub enum FavoriteKind {
     Shader,
     /// 地图（CurseForge 的 Worlds）
     Map,
+    /// 数据包（Modrinth Datapacks）
+    Datapack,
     /// 多人服务器
     Server,
 }

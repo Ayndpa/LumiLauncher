@@ -73,7 +73,7 @@ function took(job: JobSnapshot, t: TFunction) {
 function Dot({ tone, children }: { tone: string; children: string }) {
   return (
     <span className={`flex shrink-0 items-center gap-1.5 text-xs ${tone}`}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      <span aria-hidden className="size-1.5 rounded-pill bg-current" />
       {children}
     </span>
   );
@@ -167,7 +167,7 @@ function DownloadRow({
               <Dot tone={tone}>{t("tasks.state.paused")}</Dot>
             ) : (
               <span className="flex shrink-0 items-center gap-1 text-fg-muted text-xs">
-                <LightSpinner className="size-3.5" />
+                <LightSpinner className="size-4" />
                 {t("tasks.state.running")}
               </span>
             )
@@ -198,7 +198,7 @@ function DownloadRow({
           (job.steps.length === 0 ? (
             <p className="text-fg-muted text-xs">{t("downloads.noSteps")}</p>
           ) : (
-            <ol className="mt-1 flex flex-col gap-1 rounded-row bg-surface-2 px-3 py-2 text-xs">
+            <ol className="mt-1 flex flex-col gap-1 rounded-row lumi-mat-well px-3 py-2 text-xs">
               {job.steps.map((step, index) => (
                 <li key={`${step.at}-${index}`} className="flex gap-3">
                   <span className="shrink-0 text-fg-muted tabular-nums">
@@ -213,24 +213,24 @@ function DownloadRow({
       <div className="flex shrink-0 items-start gap-1.5">
         {running && (
           <Button variant="danger" size="sm" onClick={() => void cancel(job.id)}>
-            <X className="size-3.5" aria-hidden />
+            <X className="size-4" aria-hidden />
             {t("tasks.cancel")}
           </Button>
         )}
         {canRetry(job) && (
           <Button variant="outline" size="sm" disabled={retrying} onClick={() => void retry()}>
-            <RotateCw className="size-3.5" aria-hidden />
+            <RotateCw className="size-4" aria-hidden />
             {t("downloads.retry")}
           </Button>
         )}
         {instance && (
           <Button variant="secondary" size="sm" onClick={() => onOpenInstance(instance.id)}>
-            <FolderOpen className="size-3.5" aria-hidden />
+            <FolderOpen className="size-4" aria-hidden />
             {t("downloads.openInstance")}
           </Button>
         )}
         <IconButton label={t("downloads.copy")} size="sm" onClick={() => void copy()}>
-          <Copy className="size-3.5" aria-hidden />
+          <Copy className="size-4" aria-hidden />
         </IconButton>
         <IconButton
           label={expanded ? t("downloads.collapse") : t("downloads.details")}
@@ -245,7 +245,7 @@ function DownloadRow({
         </IconButton>
         {!running && (
           <IconButton label={t("downloads.remove")} size="sm" danger onClick={() => void remove()}>
-            <Trash2 className="size-3.5" aria-hidden />
+            <Trash2 className="size-4" aria-hidden />
           </IconButton>
         )}
       </div>
@@ -382,7 +382,7 @@ export function DownloadHistory() {
               onChange={(event) => setFilter((f) => ({ ...f, query: event.target.value }))}
               placeholder={t("downloads.search")}
               aria-label={t("downloads.search")}
-              className="h-9 w-full rounded-control border border-line bg-surface pr-4 pl-10 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent"
+              className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
             />
           </div>
           <div className="w-36 shrink-0">

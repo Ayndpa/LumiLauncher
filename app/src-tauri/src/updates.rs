@@ -28,12 +28,24 @@ pub struct Updates {
     pending: Mutex<Option<Update>>,
 }
 
+fn supports_in_app_update() -> bool {
+    let bundle = tauri::utils::platform::bundle_type();
+    if cfg!(windows) {
+        bundle == Some(tauri::utils::config::BundleType::Nsis)
+    } else if cfg!(target_os = "macos") {
+        bundle == Some(tauri::utils::config::BundleType::App)
+    } else if cfg!(target_os = "linux") {
+        bundle == Some(tauri::utils::config::BundleType::AppImage)
+    } else {
+        false
+    }
+}
+
 impl Updates {
     pub fn new(app: &tauri::App, portable: bool) -> Self {
         let mode = if portable {
             UpdateMode::Portable
-        } else if cfg!(windows)
-            && tauri::utils::platform::bundle_type() == Some(tauri::utils::config::BundleType::Nsis)
+        } else if supports_in_app_update()
             && app.config().plugins.0.get("updater").is_some_and(|value| {
                 serde_json::from_value::<Config>(value.clone())
                     .is_ok_and(|config| permitted(&config, &app.config().identifier))

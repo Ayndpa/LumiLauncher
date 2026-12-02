@@ -187,18 +187,15 @@ export function SwitchVersionDialog({
               return (
                 <div
                   key={v.id}
-                  className={`flex flex-col rounded-panel border transition-colors duration-(--motion-press) ${
-                    current
-                      ? "border-accent/60 bg-accent-soft/35"
-                      : "border-line bg-surface hover:bg-surface-hover/50"
-                  }`}
+                  data-selected={current || undefined}
+                  className="lumi-choice flex flex-col rounded-panel"
                 >
                   <div className="flex items-center gap-3 px-3.5 py-2.5">
                     <button
                       type="button"
                       onClick={() => void toggleChangelog(v)}
                       aria-label={t("discover.project.versionsChangelog")}
-                      className="grid size-6 shrink-0 place-items-center rounded-row text-fg-muted transition-colors duration-(--motion-press) hover:bg-surface-2 hover:text-fg"
+                      className="grid size-6 shrink-0 place-items-center rounded-row text-fg-muted transition-colors duration-(--motion-press) hover:bg-hover hover:text-fg"
                     >
                       {isOpen ? (
                         <ChevronDown className="size-4" aria-hidden />
@@ -212,7 +209,7 @@ export function SwitchVersionDialog({
                         <Tag
                           className={
                             v.releaseType === "release"
-                              ? "text-accent"
+                              ? "text-accent-text"
                               : v.releaseType === "beta"
                                 ? "text-warning"
                                 : "text-fg-muted"
@@ -221,7 +218,7 @@ export function SwitchVersionDialog({
                           {t(`discover.project.releaseType.${v.releaseType}`)}
                         </Tag>
                         {current && (
-                          <Tag className="gap-1 bg-accent-soft text-accent">
+                          <Tag tone="accent" className="gap-1">
                             <Check className="size-3" aria-hidden />
                             {t("content.switchCurrent")}
                           </Tag>
@@ -270,16 +267,16 @@ export function SwitchVersionDialog({
                         onClick={() => void applyVersion(v)}
                       >
                         {switching === v.id ? (
-                          <LightSpinner className="size-3.5" />
+                          <LightSpinner className="size-4" />
                         ) : (
-                          <ArrowLeftRight className="size-3.5" aria-hidden />
+                          <ArrowLeftRight className="size-4" aria-hidden />
                         )}
                         {t("content.switchApply")}
                       </Button>
                     )}
                   </div>
                   {isOpen && (
-                    <div className="border-line border-t bg-surface-2/40 px-4 py-3 text-sm">
+                    <div className="border-line border-t bg-mat-well px-4 py-3 text-sm">
                       {loadingLog === v.id ? (
                         <LightSpinner className="size-4 text-accent" />
                       ) : logText.trim() ? (

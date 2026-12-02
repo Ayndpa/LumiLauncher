@@ -48,7 +48,7 @@ export function PlayButton({
     starting || pending ? (
       <LightSpinner className="size-4" />
     ) : (
-      <Square className="size-3.5 fill-current" aria-hidden />
+      <Square className="size-4 fill-current" aria-hidden />
     );
   const onStop = (event: { stopPropagation: () => void }) => {
     event.stopPropagation();
@@ -99,11 +99,7 @@ export function PlayButton({
         variant="card"
         onClick={onStart}
       >
-        {pending ? (
-          <LightSpinner className="size-4" />
-        ) : (
-          <LumiIcon name="play" className="size-4" />
-        )}
+        {pending ? <LightSpinner className="size-4" /> : <LumiIcon name="play" />}
       </IconButton>
     );
   }
@@ -119,7 +115,7 @@ export function PlayButton({
   // 列表里每一行都有：描边（「反复出现的操作」）
   return (
     <Button variant="outline" disabled={pending} aria-busy={pending} onClick={onStart}>
-      {pending ? <LightSpinner className="size-4" /> : <LumiIcon name="play" className="size-4" />}
+      {pending ? <LightSpinner className="size-4" /> : <LumiIcon name="play" />}
       {startLabel}
     </Button>
   );

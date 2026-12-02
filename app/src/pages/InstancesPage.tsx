@@ -1,12 +1,13 @@
-import { Boxes, FolderMinus, Pencil, Pin, Plus, Search } from "lucide-react";
+import { Boxes, FolderMinus, LayoutGrid, List, Pencil, Pin, Plus, Search } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { groupNames } from "@/components/GroupDialog";
-import { InstanceTile } from "@/components/InstanceTile";
+import { InstanceTile, type InstanceViewMode } from "@/components/InstanceTile";
 import { DeleteDialog } from "@/components/instance/CopyDeleteDialogs";
 import { NewInstanceDialog } from "@/components/NewInstanceDialog";
+import { ActionChip } from "@/components/ui/ActionChip";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -16,18 +17,27 @@ import { Menu } from "@/components/ui/Menu";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Segmented } from "@/components/ui/Segmented";
+import { VirtualGrid } from "@/components/VirtualGrid";
 import type { InstanceSummary, JobSnapshot, WorldView } from "@/lib/bindings";
 import { jobProgressLabel, jobTitle } from "@/lib/jobLabels";
 import { PAGE } from "@/lib/layout";
 import { duration, ease, spring } from "@/lib/motion";
+import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
 
-type View = "grid" | "list";
+type View = InstanceViewMode;
 const VIEW_KEY = "mcl.instancesView";
+const VIRTUAL_THRESHOLD = 30;
 
 function savedView(): View {
   try {
-    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+    const raw = localStorage.getItem(VIEW_KEY);
+    // 3.0 彻底废弃「精选（featured）」，静默迁移旧配置至画廊视图
+    if (raw === "list") return "list";
+    if (raw === "featured") {
+      localStorage.setItem(VIEW_KEY, "grid");
+    }
+    return "grid";
   } catch {
     return "grid";
   }
@@ -40,7 +50,7 @@ function ImportingCard({ job }: { job: JobSnapshot }) {
   const done = job.progress.done ?? 0;
   const total = job.progress.total ?? 0;
   return (
-    <li className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-4 shadow-raised">
+    <li className="flex flex-col gap-2 rounded-panel lumi-mat-card p-4">
       <div className="flex items-center gap-2 text-sm">
         <LightSpinner className="size-4 shrink-0 text-accent" />
         <span className="truncate font-medium">{title}</span>
@@ -119,21 +129,18 @@ const TileList = memo(function TileList({
   layoutKey: string;
   onDelete: (instance: InstanceSummary) => void;
 }) {
+  const listClass =
+    view === "list"
+      ? "grid grid-cols-1 gap-2.5 lg:grid-cols-2"
+      : "grid grid-cols-[repeat(auto-fill,minmax(264px,1fr))] gap-4";
+
   return (
-    <motion.ul
-      layout
-      layoutDependency={layoutKey}
-      className={
-        view === "grid"
-          ? "grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4"
-          : "flex flex-col gap-2"
-      }
-    >
+    <ul className={listClass}>
       <AnimatePresence mode="popLayout" initial={false}>
         {items.map((instance) => (
           <motion.li
             key={instance.id}
-            layout
+            layout="position"
             layoutDependency={layoutKey}
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1, transition: spring.gentle }}
@@ -153,7 +160,7 @@ const TileList = memo(function TileList({
           </motion.li>
         ))}
       </AnimatePresence>
-    </motion.ul>
+    </ul>
   );
 });
 
@@ -241,40 +248,93 @@ function GroupActions({
   );
 }
 
+function ImportingList() {
+  const jobs = useGameStore((s) => s.jobs);
+  const importing = Object.values(jobs).filter(
+    (j) => j.key.startsWith("modpack-import:") && j.state === "running",
+  );
+  if (importing.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2">
+      {importing.map((job) => (
+        <ImportingCard key={job.id} job={job} />
+      ))}
+    </ul>
+  );
+}
+
 /** 实例库：网格或列表，每张卡片是那个实例最近世界的截图；输入即筛选，卡片平滑挪位置。 */
 export function InstancesPage() {
   const { t } = useTranslation();
   const instances = useGameStore((s) => s.instances);
   const loaded = useGameStore((s) => s.instancesLoaded);
-  const jobs = useGameStore((s) => s.jobs);
+  const importingCount = useGameStore(
+    (s) =>
+      Object.values(s.jobs).filter(
+        (j) => j.key.startsWith("modpack-import:") && j.state === "running",
+      ).length,
+  );
   const recent = useGameStore((s) => s.recentWorlds);
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(() => params.get("new") === "1");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    if (!query) {
+      setDebouncedQuery("");
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 90);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  const [groupFilter, setGroupFilter] = useState<string>("__all__");
   const [view, setView] = useState<View>(savedView);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dissolving, setDissolving] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<InstanceSummary | null>(null);
-  const importing = Object.values(jobs).filter(
-    (j) => j.key.startsWith("modpack-import:") && j.state === "running",
-  );
   const worldOf = useMemo(
     () => new Map((recent ?? []).map((r) => [r.instanceId, r.world])),
     [recent],
   );
-  const q = query.trim().toLowerCase();
+  const groups = useMemo(() => groupNames(instances), [instances]);
+  const hasLoose = useMemo(() => instances.some((i) => i.group === null), [instances]);
+  const groupFilterOptions = useMemo(() => {
+    if (groups.length === 0) return [];
+    const counts = new Map<string, number>();
+    let looseCount = 0;
+    for (const item of instances) {
+      if (item.group === null) {
+        looseCount += 1;
+      } else {
+        counts.set(item.group, (counts.get(item.group) ?? 0) + 1);
+      }
+    }
+    const opts: { value: string; label: string; count: number }[] = [
+      { value: "__all__", label: t("instances.filterAll"), count: instances.length },
+      ...groups.map((g) => ({ value: g, label: g, count: counts.get(g) ?? 0 })),
+    ];
+    if (hasLoose) {
+      opts.push({ value: "__none__", label: t("instances.ungrouped"), count: looseCount });
+    }
+    return opts;
+  }, [groups, hasLoose, instances, t]);
+  const q = debouncedQuery.trim().toLowerCase();
   const shown = useMemo(
     () =>
-      q
-        ? instances.filter(
-            (i) =>
-              i.name.toLowerCase().includes(q) ||
-              (i.pack ?? "").toLowerCase().includes(q) ||
-              (i.group ?? "").toLowerCase().includes(q),
-          )
-        : instances,
-    [instances, q],
+      instances.filter((i) => {
+        if (groupFilter === "__none__" && i.group !== null) return false;
+        if (groupFilter !== "__all__" && groupFilter !== "__none__" && i.group !== groupFilter)
+          return false;
+        if (!q) return true;
+        return (
+          i.name.toLowerCase().includes(q) ||
+          (i.pack ?? "").toLowerCase().includes(q) ||
+          (i.group ?? "").toLowerCase().includes(q)
+        );
+      }),
+    [instances, q, groupFilter],
   );
+  const virtualized = shown.length > VIRTUAL_THRESHOLD;
   const sections = useMemo(
     () =>
       sectionsOf(instances, shown, {
@@ -284,7 +344,6 @@ export function InstancesPage() {
     [instances, shown, t],
   );
   // 导入进度和封面颜色会刷新，只有列表结构改变时才需要重新测量位移。
-  const importingCount = importing.length;
   const layoutKey = useMemo(
     () =>
       JSON.stringify([
@@ -317,14 +376,14 @@ export function InstancesPage() {
     <div className={`${PAGE} flex flex-col gap-6`}>
       {/* 和资源中心一样：标题那一排放这一页最重要的按钮，下面一排是搜索，视图切换在最右 */}
       <div className="flex flex-col gap-4">
-        <header className="flex items-center gap-3">
-          <h1 className="mr-auto font-semibold text-2xl">{t("instances.title")}</h1>
+        <header className="flex h-9 items-center gap-3">
+          <h1 className="mr-auto font-semibold text-2xl tracking-tight">{t("instances.title")}</h1>
           <Button variant="primary" onClick={() => setCreating(true)}>
             <Plus className="size-4" aria-hidden />
             {t("instances.create")}
           </Button>
         </header>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-h-9 flex-wrap items-center gap-3">
           <div className="relative min-w-56 max-w-96 flex-1">
             <Search
               className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 size-4 text-fg-muted"
@@ -338,87 +397,145 @@ export function InstancesPage() {
               className="pl-10"
             />
           </div>
+          {groupFilterOptions.length > 0 && (
+            <div
+              role="group"
+              aria-label={t("instances.filterAll")}
+              className="flex min-w-0 flex-wrap items-center gap-1.5"
+            >
+              {groupFilterOptions.map((option) => (
+                <ActionChip
+                  key={option.value}
+                  size="md"
+                  label={option.label}
+                  count={option.count}
+                  selected={option.value === groupFilter}
+                  onClick={() => {
+                    if (option.value !== groupFilter) playLumiSound("tick");
+                    setGroupFilter((cur) =>
+                      cur === option.value && option.value !== "__all__" ? "__all__" : option.value,
+                    );
+                  }}
+                />
+              ))}
+            </div>
+          )}
           <div className="ml-auto">
             <Segmented<View>
               label={t("instances.view")}
               value={view}
               onChange={changeView}
               options={[
-                { value: "grid", label: t("instances.grid") },
-                { value: "list", label: t("instances.list") },
+                {
+                  value: "grid",
+                  label: t("instances.grid"),
+                  icon: <LayoutGrid className="size-4" aria-hidden />,
+                },
+                {
+                  value: "list",
+                  label: t("instances.list"),
+                  icon: <List className="size-4" aria-hidden />,
+                },
               ]}
             />
           </div>
         </div>
       </div>
-      {importing.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {importing.map((job) => (
-            <ImportingCard key={job.id} job={job} />
-          ))}
-        </ul>
-      )}
-      {loaded && instances.length === 0 && importing.length === 0 ? (
+      <ImportingList />
+      {loaded && instances.length === 0 && importingCount === 0 ? (
         <EmptyState
           icon={Boxes}
           illustration="empty-library"
           title={t("instances.empty")}
           hint={t("instances.emptyHint")}
         />
-      ) : shown.length === 0 && q ? (
+      ) : shown.length === 0 && (q || groupFilter !== "__all__") ? (
         <EmptyState
           icon={Search}
-          title={t("instances.noMatch", { query: query.trim() })}
+          title={t("instances.noMatch", {
+            query:
+              query.trim() || (groupFilter === "__none__" ? t("instances.ungrouped") : groupFilter),
+          })}
           hint={t("instances.noMatchHint")}
         />
+      ) : virtualized ? (
+        <div className="min-h-0 flex-1">
+          <VirtualGrid
+            className="h-[calc(100vh-14.5rem)]"
+            items={shown}
+            minWidth={view === "list" ? 380 : 264}
+            gap={view === "list" ? 10 : 16}
+            estimate={(width) => (view === "list" ? 72 : (width * 9) / 16 + 84)}
+            getKey={(instance) => instance.id}
+            render={(instance) => (
+              <InstanceTile
+                instance={instance}
+                world={worldOf.get(instance.id)}
+                view={view}
+                shared={false}
+                virtualized
+                onDelete={setDeleting}
+              />
+            )}
+          />
+        </div>
       ) : (
         <LayoutGroup>
           <div className="flex flex-col gap-6">
-            {sections.map((section) => (
-              <motion.section
-                key={section.key}
-                layout="position"
-                layoutDependency={layoutKey}
-                className="flex flex-col gap-3"
-              >
-                {(section.title || section.pinned) && (
-                  <div className="flex h-8 items-center gap-2">
-                    {section.pinned && <Pin className="size-4 text-fg-muted" aria-hidden />}
-                    <SectionTitle
-                      title={section.pinned ? t("instances.pinnedSection") : (section.title ?? "")}
-                      count={section.items.length}
-                    />
-                    {section.group && (
-                      <Menu
-                        label={t("instances.group.more", { name: section.group })}
-                        items={[
-                          {
-                            key: "rename",
-                            label: t("instances.group.rename"),
-                            icon: Pencil,
-                            onSelect: () => setRenaming(section.group),
-                          },
-                          {
-                            key: "dissolve",
-                            label: t("instances.group.dissolve"),
-                            icon: FolderMinus,
-                            onSelect: () => setDissolving(section.group),
-                          },
-                        ]}
+            {sections.map((section) => {
+              // 单选具体分组且只剩该组自身时，隐藏重复的 SectionTitle（分组菜单仍可从「全部」下操作）
+              const hideRedundantHeader =
+                groupFilter !== "__all__" &&
+                !section.pinned &&
+                sections.filter((s) => !s.pinned).length === 1;
+              return (
+                <motion.section
+                  key={section.key}
+                  layout="position"
+                  layoutDependency={layoutKey}
+                  className="flex flex-col gap-3"
+                >
+                  {(section.title || section.pinned) && !hideRedundantHeader && (
+                    <div className="flex h-8 items-center gap-2">
+                      {section.pinned && <Pin className="size-4 text-fg-muted" aria-hidden />}
+                      <SectionTitle
+                        title={
+                          section.pinned ? t("instances.pinnedSection") : (section.title ?? "")
+                        }
+                        count={section.items.length}
                       />
-                    )}
-                  </div>
-                )}
-                <TileList
-                  items={section.items}
-                  view={view}
-                  worldOf={worldOf}
-                  pinnedSection={section.pinned}
-                  layoutKey={layoutKey}
-                  onDelete={setDeleting}
-                />
-              </motion.section>
-            ))}
+                      {section.group && (
+                        <Menu
+                          label={t("instances.group.more", { name: section.group })}
+                          items={[
+                            {
+                              key: "rename",
+                              label: t("instances.group.rename"),
+                              icon: Pencil,
+                              onSelect: () => setRenaming(section.group),
+                            },
+                            {
+                              key: "dissolve",
+                              label: t("instances.group.dissolve"),
+                              icon: FolderMinus,
+                              onSelect: () => setDissolving(section.group),
+                            },
+                          ]}
+                        />
+                      )}
+                    </div>
+                  )}
+                  <TileList
+                    items={section.items}
+                    view={view}
+                    worldOf={worldOf}
+                    pinnedSection={section.pinned}
+                    layoutKey={layoutKey}
+                    onDelete={setDeleting}
+                  />
+                </motion.section>
+              );
+            })}
           </div>
         </LayoutGroup>
       )}

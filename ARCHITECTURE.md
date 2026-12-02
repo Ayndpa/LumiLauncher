@@ -76,20 +76,14 @@
 │  │  │  ├─ modpack/       mrpack.rs: Modrinth modpack checks (paths, links, shortcuts, name collisions, domains, hashes)
 │  │  │  │                 and import; remote.rs: installable modpack versions from Modrinth (Modrinth CDN only, SHA-1
 │  │  │  │                 required); ready.rs: what is missing before import (game, loader, Java)
-│  │  │  ├─ saves/         mod.rs: worlds, world info, screenshots; nbt.rs: NBT reading and writing (only writes what it
-│  │  │  │                 fully understands); servers.rs: servers.dat (read, add with address validation,
-│  │  │  │                 deduplication and atomic writes); backup.rs: world backups (zip files in Lumi/backups/,
-│  │  │  │                 skipped when unchanged, retention for automatic backups, the current world is backed up
-│  │  │  │                 before a restore); notes.rs: world notes (coordinates, to-dos, notes)
+│  │  │  ├─ saves/         mod.rs: worlds, world info, screenshots; datapacks.rs: world datapacks (zip & folder,
+│  │  │  │                 trash-safe removal); album.rs: daily World Growth Album snapshots; nbt.rs: NBT reading and
+│  │  │  │                 writing; servers.rs: servers.dat; backup.rs: world backups; notes.rs: world notes
 │  │  │  ├─ storage.rs     Storage analysis, safe cache cleanup and reference-aware cleanup of unused versions
 │  │  │  ├─ sync.rs        Local instance sync (6 categories): local only, no cloud, instances stay independent
-│  │  │  └─ launch/        args.rs (launch arguments, including Quick Play into a world or server), log.rs (log4j XML /
-│  │  │                    plain-text log parsing), session.rs (game state machine), prepare.rs (pre-launch
-│  │  │                    preparation: loader, file completion, Java, memory, arguments), memory.rs (automatic memory
-│  │  │                    allocation and pre-launch checks), jvm.rs (GC presets, custom arguments split into an array
-│  │  │                    with quote handling), gpu.rs (high-performance GPU preference: writes the Windows graphics
-│  │  │                    setting and reverts only what Lumi wrote), mod.rs (starts the process, reads output, can
-│  │  │                    force-stop)
+│  │  │  ├─ deep_link.rs   Strict allowlisted lumi://project/<source>/<id> parser and 1-second throttle
+│  │  │  └─ launch/        args.rs (Quick Play), stats.rs (local play-stats.json weekly report), log.rs, session.rs, prepare.rs,
+│  │  │                    memory.rs, jvm.rs, gpu.rs, mod.rs
 │  │  ├─ data/          Bundled data: zh-names.json (Chinese names) and java/ (the SessionPipe bootstrap class)
 │  │  └─ tests/         Integration tests: download.rs (local mock server), version_json.rs (real 1.21.1 data)
 │  ├─ cli/                 mcl, the command-line debugging tool
@@ -97,23 +91,23 @@
 ├─ app/
 │  ├─ src-tauri/           App shell
 │  │  ├─ src/lib.rs        Startup, plugins, command registration, type export
-│  │  ├─ src/commands.rs   App, settings and job commands
+│  │  ├─ src/commands.rs   App (app_info, app_ready, app_set_ui_language, app_set_ui_scale), settings and job commands
 │  │  ├─ src/game.rs       Instance, launch and content search commands (background jobs + events)
 │  │  ├─ src/instances.rs  Per-instance settings, modpack export, copying, deletion
 │  │  ├─ src/accounts.rs   Account commands; the UI only receives limited summaries
 │  │  ├─ src/linked.rs     Other launchers: linked directories (linked-roots.json, rescanned in the background), discovery,
 │  │  │                    importing instances (copy → install game and loader)
-│  │  ├─ src/discover.rs   Discover: project details, favorites, world search and install, server search / join / list
+│  │  ├─ src/discover.rs   Discover: project details, favorites, world/datapack search & install, server search/join/list, CurseForge key commands
 │  │  ├─ src/downloads.rs  Download center: history, retry recipes, DoH test, connectivity diagnostics, folders watched for manual downloads
 │  │  ├─ src/claims.rs     Manual downloads for files whose authors disallow third-party downloads
 │  │  ├─ src/drops.rs      Install by dragging files into the window
-│  │  ├─ src/worlds.rs     Worlds: one instance's worlds, the latest world of each instance, screenshots
+│  │  ├─ src/worlds.rs     Worlds: world list, latest world/servers, album (worlds_album_list), datapacks (worlds_datapacks_*), screenshots
 │  │  ├─ src/backups.rs    World backup commands and automatic backups
-│  │  ├─ src/shortcuts.rs  Desktop shortcuts for instances and worlds
+│  │  ├─ src/shortcuts.rs  Desktop shortcuts (--play) and allowlisted lumi:// deep-link handoff (deep_link_take)
 │  │  ├─ src/sync.rs       Local instance sync commands and launch / exit hooks
 │  │  ├─ src/storage.rs    Storage usage, cache cleanup and unused version cleanup
 │  │  ├─ src/system.rs     Memory (memory bar, pre-launch checks, memory cleanup via an elevated second process), Java, GPU
-│  │  ├─ src/records.rs    A full record of every launch, shown in the instance's Logs tab
+│  │  ├─ src/records.rs    Launch records (instance Logs tab) and local 7-day play report (stats_weekly_report)
 │  │  ├─ src/recovery.rs   Rolls back unfinished changes from the last run at startup
 │  │  ├─ src/turns.rs      Only one write operation or game session per real game directory at a time
 │  │  ├─ src/updates.rs    Signed updates for the installed version

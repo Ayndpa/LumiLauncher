@@ -195,8 +195,22 @@ const world = (
   imageUrl: image,
   imageKind: kind,
   imageFit: fit,
+  isVideo: false,
   seed: "-4172144997902289642",
   note: null as { kind: "todo" | "text"; text: string } | null,
+  // 首页人物跟着世界变：星光山谷是夜景截图（夜晚，人物拿火把），齿轮之城下雨、牧场世界雷雨，其余按名字轮换时刻
+  timeOfDay: (folder === DEMO_WORLD_FOLDER
+    ? "night"
+    : (["day", "dusk", "dawn", "night"] as const)[name.length % 4]) as
+    | "dawn"
+    | "day"
+    | "dusk"
+    | "night",
+  weather: (folder === "Clockwork City"
+    ? "rain"
+    : folder === "Pasture World"
+      ? "thunder"
+      : "clear") as "clear" | "rain" | "thunder",
 });
 
 // 世界笔记：实例 ID + 存档文件夹 → 笔记
@@ -693,6 +707,8 @@ let settings = {
     accentHue: queryNumber("hue", 245),
     accentChroma: queryNumber("chroma", 0.15),
     effects: query.get("fx") ?? "auto",
+    uiScalePercent: 100,
+    modChinesePrefix: false,
   },
   download: {
     dohEnabled: true,
@@ -734,7 +750,12 @@ let settings = {
     customWindowTitle: "",
     discordRpc: false,
   },
-  worlds: { autoBackup: false, keepBackups: 3, backupDir: null as string | null },
+  worlds: {
+    autoBackup: false,
+    keepBackups: 3,
+    backupDir: null as string | null,
+    albumEnabled: true,
+  },
   sync: {
     enabled: false,
     options: true,
@@ -1890,6 +1911,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       patchCount: 0,
       patchNames: [],
       javaMajors: [],
+      securityWarnings: [],
     },
     readiness: {
       gameInstalled: true,
@@ -1983,6 +2005,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   app_ready: () => null,
   app_set_ui_language: () => null,
+  app_set_ui_scale: (args) => {
+    const pct = Math.min(125, Math.max(85, Number(args.percent ?? 100)));
+    document.documentElement.style.zoom = `${pct}%`;
+    return null;
+  },
   app_log: () => null,
   settings_get: () => settings,
   settings_set: (args) => {
@@ -2569,6 +2596,37 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     worldBackups.clear();
     return all.reduce((sum, b) => sum + b.size, 0);
   },
+  news_feed: () => [
+    {
+      id: "demo-news-1",
+      title: "Minecraft 1.21.11 Spring Drop: Vibrant Gardens & Firefly Lanterns",
+      summary:
+        "Explore new luminous flora, crafted campfire ambiance, and smoother Vibrant Visuals defaults.",
+      date: "2026-11-24",
+      category: "update",
+      imageUrl: worldShot,
+      link: "https://www.minecraft.net/en-us/article",
+    },
+    {
+      id: "demo-news-2",
+      title: "Java Edition Release Notes · Graphics & World Streaming",
+      summary:
+        "Faster chunk meshing, sharper mipmaps, and lower memory spikes during modpack launches.",
+      date: "2026-11-20",
+      category: "patch",
+      imageUrl: standinArt,
+      link: "https://www.minecraft.net/en-us/article",
+    },
+    {
+      id: "demo-news-3",
+      title: "Builder Showcase: Cozy Redstone & Copper Clocktowers",
+      summary: "Community builds pairing oxidized copper domes with hidden honeycomb doors.",
+      date: "2026-11-16",
+      category: "article",
+      imageUrl: worldShot,
+      link: "https://www.minecraft.net/en-us/article",
+    },
+  ],
   worlds_background_pick: (args) => {
     backgrounds.set(backgroundKey(args), { url: standinArt, fit: "contain" });
     return true;
@@ -2610,6 +2668,51 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     a.click();
     return true;
   },
+  worlds_album_list: () => [
+    { file: "00003-1000.jpg", day: 3, takenAt: now - 48 * HOUR, url: worldShot },
+    { file: "00018-2000.jpg", day: 18, takenAt: now - 20 * HOUR, url: worldShot },
+    { file: "00042-3000.jpg", day: 42, takenAt: now - 2 * HOUR, url: worldShot },
+  ],
+  worlds_datapacks_list: () => [
+    {
+      fileName: "terralith-2.5.zip",
+      name: "terralith-2.5",
+      enabled: true,
+      isDir: false,
+      size: 1_240_000,
+    },
+    {
+      fileName: "incendium-5.3.zip.disabled",
+      name: "incendium-5.3",
+      enabled: false,
+      isDir: false,
+      size: 840_000,
+    },
+  ],
+  worlds_datapacks_set_enabled: (args) =>
+    args.enabled
+      ? String(args.fileName).replace(/\.disabled$/, "")
+      : `${String(args.fileName)}.disabled`,
+  worlds_datapacks_remove: () => null,
+  stats_weekly_report: () => ({
+    totalSeconds: 18_420,
+    sessionCount: 9,
+    longestSessionSecs: 5_400,
+    daily: [
+      { dateLabel: "06/04", dayStartMs: now - 6 * 24 * HOUR, seconds: 1800, sessions: 1 },
+      { dateLabel: "06/05", dayStartMs: now - 5 * 24 * HOUR, seconds: 3200, sessions: 2 },
+      { dateLabel: "06/06", dayStartMs: now - 4 * 24 * HOUR, seconds: 0, sessions: 0 },
+      { dateLabel: "06/07", dayStartMs: now - 3 * 24 * HOUR, seconds: 5400, sessions: 1 },
+      { dateLabel: "06/08", dayStartMs: now - 2 * 24 * HOUR, seconds: 2600, sessions: 2 },
+      { dateLabel: "06/09", dayStartMs: now - 1 * 24 * HOUR, seconds: 3420, sessions: 2 },
+      { dateLabel: "06/10", dayStartMs: now, seconds: 2000, sessions: 1 },
+    ],
+    topInstances: [
+      { name: isEnPreview ? "Lumi Survival" : "微光生存", seconds: 12_600, sessions: 6 },
+      { name: "Sunny Pastures [NeoForge]", seconds: 5_820, sessions: 3 },
+    ],
+    topWorlds: [{ name: DEMO_WORLD_FOLDER, seconds: 12_600, sessions: 6 }],
+  }),
   content_list: (args) =>
     args.kind === "mod"
       ? mods.map((title, i) => {
@@ -2740,6 +2843,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   content_history: () => [],
   modrinth_search: (args) => fakePage("modrinth", args),
   curseforge_search: (args) => fakePage("curseForge", args),
+  curseforge_key_status: () => ({ source: "builtIn", inMemoryOnly: false }),
+  curseforge_key_set: (args) =>
+    args.key
+      ? { source: "custom", inMemoryOnly: false }
+      : { source: "builtIn", inMemoryOnly: false },
+  curseforge_key_test: () => true,
+  deep_link_take: () => null,
   modpack_search: (args) =>
     fakePage(args.source === "curseForge" ? "curseForge" : "modrinth", args),
   discover_project: (args) => {
@@ -2900,6 +3010,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     return { ...page, hits: page.hits.map((hit, i) => ({ ...hit, manualOnly: i % 3 === 0 })) };
   },
   maps_install: () => "preview-job",
+  datapacks_search: (args) => fakePage("modrinth", { ...args, kind: "datapack" }),
+  datapacks_install: () => "preview-job",
   servers_search: serverPage,
   servers_list: () => joinedServers,
   servers_status: async (args) => {
@@ -3262,6 +3374,185 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     restoredFiles: 3,
     removedFiles: 1,
   }),
+  lab_atlas_inspect: () => ({
+    seed: "3257840388504953787",
+    spawnX: 128,
+    spawnY: 72,
+    spawnZ: -64,
+    playerX: 256.5,
+    playerY: 64,
+    playerZ: -112.2,
+    playerDimension: "minecraft:overworld",
+  }),
+  lab_atlas_slime_grid: (args) => {
+    const cx = Number(args.centerChunkX ?? 0);
+    const cz = Number(args.centerChunkZ ?? 0);
+    const radius = Math.min(16, Math.max(1, Number(args.radius ?? 8)));
+    const cells = [];
+    let slimeCount = 0;
+    for (let dz = -radius; dz <= radius; dz += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        const isSlime = Math.abs((cx + dx) * 31 + (cz + dz) * 17) % 10 === 0;
+        if (isSlime) slimeCount += 1;
+        cells.push({ chunkX: cx + dx, chunkZ: cz + dz, isSlime });
+      }
+    }
+    return {
+      seed: String(args.seedInput ?? "0"),
+      centerChunkX: cx,
+      centerChunkZ: cz,
+      radius,
+      slimeCount,
+      cells,
+    };
+  },
+  lab_atlas_triangulate: () => ({
+    overworldX: 1420,
+    overworldZ: -860,
+    netherX: 178,
+    netherZ: -108,
+    angleDeg: 36.4,
+    confidence: "high",
+  }),
+  lab_keybinds_scan: () => ({
+    hasOptionsFile: true,
+    totalBindings: 4,
+    conflictKeys: 1,
+    conflictEntries: 2,
+    entries: [
+      {
+        optionKey: "key_key.jei.showRecipe",
+        label: "查看合成配方",
+        modSource: "jei",
+        rawCode: "key.keyboard.r",
+        keyId: "r",
+        displayKey: "R",
+        isConflict: true,
+        conflictCount: 2,
+      },
+      {
+        optionKey: "key_key.xaero.waypoint",
+        label: "添加路径点",
+        modSource: "xaerominimap",
+        rawCode: "key.keyboard.r",
+        keyId: "r",
+        displayKey: "R",
+        isConflict: true,
+        conflictCount: 2,
+      },
+      {
+        optionKey: "key_key.forward",
+        label: "前进",
+        modSource: "Minecraft",
+        rawCode: "key.keyboard.w",
+        keyId: "w",
+        displayKey: "W",
+        isConflict: false,
+        conflictCount: 1,
+      },
+      {
+        optionKey: "key_key.jump",
+        label: "跳跃",
+        modSource: "Minecraft",
+        rawCode: "key.keyboard.space",
+        keyId: "space",
+        displayKey: "Space",
+        isConflict: false,
+        conflictCount: 1,
+      },
+    ],
+    clusters: [],
+  }),
+  lab_keybinds_set: () => handlers.lab_keybinds_scan?.({}) ?? null,
+  lab_packs_audit: () => ({
+    gameVersion: "1.21.1",
+    expectedPackFormat: 34,
+    resourcePacks: [
+      {
+        fileName: "Faithful-32x.zip",
+        kind: "resourcepack",
+        enabled: true,
+        packFormat: 34,
+        formatStatus: "compatible",
+        description: "Classic 32x textures",
+        assetCount: 412,
+      },
+    ],
+    shaderPacks: [
+      {
+        fileName: "ComplementaryReimagined_r5.4.zip",
+        kind: "shaderpack",
+        enabled: true,
+        packFormat: null,
+        formatStatus: "unknown",
+        description: null,
+        assetCount: 0,
+      },
+    ],
+    overrideConflicts: [],
+    shaderAdvice: [
+      {
+        severity: "info",
+        title: "光影渲染前置链状态正常",
+        detail: "未发现渲染引擎冲突，可放心切换与调试光影。",
+      },
+    ],
+  }),
+  lab_mod_diff: () => ({
+    leftCount: 12,
+    rightCount: 13,
+    matched: 10,
+    versionDiff: 1,
+    onlyLeft: 1,
+    onlyRight: 2,
+    entries: [
+      {
+        key: "sodium",
+        kind: "versionDiff",
+        leftFile: "sodium-0.6.0.jar",
+        rightFile: "sodium-0.6.5.jar",
+        leftEnabled: true,
+        rightEnabled: true,
+      },
+    ],
+  }),
+  lab_presets_list: () => [],
+  lab_presets_save: (args) => ({
+    id: `preset-${Date.now()}`,
+    name: String(args.name ?? ""),
+    description: String(args.description ?? ""),
+    enabledFiles: ["sodium-0.6.0.jar", "iris-1.8.0.jar"],
+    updatedAtMs: Date.now(),
+  }),
+  lab_presets_apply: () => ({ enabledCount: 2, disabledCount: 1, missingFiles: [] }),
+  lab_presets_delete: () => true,
+  lab_bisect_get: () => null,
+  lab_bisect_start: () => ({
+    state: "running",
+    round: 1,
+    estimatedRounds: 4,
+    totalGroups: 12,
+    suspectGroups: 12,
+    pinnedLibraryCount: 2,
+    activeTestFiles: ["create-0.5.1.jar", "jei-19.0.jar"],
+    suspects: [],
+    culprit: null,
+    startedAtMs: Date.now(),
+  }),
+  lab_bisect_step: () => ({
+    state: "found",
+    round: 2,
+    estimatedRounds: 2,
+    totalGroups: 12,
+    suspectGroups: 1,
+    pinnedLibraryCount: 2,
+    activeTestFiles: ["bad-mod-1.0.jar"],
+    suspects: [],
+    culprit: { id: "bad-mod", label: "Bad Mod", files: ["bad-mod-1.0.jar"] },
+    startedAtMs: Date.now(),
+  }),
+  lab_bisect_abort: () => null,
+  lab_bisect_disable_culprit: () => ["bad-mod-1.0.jar"],
 };
 
 let callbackId = 1;

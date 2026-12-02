@@ -1,4 +1,20 @@
-import { ArrowUp, CircleAlert, Compass, Heart, Lock, LockOpen, Search } from "lucide-react";
+import {
+  ArrowUp,
+  Boxes,
+  Compass,
+  Heart,
+  Layers,
+  LayoutGrid,
+  List,
+  Lock,
+  LockOpen,
+  Map as MapIcon,
+  Package,
+  Palette,
+  Search,
+  Server,
+  Sparkles,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,10 +34,13 @@ import {
   useInstall,
   useInstalledContent,
 } from "@/components/discover/useInstall";
-import { instanceSubtitle } from "@/components/InstanceCard";
+import { ActionChip } from "@/components/ui/ActionChip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
+import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
+import { Select } from "@/components/ui/Select";
+import { Tabs } from "@/components/ui/Tabs";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { VirtualList } from "@/components/VirtualList";
 import { CommandError, unwrap } from "@/lib/api";
@@ -56,7 +75,9 @@ import {
   toEntry,
   wantedSources,
 } from "@/lib/discover";
+import { instanceSubtitle } from "@/lib/format";
 import { PAGE_CONTENT_MAX, PAGE_X } from "@/lib/layout";
+import { LOADER_LABELS } from "@/lib/loaders";
 import { duration, ease, spring } from "@/lib/motion";
 import { logError, reportError, userMessage } from "@/lib/report";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
@@ -161,6 +182,33 @@ export function DiscoverPage() {
     params.get("client") === "1" && kind === "mod" && sourceFilter !== "curseForge";
   const instanceId = pickTarget(instances, params.get("instance"));
   const instance = instances.find((i) => i.id === instanceId);
+  const worldParam = params.get("world") ?? "";
+  const [instanceWorlds, setInstanceWorlds] = useState<{ folder: string; name: string }[]>([]);
+  useEffect(() => {
+    if (kind !== "datapack" || !instanceId) {
+      setInstanceWorlds([]);
+      return;
+    }
+    let cancelled = false;
+    commands
+      .worldsList(instanceId)
+      .then(unwrap)
+      .then((res) => {
+        if (!cancelled) {
+          setInstanceWorlds(res.worlds.map((w) => ({ folder: w.folder, name: w.name })));
+        }
+      })
+      .catch((error: unknown) => {
+        logError(error, "加载实例世界列表");
+        if (!cancelled) setInstanceWorlds([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, instanceId]);
+  const selectedWorld = instanceWorlds.some((w) => w.folder === worldParam)
+    ? worldParam
+    : (instanceWorlds[0]?.folder ?? "");
   const worldOf = useMemo(
     () => new Map((recent ?? []).map((r) => [r.instanceId, r.world])),
     [recent],
@@ -200,8 +248,9 @@ export function DiscoverPage() {
   const matches = wantsNames && names?.query === query ? names.matches : [];
   const searchText = matches.length > 0 ? (picked ?? matches[0]?.en ?? query) : query;
 
-  // 按实例筛：只有模组、资源包、光影包、地图看实例；解锁后改为可选手动版本/加载器
-  const searchTarget = (isContentKind(kind) || kind === "map") && !unlocked ? instanceId : "";
+  // 按实例筛：只有模组、资源包、光影包、地图、数据包看实例；解锁后改为可选手动版本/加载器
+  const searchTarget =
+    (isContentKind(kind) || kind === "map" || kind === "datapack") && !unlocked ? instanceId : "";
   const effectiveGameVersion = searchTarget ? null : customGameVersion;
   const effectiveLoader =
     searchTarget || (kind !== "modpack" && kind !== "mod") ? null : customLoader;
@@ -231,6 +280,7 @@ export function DiscoverPage() {
   const scrollTop = useRef(cached?.scrollTop ?? 0);
   const scroller = useRef<HTMLDivElement | null>(null);
   const [showTop, setShowTop] = useState((cached?.scrollTop ?? 0) > TOP_BUTTON_AFTER);
+  const [scrolled, setScrolled] = useState((cached?.scrollTop ?? 0) > 8);
 
   const installedKinds: ContentKind[] = isContentKind(kind)
     ? [kind]
@@ -238,7 +288,11 @@ export function DiscoverPage() {
       ? ["mod", "resourcePack", "shader"]
       : [];
   const installed = useInstalledContent(instanceId, installedKinds);
-  const installer = useInstall(instanceId, instance?.name ?? "");
+  const installer = useInstall(
+    instanceId,
+    instance?.name ?? "",
+    kind === "datapack" ? selectedWorld || null : null,
+  );
 
   useEffect(() => {
     if (favorites === null) void loadFavorites();
@@ -310,6 +364,17 @@ export function DiscoverPage() {
           offset,
         ),
       );
+    if (kind === "datapack")
+      return unwrap(
+        await commands.datapacksSearch(
+          text,
+          searchTarget || null,
+          effectiveGameVersion,
+          sort,
+          cat,
+          offset,
+        ),
+      );
     if (kind === "server") return unwrap(await commands.serversSearch(text, sort, cat, offset));
     const target = searchTarget || null;
     const contentKind = kind as ContentKind;
@@ -345,6 +410,8 @@ export function DiscoverPage() {
     if (reset) {
       cursors.current = freshCursors();
       scrollTop.current = 0;
+      setShowTop(false);
+      setScrolled(false);
     }
     const sources = activeSources;
     const wanted = wantedSources(cursors.current, sources, sort);
@@ -411,11 +478,15 @@ export function DiscoverPage() {
     typing.current = false;
     if (kind === "favorites") {
       setLoading(false);
+      setScrolled(false);
+      setShowTop(false);
       return;
     }
     // 中文名表还没查完：先别拿中文原文去搜
     if (!namesReady) {
       setEntries(null);
+      setScrolled(false);
+      setShowTop(false);
       return;
     }
     const hit = cachedResults(key);
@@ -423,6 +494,8 @@ export function DiscoverPage() {
       requestId.current++;
       cursors.current = structuredClone(hit.cursors);
       scrollTop.current = hit.scrollTop;
+      setScrolled(hit.scrollTop > 8);
+      setShowTop(hit.scrollTop > TOP_BUTTON_AFTER);
       setEntries(hit.entries);
       setHasMore(hit.hasMore);
       setCfNotice(hit.cfNotice);
@@ -430,6 +503,8 @@ export function DiscoverPage() {
       return;
     }
     setEntries(null);
+    setScrolled(false);
+    setShowTop(false);
     void search(true);
   }, [key, namesReady]);
 
@@ -501,9 +576,10 @@ export function DiscoverPage() {
     kind: row.kind,
     state: installer.stateOf(row.entry, row.kind, installed),
     disabled:
-      row.kind !== "modpack" &&
-      !(row.kind === "server" && row.entry.hit.server?.modpackVersion) &&
-      !instanceId,
+      (row.kind !== "modpack" &&
+        !(row.kind === "server" && row.entry.hit.server?.modpackVersion) &&
+        !instanceId) ||
+      (row.kind === "datapack" && !selectedWorld),
     onOpen: () => openDetail(row),
     onInstall: () => {
       keepVisible.current.add(entryKey(row.entry));
@@ -537,62 +613,89 @@ export function DiscoverPage() {
 
   return (
     <div className="relative flex h-full flex-col">
-      <div className={`${PAGE_X} flex flex-col gap-4 pt-8 pb-4`}>
-        {fromInstance && instance ? (
-          <header className="flex items-center gap-4">
-            <InstanceThumb
-              instance={instance}
-              world={worldOf.get(instance.id)}
-              className="h-12 w-20 rounded-item"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-fg-muted text-xs">{t("discover.addTo")}</p>
-              <h1 className="truncate font-semibold text-2xl">{instance.name}</h1>
-              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
-                <LoaderBadgeIcon
-                  loader={instance.loader}
-                  title={instance.loader ?? t("create.vanilla")}
-                  className="size-3.5 shrink-0"
-                />
-                <span className="truncate">{instanceSubtitle(instance)}</span>
-              </p>
-            </div>
-          </header>
-        ) : (
-          <header className="flex items-center gap-3">
-            <h1 className="mr-auto font-semibold text-2xl">{t("discover.title")}</h1>
-            {showTarget && (
-              <TargetPicker
-                instances={instances}
-                worldOf={worldOf}
-                value={instanceId}
-                onChange={(id) => setParam("instance", id)}
+      <div
+        className={`sticky top-0 z-(--z-sticky) border-b bg-mat-panel pt-7 pb-3 transition-colors duration-(--motion-press) ${
+          scrolled ? "border-line-hairline" : "border-transparent"
+        }`}
+      >
+        <div className={`${PAGE_X} flex flex-col gap-3`}>
+          {fromInstance && instance ? (
+            <header className="flex items-center gap-4">
+              <InstanceThumb
+                instance={instance}
+                world={worldOf.get(instance.id)}
+                className="h-12 w-20 rounded-panel-inner"
               />
-            )}
-          </header>
-        )}
+              <div className="min-w-0 flex-1">
+                <p className="text-fg-muted text-xs">{t("discover.addTo")}</p>
+                <h1 className="truncate font-semibold text-2xl tracking-tight">{instance.name}</h1>
+                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
+                  <LoaderBadgeIcon
+                    loader={instance.loader}
+                    title={instance.loader ?? t("create.vanilla")}
+                    className="size-4 shrink-0"
+                  />
+                  <span className="truncate">{instanceSubtitle(instance)}</span>
+                </p>
+              </div>
+            </header>
+          ) : (
+            <header className="flex h-9 items-center gap-3">
+              <h1 className="mr-auto font-semibold text-2xl tracking-tight">
+                {t("discover.title")}
+              </h1>
+              <button
+                type="button"
+                aria-pressed={kind === "favorites"}
+                onClick={() =>
+                  setParamsOf({
+                    kind: kind === "favorites" ? "modpack" : "favorites",
+                    cat: null,
+                  })
+                }
+                className="lumi-toggle lumi-press inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill px-3.5 text-sm aria-pressed:font-medium"
+              >
+                <Heart
+                  className={`size-4 ${kind === "favorites" ? "fill-current" : ""}`}
+                  aria-hidden
+                />
+                <span>{t("kind.favorites")}</span>
+              </button>
+              {showTarget && (
+                <TargetPicker
+                  instances={instances}
+                  worldOf={worldOf}
+                  value={instanceId}
+                  onChange={(id) => setParam("instance", id)}
+                />
+              )}
+            </header>
+          )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Segmented
+          <Tabs
             label={t("discover.kind")}
-            value={kind}
-            // 每一类的分类不一样：换类型时分类清空（排序、隐藏已安装留着）
+            value={kind === "favorites" ? ("__fav__" as DiscoverKind) : kind}
             onChange={(value) => setParamsOf({ kind: value, cat: null })}
-            options={KINDS.filter((k) => !fromInstance || k !== "modpack").map((k) => ({
+            options={KINDS.filter(
+              (k) => k !== "favorites" && (!fromInstance || k !== "modpack"),
+            ).map((k) => ({
               value: k,
               label: t(`kind.${k}`),
+              icon: KIND_ICON[k],
             }))}
           />
-          {fixedSource(kind) === null && (
-            <Segmented
-              label={t("discover.source")}
-              value={sourceFilter}
-              onChange={(value) => setParam("source", value)}
-              options={SOURCES.map((s) => ({ value: s, label: t(`discover.sourceName.${s}`) }))}
-            />
-          )}
-          <div className="flex min-w-52 flex-1 items-center gap-2.5">
-            <div className="relative min-w-0 flex-1">
+
+          <div className="flex min-h-9 flex-wrap items-center gap-2.5">
+            {fixedSource(kind) === null && (
+              <Segmented
+                label={t("discover.source")}
+                size="md"
+                value={sourceFilter}
+                onChange={(value) => setParam("source", value)}
+                options={SOURCES.map((s) => ({ value: s, label: t(`discover.sourceName.${s}`) }))}
+              />
+            )}
+            <div className="relative min-w-52 flex-1">
               <Search
                 className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 size-4 text-fg-muted"
                 aria-hidden
@@ -602,7 +705,7 @@ export function DiscoverPage() {
                 onChange={(event) => setText(event.target.value)}
                 placeholder={placeholder}
                 aria-label={placeholder}
-                className="h-9 w-full rounded-control border border-line bg-surface pr-4 pl-10 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent"
+                className="h-9 w-full rounded-pill lumi-mat-well pr-4 pl-10 text-fg text-sm outline-none transition-colors duration-(--motion-press) focus:border-accent"
               />
             </div>
             {kind !== "favorites" && (
@@ -620,84 +723,152 @@ export function DiscoverPage() {
                 onChange={changeFilter}
               />
             )}
+            <Segmented<View>
+              label={t("discover.view")}
+              size="md"
+              iconOnly
+              value={view}
+              onChange={changeView}
+              options={[
+                {
+                  value: "cards",
+                  label: t("discover.cards"),
+                  icon: <LayoutGrid className="size-4" aria-hidden />,
+                },
+                {
+                  value: "list",
+                  label: t("discover.list"),
+                  icon: <List className="size-4" aria-hidden />,
+                },
+              ]}
+            />
           </div>
-        </div>
 
-        {/* 第二排：左边是提示（版本锁定、整合包说明……），右边一直是视图切换，位置不会跟着分类跳 */}
-        <div className="flex min-h-9 items-center gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {(isContentKind(kind) || kind === "map") && instance && (
-              <div className="flex flex-wrap items-center gap-2 text-fg-muted text-xs">
-                {unlocked ? (
-                  <LockOpen className="size-3.5 text-warning" aria-hidden />
-                ) : (
-                  <Lock className="size-3.5" aria-hidden />
-                )}
-                <span>
-                  {unlocked
-                    ? t("discover.unlockedHint")
-                    : kind === "map"
-                      ? t("discover.filteredMap", { version: instance.gameVersion })
-                      : t("discover.filtered", {
-                          version: instance.gameVersion,
-                          loader: instance.loader ?? t("create.vanilla"),
-                        })}
-                </span>
+          {((isContentKind(kind) || kind === "map") && instance) ||
+          sort !== "relevance" ||
+          category ||
+          hideInstalled ||
+          effectiveGameVersion ||
+          effectiveLoader ||
+          clientOnly ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {(isContentKind(kind) || kind === "map") && instance && (
                 <button
                   type="button"
                   onClick={() => setParam("unlock", unlocked ? null : "1")}
-                  className="rounded-control px-2 py-0.5 text-accent transition-colors duration-(--motion-press) hover:bg-accent-soft"
+                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-pill lumi-mat-card px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg lumi-press"
                 >
-                  {unlocked ? t("discover.relock") : t("discover.unlock")}
+                  {unlocked ? (
+                    <LockOpen className="size-4 text-warning" aria-hidden />
+                  ) : (
+                    <Lock className="size-4 text-accent" aria-hidden />
+                  )}
+                  <span className="truncate">
+                    {unlocked
+                      ? t("discover.unlockedHint")
+                      : kind === "map"
+                        ? t("discover.filteredMap", { version: instance.gameVersion })
+                        : t("discover.filtered", {
+                            version: instance.gameVersion,
+                            loader: instance.loader ?? t("create.vanilla"),
+                          })}
+                  </span>
+                  <span className="font-medium text-accent-text">
+                    {unlocked ? t("discover.relock") : t("discover.unlock")}
+                  </span>
                 </button>
-              </div>
-            )}
-            {kind === "modpack" && (
-              <p className="text-fg-muted text-xs">{t("discover.modpackHint")}</p>
-            )}
-            {kind === "server" && (
-              <p className="text-fg-muted text-xs">{t("discover.serverHint")}</p>
-            )}
-            {kind === "favorites" && (
-              <p className="text-fg-muted text-xs">{t("discover.favoritesHint")}</p>
-            )}
-            {hideInstalled && canHide && hiddenCount > 0 && (
-              <p className="text-fg-muted text-xs">
-                {t(kind === "server" ? "discover.filter.hiddenJoined" : "discover.filter.hidden", {
-                  n: hiddenCount,
-                })}
-              </p>
-            )}
-          </div>
-          <Segmented<View>
-            label={t("discover.view")}
-            value={view}
-            onChange={changeView}
-            options={[
-              { value: "cards", label: t("discover.cards") },
-              { value: "list", label: t("discover.list") },
-            ]}
-          />
+              )}
+              {category && (
+                <ActionChip
+                  label={t(`discover.category.${category.key}`, { defaultValue: category.key })}
+                  trailing="clear"
+                  onClick={() => setParam("cat", null)}
+                />
+              )}
+              {sort !== "relevance" && (
+                <ActionChip
+                  label={t(`discover.filter.sortName.${sort}`)}
+                  trailing="clear"
+                  onClick={() => setParam("sort", null)}
+                />
+              )}
+              {effectiveGameVersion && (
+                <ActionChip
+                  label={effectiveGameVersion}
+                  trailing="clear"
+                  onClick={() => setParam("gv", null)}
+                />
+              )}
+              {effectiveLoader && (
+                <ActionChip
+                  label={t(`discover.loader.${effectiveLoader}`, {
+                    defaultValue: LOADER_LABELS[effectiveLoader],
+                  })}
+                  trailing="clear"
+                  onClick={() => setParam("loader", null)}
+                />
+              )}
+              {clientOnly && (
+                <ActionChip
+                  label={t("discover.side.client")}
+                  trailing="clear"
+                  onClick={() => setParam("client", null)}
+                />
+              )}
+              {hideInstalled && canHide && (
+                <ActionChip
+                  label={
+                    hiddenCount > 0
+                      ? t(
+                          kind === "server"
+                            ? "discover.filter.hiddenJoined"
+                            : "discover.filter.hidden",
+                          { n: hiddenCount },
+                        )
+                      : t("discover.filter.hideInstalled", { defaultValue: "Hide installed" })
+                  }
+                  trailing="clear"
+                  onClick={() => setParam("hide", null)}
+                />
+              )}
+            </div>
+          ) : null}
+
+          {cfNotice && kind !== "favorites" && <Notice tone="warning">{cfNotice}</Notice>}
+          {kind === "datapack" && instance && (
+            <div className="flex flex-wrap items-center gap-3 rounded-panel lumi-mat-card px-3 py-2 text-xs">
+              <span className="shrink-0 text-fg-muted">{t("datapacks.targetWorld")}</span>
+              {instanceWorlds.length > 0 ? (
+                <div className="w-60">
+                  <Select
+                    label={t("datapacks.targetWorld")}
+                    value={selectedWorld}
+                    onChange={(nextWorld) => setParam("world", nextWorld)}
+                    options={instanceWorlds.map((w) => ({
+                      value: w.folder,
+                      label: w.name,
+                    }))}
+                  />
+                </div>
+              ) : (
+                <span className="text-warning">{t("datapacks.noWorldsInInstance")}</span>
+              )}
+            </div>
+          )}
+          {matches.length > 0 && (
+            <NameChoices
+              matches={matches}
+              raw={query.trim()}
+              current={searchText}
+              onPick={setPicked}
+            />
+          )}
         </div>
-        {cfNotice && kind !== "favorites" && (
-          <div className="flex items-start gap-2 rounded-panel border border-line bg-surface p-3 text-sm">
-            <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-            <p className="min-w-0 flex-1">{cfNotice}</p>
-          </div>
-        )}
-        {matches.length > 0 && (
-          <NameChoices
-            matches={matches}
-            raw={query.trim()}
-            current={searchText}
-            onPick={setPicked}
-          />
-        )}
       </div>
 
       <div ref={listBox} className="flex min-h-0 flex-1 flex-col">
         {empty ? (
-          <div className={`${PAGE_X} pb-8`}>
+          <div className={`${PAGE_X} pt-4 pb-8`}>
             {kind === "favorites" ? (
               <EmptyState
                 icon={Heart}
@@ -728,10 +899,10 @@ export function DiscoverPage() {
         ) : view === "cards" && columns !== null ? (
           <VirtualList
             key={`${key}|cards`}
-            className="min-h-0 flex-1"
+            className="min-h-0 flex-1 pt-4"
             items={grid}
-            estimate={340}
-            overscan={1}
+            estimate={kind === "mod" || kind === "datapack" ? 214 : 368}
+            overscan={2}
             getKey={(row) => row.map((r) => entryKey(r.entry)).join("|")}
             initialOffset={scrollTop.current}
             scrollRef={(el) => {
@@ -739,6 +910,7 @@ export function DiscoverPage() {
             }}
             onScrollOffset={(top) => {
               scrollTop.current = top;
+              setScrolled(top > 8);
               setShowTop(top > TOP_BUTTON_AFTER);
               rememberScroll(key, top);
             }}
@@ -750,7 +922,11 @@ export function DiscoverPage() {
                 style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
               >
                 {row.map((r) => (
-                  <ResultCard key={entryKey(r.entry)} {...itemProps(r)} />
+                  <ResultCard
+                    key={entryKey(r.entry)}
+                    {...itemProps(r)}
+                    compact={kind === "mod" || kind === "datapack"}
+                  />
                 ))}
               </div>
             )}
@@ -758,7 +934,7 @@ export function DiscoverPage() {
         ) : view === "list" ? (
           <VirtualList
             key={`${key}|list`}
-            className="min-h-0 flex-1"
+            className="min-h-0 flex-1 pt-4"
             items={rows}
             estimate={96}
             overscan={4}
@@ -769,6 +945,7 @@ export function DiscoverPage() {
             }}
             onScrollOffset={(top) => {
               scrollTop.current = top;
+              setScrolled(top > 8);
               setShowTop(top > TOP_BUTTON_AFTER);
               rememberScroll(key, top);
             }}
@@ -788,7 +965,7 @@ export function DiscoverPage() {
       <AnimatePresence>
         {showTop && (
           <motion.div
-            className="absolute right-8 bottom-6 z-30"
+            className="absolute right-8 bottom-6 z-(--z-dock)"
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1, transition: spring.snappy }}
             exit={{
@@ -807,21 +984,37 @@ export function DiscoverPage() {
                   const instant = root.fx === "lite" || root.reduceMotion === "true";
                   scroller.current?.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
                 }}
-                className="grid size-11 place-items-center rounded-icon border border-line bg-overlay text-fg shadow-overlay transition-colors duration-(--motion-press) hover:text-accent"
+                className="group grid size-11 place-items-center rounded-pill lumi-mat-float text-fg transition-[color,scale] duration-(--motion-press) hover:text-accent lumi-press"
               >
-                <ArrowUp className="size-5" aria-hidden />
+                <ArrowUp
+                  className="size-5 transition-transform duration-(--motion-press) group-hover:-translate-y-0.5"
+                  aria-hidden
+                />
               </button>
             </Tooltip>
           </motion.div>
         )}
       </AnimatePresence>
-      {fromInstance && instance && <InstallTray instanceId={instance.id} />}
+      {fromInstance && instance && (
+        <InstallTray instanceId={instance.id} instanceName={instance.name} />
+      )}
       {installer.dialogs}
     </div>
   );
 }
 
-/** 有没有汉字（中文搜索要先查中文名表） */
+const KIND_ICON: Record<DiscoverKind, typeof Boxes> = {
+  mod: Boxes,
+  resourcePack: Palette,
+  shader: Sparkles,
+  modpack: Package,
+  map: MapIcon,
+  datapack: Layers,
+  server: Server,
+  favorites: Heart,
+};
+
+/** 发现内容页面与顶部粘性筛选指令栏。 */
 const HAN = /\p{Script=Han}/u;
 
 const SKELETON_ITEMS = [0, 1, 2, 3, 4, 5];
@@ -830,18 +1023,18 @@ const SKELETON_ITEMS = [0, 1, 2, 3, 4, 5];
 function DiscoverSkeleton({ view }: { view: View }) {
   if (view === "list") {
     return (
-      <div aria-busy className={`${PAGE_X} flex flex-col gap-2 pb-6`}>
+      <div aria-busy className={`${PAGE_X} flex flex-col gap-2 pt-4 pb-6`}>
         {SKELETON_ITEMS.map((item) => (
           <div
             key={item}
-            className="lumi-skeleton flex items-center gap-4 rounded-panel border border-line bg-surface p-3"
+            className="lumi-skeleton flex items-center gap-4 rounded-panel lumi-mat-card p-3"
           >
             <div className="size-12 shrink-0 rounded-row bg-surface-hover" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <div className="h-4 w-44 rounded-row bg-surface-hover" />
               <div className="h-3.5 w-3/4 rounded-row bg-surface-hover" />
             </div>
-            <div className="h-9 w-28 shrink-0 rounded-control bg-surface-hover" />
+            <div className="h-9 w-28 shrink-0 rounded-pill bg-surface-hover" />
           </div>
         ))}
       </div>
@@ -850,14 +1043,11 @@ function DiscoverSkeleton({ view }: { view: View }) {
   return (
     <div
       aria-busy
-      className={`${PAGE_X} grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 pb-6`}
+      className={`${PAGE_X} grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 pt-4 pb-6`}
     >
       {SKELETON_ITEMS.map((item) => (
-        <div
-          key={item}
-          className="lumi-skeleton flex flex-col rounded-panel border border-line bg-surface p-1.5"
-        >
-          <div className="aspect-[2/1] rounded-item bg-surface-hover" />
+        <div key={item} className="lumi-skeleton flex flex-col rounded-panel lumi-mat-card p-1.5">
+          <div className="aspect-[2/1] rounded-panel-inner bg-surface-hover" />
           <div className="flex flex-col gap-2.5 px-2.5 pt-3 pb-2">
             <div className="flex items-center gap-3">
               <div className="size-11 shrink-0 rounded-row bg-surface-hover" />
@@ -870,7 +1060,7 @@ function DiscoverSkeleton({ view }: { view: View }) {
             <div className="h-3.5 w-4/5 rounded-row bg-surface-hover" />
             <div className="flex items-center justify-between pt-2">
               <div className="h-3.5 w-20 rounded-row bg-surface-hover" />
-              <div className="h-9 w-28 rounded-control bg-surface-hover" />
+              <div className="h-9 w-28 rounded-pill bg-surface-hover" />
             </div>
           </div>
         </div>
@@ -895,12 +1085,12 @@ function NameChoices({
   onPick: (en: string) => void;
 }) {
   const { t } = useTranslation();
-  const chip = (selected: boolean) =>
-    `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control px-3 text-xs transition-colors duration-(--motion-press) ${
-      selected ? "bg-accent-soft text-accent" : "border border-line hover:bg-surface-hover"
-    }`;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+    <div
+      role="radiogroup"
+      aria-label={t("discover.zh.maybe")}
+      className="flex min-w-0 flex-wrap items-center gap-2 text-sm"
+    >
       <span className="text-fg-muted">
         {matches.length === 1
           ? t("discover.zh.searchedAs", { name: matches[0]?.en ?? "" })
@@ -910,26 +1100,22 @@ function NameChoices({
         matches.map((m) => {
           const selected = m.en === current;
           return (
-            <button
+            <ActionChip
               key={`${m.modrinth ?? ""}:${m.curseforge ?? ""}:${m.en}`}
-              type="button"
-              aria-pressed={selected}
+              radio
+              selected={selected}
+              label={m.zh}
+              detail={m.en}
               onClick={() => onPick(m.en)}
-              className={chip(selected)}
-            >
-              {m.zh}
-              <span className={selected ? "" : "text-fg-muted"}>{m.en}</span>
-            </button>
+            />
           );
         })}
-      <button
-        type="button"
-        aria-pressed={current === raw}
+      <ActionChip
+        radio
+        selected={current === raw}
+        label={t("discover.zh.raw", { text: raw })}
         onClick={() => onPick(raw)}
-        className={chip(current === raw)}
-      >
-        {t("discover.zh.raw", { text: raw })}
-      </button>
+      />
     </div>
   );
 }

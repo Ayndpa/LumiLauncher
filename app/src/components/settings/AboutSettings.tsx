@@ -111,7 +111,7 @@ export function AboutSettings({
               alt={AUTHOR.name}
               width={40}
               height={40}
-              className="size-10 shrink-0 rounded-full border border-line object-cover select-none"
+              className="size-10 shrink-0 rounded-pill border border-line object-cover select-none"
             />
             <div className="min-w-0">
               <p className="truncate font-semibold text-sm text-fg transition-colors duration-(--motion-press) group-hover:text-accent">
@@ -124,7 +124,7 @@ export function AboutSettings({
           </div>
           <span className="inline-flex shrink-0 items-center gap-1.5 text-fg-muted text-xs transition-colors duration-(--motion-press) group-hover:text-accent">
             <span>{AUTHOR.handle}</span>
-            <ExternalLink className="size-3.5" aria-hidden />
+            <ExternalLink className="size-4" aria-hidden />
           </span>
         </button>
       </Group>
@@ -144,7 +144,7 @@ export function AboutSettings({
                 variant="outline"
                 onClick={() => openExternal(PROJECT_LINKS.repo, "打开项目主页")}
               >
-                <ExternalLink className="size-3.5" aria-hidden />
+                <ExternalLink className="size-4" aria-hidden />
                 {t("settings.aboutPage.repoAction")}
               </Button>
               <Button
@@ -161,7 +161,7 @@ export function AboutSettings({
           hint={t("settings.aboutPage.licenseHint")}
           control={
             <Button variant="secondary" onClick={() => setLicenseOpen(true)}>
-              <Scale className="size-3.5" aria-hidden />
+              <Scale className="size-4" aria-hidden />
               {t("settings.aboutPage.licenseAction")}
             </Button>
           }
@@ -187,9 +187,9 @@ export function AboutSettings({
           control={
             <Button variant="secondary" onClick={() => setPrivacyOpen((open) => !open)}>
               {privacyOpen ? (
-                <ChevronUp className="size-3.5" aria-hidden />
+                <ChevronUp className="size-4" aria-hidden />
               ) : (
-                <ChevronDown className="size-3.5" aria-hidden />
+                <ChevronDown className="size-4" aria-hidden />
               )}
               {t(privacyOpen ? "settings.aboutPage.collapse" : "settings.aboutPage.expand")}
             </Button>
@@ -198,15 +198,15 @@ export function AboutSettings({
         {privacyOpen && (
           <div className="flex flex-col gap-2.5 px-4 py-3 text-fg-muted text-xs leading-relaxed">
             <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
               <p>{t("settings.aboutPage.privacyAuth")}</p>
             </div>
             <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
               <p>{t("settings.aboutPage.privacyCredentials")}</p>
             </div>
             <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
               <p>{t("settings.aboutPage.privacyRemoval")}</p>
             </div>
             <div className="pt-1">
@@ -215,7 +215,7 @@ export function AboutSettings({
                 size="sm"
                 onClick={() => openExternal(PROJECT_LINKS.security, "打开安全说明")}
               >
-                <ExternalLink className="size-3.5" aria-hidden />
+                <ExternalLink className="size-4" aria-hidden />
                 {t("settings.aboutPage.securityDoc")}
               </Button>
             </div>
@@ -231,12 +231,12 @@ export function AboutSettings({
               key={credit.id}
               type="button"
               onClick={() => openExternal(credit.url, `打开 ${credit.name}`)}
-              className="group flex flex-col gap-1 rounded-row border border-line bg-surface-2/60 p-3 text-left transition-colors duration-(--motion-press) hover:border-accent/45 hover:bg-surface-hover"
+              className="group lumi-press-wide flex cursor-pointer flex-col gap-1 rounded-row lumi-mat-card p-3 text-left"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-fg text-sm">{credit.name}</span>
                 <ExternalLink
-                  className="size-3.5 shrink-0 text-fg-muted transition-colors duration-(--motion-press) group-hover:text-accent"
+                  className="size-4 shrink-0 text-fg-muted transition-colors duration-(--motion-press) group-hover:text-accent"
                   aria-hidden
                 />
               </div>
@@ -294,7 +294,7 @@ export function AboutSettings({
               variant="outline"
               onClick={() => openExternal(PROJECT_LINKS.license, "查看完整许可证")}
             >
-              <ExternalLink className="size-3.5" aria-hidden />
+              <ExternalLink className="size-4" aria-hidden />
               {t("settings.aboutPage.licenseOpenFull")}
             </Button>
             <Button variant="secondary" onClick={() => setLicenseOpen(false)}>
@@ -313,7 +313,7 @@ export function AboutSettings({
           <p className="text-fg-muted text-xs leading-relaxed">
             {t("settings.aboutPage.licenseSummary")}
           </p>
-          <div className="rounded-panel border border-line bg-surface-2/60 p-3.5">
+          <div className="rounded-panel lumi-mat-well p-3.5">
             <p className="font-medium text-xs">{t("settings.aboutPage.licenseBrandTitle")}</p>
             <p className="mt-1 text-fg-muted text-xs leading-relaxed">
               {t("settings.aboutPage.licenseBrandBody")}
@@ -357,7 +357,7 @@ export function AboutSettings({
               onChange={setCategory}
             />
           </div>
-          <div className="max-h-80 divide-y divide-line overflow-y-auto rounded-panel border border-line bg-surface">
+          <div className="max-h-80 divide-y divide-line overflow-y-auto rounded-panel lumi-mat-card">
             {visibleEntries.map((entry) => (
               <div
                 key={`${entry.category}:${entry.name}`}

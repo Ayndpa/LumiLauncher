@@ -45,14 +45,14 @@ export function AccountSecurityDialog() {
         <div
           className={`flex items-start gap-3 rounded-panel border p-3.5 ${
             persistentVault
-              ? "border-emerald-500/30 bg-emerald-500/8"
-              : "border-amber-500/40 bg-amber-500/10"
+              ? "border-success/30 bg-success-soft"
+              : "border-warning/40 bg-warning-soft"
           }`}
         >
           {persistentVault ? (
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-emerald-500" aria-hidden />
+            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
           ) : (
-            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-500" aria-hidden />
+            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -95,13 +95,13 @@ export function AccountSecurityDialog() {
         </div>
 
         {current && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-surface p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel lumi-mat-card p-3.5">
             <div className="min-w-0">
               <p className="font-medium text-sm">
                 {t("security.healthRowTitle", { name: current.name })}
               </p>
               <p className="mt-0.5 flex items-center gap-1.5 text-fg-muted text-xs">
-                <CheckCircle2 className="size-3.5 text-emerald-500" aria-hidden />
+                <CheckCircle2 className="size-4 text-success" aria-hidden />
                 <span>
                   {t(`security.healthStatus.${health?.status ?? "unknown"}`)} ·{" "}
                   {formatVerifiedAgo(health?.verifiedAtMs ?? null, t)}
@@ -110,16 +110,16 @@ export function AccountSecurityDialog() {
             </div>
             <Button size="sm" variant="outline" disabled={checking} onClick={() => void checkNow()}>
               {checking ? (
-                <LightSpinner className="size-3.5" />
+                <LightSpinner className="size-4" />
               ) : (
-                <RefreshCw className="size-3.5" aria-hidden />
+                <RefreshCw className="size-4" aria-hidden />
               )}
               {t("security.checkNow")}
             </Button>
           </div>
         )}
 
-        <div className="flex items-start gap-2.5 rounded-panel border border-line bg-surface-2 px-3.5 py-2.5 text-fg-muted text-xs">
+        <div className="flex items-start gap-2.5 rounded-panel lumi-mat-well px-3.5 py-2.5 text-fg-muted text-xs">
           <LockKeyhole className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
           <p>{t("security.antiPhishingTip")}</p>
         </div>
@@ -130,7 +130,7 @@ export function AccountSecurityDialog() {
 
 function PostureCard({ title, value, desc }: { title: string; value: string; desc: string }) {
   return (
-    <div className="rounded-panel border border-line bg-surface p-3">
+    <div className="rounded-panel lumi-mat-card p-3">
       <p className="text-fg-muted text-2xs">{title}</p>
       <p className="mt-0.5 font-medium text-xs">{value}</p>
       <p className="mt-1 text-fg-muted text-2xs leading-relaxed">{desc}</p>

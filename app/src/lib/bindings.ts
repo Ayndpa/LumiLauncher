@@ -10,8 +10,14 @@ export const commands = {
 	appInfo: () => __TAURI_INVOKE<AppInfo>("app_info"),
 	/**  前端第一帧画好后调用：显示主窗口（只生效一次）。 */
 	appReady: () => __TAURI_INVOKE<void>("app_ready"),
-	/**  前端界面语言变更时同步给后端（供「默认游戏语言：跟随启动器」使用）。 */
+	/**  前端界面语言变更时同步给后端（供「默认游戏语言：跟随启动器」与系统托盘菜单使用）。 */
 	appSetUiLanguage: (language: string) => __TAURI_INVOKE<void>("app_set_ui_language", { language }),
+	/**  使用原生 WebView 整页等比缩放（85%–125%），避免高缩放倍率下固定 px 与 vw 控件重叠。 */
+	appSetUiScale: (percent: number) => typedError<null, AppError>(__TAURI_INVOKE("app_set_ui_scale", { percent })),
+	/**  前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化。 */
+	windowFinishMinimize: () => __TAURI_INVOKE<void>("window_finish_minimize"),
+	/**  获取 Mojang 官方启动器资讯与 Java 版更新公告（带 6 小时内存/磁盘缓存）。 */
+	newsFeed: () => typedError<NewsEntry[], AppError>(__TAURI_INVOKE("news_feed")),
 	dropsShellReady: () => __TAURI_INVOKE<void>("drops_shell_ready"),
 	/**  前端把需要留档的信息（尤其是未捕获的错误）写进启动器日志。 */
 	appLog: (level: FrontendLogLevel, message: string) => __TAURI_INVOKE<void>("app_log", { level, message }),
@@ -222,6 +228,16 @@ export const commands = {
 	worldsNotesGet: (instanceId: string, folder: string) => typedError<WorldNotes, AppError>(__TAURI_INVOKE("worlds_notes_get", { instanceId, folder })),
 	/**  存一个世界的笔记，返回整理后的样子（空的待办去掉、太长的截短） */
 	worldsNotesSet: (instanceId: string, folder: string, notes: WorldNotes) => typedError<WorldNotes, AppError>(__TAURI_INVOKE("worlds_notes_set", { instanceId, folder, notes })),
+	/**  列出世界成长相册条目。 */
+	worldsAlbumList: (instanceId: string, folder: string) => typedError<AlbumEntryView[], AppError>(__TAURI_INVOKE("worlds_album_list", { instanceId, folder })),
+	/**  列出单个世界已安装的数据包。 */
+	worldsDatapacksList: (instanceId: string, folder: string) => typedError<DatapackEntry[], AppError>(__TAURI_INVOKE("worlds_datapacks_list", { instanceId, folder })),
+	/**  启用或停用单个世界的数据包（`.zip` ↔ `.zip.disabled`，文件夹改名内部 `pack.mcmeta`）。 */
+	worldsDatapacksSetEnabled: (instanceId: string, folder: string, fileName: string, enabled: boolean) => typedError<string, AppError>(__TAURI_INVOKE("worlds_datapacks_set_enabled", { instanceId, folder, fileName, enabled })),
+	/**  将单个世界里的数据包移入系统回收站（外部关联启动器目录拒绝删除）。 */
+	worldsDatapacksRemove: (instanceId: string, folder: string, fileName: string) => typedError<null, AppError>(__TAURI_INVOKE("worlds_datapacks_remove", { instanceId, folder, fileName })),
+	/**  纯本地生成近 7 个自然日的游玩统计周报（不联网）。 */
+	statsWeeklyReport: (utcOffsetMinutes: number) => __TAURI_INVOKE<WeeklyReport>("stats_weekly_report", { utcOffsetMinutes }),
 	gameDirInfo: () => __TAURI_INVOKE<GameDirInfo>("game_dir_info"),
 	/**  弹出系统的「选择文件夹」窗口换游戏目录。用户取消时返回 `None`。 */
 	gameDirChoose: () => typedError<GameDirInfo | null, AppError>(__TAURI_INVOKE("game_dir_choose")),
@@ -290,6 +306,18 @@ export const commands = {
 	mapsSearch: (query: string, instanceId: string | null, gameVersion: string | null, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("maps_search", { query, instanceId, gameVersion, sort, category, offset })),
 	/**  装一张地图到实例里（后台任务），返回任务编号。装好后单人游戏列表里就有它。 */
 	mapsInstall: (instanceId: string, projectId: string, title: string) => typedError<string, AppError>(__TAURI_INVOKE("maps_install", { instanceId, projectId, title })),
+	/**  搜世界数据包（Modrinth `project_type:datapack`）。 */
+	datapacksSearch: (query: string, instanceId: string | null, gameVersion: string | null, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("datapacks_search", { query, instanceId, gameVersion, sort, category, offset })),
+	/**  下载并校验一个 Modrinth 数据包到指定世界的 `saves/<world>/datapacks/`（后台任务），返回任务编号。 */
+	datapacksInstall: (instanceId: string, worldFolder: string, projectId: string, title: string) => typedError<string, AppError>(__TAURI_INVOKE("datapacks_install", { instanceId, worldFolder, projectId, title })),
+	/**  查询当前 CurseForge API Key 配置来源与凭据库状态（绝不返回明文 Key）。 */
+	curseforgeKeyStatus: () => __TAURI_INVOKE<CurseForgeKeyStatus>("curseforge_key_status"),
+	/**  在系统原生凭据管理器中保存或清空用户自填 CurseForge API Key 并实时热更新状态。 */
+	curseforgeKeySet: (key: string | null) => typedError<CurseForgeKeyStatus, AppError>(__TAURI_INVOKE("curseforge_key_set", { key })),
+	/**  测试当前 CurseForge API Key 连通性与有效性（仅返回布尔状态）。 */
+	curseforgeKeyTest: () => typedError<boolean, AppError>(__TAURI_INVOKE("curseforge_key_test")),
+	/**  界面就绪后取走冷启动携带的白名单 `lumi://` 深链预览请求。 */
+	deepLinkTake: () => __TAURI_INVOKE<DeepLinkTarget | null>("deep_link_take"),
 	/**  搜多人服务器。`category` 是 Modrinth 的服务器分类名（生存、空岛、角色扮演……）。 */
 	serversSearch: (query: string, sort: SearchSort, category: string | null, offset: number) => typedError<SearchPage, AppError>(__TAURI_INVOKE("servers_search", { query, sort, category, offset })),
 	/**  把服务器加进实例的多人游戏列表（最前面）。已经有同一个地址时不重复加，返回 false。 */
@@ -449,6 +477,38 @@ export const commands = {
 	accountsSkinUpload: (accountId: string, model: SkinModel | null) => typedError<AccountsState | null, AppError>(__TAURI_INVOKE("accounts_skin_upload", { accountId, model })),
 	accountsSkinReset: (accountId: string) => typedError<AccountsState, AppError>(__TAURI_INVOKE("accounts_skin_reset", { accountId })),
 	accountsCapeSet: (accountId: string, capeId: string | null) => typedError<AccountsState, AppError>(__TAURI_INVOKE("accounts_cape_set", { accountId, capeId })),
+	/**  读取指定单人存档的 `level.dat` 种子、出生点与玩家当前坐标。 */
+	labAtlasInspect: (instanceId: string, worldFolder: string) => typedError<WorldAtlasInfo, AppError>(__TAURI_INVOKE("lab_atlas_inspect", { instanceId, worldFolder })),
+	/**  计算指定种子与中心区块周边的史莱姆区块网格（纯内存计算，无磁盘写入）。 */
+	labAtlasSlimeGrid: (seedInput: string, centerChunkX: number, centerChunkZ: number, radius: number) => typedError<SlimeGridResult, AppError>(__TAURI_INVOKE("lab_atlas_slime_grid", { seedInput, centerChunkX, centerChunkZ, radius })),
+	/**  通过两次末影之眼观测点 `(x, z, yaw°)` 交叉解算要塞主世界与下界坐标。 */
+	labAtlasTriangulate: (a: StrongholdRay, b: StrongholdRay) => typedError<StrongholdResult, AppError>(__TAURI_INVOKE("lab_atlas_triangulate", { a, b })),
+	/**  离线扫描实例 `options.txt` 与模组语言文件，输出键位热图与冲突簇。 */
+	labKeybindsScan: (instanceId: string) => typedError<KeybindReport, AppError>(__TAURI_INVOKE("lab_keybinds_scan", { instanceId })),
+	/**  原子改写实例 `options.txt` 中的指定键位绑定并返回刷新后的冲突报告。 */
+	labKeybindsSet: (instanceId: string, optionKey: string, newRawCode: string) => typedError<KeybindReport, AppError>(__TAURI_INVOKE("lab_keybinds_set", { instanceId, optionKey, newRawCode })),
+	/**  离线透视实例的资源包版本匹配度、纹理覆盖冲突与光影渲染前置链。 */
+	labPacksAudit: (instanceId: string) => typedError<PackAuditReport, AppError>(__TAURI_INVOKE("lab_packs_audit", { instanceId })),
+	/**  比对两个实例的 `mods/` 差异，定位缺失、多出与版本不一致的模组。 */
+	labModDiff: (leftInstanceId: string, rightInstanceId: string) => typedError<ModDiffReport, AppError>(__TAURI_INVOKE("lab_mod_diff", { leftInstanceId, rightInstanceId })),
+	/**  列出实例保存的全部「场景模组预设」。 */
+	labPresetsList: (instanceId: string) => typedError<ModPreset[], AppError>(__TAURI_INVOKE("lab_presets_list", { instanceId })),
+	/**  将当前已启用的模组快照保存为一个命名场景预设。 */
+	labPresetsSave: (instanceId: string, name: string, description: string) => typedError<ModPreset, AppError>(__TAURI_INVOKE("lab_presets_save", { instanceId, name, description })),
+	/**  一键应用指定场景预设（自动启用/停用对应模组）。 */
+	labPresetsApply: (instanceId: string, presetId: string) => typedError<PresetApplyReport, AppError>(__TAURI_INVOKE("lab_presets_apply", { instanceId, presetId })),
+	/**  删除指定场景预设。 */
+	labPresetsDelete: (instanceId: string, presetId: string) => typedError<boolean, AppError>(__TAURI_INVOKE("lab_presets_delete", { instanceId, presetId })),
+	/**  查询实例当前是否存在进行中的「冲突外科」二分排错会话。 */
+	labBisectGet: (instanceId: string) => typedError<BisectSessionView | null, AppError>(__TAURI_INVOKE("lab_bisect_get", { instanceId })),
+	/**  启动一轮依赖感知自动二分排错，并应用第 1 轮半数测试配置。 */
+	labBisectStart: (instanceId: string) => typedError<BisectSessionView, AppError>(__TAURI_INVOKE("lab_bisect_start", { instanceId })),
+	/**  提交本轮测试反馈（崩溃 / 正常 / 跳过），自动折半缩小嫌疑池并切换下一轮。 */
+	labBisectStep: (instanceId: string, outcome: BisectOutcome) => typedError<BisectSessionView, AppError>(__TAURI_INVOKE("lab_bisect_step", { instanceId, outcome })),
+	/**  中止二分排错并 100% 还原所有模组到开始前的原始启停状态。 */
+	labBisectAbort: (instanceId: string) => typedError<null, AppError>(__TAURI_INVOKE("lab_bisect_abort", { instanceId })),
+	/**  锁定元凶后一键收尾：恢复其余模组、仅停用元凶模组并关闭会话。 */
+	labBisectDisableCulprit: (instanceId: string) => typedError<string[], AppError>(__TAURI_INVOKE("lab_bisect_disable_culprit", { instanceId })),
 };
 
 /** Events */
@@ -457,6 +517,7 @@ export const events = {
 	authProgressUpdated: makeEvent<AuthProgressUpdated, AuthProgressUpdated>("auth-progress-updated"),
 	backupAsk: makeEvent<BackupAsk, BackupAsk>("backup-ask"),
 	claimUpdated: makeEvent<ClaimUpdated, ClaimUpdated>("claim-updated"),
+	deepLinkReceived: makeEvent<DeepLinkReceived, DeepLinkReceived>("deep-link-received"),
 	fileDragHover: makeEvent<FileDragHover, FileDragHover>("file-drag-hover"),
 	filesDropped: makeEvent<FilesDropped, FilesDropped>("files-dropped"),
 	filesReading: makeEvent<FilesReading, FilesReading>("files-reading"),
@@ -469,6 +530,8 @@ export const events = {
 	shortcutPlay: makeEvent<ShortcutPlay, ShortcutPlay>("shortcut-play"),
 	transferMetricsUpdated: makeEvent<TransferMetricsUpdated, TransferMetricsUpdated>("transfer-metrics-updated"),
 	updateProgress: makeEvent<UpdateProgress, UpdateProgress>("update-progress"),
+	windowMinimizeRequested: makeEvent<WindowMinimizeRequested, WindowMinimizeRequested>("window-minimize-requested"),
+	windowRestored: makeEvent<WindowRestored, WindowRestored>("window-restored"),
 };
 
 /* Types */
@@ -525,6 +588,14 @@ export type AfterLaunchBehavior =
 /**  释放启动器界面以降低内存占用（可从系统托盘恢复） */
 "release";
 
+/**  世界成长相册条目（按游戏天数排序，图片经本地签名 URL 提供）。 */
+export type AlbumEntryView = {
+	file: string,
+	day: number,
+	takenAt: number | null,
+	url: string,
+};
+
 export type AppError = {
 	/**  稳定的错误码，格式 `<域>.<原因>`，前端可以按它给出「下一步」按钮 */
 	code: string,
@@ -557,6 +628,10 @@ export type Appearance = {
 	 */
 	accentHue: number | null,
 	accentChroma: number | null,
+	/**  界面全局缩放百分比（85 / 95 / 100 / 110 / 125，默认 100） */
+	uiScalePercent?: number,
+	/**  模组下载/更新时可选为文件名加上 `[中文名]` 前缀（默认关） */
+	modChinesePrefix?: boolean,
 };
 
 /**  Microsoft 桌面登录当前所处阶段，供界面四阶段进度条实时更新。 */
@@ -588,7 +663,7 @@ export type AutoCoverView = {
 };
 
 export type Backdrop = 
-/**  Windows 11 云母，界面用半透明表面 */
+/**  Windows 11 云母（1A R28 透明大圆角下停用，保留联合类型以兼容前端检测） */
 "mica" | 
 /**  实心背景 */
 "solid";
@@ -642,6 +717,29 @@ export type BackupUsage = {
 	bytes: number | null,
 	count: number,
 };
+
+export type BisectGroup = {
+	id: string,
+	label: string,
+	files: string[],
+};
+
+export type BisectOutcome = "crashed" | "healthy" | "skip";
+
+export type BisectSessionView = {
+	state: BisectState,
+	round: number,
+	estimatedRounds: number,
+	totalGroups: number,
+	suspectGroups: number,
+	pinnedLibraryCount: number,
+	activeTestFiles: string[],
+	suspects: BisectGroup[],
+	culprit: BisectGroup | null,
+	startedAtMs: number | null,
+};
+
+export type BisectState = "running" | "found";
 
 /**  介绍原文的格式。 */
 export type BodyFormat = "markdown" | "html";
@@ -773,6 +871,37 @@ export type CopyStarted = {
 };
 
 export type CrashKind = "java" | "memory" | "dependency" | "conflict" | "files" | "unknown";
+
+export type CurseForgeKeySource = "none" | "builtIn" | "custom";
+
+export type CurseForgeKeyStatus = {
+	source: CurseForgeKeySource,
+	inMemoryOnly: boolean,
+};
+
+export type DailyPlayBucket = {
+	dateLabel: string,
+	dayStartMs: number | null,
+	seconds: number | null,
+	sessions: number,
+};
+
+export type DatapackEntry = {
+	fileName: string,
+	name: string,
+	enabled: boolean,
+	isDir: boolean,
+	size: number | null,
+};
+
+/**  收到已过白名单校验的安全 `lumi://project/...` 深链预览请求（仅弹窗确认，绝不静默下载）。 */
+export type DeepLinkReceived = DeepLinkTarget;
+
+export type DeepLinkTarget = {
+	source: ContentSource,
+	projectId: string,
+	kind: string | null,
+};
 
 /**  安装时怎么拿到这个文件。 */
 export type Delivery = 
@@ -1046,6 +1175,8 @@ export type Favorite = {
 export type FavoriteKind = "modpack" | "mod" | "resourcePack" | "shader" | 
 /**  地图（CurseForge 的 Worlds） */
 "map" | 
+/**  数据包（Modrinth Datapacks） */
+"datapack" | 
 /**  多人服务器 */
 "server";
 
@@ -1430,6 +1561,32 @@ export type JobStep = {
 /**  某个任务的状态或进度变了（核心库已做节流）。 */
 export type JobUpdated = JobSnapshot;
 
+export type KeybindConflictCluster = {
+	keyId: string,
+	displayKey: string,
+	entries: KeybindEntry[],
+};
+
+export type KeybindEntry = {
+	optionKey: string,
+	label: string,
+	modSource: string | null,
+	rawCode: string,
+	keyId: string,
+	displayKey: string,
+	isConflict: boolean,
+	conflictCount: number,
+};
+
+export type KeybindReport = {
+	hasOptionsFile: boolean,
+	totalBindings: number,
+	conflictKeys: number,
+	conflictEntries: number,
+	entries: KeybindEntry[],
+	clusters: KeybindConflictCluster[],
+};
+
 /**  启动时官验失败。保留原请求供界面在用户决定后重试。 */
 export type LaunchAuthBlocked = {
 	instanceId: string,
@@ -1639,6 +1796,27 @@ export type ModDepsGraph = {
 	items: { [key in string]: ModDepInfo },
 };
 
+export type ModDiffEntry = {
+	key: string,
+	kind: ModDiffKind,
+	leftFile: string | null,
+	rightFile: string | null,
+	leftEnabled: boolean | null,
+	rightEnabled: boolean | null,
+};
+
+export type ModDiffKind = "matched" | "versionDiff" | "onlyLeft" | "onlyRight";
+
+export type ModDiffReport = {
+	leftCount: number,
+	rightCount: number,
+	matched: number,
+	versionDiff: number,
+	onlyLeft: number,
+	onlyRight: number,
+	entries: ModDiffEntry[],
+};
+
 /**  模组和实例对不对得上。 */
 export type ModFit = { kind: "fits" } | 
 /**  实例是原版，装不了模组 */
@@ -1652,6 +1830,15 @@ export type ModFit = { kind: "fits" } |
 export type ModImpactReport = {
 	dependentWarnings: DependentWarning[],
 	orphans: OrphanDep[],
+};
+
+export type ModPreset = {
+	id: string,
+	name: string,
+	description: string,
+	/**  记录处于启用状态的模组基础文件名（不含 `.disabled` 后缀）。 */
+	enabledFiles: string[],
+	updatedAtMs: number | null,
 };
 
 /**  用户对单条模组的处理动作（支持在预检页逐条覆写默认策略）。 */
@@ -1708,6 +1895,16 @@ export type NeoForgeVersion = {
 	stable: boolean,
 };
 
+export type NewsEntry = {
+	id: string,
+	title: string,
+	summary: string,
+	date: string,
+	category: string,
+	imageUrl: string | null,
+	link: string | null,
+};
+
 /**  首页世界名下面那一行 */
 export type NoteLine = 
 /**  第一条没做完的待办 */
@@ -1760,6 +1957,26 @@ export type OrphanDep = {
 	freedBy: string[],
 };
 
+export type PackAuditItem = {
+	fileName: string,
+	kind: string,
+	enabled: boolean,
+	packFormat: number | null,
+	/**  `compatible` | `mismatch` | `unknown` */
+	formatStatus: string,
+	description: string | null,
+	assetCount: number,
+};
+
+export type PackAuditReport = {
+	gameVersion: string | null,
+	expectedPackFormat: number | null,
+	resourcePacks: PackAuditItem[],
+	shaderPacks: PackAuditItem[],
+	overrideConflicts: PackOverrideConflict[],
+	shaderAdvice: ShaderChainAdvice[],
+};
+
 export type PackChoice = {
 	/**  一次性的令牌，确认导入时传回来 */
 	token: string,
@@ -1804,6 +2021,12 @@ export type PackFormat =
 /**  `.zip`，里面有 `mmc-pack.json`（MultiMC / Prism Launcher 实例包） */
 "multiMc";
 
+export type PackOverrideConflict = {
+	assetPath: string,
+	winner: string,
+	shadowed: string[],
+};
+
 /**  导入前给用户看的信息。 */
 export type PackPreview = {
 	format: PackFormat,
@@ -1834,6 +2057,8 @@ export type PackPreview = {
 	patchNames: string[],
 	/**  补丁显式声明的兼容 Java 主版本列表（如 GTNH 声明 `[17, 21]`） */
 	javaMajors: number[],
+	/**  危险后缀或高风险覆盖文件预警雷达（供导入确认弹窗展示，默认空） */
+	securityWarnings: string[],
 };
 
 /**  导入前的准备情况。 */
@@ -1966,6 +2191,12 @@ export type PlanReason =
 /**  内容平台（「首选平台」）。和 `content::ContentSource` 的写法一样 */
 export type Platform = "modrinth" | "curseForge";
 
+export type PlayEntityStat = {
+	name: string,
+	seconds: number | null,
+	sessions: number,
+};
+
 /**  双击快捷方式要做的事。 */
 export type PlayRequest = {
 	instanceId: string,
@@ -1989,6 +2220,12 @@ export type PreflightReport = {
 	issues: PreflightIssue[],
 	checkedMods: number,
 	elapsedMs: number,
+};
+
+export type PresetApplyReport = {
+	enabledCount: number,
+	disabledCount: number,
+	missingFiles: string[],
 };
 
 /**  一个占内存的程序（同一个程序的多个进程合在一起，比如浏览器的几十个进程）。 */
@@ -2271,6 +2508,13 @@ export type Settings = {
 	autoCheckUpdates: boolean,
 };
 
+export type ShaderChainAdvice = {
+	/**  `info` | `warning` | `danger` */
+	severity: string,
+	title: string,
+	detail: string,
+};
+
 /**  共享资源文件夹类型（供「打开共享文件夹」命令使用） */
 export type SharedFolderKind = "root" | "resourcePacks" | "shaderPacks";
 
@@ -2304,6 +2548,21 @@ export type Side =
 /**  人物体型：经典（Steve，手臂 4 像素宽）、纤细（Alex，手臂 3 像素宽）。 */
 export type SkinModel = "classic" | "slim";
 
+export type SlimeCell = {
+	chunkX: number,
+	chunkZ: number,
+	isSlime: boolean,
+};
+
+export type SlimeGridResult = {
+	seed: string,
+	centerChunkX: number,
+	centerChunkZ: number,
+	radius: number,
+	slimeCount: number,
+	cells: SlimeCell[],
+};
+
 /**  磁盘占用分项报告（前端统一用 f64 字节数，避免 JS 精度丢失） */
 export type StorageReport = {
 	/**  实例文件夹总计（不含其中的世界备份，避免重复统计） */
@@ -2322,6 +2581,21 @@ export type StorageReport = {
 	cacheFiles: number,
 	/**  游戏目录路径中是否包含 `!`（Java 解析含 `!` 路径时易异常） */
 	pathHasBang: boolean,
+};
+
+export type StrongholdRay = {
+	x: number | null,
+	z: number | null,
+	yawDeg: number | null,
+};
+
+export type StrongholdResult = {
+	overworldX: number,
+	overworldZ: number,
+	netherX: number,
+	netherZ: number,
+	angleDeg: number | null,
+	confidence: string,
 };
 
 /**  执行一次批量同步的结果 */
@@ -2384,6 +2658,17 @@ export type SyncStrategy =
 "pullFromInstance";
 
 export type ThemeMode = "system" | "light" | "dark";
+
+/**  世界里现在是什么时候（看 `DayTime % 24000`）：首页人物据此换姿态和打光 */
+export type TimeOfDay = 
+/**  黎明（22200–24000、0–1000 刻） */
+"dawn" | 
+/**  白天（1000–12000 刻） */
+"day" | 
+/**  黄昏（12000–13800 刻） */
+"dusk" | 
+/**  夜晚（13800–22200 刻） */
+"night";
 
 export type TimelineEntry = { kind: "snapshot"; id: string; at: number | null; trigger: TimelineTrigger; summary: string; 
 /**  该状态经过进世界正常退出验证 */
@@ -2619,7 +2904,22 @@ export type UpgradeStarted = {
 	instanceId: string,
 };
 
-export type VaultKind = "windowsCredentialManager" | "memoryOnly";
+export type VaultKind = "windowsCredentialManager" | "appleKeychain" | "linuxSecretService" | "memoryOnly";
+
+/**  世界里上次存档时的天气（`raining` / `thundering`） */
+export type Weather = "clear" | "rain" | "thunder";
+
+export type WeeklyReport = {
+	totalSeconds: number | null,
+	sessionCount: number,
+	longestSessionSecs: number | null,
+	daily: DailyPlayBucket[],
+	topInstances: PlayEntityStat[],
+	topWorlds: PlayEntityStat[],
+};
+
+/**  Windows 任务栏图标或系统菜单请求最小化时触发，交由前端先播渐变虚化淡出再实际最小化。 */
+export type WindowMinimizeRequested = null;
 
 /**  游戏窗口一开始多大。 */
 export type WindowMode = 
@@ -2632,11 +2932,26 @@ export type WindowMode =
 /**  全屏启动（加 `--fullscreen`） */
 "fullscreen";
 
+/**  主窗口从最小化或系统托盘恢复显示时触发（驱动前端鹰角风格柔和渐清晰展开）。 */
+export type WindowRestored = null;
+
 export type WindowSettings = {
 	mode: WindowMode,
 	/**  自定义时的宽高（像素）；别的模式下只是记着，切回自定义时还在 */
 	width: number,
 	height: number,
+};
+
+export type WorldAtlasInfo = {
+	/**  64 位整数种子转为十进制字符串，避免 JS `Number` 超过 2^53 丢精度。 */
+	seed: string | null,
+	spawnX: number | null,
+	spawnY: number | null,
+	spawnZ: number | null,
+	playerX: number | null,
+	playerY: number | null,
+	playerZ: number | null,
+	playerDimension: string | null,
 };
 
 export type WorldList = {
@@ -2664,6 +2979,8 @@ export type WorldSettings = {
 	keepBackups: number,
 	/**  自定义世界备份存放根目录；`None` 时存放在各实例的 `Lumi/backups/` */
 	backupDir: string | null,
+	/**  世界成长相册：游玩期间每个游戏日归档一张快照，默认开启 */
+	albumEnabled?: boolean,
 };
 
 /**  给界面看的世界信息：图片换成启动器图片协议的地址，不给路径。 */
@@ -2675,6 +2992,10 @@ export type WorldView = {
 	lastPlayed: number | null,
 	/**  游戏里第几天（从 1 开始） */
 	day: number | null,
+	/**  上次存档时世界里是什么时候（首页人物据此换姿态和打光） */
+	timeOfDay: TimeOfDay,
+	/**  上次存档时的天气 */
+	weather: Weather,
 	gameMode: GameMode | null,
 	hardcore: boolean,
 	version: string | null,
@@ -2684,6 +3005,8 @@ export type WorldView = {
 	imageKind: ImageKind | null,
 	/**  铺满还是完整显示（只有自己选的图可能是完整显示） */
 	imageFit: ImageFit,
+	/**  当前背景是否为动态视频封面（`.mp4` / `.webm`） */
+	isVideo: boolean,
 	/**  世界种子（文字：64 位整数界面放不下） */
 	seed: string | null,
 	/**  世界笔记在首页显示的那一行 */

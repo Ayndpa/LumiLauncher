@@ -1,15 +1,18 @@
-import { Check, Download, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Download, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { type CommandResult, unwrap } from "@/lib/api";
 import { commands, type JavaEntry, type JavaOverview, type Settings } from "@/lib/bindings";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { useGameStore } from "@/stores/game";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Truncated } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
+import { ListOption } from "../ui/ListOption";
+import { Notice } from "../ui/Notice";
 import { Tag } from "../ui/Tag";
 import { EnvVarsEditor } from "./EnvVars";
 import { JavaArgsRows } from "./JavaArgs";
@@ -104,11 +107,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
 
   return (
     <>
-      {overview?.systemIgnored && (
-        <p className="rounded-row bg-warning-soft px-3 py-2 text-sm text-warning">
-          {t("java.list.systemIgnored")}
-        </p>
-      )}
+      {overview?.systemIgnored && <Notice tone="warning">{t("java.list.systemIgnored")}</Notice>}
       <Group
         title={t("java.list.title")}
         action={
@@ -127,7 +126,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
               disabled={busy}
               onClick={() => void run(() => commands.javaAdd(), "添加 Java")}
             >
-              <Plus className="size-3.5" aria-hidden />
+              <Plus className="size-4" aria-hidden />
               {t("java.list.add")}
             </Button>
           </>
@@ -141,10 +140,12 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
           const downloading = installing[major] !== undefined;
           const pct = percent(major);
           return (
-            <section key={major} className="flex flex-col gap-1 px-2 pt-3 pb-2">
-              <div className="flex min-h-8 items-center gap-2 px-2 pb-1">
-                <h4 className="flex min-w-0 flex-1 items-baseline gap-2">
-                  <span className="font-medium">{t("java.list.major", { major })}</span>
+            <section key={major} className="flex min-w-0 flex-col gap-3 px-5 py-4">
+              <div className="flex min-h-8 items-center justify-between gap-3">
+                <h4 className="flex min-w-0 flex-1 items-baseline gap-2.5">
+                  <span className="font-semibold text-fg text-sm">
+                    {t("java.list.major", { major })}
+                  </span>
                   {KNOWN_MAJORS.has(major) && (
                     <span className="truncate text-fg-muted text-xs">
                       {t(`java.uses.${major}`)}
@@ -158,7 +159,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
                     disabled={downloading || !overview}
                     onClick={() => void install(major)}
                   >
-                    <Download className="size-3.5" aria-hidden />
+                    <Download className="size-4" aria-hidden />
                     {downloading
                       ? pct === null
                         ? t("java.list.installing")
@@ -168,9 +169,13 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
                 )}
               </div>
               {entries.length === 0 ? (
-                <p className="px-2 pb-1 text-fg-muted text-xs">{t("java.list.none", { major })}</p>
+                <p className="text-fg-muted text-xs">{t("java.list.none", { major })}</p>
               ) : (
-                <div role="radiogroup" aria-label={t("java.list.major", { major })}>
+                <div
+                  role="radiogroup"
+                  aria-label={t("java.list.major", { major })}
+                  className="flex min-w-0 flex-col gap-1.5"
+                >
                   <Choice
                     selected={!chosen}
                     disabled={busy}
@@ -289,7 +294,7 @@ export function JavaSettings({ settings, update }: { settings: Settings; update:
   );
 }
 
-/** 列表里的一项：整行能点（选它），选中的是主色浅底 + 主色字 + 勾；右边可以有自己的按钮（实例的「选择 Java」也用） */
+/** 列表里的一项（单选行：选中是主色浅底 + 选中色字 + 行尾勾；实例的「选择 Java」也共用） */
 export function Choice({
   selected,
   disabled,
@@ -310,38 +315,34 @@ export function Choice({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
+    <div className="flex min-w-0 items-center gap-2">
+      <ListOption
         role="radio"
-        aria-checked={selected}
+        shape="row"
+        selected={selected}
         disabled={disabled && !selected}
         onClick={() => {
-          if (!selected) onSelect();
+          if (!selected) {
+            playLumiSound("tick");
+            onSelect();
+          }
         }}
-        className={`flex min-w-0 flex-1 items-center gap-3 rounded-row px-2 py-2 text-left transition-colors duration-(--motion-press) ${
-          selected ? "bg-accent-soft text-accent" : "hover:bg-surface-hover"
-        }`}
+        className="min-w-0 flex-1 gap-3 px-3.5 py-2.5"
       >
-        <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
-          {selected && <Check className="size-4" />}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 overflow-hidden">
+          <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium text-sm tabular-nums">{title}</span>
-            {vendor && (
-              <span className={`text-xs ${selected ? "" : "text-fg-muted"}`}>{vendor}</span>
-            )}
+            {vendor && <span className="text-fg-muted text-xs">{vendor}</span>}
             {tags}
           </span>
           {detail && (
             <Truncated
-              className={`mt-0.5 block truncate text-xs ${selected ? "" : "text-fg-muted"}`}
+              className="mt-0.5 block truncate font-mono text-2xs text-fg-muted"
               text={detail}
             />
           )}
         </span>
-      </button>
+      </ListOption>
       {action && <div className="shrink-0 pr-1">{action}</div>}
     </div>
   );

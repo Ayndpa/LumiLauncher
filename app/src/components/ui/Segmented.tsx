@@ -1,27 +1,31 @@
 import { motion } from "motion/react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { spring } from "@/lib/motion";
+import { playLumiSound } from "@/lib/sound";
 
-interface Option<T extends string> {
+export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
-  /** 灰着、点不了（「正版 · 暂未开放」这种以后会有的） */
+  icon?: ReactNode;
   disabled?: boolean;
 }
 
 interface SegmentedProps<T extends string> {
   value: T;
-  options: Option<T>[];
+  options: SegmentedOption<T>[];
   onChange: (value: T) => void;
   label: string;
-  /** 占满父容器宽度、各选项等宽铺开（用于弹窗/筛选面板内对齐左右边界） */
+  /** 占满父容器宽度、各选项等宽铺开 */
   fullWidth?: boolean;
+  /** 紧凑工具栏 h-8（默认主栏 h-9） */
+  size?: "sm" | "md";
+  /** 仅展示图标，文本保留给无障碍与悬浮提示 */
+  iconOnly?: boolean;
 }
 
 /**
- * 分段选择器：一条胶囊，选中的那格是主色浅底 + 主色字（和侧栏、列表里的「选中」一个样子，
- * 见docs/DESIGN.md 第 5 节「颜色的六种角色」），选中块平滑滑到新位置。
- * 和按钮、输入框一样高（36 像素），放在一排里边缘对齐。
+ * 唯一的单选切换（二级筛选，2–5 个固定条件）：凹槽 lumi-mat-well + 卡片材质的凸起滑块 + 选中色字。
+ * 只有这一种外观；多选条件、数量多到要换行的一排用 ActionChip。
  */
 export function Segmented<T extends string>({
   value,
@@ -29,11 +33,16 @@ export function Segmented<T extends string>({
   onChange,
   label,
   fullWidth = false,
+  size = "md",
+  iconOnly = false,
 }: SegmentedProps<T>) {
   const id = useId();
+  const trackH = size === "sm" ? "h-8" : "h-9";
+  const btnH = size === "sm" ? "h-[24px]" : "h-[28px]";
+
   return (
     <fieldset
-      className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} rounded-control border border-line bg-surface p-[3px] shadow-raised`}
+      className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} ${trackH} items-center rounded-pill lumi-mat-well p-[3px]`}
     >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => {
@@ -43,20 +52,35 @@ export function Segmented<T extends string>({
             key={option.value}
             type="button"
             aria-pressed={active}
+            aria-label={iconOnly ? option.label : undefined}
             disabled={option.disabled}
-            onClick={() => onChange(option.value)}
-            className={`relative h-7 whitespace-nowrap rounded-inner transition-colors duration-(--motion-toggle) disabled:cursor-default disabled:opacity-45 ${
-              fullWidth ? "flex-1 px-2 text-xs" : "px-3.5 text-sm"
-            } ${active ? "font-medium text-accent" : "text-fg-muted enabled:hover:text-fg"}`}
+            onClick={() => {
+              if (!active) playLumiSound("tick");
+              onChange(option.value);
+            }}
+            className={`relative inline-flex items-center justify-center gap-1.5 ${btnH} whitespace-nowrap rounded-pill lumi-press transition-[color,scale] duration-(--motion-press) disabled:cursor-default disabled:opacity-45 ${
+              iconOnly
+                ? size === "sm"
+                  ? "w-7 px-0"
+                  : "w-8 px-0"
+                : fullWidth
+                  ? "flex-1 px-2 text-xs"
+                  : size === "sm"
+                    ? "px-3 text-xs"
+                    : "px-3.5 text-sm"
+            } ${active ? "font-medium text-sel-fg" : "text-fg-muted enabled:hover:text-fg"}`}
           >
             {active && (
               <motion.span
                 layoutId={`segmented-${id}`}
-                className="absolute inset-0 rounded-inner bg-accent-soft"
-                transition={spring.snappy}
+                className="lumi-mat-card absolute inset-0 rounded-pill"
+                transition={spring.snap}
               />
             )}
-            <span className="relative">{option.label}</span>
+            <span className="relative inline-flex items-center gap-1.5">
+              {option.icon}
+              {!iconOnly && <span>{option.label}</span>}
+            </span>
           </button>
         );
       })}

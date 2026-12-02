@@ -2,9 +2,11 @@
 
 use std::collections::HashMap;
 
+use launcher_core::saves::album;
 use launcher_core::saves::cover::{self, CoverError, ImageFit};
+use launcher_core::saves::datapacks::{self, DatapackEntry};
 use launcher_core::saves::notes::{self, NoteLine, WorldNotes};
-use launcher_core::saves::{self, GameMode, ImageKind, World};
+use launcher_core::saves::{self, GameMode, ImageKind, TimeOfDay, Weather, World};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -22,6 +24,10 @@ pub struct WorldView {
     pub last_played: f64,
     /// 游戏里第几天（从 1 开始）
     pub day: f64,
+    /// 上次存档时世界里是什么时候（首页人物据此换姿态和打光）
+    pub time_of_day: TimeOfDay,
+    /// 上次存档时的天气
+    pub weather: Weather,
     pub game_mode: Option<GameMode>,
     pub hardcore: bool,
     pub version: Option<String>,
@@ -31,6 +37,8 @@ pub struct WorldView {
     pub image_kind: Option<ImageKind>,
     /// 铺满还是完整显示（只有自己选的图可能是完整显示）
     pub image_fit: ImageFit,
+    /// 当前背景是否为动态视频封面（`.mp4` / `.webm`）
+    pub is_video: bool,
     /// 世界种子（文字：64 位整数界面放不下）
     pub seed: Option<String>,
     /// 世界笔记在首页显示的那一行
@@ -80,15 +88,31 @@ pub struct AutoCoverView {
     pub locked: bool,
 }
 
+/// 世界成长相册条目（按游戏天数排序，图片经本地签名 URL 提供）。
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AlbumEntryView {
+    pub file: String,
+    pub day: u32,
+    pub taken_at: f64,
+    pub url: String,
+}
+
 fn view(state: &AppState, world: World) -> WorldView {
     WorldView {
         image_url: world.image.as_ref().map(|i| state.images.url_for(&i.path)),
         image_kind: world.image.as_ref().map(|i| i.kind),
         image_fit: world.image.as_ref().map_or(ImageFit::Cover, |i| i.fit),
+        is_video: world
+            .image
+            .as_ref()
+            .is_some_and(|i| cover::is_video_path(&i.path)),
         folder: world.folder,
         name: world.name,
         last_played: world.last_played,
         day: world.day,
+        time_of_day: world.time_of_day,
+        weather: world.weather,
         game_mode: world.game_mode,
         hardcore: world.hardcore,
         version: world.version,
@@ -581,6 +605,83 @@ pub async fn worlds_save_share_card(
         .map_err(|e| AppError::new("share_card.save_failed", "保存分享卡片失败").with_detail(e))?;
     tracing::info!("已保存世界分享卡片 PNG");
     Ok(true)
+}
+
+/// 列出世界成长相册条目。
+#[tauri::command]
+#[specta::specta]
+pub async fn worlds_album_list(
+    state: State<'_, AppState>,
+    instance_id: String,
+    folder: String,
+) -> Result<Vec<AlbumEntryView>, AppError> {
+    let dir = world_owner(&state, &instance_id, &folder)?;
+    let items = tauri::async_runtime::spawn_blocking(move || album::list(&dir, &folder))
+        .await
+        .map_err(|e| AppError::new("album.read_failed", "读取世界成长相册失败").with_detail(e))?;
+    Ok(items
+        .into_iter()
+        .map(|item| AlbumEntryView {
+            file: item.file,
+            day: item.day,
+            taken_at: item.taken_at as f64,
+            url: state.images.url_for(&item.path),
+        })
+        .collect())
+}
+
+/// 列出单个世界已安装的数据包。
+#[tauri::command]
+#[specta::specta]
+pub async fn worlds_datapacks_list(
+    state: State<'_, AppState>,
+    instance_id: String,
+    folder: String,
+) -> Result<Vec<DatapackEntry>, AppError> {
+    let dir = world_owner(&state, &instance_id, &folder)?;
+    let items = tauri::async_runtime::spawn_blocking(move || datapacks::list(&dir, &folder))
+        .await
+        .map_err(|e| AppError::new("datapacks.list_failed", "读取数据包失败").with_detail(e))?
+        .map_err(|e| AppError::new("datapacks.unsafe_path", "世界路径不安全").with_detail(e))?;
+    Ok(items)
+}
+
+/// 启用或停用单个世界的数据包（`.zip` ↔ `.zip.disabled`，文件夹改名内部 `pack.mcmeta`）。
+#[tauri::command]
+#[specta::specta]
+pub fn worlds_datapacks_set_enabled(
+    state: State<'_, AppState>,
+    instance_id: String,
+    folder: String,
+    file_name: String,
+    enabled: bool,
+) -> Result<String, AppError> {
+    let dir = world_owner(&state, &instance_id, &folder)?;
+    datapacks::set_enabled(&dir, &folder, &file_name, enabled)
+        .map_err(|e| AppError::new("datapacks.toggle_failed", "切换数据包状态失败").with_detail(e))
+}
+
+/// 将单个世界里的数据包移入系统回收站（外部关联启动器目录拒绝删除）。
+#[tauri::command]
+#[specta::specta]
+pub fn worlds_datapacks_remove(
+    state: State<'_, AppState>,
+    instance_id: String,
+    folder: String,
+    file_name: String,
+) -> Result<(), AppError> {
+    let game = state.game();
+    let instance = launcher_core::instance::load(&game, &instance_id)?
+        .ok_or_else(|| AppError::new("instance.not_found", "找不到这个实例，可能已经被删除"))?;
+    if instance.config.link.is_some() {
+        return Err(AppError::new(
+            "datapacks.linked_readonly",
+            "外部关联启动器目录禁止删除数据包，请使用停用开关或在原启动器中处理",
+        ));
+    }
+    let dir = world_owner(&state, &instance_id, &folder)?;
+    datapacks::remove(&dir, &folder, &file_name)
+        .map_err(|e| AppError::new("datapacks.remove_failed", "删除数据包失败").with_detail(e))
 }
 
 #[cfg(test)]

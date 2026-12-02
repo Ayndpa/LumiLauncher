@@ -11,6 +11,7 @@ use serde::Deserialize;
 use super::ModpackError;
 use super::check::{
     ConflictChecker, Layer, check_relative, collect_overrides, open_archive, read_json_entry,
+    scan_override_warnings,
 };
 use super::plan::{PackFormat, PackPlan, PackPreview, PlannedFile};
 use crate::instance::{LoaderKind, LoaderRef};
@@ -126,6 +127,7 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
         &mut conflicts,
     )?;
 
+    let security_warnings = scan_override_warnings(&overrides);
     let preview = PackPreview {
         format: PackFormat::Modrinth,
         name: index.name.clone(),
@@ -143,6 +145,7 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
         patch_count: 0,
         patch_names: Vec::new(),
         java_majors: Vec::new(),
+        security_warnings,
     };
     Ok(PackPlan {
         preview,

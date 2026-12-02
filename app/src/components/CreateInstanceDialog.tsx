@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -12,10 +11,13 @@ import {
 } from "@/lib/bindings";
 import { fallbackLoaderChoice, isLoaderCompatible, LOADER_LABELS } from "@/lib/loaders";
 import { reportError } from "@/lib/report";
+import { playLumiSound } from "@/lib/sound";
 import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
+import { ActionChip } from "./ui/ActionChip";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { Field, TextInput } from "./ui/Field";
+import { HoverHint } from "./ui/HoverCard";
 import { Select } from "./ui/Select";
 
 type LoaderChoice = "vanilla" | LoaderKind;
@@ -161,6 +163,7 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
     setLoader("vanilla");
     setPickedGameVersion(null);
     setPicked(null);
+    setCustomName(null);
     onClose();
   };
 
@@ -239,33 +242,22 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
           <span className="font-medium text-sm">{t("create.gameVersion")}</span>
           <div
             className="flex flex-wrap gap-1.5"
-            role="tablist"
+            role="radiogroup"
             aria-label={t("create.gameVersion")}
           >
-            {CATEGORIES.map((item) => {
-              const active = item.id === category;
-              const count = categoryCounts[item.id];
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => selectCategory(item.id)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-sm transition-colors duration-(--motion-press) ${
-                    active
-                      ? "border-accent/45 bg-accent-soft font-medium text-accent"
-                      : "border-line bg-surface text-fg-muted hover:bg-surface-hover hover:text-fg"
-                  }`}
-                >
-                  {active && <Check className="size-3.5 shrink-0" aria-hidden />}
-                  <span>{t(item.labelKey)}</span>
-                  {entries.length > 0 && (
-                    <span className="text-xs tabular-nums opacity-70">{count}</span>
-                  )}
-                </button>
-              );
-            })}
+            {CATEGORIES.map((item) => (
+              <ActionChip
+                key={item.id}
+                radio
+                selected={item.id === category}
+                label={t(item.labelKey)}
+                count={entries.length > 0 ? categoryCounts[item.id] : undefined}
+                onClick={() => {
+                  if (item.id !== category) playLumiSound("tick");
+                  selectCategory(item.id);
+                }}
+              />
+            ))}
           </div>
           <Select
             label={t("create.gameVersion")}
@@ -299,36 +291,29 @@ export function CreateInstanceDialog({ open, onClose }: { open: boolean; onClose
               const label =
                 choice.id === "vanilla" ? t("create.vanilla") : LOADER_LABELS[choice.id];
               return (
-                <button
+                <HoverHint
                   key={choice.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  disabled={!compatible}
-                  title={compatible ? label : t("create.loaderIncompatibleHint")}
-                  onClick={() => {
-                    setPicked(null);
-                    setCatalog(null);
-                    setLoader(choice.id);
-                  }}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-sm transition-colors duration-(--motion-press) ${
-                    selected
-                      ? "border-accent/45 bg-accent-soft font-medium text-accent"
-                      : compatible
-                        ? "border-line bg-surface text-fg hover:bg-surface-hover"
-                        : "cursor-not-allowed border-line/60 bg-surface/50 text-fg-muted opacity-45"
-                  }`}
+                  hint={compatible ? label : t("create.loaderIncompatibleHint")}
                 >
-                  {selected ? (
-                    <Check className="size-3.5 shrink-0" aria-hidden />
-                  ) : (
-                    <LoaderBadgeIcon
-                      loader={choice.id === "vanilla" ? null : choice.id}
-                      className="size-3.5 shrink-0"
-                    />
-                  )}
-                  <span>{label}</span>
-                </button>
+                  <ActionChip
+                    radio
+                    selected={selected}
+                    disabled={!compatible}
+                    label={label}
+                    icon={
+                      <LoaderBadgeIcon
+                        loader={choice.id === "vanilla" ? null : choice.id}
+                        className="size-4 shrink-0"
+                      />
+                    }
+                    onClick={() => {
+                      if (!selected) playLumiSound("tick");
+                      setPicked(null);
+                      setCatalog(null);
+                      setLoader(choice.id);
+                    }}
+                  />
+                </HoverHint>
               );
             })}
           </div>

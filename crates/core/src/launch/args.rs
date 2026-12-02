@@ -127,6 +127,10 @@ pub(super) fn build_args(
     }
 
     args.extend(spec.extra_jvm_args.iter().cloned());
+    // macOS 运行 LWJGL / GLFW 强制要求主线程启动，老版本或自定义加载器清单缺失时自动补全
+    if base_env.os_name == "osx" && !args.iter().any(|arg| arg == "-XstartOnFirstThread") {
+        args.push("-XstartOnFirstThread".to_owned());
+    }
     let token = spec.account.token();
     if token.is_empty() || args.iter().any(|arg| arg.contains(token)) {
         return Err(LaunchParameterError::Version);
@@ -612,6 +616,40 @@ mod tests {
             ensure_jar_ignored("-Xss2M".to_owned(), "1.21.1.jar"),
             "-Xss2M"
         );
+    }
+
+    #[test]
+    fn macos_always_receives_start_on_first_thread() {
+        let mut installed = installed();
+        if let Some(args) = installed.version.arguments.as_mut() {
+            args.jvm.clear();
+        }
+        let game = GameDir::new("D:/mc");
+        let account = LaunchAccount::for_test(
+            &LaunchAuthority::default(),
+            Instant::now() + Duration::from_secs(60),
+        );
+        let spec = LaunchSpec {
+            installed: &installed,
+            game: &game,
+            game_directory: PathBuf::from("D:/mc/instances/mac"),
+            account: &account,
+            max_memory_mb: 2048,
+            launcher_name: "Lumi",
+            launcher_version: "1.0.0",
+            resolution: None,
+            quick_play: None,
+            extra_jvm_args: Vec::new(),
+            extra_game_args: Vec::new(),
+        };
+        let mac_env = Environment {
+            os_name: "osx".into(),
+            os_arch: "arm64".into(),
+            os_version: "15.0".into(),
+            features: BTreeMap::new(),
+        };
+        let built = build_args(&spec, &mac_env).unwrap();
+        assert!(built.jvm.iter().any(|a| a == "-XstartOnFirstThread"));
     }
 
     #[test]

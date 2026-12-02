@@ -353,6 +353,54 @@ pub fn zh_name_in_file(file: &Path, known: &[&str]) -> Option<String> {
     zh_name_in_archive(std::io::BufReader::new(handle), known)
 }
 
+/// 剥离文件名开头的 `[中文名] ` 前缀（更新模组或关闭前缀时保持干净、防双前缀）。
+pub fn strip_chinese_prefix(file_name: &str) -> &str {
+    if let Some(after_open) = file_name.strip_prefix('[')
+        && let Some((prefix, rest)) = after_open.split_once("] ")
+        && !prefix.is_empty()
+        && !prefix.contains(['[', ']', '/', '\\'])
+    {
+        return rest;
+    }
+    file_name
+}
+
+/// 按可选开关将 `[中文名] ` 稳妥前置到 `.jar` 模组文件名，更新时先去重再拼接并严格过滤路径非法字符。
+pub fn format_prefixed_mod_filename(
+    file_name: &str,
+    zh_name: Option<&str>,
+    enabled: bool,
+) -> String {
+    let base = strip_chinese_prefix(file_name);
+    if !enabled {
+        return file_name.to_owned();
+    }
+    let Some(raw_zh) = zh_name else {
+        return file_name.to_owned();
+    };
+    let clean_zh: String = raw_zh
+        .trim()
+        .chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(
+                    c,
+                    '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '[' | ']'
+                )
+        })
+        .take(MAX_ZH_CHARS)
+        .collect();
+    if clean_zh.trim().is_empty() {
+        return file_name.to_owned();
+    }
+    let candidate = format!("[{}] {base}", clean_zh.trim());
+    if crate::fs::safe_file_name(&candidate).is_ok() {
+        candidate
+    } else {
+        file_name.to_owned()
+    }
+}
+
 // ---------- 中文名表 ----------
 
 /// 中文名从哪来的
@@ -983,6 +1031,29 @@ mod tests {
         assert_eq!(
             table.search("铁氧体磁芯", 1).first().map(|m| m.en.as_str()),
             Some("FerriteCore")
+        );
+    }
+
+    #[test]
+    fn mod_chinese_prefix_adds_sanitized_prefix_without_doubling() {
+        assert_eq!(
+            format_prefixed_mod_filename("sodium-fabric-0.5.8.jar", Some("钠"), false),
+            "sodium-fabric-0.5.8.jar"
+        );
+        let first = format_prefixed_mod_filename("sodium-fabric-0.5.8.jar", Some("钠"), true);
+        assert_eq!(first, "[钠] sodium-fabric-0.5.8.jar");
+        // 更新时重新前缀化绝不会变成 `[钠] [钠] ...`
+        assert_eq!(
+            format_prefixed_mod_filename(&first, Some("钠"), true),
+            "[钠] sodium-fabric-0.5.8.jar"
+        );
+        assert_eq!(
+            strip_chinese_prefix("[钠] sodium-fabric-0.5.8.jar"),
+            "sodium-fabric-0.5.8.jar"
+        );
+        assert_eq!(
+            format_prefixed_mod_filename("mod.jar", Some("坏/斜:杠*名称"), true),
+            "[坏斜杠名称] mod.jar"
         );
     }
 }

@@ -79,7 +79,7 @@ export function Onboarding() {
           exit={{ opacity: 0, transition: { duration: duration.overlay, ease: ease.in } }}
         >
           <motion.div
-            className="relative grid h-full max-h-[760px] w-full max-w-[1160px] overflow-hidden rounded-dialog border border-line bg-overlay shadow-dialog md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+            className="relative grid h-full max-h-[760px] w-full max-w-[1160px] overflow-hidden rounded-dialog lumi-mat-float md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
             initial={{ opacity: 0, y: 14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: spring.gentle }}
           >

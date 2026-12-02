@@ -35,7 +35,21 @@ const PREWARM_REUSE_MARGIN: Duration = Duration::from_secs(20);
 #[serde(rename_all = "camelCase")]
 pub enum VaultKind {
     WindowsCredentialManager,
+    AppleKeychain,
+    LinuxSecretService,
     MemoryOnly,
+}
+
+fn native_vault_kind() -> VaultKind {
+    if cfg!(windows) {
+        VaultKind::WindowsCredentialManager
+    } else if cfg!(target_os = "macos") {
+        VaultKind::AppleKeychain
+    } else if cfg!(target_os = "linux") {
+        VaultKind::LinuxSecretService
+    } else {
+        VaultKind::MemoryOnly
+    }
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -113,7 +127,7 @@ impl Accounts {
             (Arc::new(MemoryVault::default()), VaultKind::MemoryOnly)
         } else {
             match SystemVault::open() {
-                Ok(vault) => (Arc::new(vault), VaultKind::WindowsCredentialManager),
+                Ok(vault) => (Arc::new(vault), native_vault_kind()),
                 Err(error) => {
                     tracing::warn!(%error, "凭据管理器不可用，登录只在本次运行中保留");
                     (Arc::new(MemoryVault::default()), VaultKind::MemoryOnly)
@@ -147,7 +161,7 @@ impl Accounts {
     fn security_info(&self) -> AuthSecurityInfo {
         AuthSecurityInfo {
             vault_kind: self.vault_kind,
-            vault_persistent: self.vault_kind == VaultKind::WindowsCredentialManager,
+            vault_persistent: self.vault_kind != VaultKind::MemoryOnly,
             pkce_method: "S256".to_owned(),
             response_mode: "form_post".to_owned(),
             session_pipe: true,

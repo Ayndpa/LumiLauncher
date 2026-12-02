@@ -3,6 +3,7 @@ import { unwrap } from "@/lib/api";
 import {
   type AppInfo,
   commands,
+  type DeepLinkTarget,
   type GameDirInfo,
   type ImageFit,
   type ImageKind,
@@ -18,6 +19,8 @@ export interface Backdrop {
   kind: ImageKind | null;
   /** 自己选的图可能是「完整显示」（立绘靠右） */
   fit: ImageFit;
+  /** 是否为动态视频封面（`.mp4` / `.webm`） */
+  isVideo?: boolean;
 }
 
 /** 设置弹窗的分类 */
@@ -45,6 +48,12 @@ interface AppStore {
   /** 当前页面自己报的名字（项目详情页读到名字后填，标题栏「现在在哪」的最后一级用） */
   pageTitle: string | null;
   setPageTitle: (title: string | null) => void;
+  /** 收到经后端校验的安全深链预览请求 */
+  deepLink: DeepLinkTarget | null;
+  setDeepLink: (target: DeepLinkTarget | null) => void;
+  /** 本地 7 日游玩周报弹窗开关 */
+  weeklyReportOpen: boolean;
+  setWeeklyReportOpen: (open: boolean) => void;
   /** 首页的世界封面；不在首页或者这个世界没有图时为 null */
   backdrop: Backdrop | null;
   setBackdrop: (backdrop: Backdrop | null) => void;
@@ -72,6 +81,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   settingsFocusId: null,
   paletteOpen: false,
   pageTitle: null,
+  deepLink: null,
+  weeklyReportOpen: false,
   backdrop: null,
 
   setBackdrop(backdrop) {
@@ -79,7 +90,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (
       current?.url === backdrop?.url &&
       current?.kind === backdrop?.kind &&
-      current?.fit === backdrop?.fit
+      current?.fit === backdrop?.fit &&
+      Boolean(current?.isVideo) === Boolean(backdrop?.isVideo)
     ) {
       return;
     }
@@ -140,6 +152,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setPaletteOpen(paletteOpen) {
     set({ paletteOpen });
+  },
+
+  setDeepLink(deepLink) {
+    set({ deepLink });
+  },
+
+  setWeeklyReportOpen(weeklyReportOpen) {
+    set({ weeklyReportOpen });
   },
 }));
 

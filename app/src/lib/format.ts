@@ -1,7 +1,12 @@
 // 时间和时长格式（首页、换世界、实例库共用）
 import type { TFunction } from "i18next";
-import type { WorldView } from "./bindings";
+import type { InstanceSummary, WorldView } from "./bindings";
 import { getUiLanguage } from "./i18n";
+
+/** 实例的简短版本副标题（游戏版本 · 加载器） */
+export function instanceSubtitle(instance: InstanceSummary): string {
+  return [instance.gameVersion, instance.loader].filter(Boolean).join(" · ");
+}
 
 export function formatDuration(seconds: number, t: TFunction): string {
   const minutes = Math.floor(seconds / 60);

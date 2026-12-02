@@ -4,6 +4,7 @@
   },
   "common": {
     "cancel": "取消",
+    "close": "关闭",
     "loading": "加载中……"
   },
   "titlebar": {
@@ -16,22 +17,27 @@
     "back": "后退",
     "forward": "前进",
     "home": "回到首页",
-    "project": "项目详情"
+    "project": "项目详情",
+    "searchChip": "快速搜索或跳转…",
+    "themeToggle": "切换浅色或深色主题"
   },
   "nav": {
     "home": "首页",
     "instances": "实例库",
     "discover": "发现内容",
+    "lab": "实验室",
     "newInstance": "新建实例"
   },
   "account": {
     "menu": "账号",
     "none": "登录",
+    "signInShort": "登录 Microsoft",
     "list": "账号列表",
     "add": "添加 Microsoft 账号",
     "addTitle": "登录 Minecraft",
     "signOut": "退出此账号",
     "confirmSignOut": "确认退出",
+    "refreshSession": "刷新会话",
     "reopenBrowser": "重新打开浏览器",
     "copyUrl": "复制登录链接",
     "copiedUrl": "已复制链接",
@@ -183,7 +189,10 @@
       "coral": "珊瑚",
       "sakura": "樱粉",
       "violet": "紫藤"
-    }
+    },
+    "previewSample": "光学对比预览",
+    "previewTag": "微光徽章",
+    "previewCta": "主按钮"
   },
   "skin": {
     "title": "皮肤与披风工坊 · {{name}}",
@@ -207,7 +216,34 @@
     "reset": "恢复默认皮肤",
     "capesTitle": "官方披风",
     "noCapes": "此账号暂无可佩戴的官方披风",
-    "capeNone": "不佩戴披风"
+    "capeNone": "不佩戴披风",
+    "poseLabel": "角色姿态",
+    "pose": {
+      "walk": "行走",
+      "idle": "静止",
+      "wave": "挥手",
+      "run": "奔跑"
+    },
+    "lightingLabel": "灯光氛围",
+    "lighting": {
+      "studio": "影棚",
+      "daylight": "日光",
+      "twilight": "暮色"
+    },
+    "outerLayer": "外层装饰",
+    "autoRotate": "自动旋转",
+    "resetView": "重置视角",
+    "exportPng": "导出 3D 图",
+    "exportedPng": "已导出 3D 角色渲染图",
+    "dragHint": "拖拽 360° 旋转 · 滚轮缩放",
+    "uploadHint": "支持 64×64 或 64×32 PNG，直接同步至 Mojang 官方档案",
+    "activeBadge": "当前装备",
+    "syncStatus": "Microsoft 官方档案",
+    "modelDesc": {
+      "auto": "由贴图自动识别",
+      "classic": "4px 宽手臂",
+      "slim": "3px 细手臂"
+    }
   },
   "security": {
     "open": "账户安全与隔离状态",
@@ -248,6 +284,7 @@
     "shader": "光影包",
     "favorites": "收藏夹",
     "map": "地图",
+    "datapack": "数据包",
     "server": "服务器"
   },
   "home": {
@@ -292,6 +329,77 @@
     },
     "instance": {
       "title": "Minecraft {{version}}"
+    },
+    "character": {
+      "stageLabel": "当前角色预览",
+      "view3d": "切换 3D 预览（按需加载）",
+      "view2d": "切回 2D 像素立绘",
+      "workshop": "皮肤工坊",
+      "signInTitle": "登录你的冒险者档案",
+      "signInHint": "同步正版皮肤、官方披风与多人联机",
+      "switchAccount": "切换或管理账号"
+    },
+    "dock": {
+      "ready": "账户与启动预检就绪",
+      "needsAuth": "正版令牌需要刷新或重新登录",
+      "noAccount": "尚未登录正版 Microsoft 账号",
+      "directMode": "直达世界/服务器",
+      "titleMode": "停在主菜单",
+      "switchToTitleMode": "默认启动：改为停在主菜单",
+      "switchToDirectMode": "默认启动：改为直达世界"
+    },
+    "quickStrip": {
+      "allCount": "全部 {{count}} 个",
+      "keyHint": "[ / ] 快速切换",
+      "serverPulse": "服务器脉搏",
+      "playPulse": "游玩脉搏",
+      "readyCount": "{{count}} 个实例就绪",
+      "worldsCount": "{{count}} 个最近世界",
+      "statusTitle": "同步与更新",
+      "updateAvailable": "发现可用更新",
+      "linkedCount": "{{count}} 个外部关联",
+      "syncedIdle": "全部实例已就绪",
+      "manageInstances": "管理全部实例",
+      "openUpdate": "查看版本详情"
+    },
+    "portal": {
+      "preparing": "正在校验凭据与资源 · 准备进入「{{name}}」",
+      "entering": "正在唤醒「{{name}}」…"
+    },
+    "deck": {
+      "label": "今日情报与灵感看板",
+      "expand": "资讯与灵感",
+      "collapse": "收起看板",
+      "tabs": {
+        "news": "资讯",
+        "spark": "灵感"
+      },
+      "newsEmpty": "暂无官方资讯，请稍后刷新查看",
+      "newsSlide": "切换第 {{n}} 条官方资讯",
+      "addTodo": "加入世界待办",
+      "todoAdded": "已加入世界待办",
+      "challenges": {
+        "0": "修缮一处通往矿洞入口的石砖拱门",
+        "1": "收集两组蜂蜜瓶，给牧场围一圈萤石灯笼",
+        "2": "为常用附魔台旁建一座迷你读书角",
+        "3": "在海边插几根避雷针与灯塔，守望夜航船只",
+        "4": "把箱子区重新分类并贴上显眼的物品展示框",
+        "5": "铺一条通往下界传送门的安全铁轨短线",
+        "6": "尝试用苔藓块与杜鹃花装点主屋屋檐",
+        "7": "为经常陪伴的宠物搭一间温暖的小木屋",
+        "8": "补充一组夜视或缓降药水，以备深邃洞穴探险",
+        "9": "打造一枚带有纪念坐标的磁石指南针",
+        "10": "开辟一小块紫水晶芽养殖区并留出采集通道",
+        "11": "种下一圈风铃状甘蔗与睡莲池，给世界添点水声"
+      },
+      "unread": "{{n}} 条新资讯",
+      "kinds": {
+        "update": "更新",
+        "snapshot": "快照",
+        "patch": "发行说明",
+        "article": "文章",
+        "event": "活动"
+      }
     }
   },
   "play": {
@@ -482,8 +590,10 @@
     "fromPack": "来自整合包 {{pack}}",
     "search": "搜索实例",
     "view": "显示方式",
-    "grid": "卡片",
+    "grid": "画廊",
+    "featured": "精选",
     "list": "列表",
+    "filterAll": "全部",
     "noMatch": "没有叫「{{query}}」的实例",
     "noMatchHint": "试试整合包的名字，或者少打几个字。",
     "lastPlayed": "{{ago}}玩过",
@@ -913,8 +1023,10 @@
       "shader": "搜索光影包",
       "favorites": "在收藏夹里找",
       "map": "搜索地图",
+      "datapack": "搜索数据包",
       "server": "搜索服务器"
     },
+    "datapackStarted": "正在安装数据包「{{name}}」",
     "filtered": "只显示适用于 Minecraft {{version}} · {{loader}} 的资源",
     "modpackHint": "整合包会装成一个独立的新实例。",
     "noResult": "没找到",
@@ -1098,6 +1210,7 @@
     "favoritesEmptyHint": "在任何项目上点 ♡ 就会收进这里。",
     "view": "显示方式",
     "cards": "卡片",
+    "featuredPick": "精选推荐",
     "list": "列表",
     "end": "到底了",
     "addTo": "给这个实例添加内容",
@@ -1463,10 +1576,10 @@
       "mirrorFirst": "加速源优先"
     },
     "customMirrorLabel": "自定义兼容下载镜像根（可选）",
-    "customMirrorHint": "仅支持公网 HTTPS (443) 地址，且仅针对带官方强哈希的公开文件启用。",
-    "customMirrorPlaceholder": "留空不使用；例如 https://mirror.example.com",
-    "customMirrorInvalid": "仅允许合法的公网 HTTPS 443 地址，拒绝 HTTP / 内网 IP / 回环地址",
-    "customMirrorSaved": "自定义下载镜像根已更新并生效",
+    "customMirrorHint": "默认留空，100% 直连官方源。如填写自定义端点（格式：https://镜像域名/官方域名/原路径，例如 https://mirror.example.com/libraries.minecraft.net/<原路径>），所有文件仍强制校验官方 SHA-1/大小并在失配时自动退回官方源；Microsoft 凭据与 CurseForge Key 绝不经过该端点。",
+    "customMirrorPlaceholder": "留空默认直连官方源（https://example.com）",
+    "customMirrorInvalid": "请输入合法的公网 HTTPS 地址（禁止私网 IP 与非 443 端口）",
+    "customMirrorSaved": "自定义下载端点已保存",
     "modrinthFallback": "Modrinth 官方连败应急回退",
     "modrinthFallbackHint": "默认关闭；仅当直连 Modrinth CDN 连续失败时启用加速应急（CurseForge 永远直连官方）。",
     "game": "游戏",
@@ -1688,6 +1801,10 @@
     "homeGroup": "首页",
     "autoCover": "自动封面",
     "autoCoverHint": "在游玩期间自动捕获游戏画面，用作世界封面。",
+    "uiScale": "界面缩放比例",
+    "uiScaleHint": "按比例调整文字、边距与图标大小，高分屏可适当放大。",
+    "modChinesePrefix": "模组文件名添加中文前缀",
+    "modChinesePrefixHint": "从发现页下载或更新模组时，自动加注 `[中文名]` 方便在文件夹里辨认（仅影响新装或更新的模组）。",
     "worlds": "存储与备份",
     "launchDefaultsGroup": "启动行为",
     "defaultGameLanguage": "默认游戏语言",
@@ -1793,6 +1910,9 @@
     },
     "autoBackup": "自动备份世界",
     "autoBackupHint": "在游玩结束且存档有变动时，自动创建世界备份。",
+    "worldAlbum": "世界成长相册",
+    "worldAlbumHint": "游玩单人世界时每个游戏日保留一张无界面快照，供随时滑块对比与导出成长图。",
+    "worldAlbumDisabledByAutoCover": "请先在「外观」中开启自动封面截图；关闭自动封面时相册不会在后台截图。",
     "keepBackups": "每个世界保留的备份数",
     "keepBackupsHint": "达到上限后，自动清理最早的自动备份。",
     "backupUsage": "备份占用",
@@ -1816,7 +1936,87 @@
     "claimFolderHint": "选择浏览器保存补件文件的目录。",
     "claimFolderSystem": "系统的「下载」文件夹",
     "claimFolderChange": "更换",
-    "claimFolderReset": "恢复默认目录"
+    "claimFolderReset": "恢复默认目录",
+    "customMirror": "自定义 HTTPS 下载端点",
+    "customMirrorCleared": "已恢复仅直连官方源",
+    "customMirrorClear": "清空",
+    "customMirrorActive": "已启用自定义端点",
+    "customMirrorOfficial": "官方源直连",
+    "curseforgeKey": "CurseForge API Key",
+    "curseforgeKeyHint": "优先于内置密钥使用，加密保存在系统原生凭据库（Win DPAPI / Keychain / Secret Service），绝不明文写入配置文件或日志。",
+    "curseforgeKeyPlaceholder": "输入个人 CurseForge API Key",
+    "curseforgeKeyBuiltIn": "已启用内置密钥",
+    "curseforgeKeyCustom": "已启用自定义密钥",
+    "curseforgeKeyCustomMemory": "已启用自定义密钥（仅本次运行有效）",
+    "curseforgeKeyUnset": "未配置自定义密钥",
+    "curseforgeKeySave": "保存",
+    "curseforgeKeyClear": "清除",
+    "curseforgeKeyEmpty": "请先输入 CurseForge API Key",
+    "curseforgeKeySaved": "已加密保存 CurseForge API Key（重启动仍优先使用）",
+    "curseforgeKeyMemoryOnly": "当前系统凭据管理器不可用，自定义 CurseForge Key 仅在本次运行内存有效",
+    "curseforgeKeyCleared": "已清除自定义 CurseForge API Key",
+    "curseforgeKeyTestOk": "CurseForge API Key 连接正常",
+    "curseforgeKeyTestFail": "CurseForge API Key 验证未通过或网络不可达"
+  },
+  "deepLink": {
+    "title": "外部链接预览确认",
+    "description": "此 `lumi://` 链接仅用于只读打开项目详情页预览，不会自动下载或安装任何文件。",
+    "safetyNote": "已通过格式、来源白名单与长度安全检查。",
+    "openPreview": "打开项目预览"
+  },
+  "datapacks": {
+    "menu": "数据包",
+    "title": "「{{name}}」的数据包",
+    "browse": "发现页找数据包",
+    "empty": "这个世界还没有安装数据包",
+    "emptyHint": "前往发现页「数据包」频道挑选数据包，或把 `.zip` 压缩包放进世界的 `datapacks/` 文件夹。",
+    "folder": "文件夹",
+    "remove": "移除数据包",
+    "removed": "已将数据包「{{name}}」移入回收站",
+    "confirmRemoveTitle": "移入回收站？· {{name}}",
+    "confirmRemoveHint": "将把 `{{file}}` 移入系统回收站（可从回收站恢复，不会直接永久删除）。",
+    "confirmTrashBtn": "移入回收站",
+    "linkedReadonly": "此外部关联启动器目录仅支持启停，不允许在此删除原有数据包。",
+    "targetWorld": "目标单人世界",
+    "noWorldsInInstance": "当前实例暂无单人世界，请先新建或进入一次世界后再装数据包。",
+    "pickWorldFirst": "请先选择一个单人世界再安装数据包。"
+  },
+  "album": {
+    "menu": "成长相册",
+    "title": "「{{name}}」成长相册",
+    "empty": "还没有记录成长快照",
+    "emptyHint": "游玩单人世界且窗口在最前面时，Lumi 会按游戏内天数每天自动保存一张无界面风景照。",
+    "day": "第 {{n}} 天",
+    "beforeDay": "对比前 · 第 {{n}} 天",
+    "afterDay": "对比后 · 第 {{n}} 天",
+    "compareSlider": "左右对比滑块",
+    "pickHint": "点击下方缩略图分别设定左右对比的两天：",
+    "export": "导出对比图",
+    "exported": "已保存世界成长对比图",
+    "exportStrip": "导出成长长图",
+    "stripTitle": "「{{name}}」世界成长足迹",
+    "stripSubtitle": "精选 {{count}} 张记录 · 第 {{first}} 天至第 {{last}} 天",
+    "stripExported": "已保存世界多日成长长图"
+  },
+  "weekly": {
+    "menu": "7 日游玩周报",
+    "title": "本地 7 日游玩周报",
+    "cardHeader": "我的 Minecraft 一周回顾",
+    "total": "总游玩时长",
+    "sessionTitle": "游玩场次",
+    "sessions": "{{n}} 场",
+    "longest": "单次最长",
+    "topInstance": "常玩实例",
+    "topWorld": "常去世界",
+    "empty": "最近 7 天还没有游玩记录",
+    "emptyHint": "开始一局游戏后，Lumi 会在本地统计你的游玩时长并生成七日图表。",
+    "minutes": "{{n}} 分钟",
+    "hours": "{{h}} 小时",
+    "hoursMinutes": "{{h}} 小时 {{m}} 分钟",
+    "cardTheme": "卡片风格",
+    "export": "导出周报卡片",
+    "exported": "已保存本周游玩卡片",
+    "localNote": "全部统计仅存放在本机 Lumi 数据目录，绝不上传网络。"
   },
   "error": {
     "unexpected": "出了点问题，已经记录到日志",
@@ -1833,6 +2033,8 @@
     "filesValue": "{{n}} 个模组等文件（{{size}}），{{overrides}} 个配置文件",
     "safety": "安全检查",
     "safetyOk": "已通过（路径、链接、下载来源、校验值都没问题）",
+    "safetyWarn": "发现 {{n}} 个高风险覆盖文件，请确认来源可信",
+    "safetyWarnTitle": "整合包覆盖目录内含可执行或脚本后缀文件：",
     "name": "实例名",
     "nameHint": "会建成一个独立的新实例，不影响已有的实例和存档。",
     "started": "开始导入「{{name}}」，进度在「实例」页和任务中心",
@@ -2001,17 +2203,32 @@
       "move": "↑↓ 选择",
       "run": "Enter 执行",
       "close": "Esc 关闭"
-    }
+    },
+    "scope": {
+      "all": "全部",
+      "worlds": "世界",
+      "instances": "实例",
+      "pages": "页面与设置",
+      "actions": "快捷操作"
+    },
+    "themeLight": "切换到浅色微光主题",
+    "themeDark": "切换到深色夜空主题",
+    "themeSystem": "主题跟随系统深浅色",
+    "accentTo": "主色切换为「{{name}}」",
+    "previewHint": "实时预览 · 回车立即执行"
   },
   "dialog": {
     "close": "关闭"
   },
   "background": {
-    "pick": "换背景图…",
-    "change": "换一张背景图…",
+    "pick": "换背景图/动态封面…",
+    "change": "换一张背景图/动态封面…",
     "contain": "背景图完整显示",
     "cover": "背景图铺满",
     "reset": "恢复默认背景",
+    "nextSlide": "切换下一张动态封面",
+    "dynamicPlay": "开启多图动态轮播",
+    "dynamicPause": "暂停多图动态轮播",
     "autoMenu": "精选自动封面…",
     "autoTitle": "自动封面 · {{name}}",
     "autoHint": "Lumi 在你游玩时会自动保留最近 5 张画面。点选一张可锁定为固定封面，之后游玩不再被新画面覆盖。",
@@ -2023,7 +2240,9 @@
     "autoUse": "锁定为封面",
     "autoUnlock": "恢复自动更新",
     "autoLocked": "已锁定这张自动封面",
-    "autoUnlocked": "已恢复自动封面更新"
+    "autoUnlocked": "已恢复自动封面更新",
+    "loading": "正在处理并优化封面…",
+    "saved": "封面已更换"
   },
   "preflight": {
     "title": "启动「{{name}}」前发现问题",
@@ -2277,14 +2496,26 @@
       "frost": "霜雪银"
     },
     "coverEmblems": {
-      "lantern": "微光灯笼",
+      "coffee": "热咖啡杯",
+      "potion": "治疗药水",
+      "honey": "蜂蜜瓶",
+      "disc": "音乐唱片",
       "grass": "草方块",
+      "campfire": "营火",
+      "chest": "宝箱",
+      "lantern": "微光灯笼",
       "compass": "星海指南针",
       "crystal": "星辰晶体",
       "anvil": "锻造铁砧",
       "scroll": "织卷",
       "book": "附魔书",
-      "portal": "星门"
+      "portal": "星门",
+      "sword": "钻石剑",
+      "ender": "末影之眼",
+      "redstone": "红石火花",
+      "cake": "草莓蛋糕",
+      "clock": "怀表时钟",
+      "axolotl": "美西螈"
     },
     "version": "游戏与加载器版本",
     "versionLinkedHint": "{{version}} · 外部关联实例将复制为独立 Lumi 实例后升级，不改动原启动器文件。",
@@ -2767,5 +2998,216 @@
     "saving": "保存中…",
     "savedToast": "实例笔记已保存",
     "clearedToast": "已清空实例笔记"
+  },
+  "lab": {
+    "title": "实验室",
+    "subtitle": "把高频玩家与整合包痛点做成离线、可控、随时可回退的原生工坊",
+    "betaBadge": "Beta 测试中",
+    "backToHall": "返回实验室",
+    "contextInstance": "当前绑定实例",
+    "noInstancesShort": "暂无实例",
+    "needInstanceTitle": "请先创建或选择一个实例",
+    "needInstanceHint": "此工坊需要读取具体实例的模组、配置或存档目录。",
+    "comingSoonTitle": "该工坊正在打磨中",
+    "comingSoonHint": "将在下一阶段 Beta 版本开放体验，敬请期待。",
+    "betaNoticeTitle": "欢迎抢先体验微光实验室",
+    "betaNoticeBody": "所有会改写本地配置或模组状态的工具均在修改前保留安全快照并支持无损还原；遇问题欢迎在设置中反馈。",
+    "searchPlaceholder": "搜索实验室工具…",
+    "filterLabel": "按场景筛选实验室工具",
+    "hallTitle": "全部工坊",
+    "emptySearchTitle": "没有匹配的实验室工具",
+    "emptySearchHint": "试试换个关键词，或切换到「全部」分类浏览。",
+    "statusReady": "已开放测试",
+    "statusUpcoming": "即将上线",
+    "starTool": "收藏到前排",
+    "unstarTool": "取消收藏",
+    "enterTool": "进入工坊",
+    "upcomingMilestone": "下阶段开放",
+    "categories": {
+      "all": "全部",
+      "diagnose": "排错诊断",
+      "server": "联机服主",
+      "world": "世界建造",
+      "visual": "光影外观",
+      "starred": "已收藏"
+    },
+    "tools": {
+      "bisect": {
+        "title": "冲突外科（二分排错）",
+        "desc": "依赖感知自动二分法，约 8 轮从上百个模组中揪出崩溃元凶，随时一键无损复原。"
+      },
+      "server-doctor": {
+        "title": "进服体检与模组比对",
+        "desc": "并排比对双实例模组清单差异，并支持「单人实验室 ↔ 多人生存服」一键切换场景预设。"
+      },
+      "keybinds": {
+        "title": "键位冲突雷达",
+        "desc": "启动游戏前离线解析 options.txt 与模组中文语言文件，在键盘热图上一键排雷改键。"
+      },
+      "atlas": {
+        "title": "坐标与种子图谱",
+        "desc": "安全只读解析 level.dat 种子与玩家位置，集成史莱姆区块、要塞三角定位与传送门换算。"
+      },
+      "packs": {
+        "title": "光影与资源包透视",
+        "desc": "离线核验资源包 pack_format 版本匹配度、纹理覆盖冲突链与 Iris / OptiFine 渲染前置。"
+      },
+      "world-repair": {
+        "title": "世界修护台",
+        "desc": "只读体检损坏区块与异常实体、安全隔离修复，并支持把存档打包为便携档案。"
+      },
+      "timemachine": {
+        "title": "微光时光机",
+        "desc": "基于内容分块去重的增量存档备份时间轴，一键浏览历史节点与原子回档。"
+      },
+      "sandbox": {
+        "title": "穿越沙盒",
+        "desc": "写时复制零空间克隆当前实例用于高危试模组或升级测试，验证通过再同步回主实例。"
+      },
+      "schematic": {
+        "title": "投影工坊",
+        "desc": "原生解析 .litematic / .schem 建筑投影，一键生成精确材料清单与跨实例分发。"
+      }
+    },
+    "bisect": {
+      "startedToast": "已生成第 1 轮依赖感知二分测试方案",
+      "foundToast": "已锁定疑似崩溃元凶模组",
+      "abortedToast": "已中止排错并 100% 恢复原始模组状态",
+      "disabledToast": "已恢复其余模组，并禁用 {{count}} 个元凶文件",
+      "howItWorksTitle": "工作原理与安全保障",
+      "howItWorksBody": "启动前会自动扫描各模组强依赖库（如 Fabric API 等）并固定为安全底座，对剩余模组自动折半启用；随时点击「中止并恢复」即可 100% 还原所有模组原状。",
+      "readyTitle": "准备开始自动二分排错",
+      "readyDesc": "将扫描实例「{{instance}}」当前所有已启用模组，保存完整原始快照并应用第 1 轮折半方案。",
+      "startBtn": "开始依赖感知二分排错",
+      "metricRound": "当前轮次 / 预计总轮次",
+      "metricSuspects": "剩余嫌疑 / 总嫌疑组",
+      "metricPinned": "已保护前置库",
+      "metricActive": "本轮启用测试数",
+      "foundTitle": "已锁定冲突元凶",
+      "foundFallback": "排错已完成，请决定是否仅禁用目标或全部复原。",
+      "disableCulpritBtn": "禁用元凶并恢复其余模组",
+      "abortBtn": "中止并恢复原状",
+      "roundTitle": "第 {{round}} 轮测试进行中",
+      "roundHint": "请点击右侧启动游戏验证本轮组合，退出后根据实际结果点击下方反馈按钮。",
+      "launchTestBtn": "启动本轮测试",
+      "markCrashed": "依然崩溃（元凶在这半）",
+      "markHealthy": "正常进游戏（元凶在另一半）",
+      "markSkip": "无法判断（换组合重试）",
+      "activeListTitle": "本轮保持启用的测试模组",
+      "testingTag": "测试中"
+    },
+    "serverDoctor": {
+      "diffTab": "双实例模组比对",
+      "presetsTab": "场景模组预设",
+      "leftInstance": "当前实例（左侧基准）",
+      "rightInstance": "对照实例（右侧目标）",
+      "noPeerInstance": "暂无其他实例可比对",
+      "compareBtn": "开始比对",
+      "needSecondTitle": "需要至少两个实例才能比对",
+      "needSecondBody": "你可以导入朋友或服主提供的整合包作为对照实例，再回到这里一键查出缺少或版本不一致的模组。",
+      "statMatched": "一致 {{count}}",
+      "statVersionDiff": "版本不同 {{count}}",
+      "statOnlyLeft": "仅当前有 {{count}}",
+      "statOnlyRight": "仅对照有 {{count}}",
+      "onlyDiffToggle": "仅看差异项",
+      "allMatchedTitle": "两个实例的模组清单完全一致",
+      "allMatchedBody": "没有发现缺失、多出或版本差异的模组。",
+      "kind": {
+        "matched": "一致",
+        "versionDiff": "版本差异",
+        "onlyLeft": "仅当前",
+        "onlyRight": "仅对照"
+      },
+      "newPresetTitle": "将当前已启用模组存为场景预设",
+      "presetNamePlaceholder": "预设名称（例如：纯净生存服 / 单人红石实验室）",
+      "presetDescPlaceholder": "备注说明（可选）",
+      "savePresetBtn": "保存为预设",
+      "savedPresetsTitle": "已保存的场景预设",
+      "noPresetsTitle": "还没有场景模组预设",
+      "noPresetsHint": "在同一实例下保存多套启停方案，进不同服务器前一键合规切换。",
+      "presetModCount": "{{count}} 个启用模组",
+      "applyBtn": "一键应用",
+      "deleteBtn": "删除",
+      "presetSaved": "已保存场景预设「{{name}}」",
+      "presetApplied": "已切换到「{{name}}」（启用 {{enabled}} 个，停用 {{disabled}} 个）",
+      "presetDeleted": "已删除预设「{{name}}」"
+    },
+    "keybinds": {
+      "savedToast": "键位已安全写回 options.txt",
+      "unsupportedKey": "暂不支持捕获该特殊按键，请换一个标准键位",
+      "noOptionsTitle": "未找到 options.txt",
+      "noOptionsHint": "请先启动该实例至少一次以生成游戏配置文件，再回来扫描键位冲突。",
+      "rescanBtn": "重新扫描",
+      "statTotal": "共 {{count}} 项键位绑定",
+      "statConflicts": "{{keys}} 个冲突按键（涉及 {{entries}} 项绑定）",
+      "capturingTitle": "正在捕获新按键…",
+      "capturingHint": "请直接按下键盘上的目标按键以完成改键；按 Esc 取消。",
+      "heatmapTitle": "交互式键位热图（红色为冲突按键，点击可过滤明细）",
+      "clearKeyFilter": "清除按键筛选",
+      "searchPlaceholder": "搜索键位名称、模组名或按键…",
+      "onlyConflictsBtn": "只看冲突",
+      "conflictBadge": "{{count}} 项冲突",
+      "pressAnyKey": "请按键…",
+      "rebindBtn": "改键",
+      "unbindBtn": "解绑"
+    },
+    "atlas": {
+      "worldLoadedToast": "已安全导入该存档的种子与坐标信息",
+      "pickWorldLabel": "从当前实例单人存档导入",
+      "loadWorldBtn": "读取种子与位置",
+      "seedTag": "种子 {{seed}}",
+      "spawnTag": "出生点 ({{x}}, {{z}})",
+      "slimeTab": "史莱姆区块",
+      "strongholdTab": "要塞三角定位",
+      "portalTab": "传送门配对换算",
+      "seedInputLabel": "世界种子（支持 64 位数字或文本种子）",
+      "chunkXLabel": "中心区块 X",
+      "chunkZLabel": "中心区块 Z",
+      "computeSlimeBtn": "计算 17×17 区块网格",
+      "slimeFoundStat": "发现 {{count}} / {{total}} 个史莱姆区块",
+      "slimeLegend": "绿色高亮格子为史莱姆生成区块，带主题色外框的「+」为你输入的中心区块。",
+      "strongholdGuideTitle": "如何采集末影之眼观测数据",
+      "strongholdGuideBody": "在主世界投掷第一颗末影之眼并瞄准其飞行方向，记下 F3 界面中的 X、Z 与 Facing 偏航角（Yaw）；横向移动 200 格以上再测第二次，即可解算要塞精确坐标。",
+      "rayA": "第一次观测点",
+      "rayB": "第二次观测点",
+      "triangulateBtn": "解算要塞坐标",
+      "overworldCoord": "主世界坐标",
+      "netherCoord": "对应下界坐标",
+      "angleConfidence": "射线夹角与置信度",
+      "confidence": {
+        "high": "高精度",
+        "medium": "中等",
+        "low": "夹角过小"
+      },
+      "portalTitle": "主世界 ↔ 下界传送门坐标精确配对",
+      "fromOverworld": "主世界 → 下界",
+      "fromNether": "下界 → 主世界"
+    },
+    "packs": {
+      "gameVersionTag": "实例版本 {{version}}",
+      "expectedFormatTag": "期望 pack_format {{format}}",
+      "conflictCountTag": "{{count}} 处资源覆盖冲突",
+      "rescanBtn": "重新透视",
+      "resourcePacksTitle": "资源包版本与资产统计",
+      "noResourcePacksTitle": "当前实例没有安装资源包",
+      "noResourcePacksHint": "在实例详情或发现页安装资源包后，可在此一键排查版本与覆盖冲突。",
+      "enabledTag": "已启用",
+      "disabledTag": "未启用",
+      "formatStatus": {
+        "compatible": "版本匹配",
+        "mismatch": "版本不匹配",
+        "unknown": "未知格式"
+      },
+      "assetCount": "{{count}} 个资产文件",
+      "overrideConflictsTitle": "纹理 / 模型 / 语言覆盖冲突链",
+      "noConflictsTitle": "已启用资源包之间无文件覆盖冲突",
+      "noConflictsBody": "所有已启用资源包的资产路径均相互独立。",
+      "winnerTag": "生效：{{pack}}",
+      "shadowedBy": "被覆盖：{{packs}}",
+      "shaderPacksTitle": "已安装光影包",
+      "noShaderPacksTitle": "当前实例没有安装光影包",
+      "noShaderPacksHint": "放入光影包后将自动检测 Iris / Oculus / Sodium 渲染前置是否齐备。",
+      "shaderTag": "光影包"
+    }
   }
 }

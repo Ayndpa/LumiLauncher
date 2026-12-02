@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 
 const control =
-  "h-9 w-full rounded-control border border-line bg-surface px-4 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent disabled:opacity-45";
+  "lumi-mat-well h-9 w-full rounded-pill px-4 text-sm outline-none disabled:opacity-45";
 
 export function Field({
   label,
@@ -32,7 +32,7 @@ export function TextArea({
 }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={`w-full resize-none rounded-panel border border-line bg-surface px-4 py-2.5 text-fg text-sm shadow-raised outline-none transition-colors duration-(--motion-press) focus:border-accent disabled:opacity-45 ${className}`}
+      className={`lumi-mat-well w-full resize-none rounded-panel px-4 py-2.5 text-sm outline-none disabled:opacity-45 ${className}`}
       {...props}
     />
   );

@@ -1,15 +1,21 @@
 import { FolderOpen, Pin, Trash2, Unlink } from "lucide-react";
 import { motion } from "motion/react";
+import { memo, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { InstanceSummary, WorldView } from "@/lib/bindings";
-import { imageAt, useCoverAccent } from "@/lib/cover";
-import { formatAgo } from "@/lib/format";
+import {
+  isLocalImageUrl,
+  resolveCoverUrl,
+  resolveInstanceAccent,
+  useCoverAccent,
+} from "@/lib/cover";
+import { formatAgo, instanceSubtitle } from "@/lib/format";
+import { useSpecularBorder } from "@/lib/interactions";
 import { accentStyle } from "@/lib/themeEngine";
-import { InstanceDefaultCover, resolveDefaultCover } from "./art/InstanceDefaultCover";
+import { InstanceDefaultCover } from "./art/InstanceDefaultCover";
 import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
 import { openInstanceFolder } from "./HomeHero";
-import { instanceSubtitle } from "./InstanceCard";
 import { instanceMenuItems } from "./instanceMenu";
 import { PlayButton } from "./PlayButton";
 import { Truncated } from "./ui/HoverCard";
@@ -19,7 +25,7 @@ import { WorldPicture } from "./WorldPicture";
 
 /** 本地 `lumi-img://` 支持按宽度缩图，远程整合包官方图直接加载 */
 export function resolveCoverSrc(url: string, width: number): string {
-  return url.startsWith("https://") || url.startsWith("http://") ? url : imageAt(url, width);
+  return resolveCoverUrl(url, width);
 }
 
 /**
@@ -79,6 +85,7 @@ export function InstanceCover({
           width={width}
           figure={!bare}
           idleSampling={!bare}
+          isVideo={world.isVideo}
         />
       ) : (
         <InstanceDefaultCover
@@ -92,115 +99,124 @@ export function InstanceCover({
   );
 }
 
-/** 实例库里的一张卡片（网格）或一行（列表）。每张卡片随封面/默认色板柔和变色。 */
-export function InstanceTile({
+export type InstanceViewMode = "grid" | "list";
+
+/** 3.0 杂志级满出血实例卡（画廊）与对齐横向列表项。 */
+export const InstanceTile = memo(function InstanceTile({
   instance,
   world,
   view,
   shared = true,
+  virtualized = false,
   onDelete,
 }: {
   instance: InstanceSummary;
   world: WorldView | undefined;
-  view: "grid" | "list";
+  view: InstanceViewMode;
   /** 见 `InstanceCover` 的 `shared` */
   shared?: boolean;
+  /** 超 30 项虚拟化时关闭高开销逐帧追光边框 */
+  virtualized?: boolean;
   /** 从实例库卡片直接删除实例或移除外部关联实例 */
   onDelete?: (instance: InstanceSummary) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const isLocalCover = Boolean(instance.coverUrl && !instance.coverUrl.startsWith("http"));
+  const isLocalCover = isLocalImageUrl(instance.coverUrl);
   const sampled = useCoverAccent(isLocalCover ? instance.coverUrl : world?.imageUrl, true);
-  const { palette, isCustomPreset } = resolveDefaultCover(instance);
-  // 自定义预设优先用预设色板，其次是封面/世界取色，最后落回实例默认微光色板
-  const accent = isCustomPreset
-    ? { hue: palette.hue, chroma: palette.chroma }
-    : (sampled ?? { hue: palette.hue, chroma: palette.chroma });
+  // 统一走 resolveInstanceAccent 与实例详情页同源取色
+  const accent = resolveInstanceAccent(instance, sampled);
+  const scopedStyle = useMemo(
+    () => accentStyle(accent.hue, accent.chroma),
+    [accent.hue, accent.chroma],
+  );
+  const cardRef = useRef<HTMLDivElement>(null);
+  const specular = useSpecularBorder(cardRef);
   const open = () => navigate(`/instances/${encodeURIComponent(instance.id)}`);
   const played = instance.lastPlayed
     ? t("instances.lastPlayed", { ago: formatAgo(instance.lastPlayed, t) })
     : t("instances.neverPlayed");
+  const isCard = view !== "list";
 
   return (
     <div
+      ref={cardRef}
       role="button"
       tabIndex={0}
       onClick={open}
+      {...(!virtualized && isCard ? specular : {})}
       onKeyDown={(event) => {
         if (event.key === "Enter") open();
       }}
-      style={accentStyle(accent.hue, accent.chroma)}
-      className={`accent-scope group cursor-default overflow-hidden rounded-panel border border-line bg-surface shadow-raised transition-[background-color,border-color] duration-(--motion-press) hover:border-accent/40 hover:bg-surface-hover ${
-        view === "grid" ? "flex flex-col p-1.5" : "flex items-center gap-4 p-2"
+      style={scopedStyle}
+      className={`accent-scope ${!virtualized && isCard ? "lumi-specular-card" : ""} group cursor-pointer overflow-hidden rounded-panel lumi-mat-card transition-[background-color,border-color,translate] duration-(--motion-toggle) ${
+        isCard ? "flex h-full flex-col hover:-translate-y-0.5" : "flex items-center gap-3.5 p-2.5"
       }`}
     >
-      <InstanceCover
-        instance={instance}
-        world={world}
-        shared={shared}
-        compact={view === "list"}
-        width={view === "grid" ? 360 : 112}
-        className={
-          view === "grid"
-            ? "relative aspect-video rounded-item"
-            : "relative h-16 w-28 shrink-0 rounded-item"
-        }
-      />
       <div
-        className={`flex min-w-0 flex-1 items-center ${view === "grid" ? "gap-2.5 px-1.5 pt-2.5 pb-1.5" : "gap-3"}`}
+        className={`relative overflow-hidden ${
+          isCard ? "aspect-video w-full" : "h-12 w-20 shrink-0 rounded-row"
+        }`}
       >
-        {view === "grid" && (
-          <div
+        <InstanceCover
+          instance={instance}
+          world={world}
+          shared={shared}
+          compact={!isCard}
+          width={isCard ? 400 : 120}
+          className="relative size-full transition-transform duration-(--motion-enter) ease-out group-hover:scale-[1.025]"
+        />
+      </div>
+      <div className={`flex min-w-0 flex-1 items-center ${isCard ? "gap-3 px-3.5 py-3" : "gap-3"}`}>
+        {isCard && (
+          <LoaderBadgeIcon
+            loader={instance.loader}
             title={instance.loader ?? t("create.vanilla")}
-            className="grid size-9 shrink-0 place-items-center rounded-row border border-line/70 bg-bg/75"
-          >
-            <LoaderBadgeIcon
-              loader={instance.loader}
-              title={instance.loader ?? t("create.vanilla")}
-              className="size-6"
-            />
-          </div>
+            className="size-8 shrink-0"
+          />
         )}
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             {instance.pinnedAt !== null && (
               <Pin
-                className="size-3.5 shrink-0 text-fg-muted"
+                className="size-4 shrink-0 text-accent"
                 aria-label={t("instances.pinnedBadge")}
               />
             )}
-            <Truncated as="p" className="truncate font-medium leading-tight" text={instance.name} />
-            {/* 挂上的别家版本：是哪家的 */}
+            <Truncated
+              as="p"
+              className="truncate font-semibold text-base text-fg leading-snug"
+              text={instance.name}
+            />
             {instance.linked && <Tag>{t(`launchers.${instance.linked}`)}</Tag>}
           </div>
-          {view === "list" ? (
-            <p className="flex min-w-0 items-center gap-1.5 text-fg-muted text-xs leading-tight tabular-nums">
-              <span className="shrink-0">{instance.gameVersion}</span>
-              {instance.loader && (
-                <>
-                  <span aria-hidden>·</span>
-                  <LoaderBadgeIcon
-                    loader={instance.loader}
-                    title={instance.loader}
-                    className="size-3.5 shrink-0"
-                  />
-                  <span className="truncate">{instance.loader}</span>
-                </>
-              )}
+          {!isCard ? (
+            <p className="flex min-w-0 items-center gap-1.5 text-fg-muted text-xs leading-snug tabular-nums">
+              <LoaderBadgeIcon
+                loader={instance.loader}
+                title={instance.loader ?? t("create.vanilla")}
+                className="size-4 shrink-0"
+              />
+              <span className="truncate">{instanceSubtitle(instance)}</span>
+              <span aria-hidden className="opacity-45">
+                ·
+              </span>
+              <span className="truncate">{world ? `${world.name} · ${played}` : played}</span>
             </p>
           ) : (
-            <p className="truncate text-fg-muted text-xs leading-tight tabular-nums">
-              {instanceSubtitle(instance)}
-            </p>
+            <>
+              <p className="truncate text-fg-muted text-xs leading-snug tabular-nums">
+                {instanceSubtitle(instance)}
+              </p>
+              <p className="truncate text-fg-muted/80 text-xs leading-snug">
+                {world ? `${world.name} · ${played}` : played}
+              </p>
+            </>
           )}
-          <p className="truncate text-fg-muted text-xs leading-tight">
-            {world ? `${world.name} · ${played}` : played}
-          </p>
         </div>
-        {/* 菜单弹层挂在页面最外层，但点击、回车还是会冒泡到卡片（打开实例页）：在这里拦住 */}
+        {/* 菜单静息弱化至 opacity-45，聚焦/悬停点亮，突出右侧主启动按钮 */}
         <div
-          className="shrink-0"
+          className="shrink-0 opacity-45 transition-opacity duration-(--motion-press) group-hover:opacity-100 focus-within:opacity-100"
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}
         >
@@ -240,4 +256,4 @@ export function InstanceTile({
       </div>
     </div>
   );
-}
+});

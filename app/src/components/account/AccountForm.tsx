@@ -1,17 +1,10 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import {
-  AlertTriangle,
-  Check,
-  Copy,
-  ExternalLink,
-  LogIn,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
+import { Check, Copy, ExternalLink, LogIn, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { LightSpinner } from "@/components/ui/LightSpinner";
+import { Notice } from "@/components/ui/Notice";
 import { CommandError } from "@/lib/api";
 import { type AuthStage, commands } from "@/lib/bindings";
 import { logError, reportError, userMessage } from "@/lib/report";
@@ -95,7 +88,7 @@ export function AuthProgressPanel({
   const { t } = useTranslation();
   const activeIdx = stageStepIndex(stage);
   return (
-    <div className="w-full rounded-panel border border-line bg-surface-2 p-3">
+    <div className="w-full rounded-panel lumi-mat-well p-3">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-medium">
           {t(
@@ -117,8 +110,8 @@ export function AuthProgressPanel({
           return (
             <li key={step} className="flex flex-col gap-1">
               <span
-                className={`h-1.5 rounded-full transition-colors ${
-                  done ? "bg-emerald-500" : current ? "bg-accent" : "bg-line"
+                className={`h-1.5 rounded-pill transition-colors ${
+                  done ? "bg-success" : current ? "bg-accent" : "bg-line"
                 }`}
               />
               <span className={`truncate text-2xs ${current ? "text-fg" : "text-fg-muted"}`}>
@@ -131,14 +124,14 @@ export function AuthProgressPanel({
       {stage === "waitingBrowser" && !cancelling && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={onReopen}>
-            <RefreshCw className="size-3.5" aria-hidden />
+            <RefreshCw className="size-4" aria-hidden />
             {t("account.reopenBrowser")}
           </Button>
           <Button size="sm" variant="ghost" onClick={onCopyUrl}>
             {copiedUrl ? (
-              <Check className="size-3.5 text-emerald-500" aria-hidden />
+              <Check className="size-4 text-success" aria-hidden />
             ) : (
-              <Copy className="size-3.5" aria-hidden />
+              <Copy className="size-4" aria-hidden />
             )}
             {t(copiedUrl ? "account.copiedUrl" : "account.copyUrl")}
           </Button>
@@ -252,10 +245,11 @@ export function AccountForm({
         {t(hasAccount ? "account.microsoft.browser" : "account.microsoft.signedOut")}
       </p>
       {reasonKey && reason !== "auth.no_account" && reason !== "auth.app_unavailable" && !error && (
-        <div className="flex w-full flex-col gap-2 rounded-panel border border-amber-500/35 bg-amber-500/10 p-3 text-xs">
-          <p className="text-fg leading-relaxed">{t(reasonKey)}</p>
-          {recovery && (
-            <div>
+        <Notice
+          tone="warning"
+          className="w-full"
+          footer={
+            recovery && (
               <Button
                 size="sm"
                 variant="outline"
@@ -265,12 +259,14 @@ export function AccountForm({
                   )
                 }
               >
-                <ExternalLink className="size-3.5" aria-hidden />
+                <ExternalLink className="size-4" aria-hidden />
                 {t(recovery.labelKey)}
               </Button>
-            </div>
-          )}
-        </div>
+            )
+          }
+        >
+          {t(reasonKey)}
+        </Notice>
       )}
       {capabilityHint && (
         <p role="status" className="text-fg-muted text-xs">
@@ -301,7 +297,7 @@ export function AccountForm({
           {t("account.microsoft.signIn")}
         </Button>
         {pending && (
-          <Button disabled={cancelling} onClick={cancel}>
+          <Button variant="ghost" disabled={cancelling} onClick={cancel}>
             {t("common.cancel")}
           </Button>
         )}
@@ -319,16 +315,12 @@ export function AccountForm({
       )}
 
       {error && (
-        <div
+        <Notice
+          tone="danger"
           role="alert"
-          className="flex w-full flex-col gap-2 rounded-panel border border-danger/40 bg-danger/10 p-3 text-xs"
-        >
-          <div className="flex items-start gap-2 text-danger">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <p className="min-w-0 flex-1 leading-relaxed">{error.text}</p>
-          </div>
-          {recovery && (
-            <div>
+          className="w-full"
+          footer={
+            recovery && (
               <Button
                 size="sm"
                 variant="outline"
@@ -338,16 +330,18 @@ export function AccountForm({
                   )
                 }
               >
-                <ExternalLink className="size-3.5" aria-hidden />
+                <ExternalLink className="size-4" aria-hidden />
                 {t(recovery.labelKey)}
               </Button>
-            </div>
-          )}
-        </div>
+            )
+          }
+        >
+          {error.text}
+        </Notice>
       )}
 
       <div className="flex w-full items-center gap-2 pt-1 text-2xs text-fg-muted">
-        <ShieldCheck className="size-3.5 shrink-0 text-accent" aria-hidden />
+        <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden />
         <span>{t("account.trustStrip")}</span>
       </div>
     </div>

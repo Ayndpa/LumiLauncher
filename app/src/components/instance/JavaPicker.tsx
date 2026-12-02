@@ -32,7 +32,7 @@ export function JavaField({
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className="flex h-9 w-full min-w-0 items-center gap-2.5 rounded-control border border-line bg-surface px-4 text-left text-sm shadow-raised transition-colors duration-(--motion-press) hover:bg-surface-hover"
+      className="flex h-9 w-full min-w-0 items-center gap-2.5 rounded-pill lumi-mat-card lumi-press cursor-pointer px-4 text-left text-sm"
     >
       {entry ? (
         <>
@@ -183,7 +183,7 @@ export function JavaPickerDialog({
         aria-label={t("instanceSettings.java.pickTitle")}
         className="flex flex-col gap-3"
       >
-        <div className="rounded-panel border border-line bg-surface p-2">
+        <div className="rounded-panel lumi-mat-card p-2">
           <Choice
             selected={chosenId === null}
             disabled={false}
@@ -203,7 +203,7 @@ export function JavaPickerDialog({
         </div>
         {!entries && <p className="px-1 text-fg-muted text-sm">{t("java.list.loading")}</p>}
         {groups.length > 0 && (
-          <div className="divide-y divide-line rounded-panel border border-line bg-surface">
+          <div className="divide-y divide-line rounded-panel lumi-mat-card">
             {groups.map(([major, list]) => {
               const fits = major === required;
               const hasDownloaded = list.some((e) => e.origin === "downloaded");
@@ -232,7 +232,7 @@ export function JavaPickerDialog({
                         disabled={installJob !== null}
                         onClick={() => void install(major)}
                       >
-                        <Download className="size-3.5" aria-hidden />
+                        <Download className="size-4" aria-hidden />
                         {installJob
                           ? pct === null
                             ? t("java.list.installing")

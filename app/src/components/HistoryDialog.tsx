@@ -34,6 +34,7 @@ import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { EmptyState } from "./ui/EmptyState";
 import { HoverHint } from "./ui/HoverCard";
+import { Notice } from "./ui/Notice";
 import { Segmented } from "./ui/Segmented";
 import { Tag } from "./ui/Tag";
 
@@ -55,7 +56,7 @@ function durationMinutes(startedAt: number | null, endedAt: number | null): numb
 function ChangeRows({ changes }: { changes: OfferChange[] }) {
   const { t } = useTranslation();
   return (
-    <ul className="divide-y divide-line border-line border-t bg-surface-2/60">
+    <ul className="divide-y divide-line border-line border-t bg-mat-well">
       {changes.map((item) => (
         <li
           key={`${item.kind}-${item.change}-${item.title}-${item.toVersion ?? ""}`}
@@ -208,42 +209,40 @@ export function HistoryDialog({
           <>
             {/* 顶部快捷回退横幅：有已验证可玩节点且当前已偏离时显示 */}
             {view.changedSinceVerified && view.latestVerifiedId && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-success-soft px-4 py-3">
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="font-medium text-fg text-sm">
-                      {t("history.banner.unverifiedTitle")}
-                    </p>
-                    <p className="text-fg-muted text-xs">{t("history.banner.unverifiedHint")}</p>
-                  </div>
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={busyId !== null || running}
-                  onClick={() => {
-                    if (view.latestVerifiedId) {
-                      void restoreNode(view.latestVerifiedId, latestVerifiedSummary);
-                    }
-                  }}
-                >
-                  <RotateCcw className="size-3.5" aria-hidden />
-                  {t("history.banner.restoreVerified")}
-                </Button>
-              </div>
+              <Notice
+                tone="success"
+                icon={ShieldCheck}
+                title={t("history.banner.unverifiedTitle")}
+                action={
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={busyId !== null || running}
+                    onClick={() => {
+                      if (view.latestVerifiedId) {
+                        void restoreNode(view.latestVerifiedId, latestVerifiedSummary);
+                      }
+                    }}
+                  >
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t("history.banner.restoreVerified")}
+                  </Button>
+                }
+              >
+                {t("history.banner.unverifiedHint")}
+              </Notice>
             )}
 
             {running && (
-              <div className="flex items-center gap-2 rounded-panel border border-line bg-surface-2 px-3.5 py-2 text-fg-muted text-xs">
-                <Lock className="size-3.5 shrink-0" aria-hidden />
+              <div className="flex items-center gap-2 rounded-panel lumi-mat-well px-3.5 py-2 text-fg-muted text-xs">
+                <Lock className="size-4 shrink-0" aria-hidden />
                 <span>{t("history.runningLocked")}</span>
               </div>
             )}
 
             {view.hasUnsavedChanges && (
-              <div className="flex items-start gap-2 rounded-panel border border-line bg-surface-2 px-3.5 py-2 text-fg-muted text-xs">
-                <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+              <div className="flex items-start gap-2 rounded-panel lumi-mat-well px-3.5 py-2 text-fg-muted text-xs">
+                <Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
                 <span>{t("history.banner.unsavedHint")}</span>
               </div>
             )}
@@ -279,8 +278,8 @@ export function HistoryDialog({
                       : entry.crashedAfter
                         ? "bg-danger-soft text-danger ring-1 ring-line"
                         : entry.isCurrent
-                          ? "bg-accent-soft text-accent ring-1 ring-line"
-                          : "bg-surface-2 text-fg-muted ring-1 ring-line";
+                          ? /* ui-allow: hand-selection 时间线的状态点（当前快照），不是选中 */ "bg-accent-soft text-accent-text ring-1 ring-line"
+                          : "bg-placeholder text-fg-muted ring-1 ring-line";
                     const DotIcon = entry.verified
                       ? CheckCircle2
                       : entry.crashedAfter
@@ -291,12 +290,12 @@ export function HistoryDialog({
                       <li key={`snap:${entry.id}`} className="relative">
                         <span
                           aria-hidden
-                          className={`absolute top-3.5 -left-7 flex size-5 items-center justify-center rounded-icon ${dotClass}`}
+                          className={`absolute top-3.5 -left-7 flex size-5 items-center justify-center rounded-pill ${dotClass}`}
                         >
-                          <DotIcon className="size-3.5" />
+                          <DotIcon className="size-4" />
                         </span>
 
-                        <div className="overflow-hidden rounded-panel border border-line bg-surface">
+                        <div className="overflow-hidden rounded-panel lumi-mat-card">
                           <div className="flex items-start justify-between gap-3 px-3.5 py-3">
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -369,9 +368,9 @@ export function HistoryDialog({
                                   onClick={() => void restoreNode(entry.id, entry.summary)}
                                 >
                                   {isBusy ? (
-                                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                                    <Loader2 className="size-4 animate-spin" aria-hidden />
                                   ) : (
-                                    <RotateCcw className="size-3.5" aria-hidden />
+                                    <RotateCcw className="size-4" aria-hidden />
                                   )}
                                   {isBusy ? t("history.restoring") : t("history.restoreNode")}
                                 </Button>
@@ -384,12 +383,12 @@ export function HistoryDialog({
                               <button
                                 type="button"
                                 onClick={() => toggleExpand(entry.id)}
-                                className="flex w-full items-center gap-1.5 border-line border-t bg-surface-2/40 px-3.5 py-1.5 text-left text-fg-muted text-xs transition-colors hover:bg-surface-hover hover:text-fg"
+                                className="flex w-full items-center gap-1.5 border-line border-t bg-mat-well px-3.5 py-1.5 text-left text-fg-muted text-xs transition-colors hover:bg-surface-hover hover:text-fg"
                               >
                                 {isOpen ? (
-                                  <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+                                  <ChevronDown className="size-4 shrink-0" aria-hidden />
                                 ) : (
-                                  <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+                                  <ChevronRight className="size-4 shrink-0" aria-hidden />
                                 )}
                                 <span>{t("history.diffToggle", { n: entry.changes.length })}</span>
                               </button>
@@ -415,8 +414,8 @@ export function HistoryDialog({
                     : isCrash
                       ? "bg-danger-soft text-danger ring-1 ring-line"
                       : entry.outcome === "running"
-                        ? "bg-accent-soft text-accent ring-1 ring-line"
-                        : "bg-surface-2 text-fg-muted ring-1 ring-line";
+                        ? /* ui-allow: hand-selection 时间线的状态点（正在运行），不是选中 */ "bg-accent-soft text-accent-text ring-1 ring-line"
+                        : "bg-placeholder text-fg-muted ring-1 ring-line";
                   const DotIcon = entry.verifiedPlay
                     ? CheckCircle2
                     : isCrash
@@ -427,7 +426,7 @@ export function HistoryDialog({
                     <li key={`launch:${entry.recordId}`} className="relative">
                       <span
                         aria-hidden
-                        className={`absolute top-3 -left-7 flex size-5 items-center justify-center rounded-icon ${dotClass}`}
+                        className={`absolute top-3 -left-7 flex size-5 items-center justify-center rounded-pill ${dotClass}`}
                       >
                         <DotIcon className="size-3" />
                       </span>
@@ -437,8 +436,8 @@ export function HistoryDialog({
                           entry.crashedAfterChange
                             ? "border-danger/35 bg-danger-soft/50"
                             : entry.verifiedPlay
-                              ? "border-line bg-surface-2/70"
-                              : "border-line bg-surface-2/45"
+                              ? "lumi-mat-card"
+                              : "lumi-mat-card"
                         }`}
                       >
                         <div className="min-w-0 flex-1">
@@ -488,7 +487,7 @@ export function HistoryDialog({
                         </div>
 
                         <Button variant="ghost" size="sm" onClick={() => openLog(entry.recordId)}>
-                          <ScrollText className="size-3.5" aria-hidden />
+                          <ScrollText className="size-4" aria-hidden />
                           {t("history.viewLog")}
                         </Button>
                       </div>

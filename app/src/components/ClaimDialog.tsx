@@ -75,7 +75,7 @@ function EntryRow({ claim, entry }: { claim: ClaimSnapshot; entry: ClaimEntry })
         )}
       </div>
       {state.kind === "claimed" && (
-        <span className="flex shrink-0 items-center gap-1 text-accent text-sm">
+        <span className="flex shrink-0 items-center gap-1 text-accent-text text-sm">
           <CircleCheck className="size-4" aria-hidden />
           {t("claim.claimed")}
         </span>
@@ -198,12 +198,11 @@ export function ClaimDialog() {
           )}
 
           <div
-            className={`flex items-center gap-3 rounded-panel border border-dashed p-3 ${
-              dragging ? "border-accent bg-accent-soft" : "border-line"
-            }`}
+            data-dragging={dragging || undefined}
+            className="lumi-dropzone group flex items-center gap-3 rounded-panel p-3"
           >
             <FileDown
-              className={`size-5 shrink-0 ${dragging ? "text-accent" : "text-fg-muted"}`}
+              className="size-5 shrink-0 text-fg-muted group-data-[dragging=true]:text-accent"
               aria-hidden
             />
             <div className="min-w-0 flex-1 text-sm">

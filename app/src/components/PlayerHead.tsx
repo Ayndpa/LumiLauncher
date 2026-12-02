@@ -31,13 +31,15 @@ export function PlayerHead({
     };
   }, [skin]);
 
+  const radiusClass = /\brounded-/.test(className) ? "" : "rounded-pixel";
+
   if (skin) {
     return (
       <canvas
         ref={canvasRef}
         width={8}
         height={8}
-        className={`shrink-0 rounded-[3px] [image-rendering:pixelated] ${className}`}
+        className={`shrink-0 ${radiusClass} [image-rendering:pixelated] ${className}`}
         aria-hidden
       />
     );
@@ -45,7 +47,7 @@ export function PlayerHead({
   return (
     <svg
       viewBox="0 0 8 8"
-      className={`shrink-0 rounded-[3px] [shape-rendering:crispEdges] ${className}`}
+      className={`shrink-0 ${radiusClass} [shape-rendering:crispEdges] ${className}`}
       aria-hidden
     >
       {headPixels(name).map(([x, y, w, h, fill]) => (

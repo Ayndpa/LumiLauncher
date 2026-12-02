@@ -1,13 +1,23 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotionConfig } from "motion/react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useLocation, useOutlet } from "react-router";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLocation, useNavigate, useOutlet } from "react-router";
 import { LightField } from "@/components/art/LightField";
 import { DropOverlay } from "@/components/DropOverlay";
 import { HomeBackdrop } from "@/components/HomeBackdrop";
 import { LaunchCapsule } from "@/components/LaunchCapsule";
-import { Rail } from "@/components/Rail";
+import { SideRail } from "@/components/Rail";
 import { TitleBar } from "@/components/TitleBar";
+import { events } from "@/lib/bindings";
+import { useHeroChrome, useHeroTone } from "@/lib/cover";
 import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
+import {
+  attachWindowShell,
+  getWindowMotion,
+  minimizeWindowWithMotion,
+  subscribeWindowMotion,
+  triggerWindowRestore,
+} from "@/lib/windowMotion";
 import { useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useClaimStore } from "@/stores/claims";
@@ -74,6 +84,12 @@ const NewInstanceDialog = lazy(async () => ({
 const StopGameDialog = lazy(async () => ({
   default: (await import("@/components/StopGameDialog")).StopGameDialog,
 }));
+const DeepLinkDialog = lazy(async () => ({
+  default: (await import("@/components/DeepLinkDialog")).DeepLinkDialog,
+}));
+const WeeklyReportDialog = lazy(async () => ({
+  default: (await import("@/components/worlds/WeeklyReportDialog")).WeeklyReportDialog,
+}));
 
 /**
  * 整体布局：标题栏 + 窄图标栏 + 内容区（页面切换带过渡）。
@@ -86,6 +102,7 @@ const StopGameDialog = lazy(async () => ({
  */
 export function AppShell() {
   const location = useLocation();
+  const navigate = useNavigate();
   const outlet = useOutlet();
   const openSettings = useAppStore((s) => s.openSettings);
   const settingsOpen = useAppStore((s) => s.settingsSection !== null);
@@ -156,6 +173,18 @@ export function AppShell() {
   }, [folderOpen]);
   const onboarding = useAccountStore((s) => s.onboarding);
   const immersive = location.pathname === "/" && !onboarding;
+  const launching = useGameStore(
+    (s) =>
+      Object.keys(s.pendingLaunches).length > 0 ||
+      Object.values(s.sessions).some(
+        (session) => session.state.kind === "starting" || session.state.kind === "loading",
+      ),
+  );
+  // 明暗跟着首页那张图算；只在首页舞台（immersive）挂到外壳上，离开首页不再给模糊背景压暗调
+  const heroUrl = backdrop && backdrop.kind !== "icon" ? backdrop.url : null;
+  const heroTone = useHeroTone(heroUrl);
+  // 截图在侧栏、标题栏右上那一块太亮或太花时，那一小块的暗角压重一点（3.4，图标照旧直接压在画面上）
+  const heroChrome = useHeroChrome(heroUrl);
   const previousPath = useRef(location.pathname);
   const direction = routeDirection(previousPath.current, location.pathname);
   useEffect(() => {
@@ -183,8 +212,18 @@ export function AppShell() {
   useEffect(() => {
     if (backupAsk) setBackupAskLoaded(true);
   }, [backupAsk]);
+  const deepLinkOpen = useAppStore((s) => s.deepLink !== null);
+  const [deepLinkLoaded, setDeepLinkLoaded] = useState(false);
+  useEffect(() => {
+    if (deepLinkOpen) setDeepLinkLoaded(true);
+  }, [deepLinkOpen]);
+  const weeklyReportOpen = useAppStore((s) => s.weeklyReportOpen);
+  const [weeklyReportLoaded, setWeeklyReportLoaded] = useState(false);
+  useEffect(() => {
+    if (weeklyReportOpen) setWeeklyReportLoaded(true);
+  }, [weeklyReportOpen]);
 
-  // Ctrl + , 打开设置（Windows 软件的通用习惯）；Ctrl + K 打开 / 关上命令面板
+  // Ctrl + , 打开设置；Ctrl + K 命令面板；Ctrl + 1/2/3 侧栏快速切换
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.key === ",") {
@@ -195,19 +234,95 @@ export function AppShell() {
         event.preventDefault();
         setPaletteOpen(!useAppStore.getState().paletteOpen);
       }
+      if (event.ctrlKey && !event.altKey && !event.shiftKey && !onboarding) {
+        if (event.key === "1") {
+          event.preventDefault();
+          navigate("/");
+        } else if (event.key === "2") {
+          event.preventDefault();
+          navigate("/instances");
+        } else if (event.key === "3") {
+          event.preventDefault();
+          navigate("/discover");
+        } else if (event.key === "4") {
+          event.preventDefault();
+          navigate("/lab");
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openSettings, setPaletteOpen]);
+  }, [navigate, onboarding, openSettings, setPaletteOpen]);
+
+  const appWindow = getCurrentWindow();
+  const [maximized, setMaximized] = useState(false);
+  const windowMotion = useSyncExternalStore(subscribeWindowMotion, getWindowMotion);
+
+  useEffect(() => {
+    let active = true;
+    const sync = () => {
+      appWindow
+        .isMaximized()
+        .then((val) => {
+          if (active) setMaximized(val);
+        })
+        .catch(() => undefined);
+      if (getWindowMotion() === "minimized") {
+        appWindow
+          .isMinimized()
+          .then((minimized) => {
+            if (active && !minimized) triggerWindowRestore(true);
+          })
+          .catch(() => undefined);
+      }
+    };
+    sync();
+    const unlistenResize = appWindow.onResized(sync).catch(() => undefined);
+    const unlistenFocus = appWindow
+      .onFocusChanged(({ payload: focused }) => {
+        if (focused) triggerWindowRestore(false);
+      })
+      .catch(() => undefined);
+    const unlistenMinimize = events.windowMinimizeRequested
+      .listen(() => void minimizeWindowWithMotion(true))
+      .catch(() => undefined);
+    const unlistenRestore = events.windowRestored
+      .listen(() => triggerWindowRestore(true))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      void unlistenResize.then((unlisten) => unlisten?.());
+      void unlistenFocus.then((unlisten) => unlisten?.());
+      void unlistenMinimize.then((unlisten) => unlisten?.());
+      void unlistenRestore.then((unlisten) => unlisten?.());
+    };
+  }, [appWindow]);
+
+  const windowShellClass = maximized
+    ? "rounded-none border-0"
+    : "rounded-dialog border border-line-strong/75 shadow-[inset_0_1px_0_var(--specular-top)]";
+  // 淡出、透明、关闭时不接鼠标；动画本身由 lib/windowMotion 从当前样子接着播（不跳帧）
+  const windowMotionClass =
+    windowMotion === "minimizing" || windowMotion === "minimized" || windowMotion === "closing"
+      ? "pointer-events-none"
+      : "";
 
   return (
-    <div className="relative flex h-full flex-col">
+    <div
+      ref={attachWindowShell}
+      className={`relative flex size-full flex-col overflow-hidden bg-bg ${windowShellClass} ${windowMotionClass}`}
+      data-hero-tone={immersive && heroTone ? heroTone : undefined}
+      data-hero-rail={immersive && heroTone && heroChrome.rail === "bright" ? "bright" : undefined}
+      data-hero-bar={immersive && heroTone && heroChrome.bar === "bright" ? "bright" : undefined}
+    >
       <AnimatePresence>
-        {immersive && (
+        {!onboarding && (
           <HomeBackdrop
-            key={backdrop?.url ?? "home-default"}
             backdrop={backdrop}
             ready={homeReady}
+            heroTone={heroTone}
+            launching={launching}
+            receded={!immersive}
           />
         )}
         {onboarding && (
@@ -224,44 +339,77 @@ export function AppShell() {
           </motion.div>
         )}
       </AnimatePresence>
-      <TitleBar />
       {onboarding ? (
-        <div className="relative flex min-h-0 flex-1">
-          <Suspense fallback={null}>
-            <Onboarding />
-          </Suspense>
-        </div>
+        <>
+          <TitleBar launching={launching} />
+          <div className="relative flex min-h-0 flex-1">
+            <Suspense fallback={null}>
+              <Onboarding />
+            </Suspense>
+          </div>
+        </>
       ) : (
-        <div className="relative flex min-h-0 flex-1">
-          <Rail />
-          <main className="relative min-w-0 flex-1 overflow-hidden">
-            {/* 内容面板：到首页时往下沉一点并淡出，露出后面的截图；离开首页时浮上来 */}
-            <div
-              aria-hidden
-              className={`absolute inset-0 rounded-tl-panel border-line border-t border-l bg-surface-2 transition-[opacity,translate] duration-(--motion-page) ease-in-out ${
-                immersive ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100"
-              }`}
-            />
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+          <TitleBar launching={launching} />
+          <SideRail immersive={immersive} launching={launching} />
+          <main
+            className={`relative min-h-0 min-w-0 flex-1 overflow-hidden ${
+              immersive ? "" : "pt-14 pr-5 pb-5 pl-[68px]"
+            }`}
+          >
             {/*
-              使用 LayoutGroup + 无阻断 AnimatePresence：
-              新旧页面在同一帧并存（绝对定位叠放），使实例卡片 → 实例详情的 layoutId 共享封面变形真正衔接，
-              且平级切页 / 下钻 / 返回各自具备空间方向反馈。
+              内容板的玻璃单独一层：进出首页时内边距一次到位（不过渡、不重排），
+              只有这层玻璃淡入并从 0.98 放大、淡出时缩回去（减少动效时只淡入淡出）。
             */}
-            <LayoutGroup id="app-pages">
-              <AnimatePresence initial={false} custom={direction}>
+            <AnimatePresence initial={false}>
+              {!immersive && (
                 <motion.div
-                  key={location.pathname}
-                  custom={direction}
-                  variants={variants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  className="absolute inset-0 overflow-y-auto"
-                >
-                  {outlet}
-                </motion.div>
-              </AnimatePresence>
-            </LayoutGroup>
+                  key="board"
+                  data-board
+                  aria-hidden
+                  className="lumi-mat-panel pointer-events-none absolute inset-[56px_20px_20px_68px] rounded-dialog"
+                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.98 }}
+                  animate={{
+                    opacity: 1,
+                    scale: 1,
+                    transition: { duration: duration.page, ease: ease.out },
+                  }}
+                  exit={{
+                    opacity: 0,
+                    scale: reduceMotion ? 1 : 0.98,
+                    transition: { duration: duration.toggle, ease: ease.in },
+                  }}
+                />
+              )}
+            </AnimatePresence>
+            <div
+              className={
+                immersive
+                  ? "relative size-full"
+                  : "relative size-full overflow-hidden rounded-dialog border border-transparent"
+              }
+            >
+              {/*
+                使用 LayoutGroup + 无阻断 AnimatePresence：
+                新旧页面在同一帧并存（绝对定位叠放），使实例卡片 → 实例详情的 layoutId 共享封面变形真正衔接，
+                且平级切页 / 下钻 / 返回各自具备空间方向反馈。
+              */}
+              <LayoutGroup id="app-pages">
+                <AnimatePresence initial={false} custom={direction}>
+                  <motion.div
+                    key={location.pathname}
+                    custom={direction}
+                    variants={variants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="absolute inset-0 overflow-y-auto"
+                  >
+                    {outlet}
+                  </motion.div>
+                </AnimatePresence>
+              </LayoutGroup>
+            </div>
           </main>
         </div>
       )}
@@ -331,6 +479,16 @@ export function AppShell() {
       {paletteLoaded && (
         <Suspense fallback={null}>
           <CommandPalette />
+        </Suspense>
+      )}
+      {deepLinkLoaded && (
+        <Suspense fallback={null}>
+          <DeepLinkDialog />
+        </Suspense>
+      )}
+      {weeklyReportLoaded && (
+        <Suspense fallback={null}>
+          <WeeklyReportDialog />
         </Suspense>
       )}
     </div>

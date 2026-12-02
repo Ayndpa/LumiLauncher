@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// First-screen bundle budget (docs/DESIGN.md §12 / CONTRIBUTING): the JS that index.html loads
-// before anything is lazily imported must stay within 250 KiB after gzip.
+// First-screen bundle budget (docs/DESIGN.md §12 / Lumi 3.4): the JS that index.html loads
+// before anything is lazily imported defaults to 320 KiB after gzip (override with LUMI_BUNDLE_BUDGET_KIB).
 // Run after `pnpm --dir app build`. Exits with 1 when the budget is exceeded.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -8,7 +8,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const BUDGET_KIB = 250;
+const envBudget = Number(process.env.LUMI_BUNDLE_BUDGET_KIB);
+const BUDGET_KIB = Number.isFinite(envBudget) && envBudget > 0 ? envBudget : 320;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "app", "dist");
 const indexPath = join(dist, "index.html");

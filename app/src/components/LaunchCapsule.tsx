@@ -2,7 +2,7 @@ import { AlertTriangle, CircleCheck, ScrollText, Square, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { jobProgressLabel } from "@/lib/jobLabels";
 import { duration, ease, spring } from "@/lib/motion";
@@ -22,6 +22,7 @@ export function LaunchCapsule() {
   const instances = useGameStore((s) => s.instances);
   const openLog = useGameStore((s) => s.openLog);
   const navigate = useNavigate();
+  const onHome = useLocation().pathname === "/";
   const requestStop = useGameStore((s) => s.requestStop);
   // 游戏就绪后自动收起。之后发生崩溃时仍显示这一次的故障入口。
   const [hidden, setHidden] = useState<Record<string, { at: number | null; failed: boolean }>>({});
@@ -77,22 +78,30 @@ export function LaunchCapsule() {
       {session && (
         <motion.div
           key={`${session.instanceId}-${session.startedAt}`}
-          className="-translate-x-1/2 fixed bottom-5 left-1/2 z-30 w-[min(560px,calc(100%-2rem))]"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0, transition: spring.gentle }}
-          exit={{ opacity: 0, y: 16, transition: { duration: duration.enter, ease: ease.in } }}
+          className={`-translate-x-1/2 fixed top-13 z-(--z-dock) w-[min(520px,calc(100%-6rem))] ${
+            onHome ? "left-1/2" : "left-[calc(50%+24px)]"
+          }`}
+          initial={{ opacity: 0, y: -14, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1, transition: spring.float }}
+          exit={{
+            opacity: 0,
+            y: -10,
+            scale: 0.98,
+            pointerEvents: "none",
+            transition: { duration: duration.overlay, ease: ease.in },
+          }}
         >
-          <div className="relative flex flex-col gap-2 overflow-hidden rounded-panel border border-line bg-overlay px-4 py-3 shadow-overlay">
+          <div className="relative flex flex-col gap-2 overflow-hidden rounded-panel lumi-mat-float px-4 py-2.5">
             {kind === "inWorld" && (
               <span aria-hidden className="lumi-launch-light pointer-events-none absolute inset-0">
                 <span className="absolute inset-y-0 right-1/2 w-32 bg-linear-to-r from-transparent to-accent/20" />
-                <span className="absolute right-1/2 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-accent" />
-                <span className="absolute right-[calc(50%+20px)] top-1/2 size-1 rounded-full bg-accent/75" />
-                <span className="absolute right-[calc(50%+42px)] top-[45%] size-1 rounded-full bg-accent/50" />
+                <span className="absolute right-1/2 top-1/2 size-1.5 -translate-y-1/2 rounded-pill bg-accent" />
+                <span className="absolute right-[calc(50%+20px)] top-1/2 size-1 rounded-pill bg-accent/75" />
+                <span className="absolute right-[calc(50%+42px)] top-[45%] size-1 rounded-pill bg-accent/50" />
               </span>
             )}
             <div className="relative flex items-center gap-3">
-              <span className={failed ? "text-danger" : "text-accent"}>
+              <span className={failed ? "text-danger" : "text-accent-text"}>
                 {failed ? (
                   <AlertTriangle className="size-5" aria-hidden />
                 ) : isActive(session) && kind !== "mainMenu" && kind !== "inWorld" ? (
@@ -136,7 +145,7 @@ export function LaunchCapsule() {
                   className="hover:text-danger"
                   onClick={() => requestStop(session.instanceId)}
                 >
-                  <Square className="size-3.5" aria-hidden />
+                  <Square className="size-4" aria-hidden />
                   {t("capsule.stop")}
                 </Button>
               ) : (

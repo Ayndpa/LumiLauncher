@@ -802,14 +802,24 @@ async function runSuite() {
         return dialogText.includes("网络代理");
       });
       await wd.clickButtonByText("网络代理", { scopeSelector: '[role="dialog"]' });
-      await wd.waitFor("跳转到「内容与下载」并展示并发数、代理与网络诊断", async () => {
+      await wd.waitFor("跳转到「内容与下载」并展示代理、高级传输入口与网络诊断", async () => {
+        const dialogText = await wd.execute(
+          "return document.querySelector('[role=\"dialog\"]')?.innerText ?? '';",
+        );
+        return (
+          dialogText.includes("网络代理") &&
+          dialogText.includes("高级传输调优") &&
+          dialogText.includes("连通性检测")
+        );
+      });
+      await wd.clickButtonByText("展开", { exact: true, scopeSelector: '[role="dialog"]' });
+      await wd.waitFor("展开「高级传输调优」展示并发数与自定义 HTTPS 下载端点", async () => {
         const dialogText = await wd.execute(
           "return document.querySelector('[role=\"dialog\"]')?.innerText ?? '';",
         );
         return (
           dialogText.includes("最大下载并发数") &&
-          dialogText.includes("网络代理") &&
-          dialogText.includes("连通性检测")
+          dialogText.includes("自定义 HTTPS 下载端点")
         );
       });
 

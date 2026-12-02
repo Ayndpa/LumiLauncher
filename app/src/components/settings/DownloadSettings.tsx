@@ -7,6 +7,7 @@ import { unwrap } from "@/lib/api";
 import {
   type ClaimFolderInfo,
   type ConcurrencyMode,
+  type CurseForgeKeyStatus,
   commands,
   type DiskWriteMode,
   type DnsProbe,
@@ -106,6 +107,8 @@ const ADVANCED_IDS = new Set([
   "speedLimit",
   "localReuse",
   "doh",
+  "customMirror",
+  "curseforgeKey",
 ]);
 
 function parsePort(text: string, fallback: number): number {
@@ -165,6 +168,13 @@ export function DownloadSettings({
   const localReuse = download.localReuseEnabled ?? true;
 
   const [customDohDraft, setCustomDohDraft] = useState(download.customDohUrl ?? "");
+  const [customMirrorDraft, setCustomMirrorDraft] = useState(download.customMirrorRoot ?? "");
+  const [cfKeyStatus, setCfKeyStatus] = useState<CurseForgeKeyStatus>({
+    source: "none",
+    inMemoryOnly: false,
+  });
+  const [cfKeyDraft, setCfKeyDraft] = useState("");
+  const [cfKeyBusy, setCfKeyBusy] = useState(false);
   const [customConcurrencyText, setCustomConcurrencyText] = useState(
     String(download.maxConcurrency),
   );
@@ -182,6 +192,17 @@ export function DownloadSettings({
   useEffect(() => {
     setCustomDohDraft(download.customDohUrl ?? "");
   }, [download.customDohUrl]);
+
+  useEffect(() => {
+    setCustomMirrorDraft(download.customMirrorRoot ?? "");
+  }, [download.customMirrorRoot]);
+
+  useEffect(() => {
+    commands
+      .curseforgeKeyStatus()
+      .then(setCfKeyStatus)
+      .catch((error: unknown) => logError(error, "读取 CurseForge 密钥状态"));
+  }, []);
 
   useEffect(() => {
     setCustomConcurrencyText(String(download.maxConcurrency));
@@ -275,6 +296,72 @@ export function DownloadSettings({
     }
     set({ customDohUrl: trimmed });
     toast.success(t("settings.customDohSaved"));
+  };
+
+  const applyCustomMirror = () => {
+    const trimmed = customMirrorDraft.trim();
+    if (!trimmed) {
+      set({ customMirrorRoot: null });
+      toast.success(t("settings.customMirrorCleared"));
+      return;
+    }
+    if (!isPublicHttps443Url(trimmed)) {
+      toast.error(t("settings.customMirrorInvalid"));
+      return;
+    }
+    set({ customMirrorRoot: trimmed.replace(/\/+$/, "") });
+    toast.success(t("settings.customMirrorSaved"));
+  };
+
+  const saveCurseforgeKey = async () => {
+    const trimmed = cfKeyDraft.trim();
+    if (!trimmed) {
+      toast.error(t("settings.curseforgeKeyEmpty"));
+      return;
+    }
+    setCfKeyBusy(true);
+    try {
+      const next = unwrap(await commands.curseforgeKeySet(trimmed));
+      setCfKeyStatus(next);
+      setCfKeyDraft("");
+      toast.success(
+        next.inMemoryOnly
+          ? t("settings.curseforgeKeyMemoryOnly")
+          : t("settings.curseforgeKeySaved"),
+      );
+    } catch (error) {
+      reportError(error, "保存 CurseForge API Key");
+    } finally {
+      setCfKeyBusy(false);
+    }
+  };
+
+  const clearCurseforgeKey = async () => {
+    if (cfKeyStatus.source !== "custom") return;
+    setCfKeyBusy(true);
+    try {
+      const next = unwrap(await commands.curseforgeKeySet(null));
+      setCfKeyStatus(next);
+      setCfKeyDraft("");
+      toast.success(t("settings.curseforgeKeyCleared"));
+    } catch (error) {
+      reportError(error, "清空 CurseForge API Key");
+    } finally {
+      setCfKeyBusy(false);
+    }
+  };
+
+  const testCurseforgeKey = async () => {
+    setCfKeyBusy(true);
+    try {
+      const ok = unwrap(await commands.curseforgeKeyTest());
+      if (ok) toast.success(t("settings.curseforgeKeyTestOk"));
+      else toast.error(t("settings.curseforgeKeyTestFail"));
+    } catch (error) {
+      reportError(error, "测试 CurseForge API Key");
+    } finally {
+      setCfKeyBusy(false);
+    }
   };
 
   const applySpeedCustom = () => {
@@ -372,10 +459,10 @@ export function DownloadSettings({
   return (
     <>
       {runtime && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line bg-surface-2 px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel lumi-mat-well px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted tabular-nums">
             <span className="inline-flex items-center gap-1.5 font-medium text-fg">
-              <span className="size-2 rounded-full bg-accent" aria-hidden />
+              <span className="size-2 rounded-pill bg-accent" aria-hidden />
               {t("settings.statusRoute", { label: runtime.routeLabel })}
             </span>
             <span>
@@ -385,11 +472,11 @@ export function DownloadSettings({
                 : t("settings.statusDohOff")}
             </span>
             <span className="inline-flex items-center gap-1">
-              · <HardDrive className="size-3.5" aria-hidden />
+              · <HardDrive className="size-4" aria-hidden />
               {runtime.diskKind.toUpperCase()} ({runtime.diskWritersLimit})
             </span>
             {runtime.metered && (
-              <span className="inline-flex items-center gap-1 rounded-tag bg-warning/15 px-1.5 py-0.5 text-warning">
+              <span className="inline-flex items-center gap-1 rounded-badge bg-warning/15 px-1.5 py-0.5 text-warning">
                 <Wifi className="size-3" aria-hidden />
                 {t("settings.statusMetered")}
               </span>
@@ -456,7 +543,7 @@ export function DownloadSettings({
                   disabled={proxyTesting}
                   onClick={() => void testProxy()}
                 >
-                  {proxyTesting && <LightSpinner className="size-3.5" />}
+                  {proxyTesting && <LightSpinner className="size-4" />}
                   {t("settings.proxyTest")}
                 </Button>
                 <Segmented<ProxyMode>
@@ -475,7 +562,7 @@ export function DownloadSettings({
           {proxyTest && (
             <p
               className={`px-4 pb-2 text-xs tabular-nums ${
-                proxyTest.ok ? "text-accent" : "text-danger"
+                proxyTest.ok ? "text-accent-text" : "text-danger"
               }`}
             >
               {proxyTest.ok
@@ -580,7 +667,7 @@ export function DownloadSettings({
               onClick={() => setAdvancedOpen((v) => !v)}
             >
               <ChevronDown
-                className={`size-3.5 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+                className={`size-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
                 aria-hidden
               />
               {advancedOpen ? t("settings.advanced.collapse") : t("settings.advanced.expand")}
@@ -811,6 +898,111 @@ export function DownloadSettings({
                 </ul>
               )}
             </div>
+
+            <div id="setting-row-customMirror">
+              <Row
+                label={t("settings.customMirror")}
+                hint={t("settings.customMirrorHint")}
+                control={
+                  <span className="text-fg-muted text-xs">
+                    {download.customMirrorRoot
+                      ? t("settings.customMirrorActive")
+                      : t("settings.customMirrorOfficial")}
+                  </span>
+                }
+              />
+              <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+                <div className="min-w-52 flex-1">
+                  <TextInput
+                    value={customMirrorDraft}
+                    onChange={(e) => setCustomMirrorDraft(e.target.value)}
+                    placeholder={t("settings.customMirrorPlaceholder")}
+                    aria-label={t("settings.customMirror")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") applyCustomMirror();
+                    }}
+                  />
+                </div>
+                <Button variant="secondary" size="sm" onClick={applyCustomMirror}>
+                  {t("settings.proxyApply")}
+                </Button>
+                {download.customMirrorRoot && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setCustomMirrorDraft("");
+                      set({ customMirrorRoot: null });
+                      toast.success(t("settings.customMirrorCleared"));
+                    }}
+                  >
+                    {t("settings.customMirrorClear")}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div id="setting-row-curseforgeKey">
+              <Row
+                label={t("settings.curseforgeKey")}
+                hint={t("settings.curseforgeKeyHint")}
+                control={
+                  <span className="text-fg-muted text-xs">
+                    {cfKeyStatus.source === "custom"
+                      ? cfKeyStatus.inMemoryOnly
+                        ? t("settings.curseforgeKeyCustomMemory")
+                        : t("settings.curseforgeKeyCustom")
+                      : cfKeyStatus.source === "builtIn"
+                        ? t("settings.curseforgeKeyBuiltIn")
+                        : t("settings.curseforgeKeyUnset")}
+                  </span>
+                }
+              />
+              {cfKeyStatus.source === "custom" && cfKeyStatus.inMemoryOnly && (
+                <p className="px-4 pb-2 text-warning text-xs">
+                  {t("settings.curseforgeKeyMemoryOnly")}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+                <div className="min-w-52 flex-1">
+                  <TextInput
+                    type="password"
+                    autoComplete="off"
+                    value={cfKeyDraft}
+                    onChange={(e) => setCfKeyDraft(e.target.value)}
+                    placeholder={t("settings.curseforgeKeyPlaceholder")}
+                    aria-label={t("settings.curseforgeKey")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void saveCurseforgeKey();
+                    }}
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={cfKeyBusy}
+                  onClick={() => void saveCurseforgeKey()}
+                >
+                  {t("settings.curseforgeKeySave")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={cfKeyBusy || cfKeyStatus.source === "none"}
+                  onClick={() => void testCurseforgeKey()}
+                >
+                  {t("settings.dohTest")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={cfKeyBusy || cfKeyStatus.source !== "custom"}
+                  onClick={() => void clearCurseforgeKey()}
+                >
+                  {t("settings.curseforgeKeyClear")}
+                </Button>
+              </div>
+            </div>
           </>
         )}
       </Group>
@@ -824,7 +1016,7 @@ export function DownloadSettings({
               <div className="flex items-center gap-2">
                 {probes && (
                   <Button variant="ghost" onClick={() => void copyDiagnostics()}>
-                    <Copy className="size-3.5" aria-hidden />
+                    <Copy className="size-4" aria-hidden />
                     {t("settings.netDiagCopy")}
                   </Button>
                 )}
@@ -856,7 +1048,7 @@ export function DownloadSettings({
                       : "text-danger";
                 return (
                   <li key={probe.id} className="flex items-center gap-2.5">
-                    <span className={`size-2 shrink-0 rounded-tag ${dotClass}`} aria-hidden />
+                    <span className={`size-2 shrink-0 rounded-badge ${dotClass}`} aria-hidden />
                     <span className="w-36 shrink-0 font-medium text-fg">
                       {t(`settings.netDiagEndpoint.${probe.id}`)}
                     </span>

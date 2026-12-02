@@ -9,9 +9,22 @@ publish.workspace = true
 
 [features]
 # 应用壳开启它，让核心类型可以导出成 TypeScript
-specta = ["dep:specta"]
+specta = [
+    "dep:specta",
+    "lumi-foundation/specta",
+    "lumi-storage/specta",
+    "lumi-net/specta",
+    "lumi-saves/specta",
+    "lumi-plugin/specta",
+]
 
 [dependencies]
+lumi-foundation = { workspace = true }
+lumi-platform = { workspace = true }
+lumi-storage = { workspace = true }
+lumi-net = { workspace = true }
+lumi-saves = { workspace = true }
+lumi-plugin = { workspace = true }
 base64 = { workspace = true }
 encoding_rs = { workspace = true }
 flate2 = { workspace = true }
@@ -23,7 +36,6 @@ keyring-core = { workspace = true }
 getrandom = { workspace = true }
 reqwest = { workspace = true }
 rustls = { workspace = true }
-rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha1 = { workspace = true }
@@ -44,6 +56,12 @@ trash = { workspace = true }
 win-screenshot = { workspace = true }
 winreg = { workspace = true }
 xcap = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "macros", "rt", "rt-multi-thread", "net"] }

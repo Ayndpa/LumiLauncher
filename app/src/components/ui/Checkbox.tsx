@@ -1,10 +1,59 @@
-import { Check, Minus } from "lucide-react";
+import { motion } from "motion/react";
+import { duration, ease } from "@/lib/motion";
+import { playLumiSound } from "@/lib/sound";
 
 /**
- * 多选用的勾选框：圆的（能点的控件一律胶囊）。选中是实心主色 + 勾，和开关打开时一个样子；
- * `mixed` 是「选了一部分」（全选框用），显示一条横线。
- * `onChange` 的第二个参数是有没有按住 Shift（列表里按住 Shift 选一段）。
+ * 复选框的样子（不能点，只画）：整行都能点的列表里，行本身是 role="checkbox"，里面放它。
+ * 选中是实心主色 + 一笔画出来的勾（mixed 是一道横线），没选是一圈细边。
  */
+export function CheckboxMark({
+  checked,
+  mixed = false,
+  className = "",
+}: {
+  checked: boolean;
+  mixed?: boolean;
+  className?: string;
+}) {
+  const on = checked || mixed;
+  return (
+    <span
+      aria-hidden
+      className={`grid size-5 shrink-0 place-items-center rounded-pill border transition-[background-color,border-color] duration-(--motion-press) ${
+        on ? "border-accent bg-accent text-on-accent" : "border-fg-muted/45 bg-surface"
+      } ${className}`}
+    >
+      {mixed ? (
+        <svg viewBox="0 0 12 12" className="size-3" fill="none">
+          <motion.path
+            d="M2.5 6H9.5"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: duration.toggle, ease: ease.out }}
+          />
+        </svg>
+      ) : checked ? (
+        <svg viewBox="0 0 12 12" className="size-3" fill="none">
+          <motion.path
+            d="M2.4 6.2L4.9 8.7L9.6 3.5"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: duration.toggle, ease: ease.out }}
+          />
+        </svg>
+      ) : null}
+    </span>
+  );
+}
+
+/** 多选勾选框（单独一个能点的框）：样子是 CheckboxMark，悬停时边换主色 */
 export function Checkbox({
   checked,
   mixed = false,
@@ -21,7 +70,6 @@ export function Checkbox({
   label: string;
   className?: string;
 }) {
-  const on = checked || mixed;
   return (
     <button
       type="button"
@@ -31,19 +79,16 @@ export function Checkbox({
       disabled={disabled}
       onClick={(event) => {
         event.stopPropagation();
+        playLumiSound("tick");
         onChange(!checked, event.shiftKey);
       }}
-      className={`grid size-5 shrink-0 place-items-center rounded-icon border transition-[background-color,border-color,opacity] duration-(--motion-toggle) disabled:pointer-events-none disabled:opacity-40 ${
-        on
-          ? "border-accent bg-accent text-on-accent"
-          : "border-fg-muted/45 bg-surface hover:border-accent"
-      } ${className}`}
+      className={`group/check lumi-press grid size-5 shrink-0 cursor-pointer place-items-center rounded-pill transition-[opacity,scale] duration-(--motion-press) disabled:pointer-events-none disabled:opacity-40 ${className}`}
     >
-      {mixed ? (
-        <Minus className="size-3" strokeWidth={3} aria-hidden />
-      ) : checked ? (
-        <Check className="size-3" strokeWidth={3} aria-hidden />
-      ) : null}
+      <CheckboxMark
+        checked={checked}
+        mixed={mixed}
+        className={checked || mixed ? "" : "group-hover/check:border-accent"}
+      />
     </button>
   );
 }
