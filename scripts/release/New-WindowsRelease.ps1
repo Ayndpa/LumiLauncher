@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 
 [CmdletBinding()]
 param(
@@ -9,6 +9,9 @@ param(
     [string] $OutputDirectory,
 
     [string] $Version,
+
+    [ValidateSet('x64', 'arm64')]
+    [string] $Arch = 'x64',
 
     [switch] $Unsigned
 )
@@ -25,11 +28,12 @@ if ($Version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-
 
 $release = Join-Path $TargetDirectory 'release'
 $exePath = Join-Path $release 'launcher-app.exe'
+$platformKey = if ($Arch -eq 'arm64') { 'windows-aarch64' } else { 'windows-x86_64' }
 # Tauri 按程序名（Lumi）给安装器命名；对外发布的文件统一叫 LumiLauncher，程序本身仍叫 Lumi
-$bundleInstallerName = "Lumi_$($Version)_x64-setup.exe"
+$bundleInstallerName = "Lumi_$($Version)_$($Arch)-setup.exe"
 $installerPath = Join-Path $release "bundle/nsis/$bundleInstallerName"
-$installerName = "LumiLauncher_$($Version)_x64-setup.exe"
-$portableName = "LumiLauncher_$($Version)_x64-portable.zip"
+$installerName = "LumiLauncher_$($Version)_$($Arch)-setup.exe"
+$portableName = "LumiLauncher_$($Version)_$($Arch)-portable.zip"
 
 foreach ($file in @($exePath, $installerPath)) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0) {
@@ -106,7 +110,7 @@ Lumi 便携版
         @{
             version = $Version
             platforms = @{
-                'windows-x86_64' = @{
+                $platformKey = @{
                     url = "https://github.com/kokoa-77/LumiLauncher/releases/download/v$Version/$installerName"
                     signature = $signature
                 }

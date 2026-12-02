@@ -8,7 +8,7 @@ const SERVICE: &str = "Lumi Launcher";
 
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
-    #[error("读写 Windows 凭据管理器失败")]
+    #[error("读写系统凭据库失败")]
     Store(#[source] keyring_core::Error),
     #[error("当前系统的凭据管理器不可用")]
     Unsupported,
@@ -31,7 +31,20 @@ impl SystemVault {
         Ok(Self { store })
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    pub fn open() -> Result<Self, VaultError> {
+        let store =
+            apple_native_keyring_store::keychain::Store::new().map_err(VaultError::Store)?;
+        Ok(Self { store })
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn open() -> Result<Self, VaultError> {
+        let store = zbus_secret_service_keyring_store::Store::new().map_err(VaultError::Store)?;
+        Ok(Self { store })
+    }
+
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     pub fn open() -> Result<Self, VaultError> {
         Err(VaultError::Unsupported)
     }

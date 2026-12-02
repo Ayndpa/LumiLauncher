@@ -147,11 +147,11 @@ export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
   },
   {
     category: "rust",
-    name: "keyring-core & windows-native-keyring-store",
+    name: "keyring-core & native keyring stores (Windows / Apple / zbus)",
     license: "MIT / Apache-2.0",
     usage: {
-      zh: "在 Windows 凭据管理器中按账号隔离保存 Microsoft 刷新令牌",
-      en: "Per-account storage of Microsoft refresh tokens in Windows Credential Manager",
+      zh: "按账号隔离在 Windows 凭据管理器、macOS 钥匙串与 Linux Secret Service 中保存 Microsoft 刷新令牌",
+      en: "Per-account storage of Microsoft refresh tokens in Windows Credential Manager, macOS Keychain, and Linux Secret Service",
     },
   },
   {

@@ -10,7 +10,9 @@ use std::time::Instant;
 
 use launcher_core::deep_link::{self, DeepLinkTarget, DeepLinkThrottle};
 use launcher_core::saves;
-use launcher_core::shortcut::{self, PlayRequest, Shortcut, ShortcutError};
+#[cfg(windows)]
+use launcher_core::shortcut::Shortcut;
+use launcher_core::shortcut::{self, PlayRequest, ShortcutError};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
@@ -235,16 +237,47 @@ pub fn shortcut_create(
         Some(_) => format!("进入「{name}」"),
         None => format!("启动「{name}」"),
     };
-    shortcut::write_lnk(
-        &path,
-        &Shortcut {
-            target: &exe,
-            args: &args,
-            working_dir: &working_dir,
-            icon: icon.as_deref(),
-            description: &description,
-        },
-    )?;
+    #[cfg(windows)]
+    {
+        shortcut::write_lnk(
+            &path,
+            &Shortcut {
+                target: &exe,
+                args: &args,
+                working_dir: &working_dir,
+                icon: icon.as_deref(),
+                description: &description,
+            },
+        )?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = (&path, &working_dir, &icon);
+        let desktop_file = desktop.join(format!("{name}.desktop"));
+        let quoted_exec = std::iter::once(exe.to_string_lossy().into_owned())
+            .chain(args.iter().cloned())
+            .map(|a| format!("\"{}\"", a.replace('\\', "\\\\").replace('"', "\\\"")))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let body = format!(
+            "[Desktop Entry]\nType=Application\nName={name}\nComment={description}\nExec={quoted_exec}\nIcon=lumi\nTerminal=false\nCategories=Game;\n"
+        );
+        launcher_core::fs::write_atomic(&desktop_file, body.as_bytes())
+            .map_err(|e| AppError::new("shortcut.failed", e.to_string()))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&desktop_file, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = (&path, &exe, &args, &working_dir, &icon, &description);
+        return Err(AppError::new(
+            "shortcut.unsupported",
+            "当前系统暂不支持自动生成桌面快捷方式，可通过启动器首页或程序坞快速启动",
+        ));
+    }
     tracing::info!(instance = %instance.id, world = ?world, shortcut = %name, "建好了桌面快捷方式");
     Ok(name)
 }

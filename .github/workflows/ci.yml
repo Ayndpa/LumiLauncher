@@ -64,7 +64,7 @@ jobs:
         run: git diff --exit-code -- app/src/lib/bindings.ts Cargo.lock pnpm-lock.yaml
 
   check-cross-platform:
-    name: Cross-Platform Rust Check (${{ matrix.os }})
+    name: Cross-Platform Full Workspace Check (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -77,6 +77,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install Linux Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf
+
       - name: Show pinned Rust toolchain
         run: rustup show
 
@@ -85,5 +97,8 @@ jobs:
           shared-key: lumi-ci-cross-${{ matrix.os }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Verify pure Rust crates compile on ${{ matrix.os }}
-        run: cargo check --workspace --exclude launcher-app --all-targets
+      - name: Prepare minimal frontend dist stub for Tauri macro
+        run: mkdir -p app/dist
+
+      - name: Verify entire workspace (including launcher-app) compiles on ${{ matrix.os }}
+        run: cargo check --workspace --all-targets

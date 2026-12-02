@@ -49,10 +49,11 @@ rustls = { version = "0.23", default-features = false, features = ["std"] }
 rusqlite = { version = "0.41", features = ["bundled"] }
 sha1 = "0.11"
 getrandom = "0.4"
-# Microsoft 刷新令牌存 Windows 凭据管理器。keyring 4 只引用核心与 Windows 存储。
-# Windows 那个用的是界面框架已经在用的 windows-sys 0.61
+# Microsoft 刷新令牌存系统原生凭据库（Windows 凭据管理器 / macOS 钥匙串 / Linux 纯 Rust zbus Secret Service）。
 keyring-core = "1.0"
 windows-native-keyring-store = "1.1"
+apple-native-keyring-store = { version = "1.0", default-features = false, features = ["keychain"] }
+zbus-secret-service-keyring-store = { version = "1.0", default-features = false, features = ["crypto-rust"] }
 base64 = "0.23"
 sha2 = "0.11"
 # 截图缩成窗口大小再交给界面（省网页内核的内存）；只开 PNG、JPEG，ICO 给桌面快捷方式的图标

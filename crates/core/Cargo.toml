@@ -57,6 +57,12 @@ win-screenshot = { workspace = true }
 winreg = { workspace = true }
 xcap = { workspace = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { workspace = true }
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "macros", "rt", "rt-multi-thread", "net"] }
 

@@ -2904,7 +2904,7 @@ export type UpgradeStarted = {
 	instanceId: string,
 };
 
-export type VaultKind = "windowsCredentialManager" | "memoryOnly";
+export type VaultKind = "windowsCredentialManager" | "appleKeychain" | "linuxSecretService" | "memoryOnly";
 
 /**  世界里上次存档时的天气（`raining` / `thundering`） */
 export type Weather = "clear" | "rain" | "thunder";
