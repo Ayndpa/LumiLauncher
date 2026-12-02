@@ -82,7 +82,19 @@ unsafe extern "system" fn window_fx_proc(
     unsafe { DefSubclassProc(hwnd, umsg, wparam, lparam) }
 }
 
-/// 关闭窗口默认 DWM 缩放/飞入动画，并挂载任务栏最小化拦截与恢复监听。
+fn set_dwm_transitions_disabled(hwnd: HWND, disabled: bool) {
+    let flag: i32 = i32::from(disabled);
+    let attr = DWMWA_TRANSITIONS_FORCEDISABLED as u32;
+    let size = u32::try_from(size_of::<i32>()).unwrap_or(4);
+    // SAFETY: hwnd 为有效顶层窗口句柄，flag 为栈上有效的 i32，size 精确匹配其字节数。
+    let _ = unsafe { DwmSetWindowAttribute(hwnd, attr, (&raw const flag).cast(), size) };
+}
+
+/// 挂载任务栏最小化拦截与恢复监听。
+///
+/// 不再常驻关闭 `DWMWA_TRANSITIONS_FORCEDISABLED`：Windows 11 点击任务栏图标可能直接走
+/// `ShowWindowAsync(SW_MINIMIZE)` 绕过 `WM_SYSCOMMAND`，常态保留 DWM 过渡可确保任务栏点击仍有平滑动画；
+/// 仅在前端播完柔雾淡出后调用 [`minimize_window_immediate`] 的瞬间临时关闭 DWM 过渡避免双重动画。
 pub fn install_smooth_window_transitions(
     hwnd: isize,
     on_minimize_request: Arc<dyn Fn() + Send + Sync>,
@@ -92,11 +104,6 @@ pub fn install_smooth_window_transitions(
         return false;
     }
     let raw_hwnd = hwnd as HWND;
-    let disable: i32 = 1;
-    let attr = DWMWA_TRANSITIONS_FORCEDISABLED as u32;
-    let size = u32::try_from(size_of::<i32>()).unwrap_or(4);
-    // SAFETY: raw_hwnd 为有效顶层窗口句柄，disable 是栈上有效的 i32，size 精确匹配其字节数。
-    let _ = unsafe { DwmSetWindowAttribute(raw_hwnd, attr, (&raw const disable).cast(), size) };
 
     let state = Box::new(SubclassState {
         on_minimize_request,
@@ -117,13 +124,17 @@ pub fn install_smooth_window_transitions(
     true
 }
 
-/// 直接调用 `ShowWindow(SW_MINIMIZE)` 完成零 DWM 动画入栏（绕过 `WM_SYSCOMMAND`）。
+/// 前端播完自定义柔雾淡出后，临时关闭 DWM 过渡并调用 `ShowWindow(SW_MINIMIZE)` 完成零双重动画入栏，
+/// 随后立刻恢复 DWM 过渡，保证 Windows 11 任务栏直接点击最小化/还原依然平滑。
 pub fn minimize_window_immediate(hwnd: isize) -> bool {
     if hwnd == 0 {
         return false;
     }
-    // SAFETY: hwnd 非零且为上层传入的顶层窗口句柄，SW_MINIMIZE 仅变更窗口最小化状态。
-    let _ = unsafe { ShowWindow(hwnd as HWND, SW_MINIMIZE) };
+    let raw_hwnd = hwnd as HWND;
+    set_dwm_transitions_disabled(raw_hwnd, true);
+    // SAFETY: raw_hwnd 非零且为上层传入的顶层窗口句柄，SW_MINIMIZE 仅变更窗口最小化状态。
+    let _ = unsafe { ShowWindow(raw_hwnd, SW_MINIMIZE) };
+    set_dwm_transitions_disabled(raw_hwnd, false);
     true
 }
 

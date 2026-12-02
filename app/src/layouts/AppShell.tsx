@@ -9,7 +9,7 @@ import { SideRail } from "@/components/Rail";
 import { TitleBar } from "@/components/TitleBar";
 import { events } from "@/lib/bindings";
 import { useHeroChrome, useHeroTone } from "@/lib/cover";
-import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
+import { duration, ease, pageVariants, routeDirection, spring } from "@/lib/motion";
 import {
   attachWindowShell,
   getWindowMotion,
@@ -17,7 +17,7 @@ import {
   subscribeWindowMotion,
   triggerWindowRestore,
 } from "@/lib/windowMotion";
-import { useWindowMaximized } from "@/lib/windowSingleton";
+import { appWindowSingleton, useWindowMaximized } from "@/lib/windowSingleton";
 import { useAccountStore } from "@/stores/accounts";
 import { useAppStore } from "@/stores/app";
 import { useGameStore } from "@/stores/game";
@@ -99,6 +99,7 @@ export function AppShell() {
 
   const maximized = useWindowMaximized();
   const windowMotion = useSyncExternalStore(subscribeWindowMotion, getWindowMotion);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const root = document.documentElement.dataset;
@@ -109,8 +110,15 @@ export function AppShell() {
     };
   }, [maximized]);
 
-  // 最小化/还原后端通知只在 AppShell 挂载期间登记一次，避免重渲染反复拆建 IPC 监听
+  // 最小化/还原后端通知与聚焦兜底只在 AppShell 挂载期间登记一次，避免重渲染反复拆建 IPC 监听
   useEffect(() => {
+    let active = true;
+    const appWindow = appWindowSingleton();
+    const unlistenFocus = appWindow
+      .onFocusChanged(({ payload: focused }) => {
+        if (active && focused) triggerWindowRestore(false);
+      })
+      .catch(() => undefined);
     const unlistenMinimize = events.windowMinimizeRequested
       .listen(() => void minimizeWindowWithMotion(true))
       .catch(() => undefined);
@@ -118,6 +126,8 @@ export function AppShell() {
       .listen(() => triggerWindowRestore(true))
       .catch(() => undefined);
     return () => {
+      active = false;
+      void unlistenFocus.then((unlisten) => unlisten?.());
       void unlistenMinimize.then((unlisten) => unlisten?.());
       void unlistenRestore.then((unlisten) => unlisten?.());
     };
@@ -125,7 +135,7 @@ export function AppShell() {
 
   const windowShellClass = maximized
     ? "rounded-none border-0"
-    : "rounded-window border border-line-strong/75 shadow-[inset_0_1px_0_var(--specular-top)]";
+    : "rounded-dialog border border-line-strong/75 shadow-[inset_0_1px_0_var(--specular-top)]";
   // 淡出、透明、关闭时不接鼠标；动画本身由 lib/windowMotion 从当前样子接着播（不跳帧）
   const windowMotionClass =
     windowMotion === "minimizing" || windowMotion === "minimized" || windowMotion === "closing"
@@ -202,19 +212,31 @@ export function AppShell() {
             <AnimatePresence initial={false}>
               {!immersive && (
                 <motion.div
+                  ref={stageRef}
                   key="content-stage"
-                  className="absolute inset-[56px_20px_20px_68px] origin-top-left"
-                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.93 }}
+                  className="absolute inset-[56px_20px_20px_68px] origin-center"
+                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.96 }}
                   animate={{
                     opacity: 1,
                     scale: 1,
-                    transition: { duration: duration.page, ease: ease.out },
+                    transition: reduceMotion
+                      ? { duration: 0 }
+                      : {
+                          opacity: { duration: duration.enter, ease: ease.out },
+                          scale: spring.silky,
+                        },
                   }}
                   exit={{
                     opacity: 0,
-                    scale: reduceMotion ? 1 : 0.95,
+                    scale: reduceMotion ? 1 : 0.97,
                     pointerEvents: "none",
                     transition: { duration: duration.toggle, ease: ease.in },
+                  }}
+                  onAnimationStart={() => {
+                    if (stageRef.current) stageRef.current.dataset.stageAnimating = "true";
+                  }}
+                  onAnimationComplete={() => {
+                    if (stageRef.current) delete stageRef.current.dataset.stageAnimating;
                   }}
                 >
                   <div

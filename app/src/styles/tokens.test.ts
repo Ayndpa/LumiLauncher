@@ -77,7 +77,6 @@ describe("tokens.css 四层", () => {
         "--r-pill",
         "--r-pixel",
         "--r-row",
-        "--r-window",
       ].sort(),
     );
   });

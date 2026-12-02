@@ -78,7 +78,6 @@
   --radius-row: var(--r-row);
   --radius-panel: var(--r-panel);
   --radius-dialog: var(--r-dialog);
-  --radius-window: var(--r-window);
   --radius-pill: var(--r-pill);
   --radius-pixel: var(--r-pixel);
   --radius-panel-inner: var(--r-panel-inner);
@@ -99,7 +98,7 @@
 
 /* 全屏遮罩（弹窗、命令面板、拖拽层、大图灯箱）与无边框透明窗口同圆角裁切，避免四角露暗角；最大化时归零 */
 @utility lumi-window-clip {
-  border-radius: var(--r-window);
+  border-radius: var(--r-dialog);
   overflow: hidden;
   :root[data-maximized="true"] & {
     border-radius: 0;
@@ -108,7 +107,7 @@
 
 /* 右侧贴边抽屉（日志抽屉）：右下角随窗口外框同圆角裁切 */
 @utility lumi-window-clip-br {
-  border-bottom-right-radius: var(--r-window);
+  border-bottom-right-radius: var(--r-dialog);
   :root[data-maximized="true"] & {
     border-bottom-right-radius: 0;
   }
@@ -116,7 +115,7 @@
 
 /* 底部贴边光带（启动充能光带）：左右按窗口圆角内缩，严格停在底边直线段内；最大化时贴满全宽 */
 @utility lumi-window-bottom-inset {
-  padding-inline: var(--r-window);
+  padding-inline: var(--r-dialog);
   :root[data-maximized="true"] & {
     padding-inline: 0;
   }
@@ -211,6 +210,11 @@
   :root[data-fx="rich"][data-gpu-tier]:not([data-lumi-state="playing"])[data-dialog-open]
     &:where([data-board]) {
     background-color: var(--mat-panel-solid);
+    backdrop-filter: none;
+  }
+  /* 首页 ↔ 内容板缩放过渡期间暂避大面积实时高斯模糊（底层已由后端预模糊背景接管），杜绝首帧掉帧与背景顿挫 */
+  [data-stage-animating="true"] &:where([data-board]) {
+    background-color: var(--mat-panel-bg);
     backdrop-filter: none;
   }
 }
@@ -768,12 +772,14 @@
   :root[data-lumi-paused="true"] .animate-ping,
   :root[data-lumi-paused="true"] .animate-spin,
   :root[data-lumi-state="playing"] .animate-ping,
-  :root[data-lumi-state="playing"] .animate-spin,
-  /* 离开首页：世界背景上的光点和封面呼吸停住（光点同时淡出），内容板后面不再有东西在动 */
+  :root[data-lumi-state="playing"] .animate-spin {
+    animation-play-state: paused !important;
+    will-change: auto !important;
+  }
+  /* 离开首页：世界背景上的光点和封面呼吸停在当前帧；保留 GPU 合成层不拆建，避免切页首帧顿挫 */
   [data-receded] .mote,
   [data-receded] .lumi-hero-breathe {
     animation-play-state: paused !important;
-    will-change: auto !important;
   }
   /* 循环动画（运行中的绿点、加载圈）：流畅模式、减少动效下必须彻底禁用，防止被 1ms 规则变成 1000Hz 频闪 */
   :root[data-fx="lite"] .animate-ping,

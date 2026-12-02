@@ -189,7 +189,7 @@ export function HomeBackdrop({
   useEffect(() => {
     if (blurSource) setBlurLoaded(false);
   }, [blurSource]);
-  // 离开首页退场过渡结束后卸载底层清晰大图与视频解码器，仅留预模糊小图供非首页内容板折射
+  // 离开首页退场过渡结束后仅卸载重型视频解码器（省 80–150 MB 帧缓冲）；静态背景保留挂载避免往返切页重解码顿挫
   const [recededSettled, setRecededSettled] = useState(receded);
   useEffect(() => {
     if (!receded) {
@@ -200,7 +200,7 @@ export function HomeBackdrop({
     return () => window.clearTimeout(timer);
   }, [receded, animated]);
   const videoPaused = receded || systemPaused;
-  const keepSharpLayer = !recededSettled || (!activeLayer?.isVideo && !blurLoaded);
+  const keepSharpLayer = !activeLayer?.isVideo || !recededSettled;
 
   return (
     <motion.div
@@ -221,15 +221,16 @@ export function HomeBackdrop({
       }}
     >
       <div
-        className={`absolute inset-0 transition-transform duration-(--motion-page) ease-out ${
-          receded
+        className="absolute inset-0 transition-transform duration-(--motion-page) ease-out"
+        style={{
+          transform: receded
             ? animated
-              ? "scale-[0.97]"
-              : "scale-[0.985]"
+              ? "scale3d(0.97, 0.97, 1)"
+              : "scale3d(0.985, 0.985, 1)"
             : animated && launching
-              ? "scale-[1.045]"
-              : "scale-100"
-        }`}
+              ? "scale3d(1.045, 1.045, 1)"
+              : "scale3d(1, 1, 1)",
+        }}
       >
         {activeLayer && activeLayer.kind !== "icon" ? (
           <>
@@ -300,6 +301,7 @@ export function HomeBackdrop({
             {!activeLayer.isVideo && (receded || blurMounted) && (
               <img
                 alt=""
+                decoding="async"
                 src={blurredUrl(activeLayer.url)}
                 onLoad={() => setBlurLoaded(true)}
                 className={`absolute -inset-[3%] h-[106%] w-[106%] max-w-none object-cover transition-opacity duration-(--motion-page) ease-out ${
