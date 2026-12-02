@@ -5,7 +5,7 @@
 !define LUMI_PACK_EXT "Software\Classes\.mrpack"
 !define LUMI_URI_CLASS "Software\Classes\lumi"
 !tempfile LUMI_COMPILED_UI
-!system 'powershell.exe -NoLogo -NoProfile -NonInteractive -File "${LUMI_SETUP_DIR}\frontend\Build-SetupFrontend.ps1" -OutputPath "${LUMI_COMPILED_UI}"' = 0
+!system 'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${LUMI_SETUP_DIR}\frontend\Build-SetupFrontend.ps1" -OutputPath "${LUMI_COMPILED_UI}"' = 0
 
 Var LumiFreshInstall
 Var LumiWorker
