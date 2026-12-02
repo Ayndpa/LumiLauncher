@@ -486,15 +486,21 @@ pub fn run() {
             let proxy_watcher = std::sync::Arc::new(ProxyWatcher::new());
             let doh = std::sync::Arc::new(Doh::new(current_download.doh_enabled)?);
             let snap = proxy_watcher.snapshot();
+            let hydrator: std::sync::Arc<dyn launcher_core::hydrator::Hydrator> =
+                std::sync::Arc::new(launcher_core::storage_v2::LocalHydrator::new(
+                    game_root.clone(),
+                    Some(data_dir.clone()),
+                ));
             let engine = match doh
                 .sync_proxy_with_snapshot(&current_download.proxy, Some(&snap))
                 .and_then(|()| {
-                    DownloadEngine::new_with_paths(
+                    DownloadEngine::new_with_hydrator(
                         doh.clone(),
                         proxy_watcher.clone(),
                         &current_download.proxy,
                         data_dir.clone(),
                         game_root.clone(),
+                        hydrator.clone(),
                     )
                 }) {
                 Ok(engine) => std::sync::Arc::new(engine),
@@ -502,12 +508,13 @@ pub fn run() {
                     tracing::warn!(%error, "启动时自定义代理无效，回退为系统代理");
                     let fallback = launcher_core::config::ProxySettings::default();
                     let _ = doh.sync_proxy_with_snapshot(&fallback, Some(&snap));
-                    std::sync::Arc::new(DownloadEngine::new_with_paths(
+                    std::sync::Arc::new(DownloadEngine::new_with_hydrator(
                         doh.clone(),
                         proxy_watcher.clone(),
                         &fallback,
                         data_dir.clone(),
                         game_root.clone(),
+                        hydrator,
                     )?)
                 }
             };

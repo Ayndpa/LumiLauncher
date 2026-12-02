@@ -1,6 +1,17 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/cli", "crates/winmem", "app/src-tauri"]
+members = [
+    "crates/lumi-foundation",
+    "crates/lumi-platform",
+    "crates/lumi-storage",
+    "crates/lumi-net",
+    "crates/lumi-saves",
+    "crates/lumi-plugin",
+    "crates/core",
+    "crates/cli",
+    "crates/winmem",
+    "app/src-tauri",
+]
 
 [workspace.package]
 version = "1.0.0-rc.1"
@@ -10,10 +21,20 @@ license = "GPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
+lumi-foundation = { path = "crates/lumi-foundation" }
+lumi-platform = { path = "crates/lumi-platform" }
+lumi-storage = { path = "crates/lumi-storage" }
+lumi-net = { path = "crates/lumi-net" }
+lumi-saves = { path = "crates/lumi-saves" }
+lumi-plugin = { path = "crates/lumi-plugin" }
 launcher-core = { path = "crates/core" }
 winmem = { path = "crates/winmem" }
 
 anyhow = "1"
+blake3 = "1"
+fastcdc = "3"
+reflink-copy = "0.1"
+zstd = { version = "0.13", default-features = false }
 clap = { version = "4", features = ["derive"] }
 encoding_rs = "0.8"
 # 解压 level.dat（gzip）。压缩包库已经在用它，这里只是直接引用，不多编译东西
@@ -118,6 +139,15 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.sha1]
+opt-level = 3
+
+[profile.dev.package.blake3]
+opt-level = 3
+
+[profile.dev.package.fastcdc]
+opt-level = 3
+
+[profile.dev.package.zstd-safe]
 opt-level = 3
 
 [profile.release]

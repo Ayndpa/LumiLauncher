@@ -31,19 +31,7 @@ use serde::{Deserialize, Serialize};
 use crate::fs::{UnsafePath, read_json, safe_file_name, write_atomic, write_json_atomic};
 use crate::paths::GameDir;
 
-/// 实例里放本启动器文件的文件夹：`instances/<实例名>/Lumi/`（2026-11-15 定名「微光 / Lumi」）
-pub const META_DIR: &str = "Lumi";
-/// 以前用过的名字（定名前的代号）：启动时改成 [`META_DIR`]（[`migrate_legacy`]）
-const LEGACY_META_DIRS: &[&str] = &["UnnamedLauncher"];
-
-/// 是不是 Lumi 放自己文件的文件夹（现在的或以前的名字，不分大小写）。
-/// 整合包里的这类文件夹不解压：里面的实例设置能写启动前后运行的命令
-pub fn is_meta_dir(name: &str) -> bool {
-    name.eq_ignore_ascii_case(META_DIR)
-        || LEGACY_META_DIRS
-            .iter()
-            .any(|legacy| name.eq_ignore_ascii_case(legacy))
-}
+pub use lumi_foundation::paths::{LEGACY_META_DIRS, META_DIR, is_meta_dir};
 
 const CONFIG_FILE: &str = "instance.json";
 /// 实例级笔记文件：`instances/<ID>/Lumi/notes.md`

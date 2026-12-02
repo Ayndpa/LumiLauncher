@@ -34,7 +34,10 @@ const LAYER = new Map([
 ]);
 
 // Explicit allowed edges within the same numeric layer.
-const SAME_LAYER_ALLOWED = new Set(["lumi-platform->lumi-foundation"]);
+const SAME_LAYER_ALLOWED = new Set([
+  "lumi-platform->lumi-foundation",
+  "winmem->lumi-platform",
+]);
 
 // Strict per-crate forbidden dependency rules (cross-cutting isolation).
 const FORBIDDEN_EXTERNAL = [
@@ -55,8 +58,8 @@ const FORBIDDEN_EXTERNAL = [
   },
 ];
 
-// Only these workspace directories may opt out of workspace `unsafe_code = "forbid"`.
-const UNSAFE_ALLOWED_DIRS = new Set(["crates/winmem", "crates/lumi-platform"]);
+// Only this workspace directory may opt out of workspace `unsafe_code = "forbid"`.
+const UNSAFE_ALLOWED_DIRS = new Set(["crates/lumi-platform"]);
 
 const raw = execFileSync("cargo", ["metadata", "--no-deps", "--format-version", "1"], {
   cwd: root,

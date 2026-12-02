@@ -111,11 +111,20 @@ export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
   },
   {
     category: "rust",
-    name: "sha1, sha2 & getrandom",
-    license: "MIT / Apache-2.0",
+    name: "sha1, sha2, blake3 & getrandom",
+    license: "CC0-1.0 / MIT / Apache-2.0",
     usage: {
-      zh: "下载完整性校验与 OAuth PKCE 安全随机数生成",
-      en: "Download integrity hashing and OAuth PKCE cryptographic randomness",
+      zh: "下载完整性校验、CAS v2 内容寻址与 OAuth PKCE 安全随机数生成",
+      en: "Download integrity hashing, CAS v2 content addressing, and OAuth PKCE cryptographic randomness",
+    },
+  },
+  {
+    category: "rust",
+    name: "fastcdc, zstd & reflink-copy",
+    license: "MIT / Apache-2.0 / BSD-3-Clause",
+    usage: {
+      zh: "增量世界分块去重压缩与跨平台 CoW 写时复制文件物化",
+      en: "Content-defined chunking, Zstd compression, and cross-platform CoW reflink materialization",
     },
   },
   {
