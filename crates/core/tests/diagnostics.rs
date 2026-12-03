@@ -66,6 +66,33 @@ fn recognizes_five_failures_and_keeps_an_unknown_fallback() {
 }
 
 #[test]
+fn ignores_verbose_class_load_lines_when_classifying_crashes() {
+    let class_load_noise = [
+        "[00:00:05] [/ERROR]: [0.061s][info][class,load] java.lang.OutOfMemoryError source: shared objects file",
+        "[00:00:05] [/INFO]: [0.062s][info][class,load] java.lang.UnsupportedClassVersionError source: shared objects file",
+        "[0.500s][info][class,load] net.minecraftforge.fml.ModLoadingException$DuplicateModsFoundException source: file:/mc/libraries/fml.jar",
+        "[Loaded java.lang.OutOfMemoryError from C:\\jre8\\lib\\rt.jar]",
+    ]
+    .join("\n");
+
+    // 只有类加载跟踪 + 未知异常时，不应被误判为 Memory / Java / Conflict
+    let unknown = format!("{class_load_noise}\njava.lang.IllegalStateException: boom");
+    assert_eq!(classify(&unknown, None), CrashKind::Unknown);
+
+    // 类加载跟踪 + 真实缺前置报错时，应准确命中 Dependency 而非被前面的 OutOfMemoryError 类加载劫持
+    let missing_dep = format!(
+        "{class_load_noise}\n[00:00:12] [main/ERROR]: Mod 'Example' requires any version of cloth-config, which is missing!"
+    );
+    assert_eq!(classify(&missing_dep, None), CrashKind::Dependency);
+
+    // 真正发生 OOM 时仍正常识别为 Memory
+    let real_oom = format!(
+        "{class_load_noise}\n[00:00:30] [main/FATAL]: java.lang.OutOfMemoryError: Java heap space"
+    );
+    assert_eq!(classify(&real_oom, None), CrashKind::Memory);
+}
+
+#[test]
 fn exports_only_the_chosen_record_with_no_launcher_secrets() {
     let root = tempfile::tempdir().unwrap();
     let record = LaunchRecord::start(

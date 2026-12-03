@@ -104,6 +104,26 @@ pub(super) fn build_args(
                     .into_iter()
                     .map(|arg| ensure_jar_ignored(arg, &jar_name)),
             );
+            // 1.8.9–1.12.2 外部/第三方版本清单有时只在 `arguments.jvm` 中追加少量参数
+            // （如 `-Dfml.ignoreInvalidMinecraftCertificates=true`），未写 `-Djava.library.path`
+            // 或 `-cp ${classpath}`；此处自动补齐，防止 LWJGL 2 本地库与类路径缺失。
+            if !args
+                .iter()
+                .any(|arg| arg.starts_with("-Djava.library.path="))
+            {
+                args.push(substitute(
+                    "-Djava.library.path=${natives_directory}",
+                    &values,
+                ));
+            }
+            let has_classpath = args.iter().any(|arg| {
+                matches!(arg.as_str(), "-cp" | "-classpath" | "--class-path")
+                    || arg.starts_with("--class-path=")
+            });
+            if !has_classpath {
+                args.push("-cp".to_owned());
+                args.push(substitute("${classpath}", &values));
+            }
         }
         None => {
             // 1.12.2 及以前的版本没有 JVM 参数列表，用官方启动器的默认值
@@ -697,6 +717,60 @@ mod tests {
         };
         let built = build_args(&spec, &mac_env).unwrap();
         assert!(built.jvm.iter().any(|a| a == "-XstartOnFirstThread"));
+    }
+
+    #[test]
+    fn partial_jvm_arguments_still_include_natives_and_classpath() {
+        let mut installed = installed();
+        installed.version.arguments = Some(lumi_meta::Arguments {
+            game: vec![
+                Argument::Plain("--username".into()),
+                Argument::Plain("${auth_player_name}".into()),
+                Argument::Plain("--uuid".into()),
+                Argument::Plain("${auth_uuid}".into()),
+                Argument::Plain("--accessToken".into()),
+                Argument::Plain("${auth_access_token}".into()),
+            ],
+            jvm: vec![Argument::Plain(
+                "-Dfml.ignoreInvalidMinecraftCertificates=true".into(),
+            )],
+        });
+        let game = GameDir::new("D:/mc");
+        let account = LaunchAccount::for_test(
+            &LaunchAuthority::default(),
+            Instant::now() + Duration::from_secs(60),
+        );
+        let spec = LaunchSpec {
+            installed: &installed,
+            game: &game,
+            game_directory: PathBuf::from("D:/mc/instances/legacy-1.8.9"),
+            account: &account,
+            max_memory_mb: 2048,
+            launcher_name: "Lumi",
+            launcher_version: "0.8.3",
+            resolution: None,
+            quick_play: None,
+            extra_jvm_args: Vec::new(),
+            extra_game_args: Vec::new(),
+        };
+        let built = build_args(&spec, &windows()).unwrap();
+        assert!(
+            built
+                .jvm
+                .iter()
+                .any(|a| a == "-Dfml.ignoreInvalidMinecraftCertificates=true")
+        );
+        assert!(
+            built
+                .jvm
+                .iter()
+                .any(|a| a.starts_with("-Djava.library.path=")),
+            "部分 arguments.jvm 缺少 java.library.path 时应自动补齐"
+        );
+        assert!(
+            built.jvm.iter().any(|a| a == "-cp"),
+            "部分 arguments.jvm 缺少 -cp 时应自动补齐"
+        );
     }
 
     #[test]

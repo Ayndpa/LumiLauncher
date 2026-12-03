@@ -3,7 +3,8 @@
 //! 已经装好的文件会被跳过，所以「安装」和「启动前补全」是同一个函数：
 //! 安装时用完整校验，启动前用快速校验（只比大小），断网时也能启动装好的版本。
 
-use std::collections::{BTreeMap, HashSet};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -173,39 +174,96 @@ pub(super) async fn fetch_into(
     Ok(())
 }
 
+/// 当同一版本描述中出现同 `group:artifact[:classifier]` 的重复库（例如外部启动器拍平的单文件
+/// JSON 将原版 `asm:9.6` 写在加载器 `asm:9.10.1` 之前）时，保留高版本条目，并优先保留进入
+/// classpath 的库。
+fn should_replace_library(
+    existing_on_classpath: bool,
+    existing_version: Option<&str>,
+    candidate_on_classpath: bool,
+    candidate_version: Option<&str>,
+) -> bool {
+    if !existing_on_classpath && candidate_on_classpath {
+        return true;
+    }
+    if existing_on_classpath && !candidate_on_classpath {
+        return false;
+    }
+    match (existing_version, candidate_version) {
+        (Some(old), Some(new)) => lumi_meta::maven::compare_version(new, old) == Ordering::Greater,
+        _ => false,
+    }
+}
+
 /// 算出当前系统需要哪些依赖库文件（rules 已过滤）。
 pub fn plan_libraries(
     version: &VersionJson,
     game: &GameDir,
     env: &Environment,
 ) -> Result<Vec<LibraryFile>, InstallError> {
-    let mut files = Vec::new();
-    let mut main_libraries = HashSet::new();
-    let mut native_libraries = HashSet::new();
+    let mut files: Vec<LibraryFile> = Vec::new();
+    let mut main_libraries: HashMap<String, (usize, Option<String>)> = HashMap::new();
+    let mut native_libraries: HashMap<(String, String), (usize, Option<String>)> = HashMap::new();
     for lib in version
         .libraries
         .iter()
         .filter(|l| rules_allow(l.rules.as_deref(), env))
     {
+        let lib_version = lib.coord().map(|c| c.version);
         // 旧版本写法：natives 把系统名映射到一个 classifier
         if let Some(template) = lib.natives.as_ref().and_then(|n| n.get(&env.os_name)) {
             let bits = if env.os_arch == "x86" { "32" } else { "64" };
             let classifier = template.replace("${arch}", bits);
-            if let Some(file) = natives_file(lib, &classifier, game)?
-                && native_libraries.insert((lib.identity(), classifier))
-            {
-                files.push(file);
+            if let Some(file) = natives_file(lib, &classifier, game)? {
+                let key = (lib.identity(), classifier);
+                match native_libraries.get_mut(&key) {
+                    None => {
+                        let idx = files.len();
+                        files.push(file);
+                        native_libraries.insert(key, (idx, lib_version.clone()));
+                    }
+                    Some((idx, existing_ver))
+                        if should_replace_library(
+                            files[*idx].on_classpath,
+                            existing_ver.as_deref(),
+                            file.on_classpath,
+                            lib_version.as_deref(),
+                        ) =>
+                    {
+                        files[*idx] = file;
+                        *existing_ver = lib_version.clone();
+                    }
+                    Some(_) => {}
+                }
             }
-            let natives_only = lib.downloads.as_ref().is_some_and(|d| d.artifact.is_none());
+            let natives_only = lib.downloads.as_ref().is_none_or(|d| d.artifact.is_none());
             if natives_only {
                 continue;
             }
         }
-        // 系统规则已经生效，主库使用第一个匹配项（子版本优先）。
-        if let Some(file) = main_file(lib, game)?
-            && main_libraries.insert(lib.identity())
-        {
-            files.push(file);
+        // 规则生效后按库标识去重：同版本保持先到先得（子版本优先），
+        // 若扁平单文件 JSON 将旧版原版库排在新版加载器库之前（如 asm:9.6 → asm:9.10.1），则升级为高版本。
+        if let Some(file) = main_file(lib, game)? {
+            let key = lib.identity();
+            match main_libraries.get_mut(&key) {
+                None => {
+                    let idx = files.len();
+                    files.push(file);
+                    main_libraries.insert(key, (idx, lib_version));
+                }
+                Some((idx, existing_ver))
+                    if should_replace_library(
+                        files[*idx].on_classpath,
+                        existing_ver.as_deref(),
+                        file.on_classpath,
+                        lib_version.as_deref(),
+                    ) =>
+                {
+                    files[*idx] = file;
+                    *existing_ver = lib_version;
+                }
+                Some(_) => {}
+            }
         }
     }
     Ok(files)
@@ -794,5 +852,77 @@ mod tests {
             natives_subdirs(&version, &windows()),
             vec!["java", "jna", "lwjgl", "netty"]
         );
+    }
+
+    #[test]
+    fn flat_merged_json_upgrades_older_duplicate_library_to_newer_version() {
+        // 复现外部启动器拍平的单文件版本 JSON（原版 asm:9.6 在前，Fabric asm:9.10.1 在后）
+        let vanilla_asm = Library {
+            name: "org.ow2.asm:asm:9.6".into(),
+            ..Library::default()
+        };
+        let fabric_asm = Library {
+            name: "org.ow2.asm:asm:9.10.1".into(),
+            url: Some("https://maven.fabricmc.net/".into()),
+            ..Library::default()
+        };
+        let fabric_asm_tree = Library {
+            name: "org.ow2.asm:asm-tree:9.10.1".into(),
+            url: Some("https://maven.fabricmc.net/".into()),
+            ..Library::default()
+        };
+        let version = VersionJson {
+            libraries: vec![vanilla_asm, fabric_asm, fabric_asm_tree],
+            ..VersionJson::default()
+        };
+        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["org.ow2.asm:asm:9.10.1", "org.ow2.asm:asm-tree:9.10.1"]
+        );
+    }
+
+    #[test]
+    fn child_newer_library_is_not_downgraded_by_later_older_parent_entry() {
+        let child_asm = Library {
+            name: "org.ow2.asm:asm:9.10.1".into(),
+            ..Library::default()
+        };
+        let parent_asm = Library {
+            name: "org.ow2.asm:asm:9.6".into(),
+            ..Library::default()
+        };
+        let version = VersionJson {
+            libraries: vec![child_asm, parent_asm],
+            ..VersionJson::default()
+        };
+        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].name, "org.ow2.asm:asm:9.10.1");
+    }
+
+    #[test]
+    fn legacy_natives_without_downloads_do_not_emit_fake_main_jar() {
+        let mut natives = BTreeMap::new();
+        natives.insert("windows".into(), "natives-windows".into());
+        let lwjgl_platform = Library {
+            name: "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209".into(),
+            natives: Some(natives),
+            downloads: None,
+            ..Library::default()
+        };
+        let version = VersionJson {
+            libraries: vec![lwjgl_platform],
+            ..VersionJson::default()
+        };
+        let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
+        assert_eq!(
+            files.len(),
+            1,
+            "只应规划 natives 压缩包，不应拼出不存在的主 jar"
+        );
+        assert!(!files[0].on_classpath);
+        assert!(files[0].extract_natives.is_some());
     }
 }

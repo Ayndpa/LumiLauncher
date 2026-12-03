@@ -3,6 +3,8 @@
 //! 格式：`group:artifact:version[:classifier][@extension]`
 //! 例：`net.fabricmc:fabric-loader:0.16.9` → `net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar`
 
+use std::cmp::Ordering;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MavenCoord {
     pub group: String,
@@ -73,6 +75,98 @@ impl MavenCoord {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum VersionToken {
+    Num(u128),
+    Text(String),
+}
+
+fn tokenize_version(version: &str) -> Vec<VersionToken> {
+    let mut tokens = Vec::new();
+    let bytes = version.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if matches!(b, b'.' | b'-' | b'_' | b'+') {
+            i += 1;
+            continue;
+        }
+        if b.is_ascii_digit() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            let slice = &version[start..i];
+            match slice.parse::<u128>() {
+                Ok(n) => tokens.push(VersionToken::Num(n)),
+                Err(_) => tokens.push(VersionToken::Text(slice.to_ascii_lowercase())),
+            }
+        } else {
+            let start = i;
+            while i < bytes.len()
+                && !bytes[i].is_ascii_digit()
+                && !matches!(bytes[i], b'.' | b'-' | b'_' | b'+')
+            {
+                i += 1;
+            }
+            tokens.push(VersionToken::Text(version[start..i].to_ascii_lowercase()));
+        }
+    }
+    tokens
+}
+
+fn qualifier_rank(text: &str) -> i8 {
+    match text {
+        "snapshot" => -6,
+        "alpha" | "a" => -5,
+        "beta" | "b" => -4,
+        "milestone" | "m" => -3,
+        "rc" | "cr" | "pre" | "ea" => -2,
+        "sp" => 1,
+        _ => 0,
+    }
+}
+
+/// 比较两个 Maven / 依赖库版本号（支持按数值段比较与常见预发布限定符）。
+///
+/// 例如：`9.10.1 > 9.6`、`4.1.118.Final > 4.1.97.Final`、`1.0.0 > 1.0.0-beta.1`。
+pub fn compare_version(a: &str, b: &str) -> Ordering {
+    let ta = tokenize_version(a);
+    let tb = tokenize_version(b);
+    let len = ta.len().max(tb.len());
+    for i in 0..len {
+        let ord = match (ta.get(i), tb.get(i)) {
+            (Some(VersionToken::Num(x)), Some(VersionToken::Num(y))) => x.cmp(y),
+            (Some(VersionToken::Num(_)), Some(VersionToken::Text(_))) => Ordering::Greater,
+            (Some(VersionToken::Text(_)), Some(VersionToken::Num(_))) => Ordering::Less,
+            (Some(VersionToken::Text(x)), Some(VersionToken::Text(y))) => qualifier_rank(x)
+                .cmp(&qualifier_rank(y))
+                .then_with(|| x.cmp(y)),
+            (Some(VersionToken::Num(x)), None) => {
+                if *x == 0 {
+                    Ordering::Equal
+                } else {
+                    Ordering::Greater
+                }
+            }
+            (None, Some(VersionToken::Num(y))) => {
+                if *y == 0 {
+                    Ordering::Equal
+                } else {
+                    Ordering::Less
+                }
+            }
+            (Some(VersionToken::Text(x)), None) => qualifier_rank(x).cmp(&0),
+            (None, Some(VersionToken::Text(y))) => 0.cmp(&qualifier_rank(y)),
+            (None, None) => Ordering::Equal,
+        };
+        if ord != Ordering::Equal {
+            return ord;
+        }
+    }
+    Ordering::Equal
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,6 +211,27 @@ mod tests {
         for bad in ["", "a:b", "a:b:c:d:e", ":b:c", "a::c", "a:b:c@"] {
             assert!(MavenCoord::parse(bad).is_none(), "应该拒绝：{bad:?}");
         }
+    }
+
+    #[test]
+    fn compares_maven_versions_numerically_and_handles_qualifiers() {
+        assert_eq!(compare_version("9.10.1", "9.6"), Ordering::Greater);
+        assert_eq!(compare_version("9.6", "9.10.1"), Ordering::Less);
+        assert_eq!(compare_version("9.9", "9.6"), Ordering::Greater);
+        assert_eq!(
+            compare_version("4.1.118.Final", "4.1.97.Final"),
+            Ordering::Greater
+        );
+        assert_eq!(
+            compare_version("33.3.1-jre", "32.1.2-jre"),
+            Ordering::Greater
+        );
+        assert_eq!(compare_version("1.0.0", "1.0.0-beta.1"), Ordering::Greater);
+        assert_eq!(
+            compare_version("1.0.0-rc.1", "1.0.0-beta.9"),
+            Ordering::Greater
+        );
+        assert_eq!(compare_version("9.6", "9.6"), Ordering::Equal);
     }
 
     #[test]

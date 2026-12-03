@@ -125,6 +125,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: lumi-ci-windows
+          save-if: false
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -311,7 +312,8 @@ jobs:
     name: Bundle macOS (universal)
     needs: [preflight, build-frontend, build-macos-bin]
     if: ${{ inputs.platforms == 'all' }}
-    runs-on: macos-15
+    # 仅执行 lipo 合并与 DMG 打包（不编译 Rust），改走 Intel 池避开 macos-15 (arm64) 二阶段排队拥塞与配额超时
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
         with:

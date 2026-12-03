@@ -28,7 +28,14 @@ pub enum CrashKind {
 }
 
 pub fn classify(text: &str, error_code: Option<&str>) -> CrashKind {
-    let text = text.to_ascii_lowercase();
+    // 剔除 `-verbose:class` / `-Xlog:class+load` 打印的类加载跟踪行，防止加载
+    // `java.lang.OutOfMemoryError` 等异常类时污染崩溃类型判定。
+    let filtered: String = text
+        .lines()
+        .filter(|line| !super::log::is_jvm_class_load(line))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let text = filtered.to_ascii_lowercase();
     let has = |signals: &[&str]| signals.iter().any(|signal| text.contains(signal));
     if error_code == Some("java.missing")
         || text

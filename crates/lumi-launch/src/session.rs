@@ -93,6 +93,9 @@ impl SessionTracker {
     /// 看一条日志；状态变化时返回新状态。
     pub fn observe(&mut self, line: &LogLine) -> Option<GameState> {
         let message = line.message.as_str();
+        if super::log::is_jvm_class_load(message) {
+            return None;
+        }
         if CRASH_MARKERS.iter().any(|m| message.contains(m)) {
             self.crashed = true;
         }

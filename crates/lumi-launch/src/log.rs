@@ -123,15 +123,26 @@ fn parse_plain_line(line: &str) -> LogLine {
 }
 
 /// 没有格式的输出（例如 Java 自己报错）按关键字猜级别。
-/// 行首就是级别词的（例如 log4j 自己的 `WARN StatusConsoleListener ...`）以行首为准。
+/// 优先识别 OpenJDK 统一日志（JEP 158）、Java 8 类加载跟踪行及行首明确带级别词的输出。
 fn guess_level(line: &str) -> LogLevel {
-    if let Some(level) = line.split_whitespace().next().and_then(LogLevel::parse) {
+    if let Some(level) = parse_jvm_unified_level(line) {
         return level;
     }
+    if is_jvm_class_load(line) {
+        return LogLevel::Info;
+    }
+    if let Some(first) = line.split_whitespace().next() {
+        let token = first.trim_matches(|c: char| matches!(c, '[' | ']' | ':'));
+        if let Some(level) = LogLevel::parse(token) {
+            return level;
+        }
+    }
     let lower = line.to_ascii_lowercase();
+    let trimmed = line.trim_start();
     if lower.contains("exception")
         || lower.contains("error")
-        || line.trim_start().starts_with("at ")
+        || trimmed.starts_with("at ")
+        || trimmed.starts_with("Caused by:")
     {
         LogLevel::Error
     } else if lower.contains("warn") {
@@ -139,6 +150,90 @@ fn guess_level(line: &str) -> LogLevel {
     } else {
         LogLevel::Info
     }
+}
+
+/// 剥离 `[HH:MM:SS] [线程/级别]: ` 前缀，兼容原始输出与归档日志行。
+fn strip_log_prefix(line: &str) -> &str {
+    let trimmed = line.trim_start();
+    let Some(rest) = trimmed.strip_prefix('[') else {
+        return trimmed;
+    };
+    let Some((_, rest)) = rest.split_once("] [") else {
+        return trimmed;
+    };
+    let Some((tag, message)) = rest.split_once("]: ") else {
+        return trimmed;
+    };
+    if tag.contains('/') {
+        message.trim_start()
+    } else {
+        trimmed
+    }
+}
+
+/// 识别 OpenJDK 统一日志（JEP 158，如 `[0.061s][info][class,load] ...` 或 `[warning][gc] ...`）：
+/// 行首由两个以上紧贴的 `[...]` 装饰器组成，后接空白与正文，且其中含明确的日志级别段。
+fn parse_jvm_unified_level(line: &str) -> Option<LogLevel> {
+    let mut rest = line.trim_start();
+    if !rest.starts_with('[') {
+        return None;
+    }
+    let mut count = 0usize;
+    let mut found_level = None;
+    while let Some(after_open) = rest.strip_prefix('[') {
+        let (inside, after_close) = after_open.split_once(']')?;
+        count += 1;
+        if found_level.is_none() {
+            found_level = LogLevel::parse(inside);
+        }
+        rest = after_close;
+        if !rest.starts_with('[') {
+            break;
+        }
+    }
+    if count >= 2 && rest.starts_with(char::is_whitespace) {
+        found_level
+    } else {
+        None
+    }
+}
+
+/// 判断是否为 JVM `-verbose:class` / `-Xlog:class+load` 打印的类加载跟踪行
+/// （兼容 Java 8 `[Loaded ... from ...]` 与 Java 9+ JEP 158 `[...][class,load] ...`）。
+pub(crate) fn is_jvm_class_load(line: &str) -> bool {
+    let payload = strip_log_prefix(line).trim_end();
+    if payload.starts_with("[Loaded ") && payload.ends_with(']') && payload.contains(" from ") {
+        return true;
+    }
+    let mut rest = payload;
+    if !rest.starts_with('[') {
+        return false;
+    }
+    let mut count = 0usize;
+    let mut has_class_load_tag = false;
+    while let Some(after_open) = rest.strip_prefix('[') {
+        let Some((inside, after_close)) = after_open.split_once(']') else {
+            return false;
+        };
+        count += 1;
+        let mut has_class = false;
+        let mut has_load = false;
+        for tag in inside.split(',').map(str::trim) {
+            if tag.eq_ignore_ascii_case("class") {
+                has_class = true;
+            } else if tag.eq_ignore_ascii_case("load") {
+                has_load = true;
+            }
+        }
+        if has_class && has_load {
+            has_class_load_tag = true;
+        }
+        rest = after_close;
+        if !rest.starts_with('[') {
+            break;
+        }
+    }
+    count >= 2 && has_class_load_tag && rest.starts_with(char::is_whitespace)
 }
 
 fn attribute(header: &str, name: &str) -> Option<String> {
@@ -218,6 +313,49 @@ mod tests {
             .unwrap();
         assert_eq!(warn.level, LogLevel::Warn);
         assert_eq!(parser.push_line("   "), None);
+    }
+
+    #[test]
+    fn parses_jvm_unified_logging_and_colon_prefixed_warnings() {
+        let mut parser = LogParser::default();
+
+        // JEP 158 `-verbose:class` 加载异常类时带 `[info]`，不能因类名含 Error/Exception 误判为 ERROR
+        for class_line in [
+            "[0.061s][info][class,load] java.lang.Error source: shared objects file",
+            "[0.061s][info][class,load] java.lang.OutOfMemoryError source: shared objects file",
+            "[0.062s][info   ][class,load] java.lang.RuntimeException source: shared objects file",
+            "[Loaded java.lang.OutOfMemoryError from C:\\jre8\\lib\\rt.jar]",
+        ] {
+            let parsed = parser.push_line(class_line).unwrap();
+            assert_eq!(parsed.level, LogLevel::Info, "{class_line}");
+            assert!(is_jvm_class_load(class_line), "{class_line}");
+        }
+
+        // 归档日志行（含旧版曾误标为 `/ERROR` 的历史记录）也能识别为类加载跟踪
+        assert!(is_jvm_class_load(
+            "[00:00:05] [/ERROR]: [0.061s][info][class,load] java.lang.OutOfMemoryError source: shared objects file"
+        ));
+        assert!(!is_jvm_class_load(
+            "[00:00:17] [main/ERROR]: java.lang.OutOfMemoryError: Java heap space"
+        ));
+
+        let gc_warn = parser
+            .push_line("[0.250s][warning][gc,ergo] Heap configuration warning")
+            .unwrap();
+        assert_eq!(gc_warn.level, LogLevel::Warn);
+
+        let cds_err = parser
+            .push_line("[0.012s][error][cds] An error has occurred while processing shared archive")
+            .unwrap();
+        assert_eq!(cds_err.level, LogLevel::Error);
+
+        // JDK 原生警告以 `WARNING:` 开头，即使正文提到 Exception/Error 也应保持 Warn
+        let jdk_warn = parser
+            .push_line(
+                "WARNING: Reflective mutation of ErrorHandler in ExceptionHelper will be blocked",
+            )
+            .unwrap();
+        assert_eq!(jdk_warn.level, LogLevel::Warn);
     }
 
     #[test]

@@ -22,6 +22,7 @@ const MAX_INHERITANCE_DEPTH: usize = 8;
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VersionJson {
+    #[serde(default)]
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inherits_from: Option<String>,
@@ -53,6 +54,9 @@ pub struct VersionJson {
     /// 有些加载器 json 用它指定客户端 jar 来自哪个版本
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jar: Option<String>,
+    /// HMCL 等第三方启动器单文件版本描述中的组件补丁数组（如 `game` + `forge` + `optifine`）
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub patches: Vec<VersionJson>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -272,7 +276,60 @@ pub fn merge(child: VersionJson, parent: VersionJson) -> VersionJson {
         logging: child.logging.or(parent.logging),
         release_time: child.release_time.or(parent.release_time),
         jar: child.jar.or(parent.jar),
+        patches: Vec::new(),
     }
+}
+
+/// 将 HMCL 等单文件版本描述中的 `patches` 数组展开合并。
+///
+/// - 若 `patches` 内包含底包（如 `id == "game"` 或带 `downloads` / `assetIndex`），则以 `patches`
+///   依次叠加作为权威结果，并用根对象字段兜底缺失项（避免与根对象缓存的扁平参数重复拼接）；
+/// - 若 `patches` 仅为增量补丁（如仅含 `optifine`），则直接叠加在根对象之上。
+fn flatten_embedded_patches(mut root: VersionJson) -> VersionJson {
+    if root.patches.is_empty() {
+        return root;
+    }
+    let patches = std::mem::take(&mut root.patches);
+    let root_id = root.id.clone();
+    let root_inherits = root.inherits_from.clone();
+    let has_base_patch = patches.iter().any(|patch| {
+        patch.id.eq_ignore_ascii_case("game")
+            || patch.downloads.is_some()
+            || patch.asset_index.is_some()
+    });
+
+    let mut folded = if has_base_patch {
+        VersionJson::default()
+    } else {
+        root.clone()
+    };
+    for patch in patches {
+        let patch = flatten_embedded_patches(patch);
+        let merged = merge(patch, folded);
+        folded = merged;
+    }
+    folded.id = root_id;
+    folded.inherits_from = root_inherits.or(folded.inherits_from);
+    if has_base_patch {
+        // 用根对象兜底 patches 中未写的元信息（如 jar / assets / logging）
+        folded.kind = folded.kind.or(root.kind);
+        folded.main_class = folded.main_class.or(root.main_class);
+        folded.minecraft_arguments = folded.minecraft_arguments.or(root.minecraft_arguments);
+        if folded.arguments.is_none() {
+            folded.arguments = root.arguments;
+        }
+        if folded.libraries.is_empty() {
+            folded.libraries = root.libraries;
+        }
+        folded.asset_index = folded.asset_index.or(root.asset_index);
+        folded.assets = folded.assets.or(root.assets);
+        folded.downloads = folded.downloads.or(root.downloads);
+        folded.java_version = folded.java_version.or(root.java_version);
+        folded.logging = folded.logging.or(root.logging);
+        folded.release_time = folded.release_time.or(root.release_time);
+        folded.jar = folded.jar.or(root.jar);
+    }
+    folded
 }
 
 /// 沿着 `inheritsFrom` 一路读到原版，再从上往下合并成完整的版本描述。
@@ -281,7 +338,7 @@ pub fn resolve(
     id: &str,
     mut load: impl FnMut(&str) -> Result<VersionJson, MetaError>,
 ) -> Result<VersionJson, MetaError> {
-    let mut chain = vec![load(id)?];
+    let mut chain = vec![flatten_embedded_patches(load(id)?)];
     while let Some(parent_id) = chain.last().and_then(|v| v.inherits_from.clone()) {
         if chain.len() >= MAX_INHERITANCE_DEPTH || chain.iter().any(|v| v.id == parent_id) {
             let path: Vec<&str> = chain.iter().map(|v| v.id.as_str()).collect();
@@ -290,7 +347,7 @@ pub fn resolve(
                 path.join(" → ")
             )));
         }
-        chain.push(load(&parent_id)?);
+        chain.push(flatten_embedded_patches(load(&parent_id)?));
     }
 
     let mut merged = match chain.pop() {
@@ -502,5 +559,49 @@ mod tests {
     fn old_versions_default_to_java_8() {
         assert_eq!(VersionJson::default().required_java(), 8);
         assert_eq!(vanilla().required_java(), 21);
+    }
+
+    #[test]
+    fn flattens_hmcl_patches_with_1_8_9_forge_and_optifine() {
+        let json = br#"{
+            "id": "1.8.9-Forge-OptiFine",
+            "mainClass": "net.minecraft.client.main.Main",
+            "minecraftArguments": "--username ${auth_player_name} --version ${version_name}",
+            "patches": [
+                {
+                    "id": "game",
+                    "mainClass": "net.minecraft.client.main.Main",
+                    "minecraftArguments": "--username ${auth_player_name} --version ${version_name}",
+                    "libraries": [{"name": "org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209"}]
+                },
+                {
+                    "id": "forge",
+                    "mainClass": "net.minecraft.launchwrapper.Launch",
+                    "arguments": {"game": ["--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker"]},
+                    "libraries": [{"name": "net.minecraftforge:forge:1.8.9-11.15.1.2318"}]
+                },
+                {
+                    "id": "optifine",
+                    "arguments": {"game": ["--tweakClass", "optifine.OptiFineForgeTweaker"]},
+                    "libraries": [{"name": "optifine:OptiFine:1.8.9_HD_U_M5"}]
+                }
+            ]
+        }"#;
+        let resolved = resolve("1.8.9-Forge-OptiFine", |id| VersionJson::parse(id, json)).unwrap();
+        assert_eq!(resolved.id, "1.8.9-Forge-OptiFine");
+        assert_eq!(
+            resolved.main_class.as_deref(),
+            Some("net.minecraft.launchwrapper.Launch")
+        );
+        assert!(resolved.patches.is_empty());
+        let lib_names: Vec<&str> = resolved.libraries.iter().map(|l| l.name.as_str()).collect();
+        assert!(lib_names.contains(&"optifine:OptiFine:1.8.9_HD_U_M5"));
+        assert!(lib_names.contains(&"net.minecraftforge:forge:1.8.9-11.15.1.2318"));
+        assert!(lib_names.contains(&"org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209"));
+        let game_args = &resolved.arguments.as_ref().unwrap().game;
+        assert!(game_args.contains(&Argument::Plain("optifine.OptiFineForgeTweaker".into())));
+        assert!(game_args.contains(&Argument::Plain(
+            "net.minecraftforge.fml.common.launcher.FMLTweaker".into()
+        )));
     }
 }
