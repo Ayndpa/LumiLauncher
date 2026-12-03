@@ -213,13 +213,24 @@ export function useThemeIris() {
 export function useCinemaParallax(enabled: boolean): void {
   useEffect(() => {
     const root = document.documentElement;
-    const setCam = (x: string, y: string) => {
-      // 优先只写给消费 --cam-x/y 的背景与角色舞台节点，避免改写 <html> 引发整棵 DOM 树样式重算
-      const targets = document.querySelectorAll<HTMLElement>(
-        "[data-home-backdrop], [data-home-parallax]",
+    let cachedTargets: HTMLElement[] = [];
+    let lastX = "";
+    let lastY = "";
+    const collectTargets = () => {
+      cachedTargets = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-home-backdrop], [data-home-parallax]"),
       );
-      if (targets.length > 0) {
-        for (const el of targets) {
+    };
+    const setCam = (x: string, y: string) => {
+      if (x === lastX && y === lastY) return;
+      lastX = x;
+      lastY = y;
+      // 缓存消费 --cam-x/y 的背景与角色舞台节点，仅在节点失效时刷新，避免每帧 querySelectorAll
+      if (cachedTargets.length === 0 || cachedTargets.some((el) => !el.isConnected)) {
+        collectTargets();
+      }
+      if (cachedTargets.length > 0) {
+        for (const el of cachedTargets) {
           el.style.setProperty("--cam-x", x);
           el.style.setProperty("--cam-y", y);
         }
@@ -234,15 +245,18 @@ export function useCinemaParallax(enabled: boolean): void {
       return;
     }
 
+    collectTargets();
     let raf = 0;
+    let lastFrameAt = 0;
     let targetX = 0;
     let targetY = 0;
     let curX = 0;
     let curY = 0;
     let viewW = window.innerWidth || 1;
     let viewH = window.innerHeight || 1;
+    const PARALLAX_FRAME_MS = 1000 / 60;
 
-    const tick = () => {
+    const tick = (now: number) => {
       raf = 0;
       if (!isHighTierMotion() || root.dataset.lumiPaused === "true") {
         curX = 0;
@@ -250,6 +264,11 @@ export function useCinemaParallax(enabled: boolean): void {
         setCam("0", "0");
         return;
       }
+      if (now - lastFrameAt < PARALLAX_FRAME_MS - 1.5) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      lastFrameAt = now;
       curX += (targetX - curX) * 0.14;
       curY += (targetY - curY) * 0.14;
       const dx = Math.abs(targetX - curX);

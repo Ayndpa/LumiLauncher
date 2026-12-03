@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const envBudget = Number(process.env.LUMI_BUNDLE_BUDGET_KIB);
-const BUDGET_KIB = Number.isFinite(envBudget) && envBudget > 0 ? envBudget : 320;
+const BUDGET_KIB = Number.isFinite(envBudget) && envBudget > 0 ? envBudget : 260;
 const envMaxFiles = Number(process.env.LUMI_BUNDLE_MAX_FILES);
-const MAX_FILES = Number.isFinite(envMaxFiles) && envMaxFiles > 0 ? envMaxFiles : 16;
+const MAX_FILES = Number.isFinite(envMaxFiles) && envMaxFiles > 0 ? envMaxFiles : 12;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "app", "dist");
 const indexPath = join(dist, "index.html");

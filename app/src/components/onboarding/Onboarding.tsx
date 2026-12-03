@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useState } from "react";
 import { unwrap } from "@/lib/api";
 import { commands, type RecentWorld } from "@/lib/bindings";
@@ -64,21 +64,21 @@ export function Onboarding() {
   return (
     <AnimatePresence mode="wait" initial={false}>
       {step === "welcome" ? (
-        <motion.div
+        <m.div
           key="welcome"
           className="relative flex min-h-0 flex-1 flex-col"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.page, ease: ease.out } }}
         >
           <Welcome choice={choice} world={recent ?? null} />
-        </motion.div>
+        </m.div>
       ) : (
-        <motion.div
+        <m.div
           key="steps"
           className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-6 pt-1 pb-6"
           exit={{ opacity: 0, transition: { duration: duration.overlay, ease: ease.in } }}
         >
-          <motion.div
+          <m.div
             className="relative grid h-full max-h-[760px] w-full max-w-[1160px] overflow-hidden rounded-dialog lumi-mat-float md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
             initial={{ opacity: 0, y: 14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: spring.gentle }}
@@ -86,7 +86,7 @@ export function Onboarding() {
             <Scene step={step} found={found} ready={ready} />
             <section className="relative flex min-h-0 flex-col">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div
+                <m.div
                   key={step}
                   className="flex min-h-0 flex-1 flex-col"
                   initial={{ opacity: 0, x: 16 }}
@@ -130,11 +130,11 @@ export function Onboarding() {
                       onBack={() => setStep("look")}
                     />
                   )}
-                </motion.div>
+                </m.div>
               </AnimatePresence>
             </section>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

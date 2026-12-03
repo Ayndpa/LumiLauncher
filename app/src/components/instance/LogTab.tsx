@@ -445,7 +445,7 @@ function RecordDetail({
           <>
             <div className="relative min-w-40 max-w-64 flex-1">
               <Search
-                className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 size-4 text-fg-muted"
+                className="pointer-events-none absolute inset-y-0 left-3.5 my-auto size-4 text-fg-muted"
                 aria-hidden
               />
               <input

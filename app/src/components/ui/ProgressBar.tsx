@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { spring } from "@/lib/motion";
 
 /** 进度条：带平滑弹簧填充与前沿高亮指示。 */
@@ -14,7 +14,7 @@ export function ProgressBar({ value, label }: { value: number | null; label: str
       aria-valuenow={value === null ? undefined : Math.round(clamped * 100)}
       className="relative h-1.5 overflow-hidden rounded-pill bg-surface-recessed"
     >
-      <motion.div
+      <m.div
         className="h-full origin-left rounded-pill bg-accent"
         initial={false}
         animate={{ scaleX: clamped }}

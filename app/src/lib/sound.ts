@@ -18,7 +18,9 @@ export type SoundKind =
 const listeners = new Set<() => void>();
 let cached: boolean | null = null;
 let audioCtx: AudioContext | null = null;
+let sharedFilter: BiquadFilterNode | null = null;
 const lastPlayedAt = new Map<SoundKind, number>();
+const BACKGROUND_SOUNDS = new Set<SoundKind>(["complete", "error"]);
 
 function readPreference(): boolean {
   try {
@@ -115,9 +117,16 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
-/** 播放一枚极轻柔的微光晶体声景（带 45ms 防抖与 2.4kHz 低通滤波）。 */
+/** 播放一枚极轻柔的微光晶体声景（带 45ms 防抖与单例 2.4kHz 低通滤波；游戏运行中静音后台提示音）。 */
 export function playLumiSound(kind: SoundKind): void {
   if (!getSoundEnabled()) return;
+  if (
+    typeof document !== "undefined" &&
+    document.documentElement.dataset.lumiState === "playing" &&
+    BACKGROUND_SOUNDS.has(kind)
+  ) {
+    return;
+  }
   const nowMs = Date.now();
   const prevMs = lastPlayedAt.get(kind);
   if (prevMs !== undefined && nowMs - prevMs < DEBOUNCE_MS) return;
@@ -130,14 +139,14 @@ export function playLumiSound(kind: SoundKind): void {
       void ctx.resume().catch(() => undefined);
     }
     const now = ctx.currentTime;
-    const filter =
-      typeof ctx.createBiquadFilter === "function" ? ctx.createBiquadFilter() : undefined;
-    if (filter) {
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(2400, now);
-      filter.connect(ctx.destination);
+    if (!sharedFilter && typeof ctx.createBiquadFilter === "function") {
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(2400, now);
+      f.connect(ctx.destination);
+      sharedFilter = f;
     }
-    const output = filter ?? ctx.destination;
+    const output = sharedFilter ?? ctx.destination;
 
     for (const tone of VOICES[kind]) {
       const osc = ctx.createOscillator();

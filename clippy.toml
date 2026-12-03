@@ -1,2 +1,7 @@
+# Lumi Launcher Clippy 阈值配置（Phase D 架构护栏）
+too-many-lines-threshold = 120
+too-many-arguments-threshold = 7
+type-complexity-threshold = 250
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+

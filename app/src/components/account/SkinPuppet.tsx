@@ -100,9 +100,13 @@ export function SkinPuppet({
     };
   }, [skin, model]);
 
-  // 每帧照着大脑摆姿势
+  // 每帧照着大脑摆姿势（带脏检查，未变化的值不重复写 DOM style）
   useEffect(() => {
     const current: Partial<Record<PuppetPart | "figure", PartPose>> = {};
+    const lastStyle: Partial<Record<PuppetPart | "figure", string>> = {};
+    let lastFlash = "";
+    let lastMapOpacity = "";
+    let lastMapTransform = "";
     let last = performance.now();
     return driver.onFrame((out, live) => {
       const now = performance.now();
@@ -113,16 +117,34 @@ export function SkinPuppet({
       for (const part of PUPPET_PARTS) {
         const next = approach(current[part], frame.parts[part], k);
         current[part] = next;
-        const element = partRefs.current[part];
-        if (element) element.style.transform = toTransform(next);
+        const css = toTransform(next);
+        if (css !== lastStyle[part]) {
+          lastStyle[part] = css;
+          const element = partRefs.current[part];
+          if (element) element.style.transform = css;
+        }
       }
       const figure = approach(current.figure, frame.figure, k);
       current.figure = figure;
-      if (figureRef.current) figureRef.current.style.transform = toTransform(figure);
-      if (flashRef.current) flashRef.current.style.opacity = String(frame.flash);
-      if (mapRef.current) {
-        mapRef.current.style.opacity = String(frame.map);
-        mapRef.current.style.transform = `translateY(${(1 - frame.map) * 12}%)`;
+      const figCss = toTransform(figure);
+      if (figCss !== lastStyle.figure) {
+        lastStyle.figure = figCss;
+        if (figureRef.current) figureRef.current.style.transform = figCss;
+      }
+      const flashStr = String(round(frame.flash));
+      if (flashStr !== lastFlash) {
+        lastFlash = flashStr;
+        if (flashRef.current) flashRef.current.style.opacity = flashStr;
+      }
+      const mapOpStr = String(round(frame.map));
+      const mapTfStr = `translateY(${round((1 - frame.map) * 12)}%)`;
+      if (mapOpStr !== lastMapOpacity || mapTfStr !== lastMapTransform) {
+        lastMapOpacity = mapOpStr;
+        lastMapTransform = mapTfStr;
+        if (mapRef.current) {
+          mapRef.current.style.opacity = mapOpStr;
+          mapRef.current.style.transform = mapTfStr;
+        }
       }
       // 眨眼：换脸那块画布的贴图
       const source = sourceRef.current;

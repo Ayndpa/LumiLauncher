@@ -1,10 +1,4 @@
-import {
-  animate,
-  motion,
-  useMotionValue,
-  useReducedMotionConfig,
-  useTransform,
-} from "motion/react";
+import { useReducedMotionConfig } from "motion/react";
 import {
   lazy,
   type PointerEvent,
@@ -17,11 +11,11 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
-import { spring } from "@/lib/motion";
 import { logError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
 import { isActive, useGameStore } from "@/stores/game";
 import { LumiIcon, type LumiIconName } from "./art/LumiIcon";
+import { AmbientPing } from "./ui/AmbientPing";
 import { Tooltip } from "./ui/Tooltip";
 
 const NewInstanceDialog = lazy(async () => ({
@@ -95,8 +89,11 @@ function RailTab({
 
 /** 光柱的高度（像素） */
 const BEAM = 16;
-/** 后面那条边晚出发多久（秒）：先拉长再收拢，像毛毛虫一样爬过去 */
-const TRAIL_DELAY = 0.12;
+/** 后面那条边晚出发多久（毫秒）：先拉长再收拢，像毛毛虫一样爬过去 */
+const TRAIL_DELAY_MS = 120;
+/** 与 spring.silky（stiffness 300 / damping 32 / mass 1）完全一致的物理弹簧参数 */
+const BEAM_STIFFNESS = 300;
+const BEAM_DAMPING = 32;
 
 /** 现在在哪一项（侧栏四项之一；实例详情、项目详情、实验室工具也算在对应那一项下面） */
 function railTargetOf(pathname: string): string | null {
@@ -108,7 +105,7 @@ function railTargetOf(pathname: string): string | null {
 }
 
 /**
- * 整条侧栏共用的一根选中光柱：用上下两条边定位（只动位移和缩放），
+ * 整条侧栏共用的一根选中光柱：用上下两条边定位（纯 rAF 物理弹簧 + GPU transform，零 Motion animate() 包体），
  * 往下走时下边先走、上边晚 120 毫秒；往上走反过来。减少动效、流畅模式下直接跳过去。
  */
 function RailBeam({
@@ -118,52 +115,95 @@ function RailBeam({
   navRef: RefObject<HTMLElement | null>;
   target: string | null;
 }) {
-  const top = useMotionValue(0);
-  const bottom = useMotionValue(BEAM);
-  const scaleY = useTransform([top, bottom], ([t, b]) =>
-    Math.max(0.25, ((b as number) - (t as number)) / BEAM),
-  );
+  const beamRef = useRef<HTMLSpanElement>(null);
+  const stateRef = useRef({ top: 0, bottom: BEAM, vTop: 0, vBottom: 0 });
   const placed = useRef(false);
   const reduced = useReducedMotionConfig();
   const [visible, setVisible] = useState(false);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
+    const beam = beamRef.current;
     const tab = target ? nav?.querySelector<HTMLElement>(`[data-rail-to="${target}"]`) : null;
-    if (!nav || !tab) {
+    if (!nav || !tab || !beam) {
       setVisible(false);
       return;
     }
     setVisible(true);
+    const applyTransform = (t: number, b: number) => {
+      const sy = Math.max(0.25, (b - t) / BEAM);
+      beam.style.transform = `translate3d(0, ${t.toFixed(2)}px, 0) scaleY(${sy.toFixed(4)})`;
+    };
     // 每一项外面包着提示框的定位层，offsetTop 量不准：直接按相对整条侧栏的位置算
     const tabRect = tab.getBoundingClientRect();
     const navTop = nav.getBoundingClientRect().top;
     const nextTop = tabRect.top - navTop + (tabRect.height - BEAM) / 2;
     const nextBottom = nextTop + BEAM;
+    const st = stateRef.current;
     if (!placed.current || reduced) {
-      top.set(nextTop);
-      bottom.set(nextBottom);
+      st.top = nextTop;
+      st.bottom = nextBottom;
+      st.vTop = 0;
+      st.vBottom = 0;
+      applyTransform(nextTop, nextBottom);
       placed.current = true;
       return;
     }
-    const down = nextTop > top.get();
-    const lead = { ...spring.silky };
-    const trail = { ...spring.silky, delay: TRAIL_DELAY };
-    const moveBottom = animate(bottom, nextBottom, down ? lead : trail);
-    const moveTop = animate(top, nextTop, down ? trail : lead);
-    return () => {
-      moveBottom.stop();
-      moveTop.stop();
+
+    const down = nextTop > st.top;
+    const startAt = performance.now();
+    let lastAt = startAt;
+    let rafId = 0;
+
+    const stepEdge = (val: number, vel: number, goal: number, dt: number): [number, number] => {
+      const accel = -BEAM_STIFFNESS * (val - goal) - BEAM_DAMPING * vel;
+      const nextVel = vel + accel * dt;
+      return [val + nextVel * dt, nextVel];
     };
-  }, [target, navRef, reduced, top, bottom]);
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.032, Math.max(0.001, (now - lastAt) / 1000));
+      lastAt = now;
+      const elapsed = now - startAt;
+      const moveBottom = down || elapsed >= TRAIL_DELAY_MS;
+      const moveTop = !down || elapsed >= TRAIL_DELAY_MS;
+
+      if (moveBottom) {
+        [st.bottom, st.vBottom] = stepEdge(st.bottom, st.vBottom, nextBottom, dt);
+      }
+      if (moveTop) {
+        [st.top, st.vTop] = stepEdge(st.top, st.vTop, nextTop, dt);
+      }
+      applyTransform(st.top, st.bottom);
+
+      const settled =
+        elapsed >= TRAIL_DELAY_MS &&
+        Math.abs(st.top - nextTop) < 0.08 &&
+        Math.abs(st.bottom - nextBottom) < 0.08 &&
+        Math.abs(st.vTop) < 0.5 &&
+        Math.abs(st.vBottom) < 0.5;
+      if (settled) {
+        st.top = nextTop;
+        st.bottom = nextBottom;
+        st.vTop = 0;
+        st.vBottom = 0;
+        applyTransform(nextTop, nextBottom);
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, navRef, reduced]);
 
   return (
-    <motion.span
+    <span
+      ref={beamRef}
       aria-hidden
       className={`pointer-events-none absolute top-0 -left-2.5 h-4 w-[3px] origin-top rounded-pill bg-accent-text shadow-[0_0_10px_var(--accent)] transition-opacity duration-(--motion-toggle) ${
         visible ? "opacity-100" : "opacity-0"
       }`}
-      style={{ y: top, scaleY }}
     />
   );
 }
@@ -233,11 +273,11 @@ export function SideRail({
     <>
       <aside
         ref={asideRef}
-        style={top === null ? undefined : { top }}
+        style={top === null ? { top: 0 } : { top }}
         aria-label={t("nav.home")}
         className={`pointer-events-none absolute left-3.5 z-(--z-chrome) flex flex-col items-center gap-3.5 transition-opacity duration-(--motion-enter) ${
-          top === null ? "top-1/2 -translate-y-1/2" : ""
-        } ${immersive && launching ? "opacity-0" : "opacity-100"}`}
+          top === null || (immersive && launching) ? "opacity-0" : "opacity-100"
+        }`}
       >
         <nav
           ref={navRef}
@@ -309,7 +349,7 @@ export function SideRail({
                 className="lumi-melted-icon grid size-10 shrink-0 place-items-center rounded-pill"
               >
                 <span className="relative flex size-2.5">
-                  <span className="absolute inline-flex size-full animate-ping rounded-pill bg-success opacity-65" />
+                  <AmbientPing className="bg-success" baseOpacity={0.65} />
                   <span className="relative inline-flex size-2.5 rounded-pill bg-success" />
                 </span>
               </button>

@@ -10,7 +10,7 @@ import {
   Share,
   Wrench,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -332,7 +332,7 @@ export function InstanceDetailPage() {
         }))}
       />
 
-      <motion.div
+      <m.div
         key={tab}
         role="tabpanel"
         className="min-h-0 flex-1"
@@ -369,7 +369,7 @@ export function InstanceDetailPage() {
             <InstanceNotesCard instance={instance} />
           </Suspense>
         )}
-      </motion.div>
+      </m.div>
 
       <InstanceSettingsDialog
         instance={instance}

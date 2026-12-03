@@ -15,6 +15,14 @@ specta = [
     "lumi-storage/specta",
     "lumi-net/specta",
     "lumi-saves/specta",
+    "lumi-instance/specta",
+    "lumi-meta/specta",
+    "lumi-auth/specta",
+    "lumi-java/specta",
+    "lumi-install/specta",
+    "lumi-content/specta",
+    "lumi-modpack/specta",
+    "lumi-launch/specta",
     "lumi-plugin/specta",
 ]
 
@@ -24,46 +32,33 @@ lumi-platform = { workspace = true }
 lumi-storage = { workspace = true }
 lumi-net = { workspace = true }
 lumi-saves = { workspace = true }
+lumi-instance = { workspace = true }
+lumi-meta = { workspace = true }
+lumi-auth = { workspace = true }
+lumi-java = { workspace = true }
+lumi-install = { workspace = true }
+lumi-content = { workspace = true }
+lumi-modpack = { workspace = true }
+lumi-launch = { workspace = true }
 lumi-plugin = { workspace = true }
-base64 = { workspace = true }
-encoding_rs = { workspace = true }
-flate2 = { workspace = true }
-futures-util = { workspace = true }
 image = { workspace = true }
-zip = { workspace = true }
-regex = { workspace = true }
-keyring-core = { workspace = true }
-getrandom = { workspace = true }
 reqwest = { workspace = true }
-rustls = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sha1 = { workspace = true }
-sha2 = { workspace = true }
 specta = { workspace = true, optional = true }
-sysinfo = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "macros", "rt", "process", "net"] }
+tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "macros", "rt"] }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
-uuid = { workspace = true }
+zip = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true }
-windows-native-keyring-store = { workspace = true }
-trash = { workspace = true }
-win-screenshot = { workspace = true }
-winreg = { workspace = true }
-xcap = { workspace = true }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-apple-native-keyring-store = { workspace = true }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-zbus-secret-service-keyring-store = { workspace = true }
 
 [dev-dependencies]
+lumi-auth = { workspace = true, features = ["test-support"] }
+sha1 = { workspace = true }
 tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "macros", "rt", "rt-multi-thread", "net"] }
 
 [lints]

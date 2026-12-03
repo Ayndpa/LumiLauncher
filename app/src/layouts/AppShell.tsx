@@ -1,4 +1,4 @@
-import { AnimatePresence, LayoutGroup, motion, useReducedMotionConfig } from "motion/react";
+import { AnimatePresence, LayoutGroup, m, useReducedMotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLocation, useNavigate, useOutlet } from "react-router";
 import { LightField } from "@/components/art/LightField";
@@ -156,7 +156,7 @@ export function AppShell() {
           />
         )}
         {onboarding && (
-          <motion.div
+          <m.div
             key="onboarding-sky"
             aria-hidden
             className="absolute inset-0"
@@ -166,7 +166,7 @@ export function AppShell() {
           >
             <div className="absolute inset-0 bg-linear-to-b from-sky-top to-sky-bottom" />
             <LightField count={10} seed={11} className="absolute inset-0" />
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
       {onboarding ? (
@@ -186,7 +186,7 @@ export function AppShell() {
             {/* 玻璃内容板独立作底层兄弟节点，绝不包裹路由 AnimatePresence，杜绝嵌套退场引发的空白页 */}
             <AnimatePresence initial={false}>
               {!immersive && (
-                <motion.div
+                <m.div
                   key="board"
                   data-board
                   aria-hidden
@@ -211,7 +211,7 @@ export function AppShell() {
             {/* 唯一一层路由出口：首页与非首页各自锁定独立几何定位；非首页外层严格圆角裁切，内层独立滚动防滚动条破角 */}
             <LayoutGroup id="app-pages">
               <AnimatePresence initial={false} custom={direction}>
-                <motion.div
+                <m.div
                   key={location.pathname}
                   custom={direction}
                   variants={variants}
@@ -229,7 +229,7 @@ export function AppShell() {
                   ) : (
                     <div className="lumi-board-scroll size-full overflow-y-auto">{outlet}</div>
                   )}
-                </motion.div>
+                </m.div>
               </AnimatePresence>
             </LayoutGroup>
           </main>

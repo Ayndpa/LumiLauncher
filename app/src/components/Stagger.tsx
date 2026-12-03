@@ -1,4 +1,4 @@
-import { motion, type Variants } from "motion/react";
+import { m, type Variants } from "motion/react";
 import type { ReactNode } from "react";
 import { duration, ease, staggerDelay } from "@/lib/motion";
 
@@ -23,9 +23,9 @@ const item: Variants = {
 /** 子元素依次错开入场（对数延迟上限 180ms；严禁用于虚拟列表行）。 */
 export function Stagger({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <motion.div className={className} variants={container} initial="hidden" animate="show">
+    <m.div className={className} variants={container} initial="hidden" animate="show">
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -39,8 +39,8 @@ export function StaggerItem({
   children: ReactNode;
 }) {
   return (
-    <motion.div className={className} variants={item} custom={index}>
+    <m.div className={className} variants={item} custom={index}>
       {children}
-    </motion.div>
+    </m.div>
   );
 }

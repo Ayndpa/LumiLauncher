@@ -9,6 +9,8 @@ pub mod fs;
 pub mod hex;
 pub mod hydrator;
 pub mod jobs;
+pub mod launch_meta;
+pub mod launcher;
 pub mod paths;
 pub mod redact;
 

@@ -1,5 +1,5 @@
 import { Languages } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useTranslation } from "react-i18next";
 import type { InstanceSummary, RecentWorld } from "@/lib/bindings";
 import { imageAt } from "@/lib/cover";
@@ -35,7 +35,7 @@ export function Scene({
       <div aria-hidden className="absolute inset-0 bg-linear-to-b from-sky-top to-sky-bottom" />
       <AnimatePresence initial={false}>
         {art && (
-          <motion.div
+          <m.div
             key={step}
             aria-hidden
             className="absolute inset-0"
@@ -45,7 +45,7 @@ export function Scene({
           >
             <SceneBackground kind={art} />
             <div className="absolute inset-0 bg-linear-to-t from-hero-scrim/65 via-transparent to-transparent" />
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
       {/* 地平线上的一层光雾（主色，换实例时一起变） */}
@@ -55,7 +55,7 @@ export function Scene({
       />
       <LightField count={12} seed={3} area="low" className="absolute inset-0" />
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div
+        <m.div
           key={step}
           className="absolute inset-0 flex items-center justify-center p-10"
           initial={{ opacity: 0, y: 10 }}
@@ -66,7 +66,7 @@ export function Scene({
             <div aria-hidden className="relative grid place-items-center">
               <GlowOrb className="size-56" />
               <span className="absolute grid size-20 place-items-center rounded-panel lumi-mat-float text-accent">
-                <Languages className="size-9" />
+                <Languages className="size-6" />
               </span>
             </div>
           )}
@@ -74,7 +74,7 @@ export function Scene({
           {step === "account" && <Stage />}
           {step === "look" && <MiniHome />}
           {step === "ready" && <ReadyPicture ready={ready} />}
-        </motion.div>
+        </m.div>
       </AnimatePresence>
     </aside>
   );

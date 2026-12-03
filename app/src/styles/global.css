@@ -23,7 +23,6 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-recessed: var(--surface-recessed);
-  --color-surface-elevated: var(--surface-elevated);
   --color-overlay: var(--overlay);
   --color-overlay-card: var(--overlay-card);
   --color-surface-hover: var(--surface-hover);
@@ -87,7 +86,6 @@
   --ease-in-out: var(--motion-ease-in-out);
 
   --shadow-raised: var(--shadow-raised);
-  --shadow-card-hover: var(--shadow-card-hover);
   --shadow-overlay: var(--shadow-overlay);
   --shadow-cta: var(--shadow-cta);
 }
@@ -567,9 +565,7 @@
   box-shadow:
     0 0 0 1px var(--mat-float-edge),
     var(--mat-float-shadow);
-  transition:
-    box-shadow var(--motion-press) var(--motion-ease-out),
-    scale var(--motion-press) var(--motion-ease-out);
+  transition: scale var(--motion-press) var(--motion-ease-out);
   &:where(:not(:disabled):hover) {
     box-shadow:
       0 0 0 2px var(--surface),
@@ -591,7 +587,6 @@
   box-shadow: 0 0 0 1px var(--line);
   transition:
     opacity var(--motion-press) var(--motion-ease-out),
-    box-shadow var(--motion-press) var(--motion-ease-out),
     scale var(--motion-press) var(--motion-ease-out);
   &:where(:hover) {
     box-shadow: 0 0 0 1px var(--line-strong);
@@ -752,13 +747,8 @@
   }
 
   /* 游戏运行或窗口隐藏时，冻结全部非必要背景与环境动画以保证 0% GPU 抢帧 */
-  :root[data-lumi-paused="true"] .mote,
-  :root[data-lumi-paused="true"] .lumi-hero-breathe,
-  :root[data-lumi-paused="true"] .lumi-cta-breath,
   :root[data-lumi-paused="true"] .lumi-cta-orbit,
-  :root[data-lumi-paused="true"] .lumi-character-shadow,
   :root[data-lumi-paused="true"] .lumi-character-sparkle,
-  :root[data-lumi-paused="true"] .lumi-invite-sparkle,
   :root[data-lumi-paused="true"] .lumi-torch-flame,
   :root[data-lumi-paused="true"] .lumi-torch-glow,
   :root[data-lumi-paused="true"] .lumi-rain-drop,
@@ -769,14 +759,23 @@
   :root[data-lumi-paused="true"] .lumi-spinner-dot,
   :root[data-lumi-paused="true"] .animate-ping,
   :root[data-lumi-paused="true"] .animate-spin,
+  :root[data-lumi-paused="true"] .will-change-transform,
+  :root[data-fx="lite"] .will-change-transform,
   :root[data-lumi-state="playing"] .animate-ping,
   :root[data-lumi-state="playing"] .animate-spin {
     animation-play-state: paused !important;
     will-change: auto !important;
   }
-  /* 离开首页：世界背景上的光点和封面呼吸停在当前帧；保留 GPU 合成层不拆建，避免切页首帧顿挫 */
-  [data-receded] .mote,
-  [data-receded] .lumi-hero-breathe {
+  /* 智能静驻（失焦超 3s 或无人交互超 15s）：100% 保留黑曜石/白瓷液态玻璃与 GPU 合成层，
+     仅将剩余 CSS 环境动画停在当前一帧（主环境光效由 lib/ambientClock 30FPS 统一休眠），鼠标移入或回焦 0ms 续播 */
+  :root[data-lumi-idle="true"] .lumi-cta-orbit,
+  :root[data-lumi-idle="true"] .lumi-character-sparkle,
+  :root[data-lumi-idle="true"] .lumi-torch-flame,
+  :root[data-lumi-idle="true"] .lumi-torch-glow,
+  :root[data-lumi-idle="true"] .lumi-rain-drop,
+  :root[data-lumi-idle="true"] .lumi-zzz,
+  :root[data-lumi-idle="true"] .lumi-sign-bob,
+  :root[data-lumi-idle="true"] .animate-ping {
     animation-play-state: paused !important;
   }
   /* 循环动画（运行中的绿点、加载圈）：流畅模式、减少动效下必须彻底禁用，防止被 1ms 规则变成 1000Hz 频闪 */
@@ -983,33 +982,6 @@
     text-align: center;
   }
 
-  /*
-   * 微光的光点（docs/DESIGN.md 第 6 节「环境光效」）：一颗颗柔光慢慢往上飘、亮起又淡掉。
-   * 只动 transform 和 opacity；时长、延迟、位置由组件写在 style 里（--mote-*）。
-   * 流畅模式、减少动效（系统的和应用的）下停住，留一半亮度当静态的装饰。
-   */
-  .mote {
-    position: absolute;
-    border-radius: 9999px;
-    background: radial-gradient(circle, var(--mote) 0%, var(--mote-core) 28%, transparent 70%);
-    opacity: 0;
-    animation: mote-drift var(--mote-duration, 9s) ease-in-out var(--mote-delay, 0s) infinite;
-    will-change: transform, opacity;
-  }
-  [data-fx="lite"] .mote,
-  [data-reduce-motion="true"] .mote {
-    animation: none !important;
-    will-change: auto !important;
-    opacity: 0.5;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mote {
-      animation: none !important;
-      will-change: auto !important;
-      opacity: 0.5;
-    }
-  }
-
   .lumi-cta-breath,
   .lumi-cta-press,
   .lumi-progress-shimmer {
@@ -1056,7 +1028,6 @@
     :root[data-fx="rich"]:not([data-reduce-motion="true"]) {
       & .lumi-cta-breath {
         display: block;
-        animation: lumi-breathe 3s var(--motion-ease-in-out) infinite;
       }
 
       & .lumi-cta-orbit {
@@ -1070,25 +1041,8 @@
         animation: lumi-orbit 8s linear infinite;
       }
 
-      & .lumi-character-float {
-        animation: lumi-character-float 4.4s var(--motion-ease-in-out) infinite;
-      }
-
-      & .lumi-character-shadow {
-        animation: lumi-character-shadow 4.4s var(--motion-ease-in-out) infinite;
-      }
-
-      & .lumi-character-hop {
-        transform-origin: center bottom;
-        animation: lumi-character-hop 560ms var(--motion-spring-ritual) both;
-      }
-
-      & .lumi-character-sparkle {
+      & .group:hover .lumi-character-sparkle {
         animation: lumi-character-sparkle 2.4s var(--motion-ease-in-out) infinite;
-      }
-
-      & .lumi-invite-sparkle {
-        animation: lumi-invite-sparkle 3.2s var(--motion-ease-in-out) infinite;
       }
 
       & .lumi-character-hop-dot {
@@ -1121,7 +1075,7 @@
       }
 
       & .group\/avatar:hover .lumi-avatar-tilt {
-        animation: lumi-avatar-tilt 480ms var(--motion-spring-snap) both;
+        animation: lumi-avatar-tilt 480ms var(--motion-ease-out) both;
       }
 
       & .lumi-orb-ripple {
@@ -1129,11 +1083,11 @@
       }
 
       & .lumi-orb-bounce {
-        animation: lumi-orb-bounce 420ms var(--motion-spring-snap) both;
+        animation: lumi-orb-bounce 420ms var(--motion-ease-out) both;
       }
 
       & .lumi-orb-burst-dot {
-        animation: lumi-orb-burst-dot 620ms var(--motion-ease-out) both;
+        animation: lumi-orb-burst-dot 560ms var(--motion-ease-out) both;
       }
 
       & .lumi-icon-back,
@@ -1163,7 +1117,8 @@
 
       & .lumi-cta:hover .lumi-cta-breath {
         animation: none;
-        opacity: 1;
+        opacity: 1 !important;
+        transform: scale(1) !important;
       }
 
       & .lumi-cta-press {
@@ -1183,11 +1138,6 @@
           transparent 100%
         );
         animation: lumi-particle var(--motion-page) var(--motion-ease-out) both;
-      }
-
-      & .lumi-hero-breathe {
-        animation: lumi-hero-breathe 24s var(--motion-ease-in-out) infinite;
-        will-change: transform;
       }
 
       & .lumi-progress-shimmer {
@@ -1251,9 +1201,9 @@
  * 组件库的样式不在层里，这里也不放进层，并且多一级选择器才盖得住。
  */
 :root [data-sonner-toaster][data-sonner-theme] {
-  --normal-bg: var(--overlay);
+  --normal-bg: var(--mat-float-bg);
   --normal-bg-hover: var(--surface-hover);
-  --normal-border: var(--line);
+  --normal-border: var(--mat-float-edge);
   --normal-border-hover: var(--line-strong);
   --normal-text: var(--fg);
   --border-radius: var(--r-panel);
@@ -1261,7 +1211,7 @@
   font-family: var(--font-ui);
 }
 :root [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
-  box-shadow: var(--shadow-overlay);
+  box-shadow: var(--mat-float-shadow);
 }
 :root [data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
   color: var(--accent);
@@ -1271,18 +1221,6 @@
 }
 :root [data-sonner-toaster] [data-sonner-toast] [data-description] {
   color: var(--fg-muted);
-}
-
-@keyframes lumi-breathe {
-  0%,
-  100% {
-    opacity: 0.25;
-    transform: scale(0.84);
-  }
-  50% {
-    opacity: 0.72;
-    transform: scale(1.12);
-  }
 }
 
 @keyframes lumi-press-ring {
@@ -1341,47 +1279,6 @@
   }
 }
 
-/* 鹰角风格窗口淡出 / 唤起：自然柔雾渐变虚化（零向任务栏缩小） */
-@keyframes lumi-character-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
-
-@keyframes lumi-character-shadow {
-  0%,
-  100% {
-    opacity: 0.85;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.62;
-    transform: scale(0.93);
-  }
-}
-
-@keyframes lumi-character-hop {
-  0% {
-    transform: translateY(0) scale(1, 1) rotate(0deg);
-  }
-  20% {
-    transform: translateY(2px) scale(1.06, 0.94) rotate(-3deg);
-  }
-  48% {
-    transform: translateY(-13px) scale(0.97, 1.04) rotate(5deg);
-  }
-  74% {
-    transform: translateY(1px) scale(1.02, 0.98) rotate(-2deg);
-  }
-  100% {
-    transform: translateY(0) scale(1, 1) rotate(0deg);
-  }
-}
-
 @keyframes lumi-character-sparkle {
   0%,
   100% {
@@ -1391,18 +1288,6 @@
   50% {
     opacity: 1;
     transform: scale(1.15) rotate(22deg);
-  }
-}
-
-@keyframes lumi-invite-sparkle {
-  0%,
-  100% {
-    opacity: 0.72;
-    transform: scale(0.94) rotate(-6deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.12) rotate(12deg);
   }
 }
 
@@ -1528,35 +1413,6 @@
   }
   100% {
     transform: scale(1);
-  }
-}
-
-/* 光点：从下面淡入、往上飘一小段、再淡掉（docs/DESIGN.md 第 6 节「环境光效」） */
-@keyframes mote-drift {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) scale(0.6);
-  }
-  30% {
-    opacity: var(--mote-alpha, 0.9);
-  }
-  70% {
-    opacity: var(--mote-alpha, 0.9);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--mote-sway, 6px), var(--mote-rise, -48px), 0) scale(1);
-  }
-}
-
-/* 首页世界封面极慢呼吸推近：只动 transform，流畅与减少动效下静止 */
-@keyframes lumi-hero-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.035);
   }
 }
 

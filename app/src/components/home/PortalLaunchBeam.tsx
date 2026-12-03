@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { duration, ease } from "@/lib/motion";
 
 /**
@@ -10,7 +10,7 @@ export function PortalLaunchBeam({ active, stageText }: { active: boolean; stage
   return (
     <AnimatePresence>
       {active && (
-        <motion.div
+        <m.div
           role="status"
           aria-live="polite"
           className="pointer-events-none fixed inset-x-0 bottom-0 z-(--z-hud) flex flex-col items-center lumi-window-bottom-inset"
@@ -31,7 +31,7 @@ export function PortalLaunchBeam({ active, stageText }: { active: boolean; stage
               className="absolute inset-x-0 bottom-0 h-px bg-linear-to-r from-transparent via-accent/70 to-transparent shadow-[0_0_12px_var(--accent)]"
             />
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

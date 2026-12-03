@@ -1,0 +1,35 @@
+[package]
+name = "lumi-java"
+description = "Lumi L3 Java 运行时域：本机扫描、偏好管理、版本选择与 Mojang 官方运行时下载"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+specta = ["dep:specta", "lumi-foundation/specta", "lumi-meta/specta"]
+
+[dependencies]
+lumi-foundation = { workspace = true }
+lumi-net = { workspace = true }
+lumi-meta = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+specta = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "fs", "time"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+winreg = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

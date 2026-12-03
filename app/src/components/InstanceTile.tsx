@@ -1,5 +1,5 @@
 import { FolderOpen, Pin, Trash2, Unlink } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { memo, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -18,7 +18,7 @@ import { LoaderBadgeIcon } from "./art/LoaderBadgeIcon";
 import { openInstanceFolder } from "./HomeHero";
 import { instanceMenuItems } from "./instanceMenu";
 import { PlayButton } from "./PlayButton";
-import { Truncated } from "./ui/HoverCard";
+import { HoverHint, Truncated } from "./ui/HoverCard";
 import { Menu } from "./ui/Menu";
 import { Tag } from "./ui/Tag";
 import { WorldPicture } from "./WorldPicture";
@@ -64,7 +64,7 @@ export function InstanceCover({
   );
 
   return (
-    <motion.div
+    <m.div
       layoutId={shared ? `cover-${instance.id}` : undefined}
       className={`overflow-hidden bg-accent-soft ${className}`}
     >
@@ -95,7 +95,7 @@ export function InstanceCover({
           worldHue={iconAccent?.hue}
         />
       )}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -158,22 +158,22 @@ export const InstanceTile = memo(function InstanceTile({
           isCard ? "aspect-video w-full" : "h-12 w-20 shrink-0 rounded-row"
         }`}
       >
-        <InstanceCover
-          instance={instance}
-          world={world}
-          shared={shared}
-          compact={!isCard}
-          width={isCard ? 400 : 120}
-          className="relative size-full transition-transform duration-(--motion-enter) ease-out group-hover:scale-[1.025]"
-        />
+        <div className="hover-zoom relative size-full transition-[scale] duration-(--motion-enter) ease-out group-hover:scale-[1.025]">
+          <InstanceCover
+            instance={instance}
+            world={world}
+            shared={shared}
+            compact={!isCard}
+            width={isCard ? 400 : 120}
+            className="relative size-full"
+          />
+        </div>
       </div>
       <div className={`flex min-w-0 flex-1 items-center ${isCard ? "gap-3 px-3.5 py-3" : "gap-3"}`}>
         {isCard && (
-          <LoaderBadgeIcon
-            loader={instance.loader}
-            title={instance.loader ?? t("create.vanilla")}
-            className="size-8 shrink-0"
-          />
+          <HoverHint hint={instance.loader ?? t("create.vanilla")} className="shrink-0">
+            <LoaderBadgeIcon loader={instance.loader} className="size-8 shrink-0" />
+          </HoverHint>
         )}
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -192,11 +192,12 @@ export const InstanceTile = memo(function InstanceTile({
           </div>
           {!isCard ? (
             <p className="flex min-w-0 items-center gap-1.5 text-fg-muted text-xs leading-snug tabular-nums">
-              <LoaderBadgeIcon
-                loader={instance.loader}
-                title={instance.loader ?? t("create.vanilla")}
-                className="size-4 shrink-0"
-              />
+              <HoverHint
+                hint={instance.loader ?? t("create.vanilla")}
+                className="inline-flex shrink-0"
+              >
+                <LoaderBadgeIcon loader={instance.loader} className="size-4 shrink-0" />
+              </HoverHint>
               <span className="truncate">{instanceSubtitle(instance)}</span>
               <span aria-hidden className="opacity-45">
                 ·

@@ -1,5 +1,5 @@
 import { AlertTriangle, CircleCheck, ScrollText, Square, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
@@ -76,7 +76,7 @@ export function LaunchCapsule() {
   return (
     <AnimatePresence>
       {session && (
-        <motion.div
+        <m.div
           key={`${session.instanceId}-${session.startedAt}`}
           className={`-translate-x-1/2 fixed top-13 z-(--z-dock) w-[min(520px,calc(100%-6rem))] ${
             onHome ? "left-1/2" : "left-[calc(50%+24px)]"
@@ -167,7 +167,7 @@ export function LaunchCapsule() {
               <ProgressBar value={(progress.done ?? 0) / progress.total} label={title} />
             ) : null}
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

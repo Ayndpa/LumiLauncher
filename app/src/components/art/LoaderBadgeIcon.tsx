@@ -17,8 +17,13 @@ export function LoaderBadgeIcon({
   if (kind === "neoforge") {
     // 原创橙狐狸徽章（NeoForge 意象）
     return (
-      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden={!title}>
-        {title && <title>{title}</title>}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-label={title}
+        aria-hidden={!title}
+      >
         {/* 双耳 */}
         <path
           d="M4.5 9.5L5.5 3.5L10 7.2Z"
@@ -63,8 +68,13 @@ export function LoaderBadgeIcon({
   if (kind === "fabric") {
     // 原创高清羊皮卷轴（16px 下仍具鲜明双卷边与高对比折线轮廓）
     return (
-      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden={!title}>
-        {title && <title>{title}</title>}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-label={title}
+        aria-hidden={!title}
+      >
         {/* 卷轴展开纸身（斜 45°） */}
         <path
           d="M12.8 4.2L19.8 11.2L11.2 19.8L4.2 12.8Z"
@@ -104,8 +114,13 @@ export function LoaderBadgeIcon({
   if (kind === "forge") {
     // 原创高清钢制铁砧（Forge 意象）
     return (
-      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden={!title}>
-        {title && <title>{title}</title>}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-label={title}
+        aria-hidden={!title}
+      >
         <path
           d="M2.5 7.5H21.5L19 12H7L2.5 9.5V7.5Z"
           fill="#cbd5e1"
@@ -135,8 +150,13 @@ export function LoaderBadgeIcon({
   if (kind === "legacyfabric" || kind === "legacy") {
     // 原创复古丝织羊皮卷轴（Legacy Fabric 1.3.2–1.13.2 意象）
     return (
-      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden={!title}>
-        {title && <title>{title}</title>}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-label={title}
+        aria-hidden={!title}
+      >
         <path
           d="M12.8 4.4L19.6 11.2L11.2 19.6L4.4 12.8Z"
           fill="#e2cca3"
@@ -172,8 +192,13 @@ export function LoaderBadgeIcon({
   if (kind === "babric") {
     // 原创远古 Beta b1.7.3 怀旧织方（Beta 草木棕绿 + 暖织线网格）
     return (
-      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden={!title}>
-        {title && <title>{title}</title>}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-label={title}
+        aria-hidden={!title}
+      >
         <rect
           x="3.5"
           y="3.5"
@@ -199,8 +224,13 @@ export function LoaderBadgeIcon({
   if (kind === "quilt") {
     // 原创紫韵拼布（Quilt 意象）
     return (
-      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden={!title}>
-        {title && <title>{title}</title>}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-label={title}
+        aria-hidden={!title}
+      >
         <rect
           x="3.5"
           y="3.5"
@@ -249,8 +279,13 @@ export function LoaderBadgeIcon({
 
   // 原版立体草方块
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden={!title}>
-      {title && <title>{title}</title>}
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-label={title}
+      aria-hidden={!title}
+    >
       <polygon
         points="12,3 20.5,7.8 12,12.6 3.5,7.8"
         fill="#68cf55"

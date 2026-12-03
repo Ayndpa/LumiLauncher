@@ -1,5 +1,5 @@
 import { Search, X } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { duration, ease, spring } from "@/lib/motion";
@@ -117,7 +117,7 @@ export function SettingsShell<T extends string>({
               )}
             </div>
           )}
-          <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-0.5">
+          <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 py-1">
             {needle ? (
               matches.length > 0 ? (
                 matches.map((item) => (
@@ -178,7 +178,7 @@ export function SettingsShell<T extends string>({
           <div className="sticky top-0 z-(--z-sticky) flex min-h-14 shrink-0 items-center justify-between gap-4 border-line-hairline border-b bg-mat-panel px-7 pr-14">
             <div className="flex min-w-0 items-center gap-2.5">
               {activeIcon && (
-                <motion.span
+                <m.span
                   key={current}
                   aria-hidden
                   initial={{ scale: 0.82, rotate: -10, opacity: 0.6 }}
@@ -187,7 +187,7 @@ export function SettingsShell<T extends string>({
                   className="lumi-settings-badge grid size-8 shrink-0 place-items-center rounded-row border border-line-hairline bg-accent-soft text-accent-text" // ui-allow: hand-icon-tile 要入场动画（motion.span），大小和 IconTile 32 一样
                 >
                   <LumiIcon name={activeIcon} active />
-                </motion.span>
+                </m.span>
               )}
               <h2 className="truncate font-semibold text-lg tracking-tight text-fg">{label}</h2>
             </div>
@@ -202,7 +202,7 @@ export function SettingsShell<T extends string>({
             </IconButton>
           </div>
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-            <motion.div
+            <m.div
               key={current}
               className="flex min-w-0 flex-col gap-6 px-7 pt-6 pb-8"
               initial={{ opacity: 0, y: 4 }}
@@ -213,7 +213,7 @@ export function SettingsShell<T extends string>({
               }}
             >
               {children}
-            </motion.div>
+            </m.div>
           </div>
         </div>
       </div>

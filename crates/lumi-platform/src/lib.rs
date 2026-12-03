@@ -6,6 +6,7 @@
 //! - 跨平台运行时特征探测（[`hal`]：macOS `-XstartOnFirstThread`、App Translocation、Linux Wayland+NVIDIA 兜底、Wrapper 数组传参）；
 //! - Windows 专用系统调用封装（[`winmem`]：内存整理、提权启动、平滑最小化/还原过渡）。
 
+pub mod clipboard;
 pub mod cow;
 pub mod hal;
 pub mod process;

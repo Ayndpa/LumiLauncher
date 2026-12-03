@@ -85,6 +85,11 @@ describe("locale copy audit", () => {
   it("defines every zh-CN key in en with non-empty values and matching placeholders", () => {
     const missingInEn = zhKeys.filter((k) => !(k in flatEn));
     expect(missingInEn).toEqual([]);
+    // 英文特有的单数复数变体 (*_one) 与后端错误码英文译文 (error.backend.*) 允许只在 en.json 存在；其余多余键视为死键
+    const extraInEn = Object.keys(flatEn).filter(
+      (k) => !(k in flatZh) && !k.endsWith("_one") && !k.startsWith("error.backend."),
+    );
+    expect(extraInEn).toEqual([]);
 
     for (const key of zhKeys) {
       const zhVal = flatZh[key] ?? "";

@@ -1,5 +1,5 @@
 import { Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountView } from "@/lib/bindings";
@@ -181,7 +181,7 @@ function SkinDialog() {
   return (
     <AnimatePresence>
       {open && account && (
-        <motion.div
+        <m.div
           ref={panelRef}
           role="dialog"
           aria-modal="true"
@@ -305,7 +305,7 @@ function SkinDialog() {
               <SkinControls account={account} />
             </section>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

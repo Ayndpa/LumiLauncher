@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -84,14 +84,14 @@ export function Welcome({ choice, world }: { choice: ReadyChoice; world: RecentW
       />
       <LightField count={12} seed={23} className="absolute inset-0" />
       {/* 中间一团柔光（以后放应用图标）：慢慢亮起来，没有边框 */}
-      <motion.div
+      <m.div
         className="relative"
         initial={{ opacity: 0, scale: 0.85 }}
         animate={{ opacity: 1, scale: 1, transition: spring.gentle }}
       >
         <GlowOrb className="size-72" />
-      </motion.div>
-      <motion.div
+      </m.div>
+      <m.div
         className="relative -mt-14 flex flex-col items-center gap-2"
         initial={{ opacity: 0, y: 12 }}
         animate={{
@@ -117,7 +117,7 @@ export function Welcome({ choice, world }: { choice: ReadyChoice; world: RecentW
           {t("onboarding.welcome.start")}
           <ArrowRight className="size-4" aria-hidden />
         </Button>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

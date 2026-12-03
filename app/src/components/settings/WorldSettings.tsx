@@ -1,5 +1,5 @@
 import { AlertTriangle, Download, FolderOpen, RefreshCw, Trash2, Upload } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -382,7 +382,7 @@ export function WorldSettings({
                 className="relative h-2.5 overflow-hidden rounded-pill bg-surface-hover"
               >
                 {barSegments.map((seg) => (
-                  <motion.div
+                  <m.div
                     key={seg.key}
                     className={`absolute inset-0 origin-left ${seg.color}`}
                     initial={false}

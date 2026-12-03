@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { barParts, gb } from "@/lib/memory";
 import { spring } from "@/lib/motion";
@@ -33,13 +33,13 @@ export function MemoryBar({ totalMb, availableMb, gameMb, gameIsMax = false }: M
         })}
         className="relative h-3 overflow-hidden rounded-pill lumi-mat-well"
       >
-        <motion.div
+        <m.div
           className={`absolute inset-0 origin-left ${parts.over ? "bg-warning" : "bg-accent"}`}
           initial={false}
           animate={{ x: `${parts.used * 100}%`, scaleX: parts.usedAndGame - parts.used }}
           transition={spring.gentle}
         />
-        <motion.div
+        <m.div
           className="absolute inset-0 origin-left bg-fg-muted/45"
           initial={false}
           animate={{ scaleX: parts.used }}

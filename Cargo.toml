@@ -6,15 +6,22 @@ members = [
     "crates/lumi-storage",
     "crates/lumi-net",
     "crates/lumi-saves",
+    "crates/lumi-instance",
+    "crates/lumi-meta",
+    "crates/lumi-auth",
+    "crates/lumi-java",
+    "crates/lumi-install",
+    "crates/lumi-content",
+    "crates/lumi-modpack",
+    "crates/lumi-launch",
     "crates/lumi-plugin",
     "crates/core",
     "crates/cli",
-    "crates/winmem",
     "app/src-tauri",
 ]
 
 [workspace.package]
-version = "0.8.2"
+version = "0.8.3"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-only"
@@ -26,9 +33,16 @@ lumi-platform = { path = "crates/lumi-platform" }
 lumi-storage = { path = "crates/lumi-storage" }
 lumi-net = { path = "crates/lumi-net" }
 lumi-saves = { path = "crates/lumi-saves" }
+lumi-instance = { path = "crates/lumi-instance" }
+lumi-meta = { path = "crates/lumi-meta" }
+lumi-auth = { path = "crates/lumi-auth" }
+lumi-java = { path = "crates/lumi-java" }
+lumi-install = { path = "crates/lumi-install" }
+lumi-content = { path = "crates/lumi-content" }
+lumi-modpack = { path = "crates/lumi-modpack" }
+lumi-launch = { path = "crates/lumi-launch" }
 lumi-plugin = { path = "crates/lumi-plugin" }
 launcher-core = { path = "crates/core" }
-winmem = { path = "crates/winmem" }
 
 anyhow = "1"
 blake3 = "1"
@@ -70,7 +84,7 @@ tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 uuid = { version = "1", features = ["v4"] }
 winreg = "0.56"
-# 只给 crates/winmem（整理内存）用：界面框架已经带了这个版本，只多开几个功能
+# 给 lumi-platform（Windows HAL / 内存整理 / 注册表）用：界面框架已经带了这个版本，只多开几个功能
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
@@ -102,7 +116,6 @@ tauri-plugin-updater = { version = "=2.14.1", default-features = false, features
 specta = { version = "=2.0.0-rc.26", features = ["derive"] }
 specta-typescript = "=0.0.13"
 tauri-specta = { version = "=2.0.0-rc.26", features = ["derive", "typescript"] }
-windows-version = "0.1"
 windows = { version = "0.62", default-features = false, features = ["Networking_Connectivity"] }
 
 [workspace.lints.rust]

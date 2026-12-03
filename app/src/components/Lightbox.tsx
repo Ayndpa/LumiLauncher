@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -58,7 +58,7 @@ export function Lightbox({
   return createPortal(
     <AnimatePresence onExitComplete={releaseBlur}>
       {image && index !== null && (
-        <motion.div
+        <m.div
           role="dialog"
           aria-modal="true"
           aria-label={image.title ?? t("discover.project.close")}
@@ -72,7 +72,7 @@ export function Lightbox({
           }}
           onClick={onClose}
         >
-          <motion.img
+          <m.img
             key={image.url}
             src={image.url}
             alt={image.title ?? ""}
@@ -153,7 +153,7 @@ export function Lightbox({
               </div>
             </>
           )}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

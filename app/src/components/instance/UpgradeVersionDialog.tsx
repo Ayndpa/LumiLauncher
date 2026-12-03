@@ -1,37 +1,19 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import {
-  ArrowRight,
-  ArrowUpCircle,
-  CircleAlert,
-  CircleCheck,
-  ExternalLink,
-  Lock,
-  Package,
-  PauseCircle,
-  RotateCcw,
-  Search,
-  ShieldAlert,
-} from "lucide-react";
+import { ArrowRight, RotateCcw, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { type LoaderChoice, useVersionLoaderPicker } from "@/hooks/useVersionLoaderPicker";
 import { unwrap } from "@/lib/api";
 import {
   commands,
   type GameVersionCategory,
-  type GameVersionEntry,
   type InstanceSummary,
-  type LoaderKind,
-  type LoaderRef,
-  type LoaderVersion,
   type ModUpgradeAction,
-  type ModUpgradeItem,
   type ModUpgradeStatus,
   type UpgradeChoice,
   type UpgradeMode,
 } from "@/lib/bindings";
-import { fallbackLoaderChoice, isLoaderCompatible, LOADER_LABELS } from "@/lib/loaders";
+import { isLoaderCompatible, LOADER_LABELS } from "@/lib/loaders";
 import { logError, reportError } from "@/lib/report";
 import { playLumiSound } from "@/lib/sound";
 import { rememberCopy, useGameStore } from "@/stores/game";
@@ -39,13 +21,18 @@ import { ActionChip } from "../ui/ActionChip";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
-import { HoverHint, Truncated } from "../ui/HoverCard";
+import { HoverHint } from "../ui/HoverCard";
 import { Notice } from "../ui/Notice";
 import { Segmented } from "../ui/Segmented";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import {
+  defaultActionFor,
+  formatLoader,
+  ModCompatibilityList,
+  parseCurrentLoader,
+} from "./upgrade/ModCompatibilityList";
 
-type LoaderChoice = "vanilla" | LoaderKind;
 type StatusFilter = "all" | ModUpgradeStatus;
 
 const UPGRADE_CATEGORIES: { id: GameVersionCategory; labelKey: string }[] = [
@@ -65,246 +52,6 @@ const UPGRADE_LOADERS: { id: LoaderChoice; labelKey?: string }[] = [
   { id: "babric" },
 ];
 
-interface CatalogResult {
-  key: string;
-  versions: LoaderVersion[] | "unsupported" | "error";
-}
-
-function parseCurrentLoader(label: string | null): LoaderRef | null {
-  if (!label) return null;
-  const trimmed = label.trim();
-  if (/^legacy\s+fabric\s+/i.test(trimmed)) {
-    const version = trimmed.replace(/^legacy\s+fabric\s+/i, "").trim();
-    return version ? { kind: "legacyfabric", version } : null;
-  }
-  const parts = trimmed.split(/\s+/);
-  const rawKind = parts[0]?.toLowerCase();
-  const version = parts.slice(1).join(" ");
-  if (!version) return null;
-  if (
-    rawKind === "neoforge" ||
-    rawKind === "fabric" ||
-    rawKind === "forge" ||
-    rawKind === "quilt" ||
-    rawKind === "legacyfabric" ||
-    rawKind === "babric"
-  ) {
-    return { kind: rawKind, version };
-  }
-  return null;
-}
-
-function formatLoader(loader: LoaderRef | null, vanillaLabel: string): string {
-  return loader ? `${LOADER_LABELS[loader.kind]} ${loader.version}` : vanillaLabel;
-}
-
-function defaultActionFor(
-  item: ModUpgradeItem,
-  updateMods: boolean,
-  disableIncompatible: boolean,
-): ModUpgradeAction {
-  if (item.status === "upgradable") return updateMods ? "upgrade" : "keep";
-  if (item.status === "incompatible") return disableIncompatible ? "disable" : "keep";
-  return "keep";
-}
-
-function StatusBadge({ status }: { status: ModUpgradeStatus }) {
-  const { t } = useTranslation();
-  const tone =
-    status === "incompatible"
-      ? "text-danger"
-      : status === "upgradable" || status === "compatible"
-        ? "text-accent-text"
-        : "text-fg-muted";
-  const Icon =
-    status === "incompatible"
-      ? CircleAlert
-      : status === "upgradable"
-        ? ArrowUpCircle
-        : status === "compatible"
-          ? CircleCheck
-          : status === "locked"
-            ? Lock
-            : status === "disabled"
-              ? PauseCircle
-              : ShieldAlert;
-
-  return (
-    <span className={`inline-flex shrink-0 items-center gap-1 text-xs ${tone}`}>
-      <Icon className="size-4" aria-hidden />
-      {t(`upgrade.status.${status}`)}
-    </span>
-  );
-}
-
-function ActionButton({
-  item,
-  action,
-  overridden,
-  onChange,
-}: {
-  item: ModUpgradeItem;
-  action: ModUpgradeAction;
-  overridden: boolean;
-  onChange: (next: ModUpgradeAction) => void;
-}) {
-  const { t } = useTranslation();
-  if (item.status === "disabled") return null;
-
-  const options: ModUpgradeAction[] =
-    item.status === "upgradable" ? ["upgrade", "keep", "disable"] : ["keep", "disable"];
-
-  const nextAction = () => {
-    const idx = options.indexOf(action);
-    const next = options[(idx + 1) % options.length] ?? "keep";
-    onChange(next);
-  };
-
-  /** 这个模组要做的事（不是选中）：升级是好消息（主色），停用是危险（红），保留是灰色信息 */
-  const tone = {
-    upgrade: "border-line-accent bg-accent-soft text-accent-text",
-    disable: "border-danger/40 bg-danger/10 text-danger",
-    keep: "border-line bg-bg text-fg-muted",
-  }[action];
-
-  return (
-    <button
-      type="button"
-      onClick={nextAction}
-      title={t("upgrade.action.cycleHint")}
-      className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-pill border px-2 text-xs transition-colors duration-(--motion-press) hover:brightness-110 ${tone} ${
-        overridden ? "font-medium" : ""
-      }`}
-    >
-      {t(`upgrade.action.${action}`)}
-    </button>
-  );
-}
-
-/** 虚拟滚动的模组兼容列表（支持百级以上模组流畅浏览、图标与中文名展示、单条动作覆写） */
-function ModCompatibilityList({
-  mods,
-  updateMods,
-  disableIncompatible,
-  modActions,
-  onAction,
-}: {
-  mods: ModUpgradeItem[];
-  updateMods: boolean;
-  disableIncompatible: boolean;
-  modActions: Record<string, ModUpgradeAction>;
-  onAction: (fileName: string, action: ModUpgradeAction) => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const isZh = i18n.language === "zh-CN";
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const virtualizer = useVirtualizer({
-    count: mods.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => 54,
-    overscan: 6,
-  });
-
-  if (mods.length === 0) {
-    return (
-      <div className="rounded-panel lumi-mat-card px-4 py-6 text-center text-fg-muted text-sm">
-        {t("upgrade.filter.empty")}
-      </div>
-    );
-  }
-
-  return (
-    <div ref={scrollRef} className="max-h-60 overflow-y-auto rounded-panel lumi-mat-card">
-      <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-        {virtualizer.getVirtualItems().map((row) => {
-          const item = mods[row.index];
-          if (!item) return null;
-          const primaryTitle = isZh && item.titleZh ? item.titleZh : item.title;
-          const secondaryTitle =
-            isZh && item.titleZh && item.titleZh !== item.title ? item.title : null;
-          const defAction = defaultActionFor(item, updateMods, disableIncompatible);
-          const effective = modActions[item.fileName] ?? defAction;
-          const overridden =
-            modActions[item.fileName] !== undefined && modActions[item.fileName] !== defAction;
-          return (
-            <div
-              key={item.fileName}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                height: row.size,
-                transform: `translateY(${row.start}px)`,
-              }}
-              className="flex items-center justify-between gap-2.5 border-line/60 border-b px-3 text-sm last:border-b-0"
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                {item.iconUrl ? (
-                  <img
-                    src={item.iconUrl}
-                    alt=""
-                    loading="lazy"
-                    className="size-7 shrink-0 rounded-pill object-cover"
-                  />
-                ) : (
-                  <span className="grid size-7 shrink-0 place-items-center rounded-pill bg-bg text-fg-muted">
-                    <Package className="size-4" aria-hidden />
-                  </span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-1.5">
-                    <Truncated className="block truncate font-medium" text={primaryTitle} />
-                    {secondaryTitle && (
-                      <span className="hidden truncate text-fg-muted text-xs sm:inline">
-                        {secondaryTitle}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 text-fg-muted text-xs tabular-nums">
-                    {(item.currentVersion || item.targetVersion) && (
-                      <span className="truncate">
-                        {item.currentVersion ?? "—"}
-                        {item.targetVersion ? ` → ${item.targetVersion}` : ""}
-                      </span>
-                    )}
-                    {item.delivery === "manual" && (
-                      <span className="shrink-0 text-accent-text">{t("upgrade.manualBadge")}</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <StatusBadge status={item.status} />
-                {item.delivery === "manual" && item.pageUrl && (
-                  <button
-                    type="button"
-                    aria-label={t("upgrade.openDownloadPage")}
-                    title={t("upgrade.openDownloadPage")}
-                    onClick={() => {
-                      if (item.pageUrl) void openUrl(item.pageUrl);
-                    }}
-                    className="grid size-6 place-items-center rounded-pill border border-line text-fg-muted transition-colors duration-(--motion-press) hover:text-fg"
-                  >
-                    <ExternalLink className="size-3" aria-hidden />
-                  </button>
-                )}
-                <ActionButton
-                  item={item}
-                  action={effective}
-                  overridden={overridden}
-                  onChange={(next) => onAction(item.fileName, next)}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 /**
  * 实例版本切换与升级向导（懒加载）：
  * 1. 选择目标 Minecraft 版本与加载器（预检支持中途取消）；
@@ -323,13 +70,23 @@ export default function UpgradeVersionDialog({
   const { t } = useTranslation();
   const currentLoader = useMemo(() => parseCurrentLoader(instance.loader), [instance.loader]);
 
-  const [versionEntries, setVersionEntries] = useState<GameVersionEntry[]>([]);
-  const [category, setCategory] = useState<GameVersionCategory>("release");
-  const [gameVersion, setGameVersion] = useState(instance.gameVersion);
-  const [loader, setLoader] = useState<LoaderChoice>(currentLoader?.kind ?? "vanilla");
-  const [catalog, setCatalog] = useState<CatalogResult | null>(null);
-  const [picked, setPicked] = useState<{ key: string; version: string } | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const picker = useVersionLoaderPicker({
+    open,
+    initialGameVersion: instance.gameVersion,
+    initialLoader: currentLoader?.kind ?? "vanilla",
+  });
+  const {
+    category,
+    versions,
+    gameVersion,
+    effectiveLoader,
+    catalogVersions,
+    loaderVersions,
+    loaderVersion,
+    isVanilla,
+    targetLoader,
+    resetPicker,
+  } = picker;
 
   const [checking, setChecking] = useState(false);
   const [choice, setChoice] = useState<UpgradeChoice | null>(null);
@@ -367,17 +124,9 @@ export default function UpgradeVersionDialog({
     setChecking(false);
   };
 
-  const versionEntriesRef = useRef<GameVersionEntry[]>([]);
-  versionEntriesRef.current = versionEntries;
-
   useEffect(() => {
     if (!open) return;
-    const matched = versionEntriesRef.current.find((e) => e.id === instance.gameVersion);
-    setCategory(matched?.category ?? "release");
-    setGameVersion(instance.gameVersion);
-    setLoader(currentLoader?.kind ?? "vanilla");
-    setPicked(null);
-    setCatalog(null);
+    resetPicker(instance.gameVersion, currentLoader?.kind ?? "vanilla");
     setChoice(null);
     setStatusFilter("all");
     setSearchQuery("");
@@ -387,69 +136,7 @@ export default function UpgradeVersionDialog({
     setUpdateMods(true);
     setInstallDeps(true);
     setDisableIncompatible(true);
-  }, [open, instance.id, instance.gameVersion, currentLoader]);
-
-  useEffect(() => {
-    if (!open || versionEntries.length > 0) return;
-    let active = true;
-    commands
-      .catalogGameVersionEntries()
-      .then(unwrap)
-      .then((list) => {
-        if (!active) return;
-        setVersionEntries(list);
-        const currentEntry = list.find((e) => e.id === instance.gameVersion);
-        if (currentEntry) setCategory(currentEntry.category);
-      })
-      .catch((error: unknown) => {
-        if (active) reportError(error, "读取游戏版本列表");
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, versionEntries.length, instance.gameVersion]);
-
-  const versions = useMemo(
-    () => versionEntries.filter((e) => e.category === category).map((e) => e.id),
-    [versionEntries, category],
-  );
-  const effectiveLoader: LoaderChoice = gameVersion
-    ? fallbackLoaderChoice(loader, gameVersion)
-    : loader;
-
-  const catalogKey = `${gameVersion}:${effectiveLoader}:${attempt}`;
-  useEffect(() => {
-    if (!open || !gameVersion || effectiveLoader === "vanilla") return;
-    let active = true;
-    commands
-      .catalogLoaderVersions(gameVersion, effectiveLoader)
-      .then(unwrap)
-      .then((list) => {
-        if (active) setCatalog({ key: catalogKey, versions: list ?? "unsupported" });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setCatalog({ key: catalogKey, versions: "error" });
-        reportError(error, "读取加载器版本列表");
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, gameVersion, effectiveLoader, catalogKey]);
-
-  const catalogVersions = catalog?.key === catalogKey ? catalog.versions : undefined;
-  const loaderVersions = Array.isArray(catalogVersions) ? catalogVersions : undefined;
-  const pickedVersion = picked?.key === catalogKey ? picked.version : undefined;
-  const loaderVersion = loaderVersions?.some((v) => v.version === pickedVersion)
-    ? (pickedVersion ?? "")
-    : ((loaderVersions?.find((v) => v.stable) ?? loaderVersions?.[0])?.version ?? "");
-
-  const isVanilla = effectiveLoader === "vanilla";
-  const targetLoader: LoaderRef | null = isVanilla
-    ? null
-    : loaderVersion
-      ? { kind: effectiveLoader, version: loaderVersion }
-      : null;
+  }, [open, instance.id, instance.gameVersion, currentLoader, resetPicker]);
 
   const unchanged =
     gameVersion === instance.gameVersion &&
@@ -723,14 +410,7 @@ export default function UpgradeVersionDialog({
                     label={t(item.labelKey)}
                     onClick={() => {
                       if (!active) playLumiSound("tick");
-                      setCategory(item.id);
-                      const first = versionEntries.find((e) => e.category === item.id)?.id;
-                      if (first) {
-                        setPicked(null);
-                        setCatalog(null);
-                        setGameVersion(first);
-                        setLoader((prev) => fallbackLoaderChoice(prev, first));
-                      }
+                      picker.selectCategory(item.id);
                     }}
                   />
                 );
@@ -744,12 +424,7 @@ export default function UpgradeVersionDialog({
               searchable
               searchPlaceholder={t("create.searchVersion")}
               emptySearchText={t("create.noSearchMatch")}
-              onChange={(version) => {
-                setPicked(null);
-                setCatalog(null);
-                setGameVersion(version);
-                setLoader((prev) => fallbackLoaderChoice(prev, version));
-              }}
+              onChange={picker.selectGameVersion}
               options={versions.map((v) => ({ value: v, label: v }))}
             />
           </div>
@@ -778,9 +453,7 @@ export default function UpgradeVersionDialog({
                       label={label}
                       onClick={() => {
                         if (!selected) playLumiSound("tick");
-                        setPicked(null);
-                        setCatalog(null);
-                        setLoader(item.id);
+                        picker.selectLoader(item.id);
                       }}
                     />
                   </HoverHint>
@@ -801,7 +474,7 @@ export default function UpgradeVersionDialog({
               }
             >
               {catalogVersions === "error" ? (
-                <Button onClick={() => setAttempt((n) => n + 1)}>{t("create.retryCatalog")}</Button>
+                <Button onClick={picker.retryCatalog}>{t("create.retryCatalog")}</Button>
               ) : catalogVersions === "unsupported" ? null : (
                 <Select
                   label={t("create.loaderVersion", { loader: loaderLabel })}
@@ -811,7 +484,7 @@ export default function UpgradeVersionDialog({
                   searchable={(loaderVersions?.length ?? 0) > 8}
                   searchPlaceholder={t("create.searchLoaderVersion")}
                   emptySearchText={t("create.noSearchMatch")}
-                  onChange={(version) => setPicked({ key: catalogKey, version })}
+                  onChange={picker.pickLoaderVersion}
                   options={(loaderVersions ?? []).map((v) => ({
                     value: v.version,
                     label: v.stable ? v.version : t("create.beta", { version: v.version }),
@@ -886,7 +559,7 @@ export default function UpgradeVersionDialog({
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-44 flex-1">
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-muted"
+                    className="pointer-events-none absolute inset-y-0 left-2.5 my-auto size-4 text-fg-muted"
                     aria-hidden
                   />
                   <input

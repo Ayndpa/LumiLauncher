@@ -1,19 +1,17 @@
-import { getBackendErrorMessage } from "@/lib/backendErrors";
 // 实例、游戏会话、后台任务的状态。后端事件在 initGameEvents 里统一订阅，组件只读这里。
 
 import { toast } from "sonner";
 import { create } from "zustand";
 import { CommandError, unwrap } from "@/lib/api";
+import { getBackendErrorMessage } from "@/lib/backendErrors";
 import {
   type AppError,
   type BackupAsk,
   commands,
-  events,
   type InstanceSummary,
   type JobSnapshot,
   type LogLine,
   type MemoryCheck,
-  type PlayRequest,
   type PreflightReport,
   type RecentServer,
   type RecentWorld,
@@ -21,25 +19,21 @@ import {
 } from "@/lib/bindings";
 import i18n from "@/lib/i18n";
 import { logError, reportError } from "@/lib/report";
-import { playLumiSound } from "@/lib/sound";
-import { initAccountEvents, microsoftLoginReasons, useAccountStore } from "./accounts";
-import { useAppStore } from "./app";
-import { initClaimEvents } from "./claims";
-import { initDropEvents } from "./drops";
+import { microsoftLoginReasons, useAccountStore } from "./accounts";
 
 /** 前端日志保留上限：打开日志查看时保留 5000 行，后台静默实例只保留最近 500 行省内存 */
-const MAX_LOG_LINES = 5000;
-const MAX_BACKGROUND_LOG_LINES = 500;
+export const MAX_LOG_LINES = 5000;
+export const MAX_BACKGROUND_LOG_LINES = 500;
 /** 已结束的任务在前端 Store 最多保留最近 20 条（完整记录在后端下载历史） */
 const MAX_FINISHED_JOBS = 20;
 let recentWorldsRequest = 0;
 let nextLogSeq = 1;
 
-function tagLogLines(lines: LogLine[]): Array<LogLine & { _seq: number }> {
+export function tagLogLines(lines: LogLine[]): Array<LogLine & { _seq: number }> {
   return lines.map((line) => ({ ...line, _seq: nextLogSeq++ }));
 }
 
-function pruneFinishedJobs(jobs: Record<string, JobSnapshot>): Record<string, JobSnapshot> {
+export function pruneFinishedJobs(jobs: Record<string, JobSnapshot>): Record<string, JobSnapshot> {
   const finished = Object.values(jobs).filter((j) => j.state !== "running" && j.state !== "paused");
   if (finished.length <= MAX_FINISHED_JOBS) return jobs;
   finished.sort((a, b) => (b.finishedAt ?? b.startedAt ?? 0) - (a.finishedAt ?? a.startedAt ?? 0));
@@ -52,7 +46,7 @@ function pruneFinishedJobs(jobs: Record<string, JobSnapshot>): Record<string, Jo
 }
 
 /** 即时拒绝和后台联网核验失败共用同一个登录或重试入口。 */
-function showLaunchAuthIssue(
+export function showLaunchAuthIssue(
   { code, message }: Pick<AppError, "code" | "message">,
   retry: () => void,
 ): boolean {
@@ -555,297 +549,4 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 }));
 
-/** 正在运行（还没退出）的会话 */
-export function isActive(session: SessionSnapshot | undefined): boolean {
-  const kind = session?.state?.kind;
-  return kind !== undefined && kind !== "exited" && kind !== "crashed";
-}
-
-/** 复制实例的任务 → 复制出来的实例 ID（复制完提示里「去看看」用） */
-const copyTargets = new Map<string, string>();
-
-export function rememberCopy(jobId: string, instanceId: string): void {
-  copyTargets.set(jobId, instanceId);
-}
-
-/** 导出、复制、版本切换/升级、整合包更新任务结束：刷新列表与内容，复制/克隆升级附带「去看看」 */
-function onInstanceJob(payload: JobSnapshot, store: typeof useGameStore): void {
-  const isExport = payload.key.startsWith("instance-export:");
-  const isCopy = payload.key.startsWith("instance-copy:");
-  const isUpgrade = payload.key.startsWith("instance-upgrade:");
-  const isPackUpdate = payload.key.startsWith("modpack-update:");
-  if (!isExport && !isCopy && !isUpgrade && !isPackUpdate) return;
-  if (payload.state === "failed") {
-    toast.error(
-      i18n.t(
-        isExport
-          ? "export.failed"
-          : isUpgrade
-            ? "upgrade.failed"
-            : isPackUpdate
-              ? "packUpdate.failed"
-              : "copy.failed",
-      ),
-      {
-        description: payload.error ?? undefined,
-      },
-    );
-    return;
-  }
-  if (payload.state !== "succeeded") return;
-  if (isExport) {
-    toast.success(i18n.t("export.done"), {
-      description: payload.title,
-      action: {
-        label: i18n.t("export.reveal"),
-        onClick: () =>
-          void commands
-            .instancesRevealExport(payload.id)
-            .then(unwrap)
-            .catch((error: unknown) => reportError(error, "打开导出的整合包所在文件夹")),
-      },
-    });
-    return;
-  }
-  if (isPackUpdate) {
-    void store.getState().refreshInstances();
-    void store.getState().refreshRecentWorlds();
-    store.getState().bumpContent();
-    toast.success(i18n.t("packUpdate.done"), {
-      description: payload.progress.message || payload.title,
-    });
-    return;
-  }
-  const target = (isUpgrade ? payload.instanceId : null) ?? copyTargets.get(payload.id);
-  copyTargets.delete(payload.id);
-  void store.getState().refreshInstances();
-  void store.getState().refreshRecentWorlds();
-  if (isUpgrade) store.getState().bumpContent();
-  const detail = isUpgrade && payload.progress.message ? payload.progress.message : payload.title;
-  const isCloneUpgrade =
-    isUpgrade && target && target !== payload.key.slice("instance-upgrade:".length);
-  const openTarget = isUpgrade ? (isCloneUpgrade ? target : null) : target;
-  toast.success(i18n.t(isUpgrade ? "upgrade.done" : "copy.done"), {
-    description: detail,
-    action: openTarget
-      ? {
-          label: i18n.t("copy.open"),
-          // 不从这里引用路由（会循环引用），哈希路由改地址就会跳过去
-          onClick: () => {
-            window.location.hash = `#/instances/${encodeURIComponent(openTarget)}`;
-          },
-        }
-      : undefined,
-  });
-}
-
-/**
- * 双击桌面快捷方式：直接启动；启动器窗口最小化着，要玩家处理的时候（内存不够、启动出错、
- * 准备失败、游戏崩溃）才把窗口拉出来。
- */
-async function playFromShortcut(request: PlayRequest) {
-  const store = useGameStore;
-  const { instanceId } = request;
-  if (!store.getState().instances.some((i) => i.id === instanceId)) {
-    void commands.windowShow();
-    toast.error(i18n.t("shortcut.missing"), { description: i18n.t("shortcut.missingHint") });
-    return;
-  }
-  if (isActive(store.getState().sessions[instanceId])) {
-    // 已经在玩了：把游戏留着，启动器拉出来让玩家看一眼
-    void commands.windowShow();
-    return;
-  }
-  const started = await store.getState().launch(instanceId, request.world ?? undefined);
-  if (!started) {
-    void commands.windowShow();
-    return;
-  }
-  const stop = store.subscribe((state, before) => {
-    const failed = Object.values(state.jobs).some(
-      (j) =>
-        j.key === `launch:${instanceId}` &&
-        j.state === "failed" &&
-        before.jobs[j.id]?.state === "running",
-    );
-    const kind = state.sessions[instanceId]?.state.kind;
-    const crashed = kind === "crashed" && before.sessions[instanceId]?.state.kind !== "crashed";
-    if (failed || crashed || state.memoryShort || state.preflightAsk) {
-      void commands.windowShow();
-      stop();
-    } else if (kind === "inWorld" || kind === "mainMenu" || kind === "exited") {
-      stop();
-    }
-  });
-}
-
-/** 任务栏图标上的进度：准备时按进度走，游戏窗口出来前一直转，其余不显示 */
-function followTaskbarProgress() {
-  let last: number | null | undefined;
-  return useGameStore.subscribe((state, prev) => {
-    if (state.jobs === prev.jobs && state.sessions === prev.sessions) return;
-    const job = Object.values(state.jobs).find(
-      (j) => j.key.startsWith("launch:") && j.state === "running",
-    );
-    let value: number | null = null;
-    if (job) {
-      const { done, total } = job.progress;
-      value = total ? Math.round(((done ?? 0) / total) * 50) / 50 : -1;
-    } else if (
-      Object.values(state.sessions).some(
-        (s) => s.state.kind === "starting" || s.state.kind === "loading",
-      )
-    ) {
-      value = -1;
-    }
-    if (value === last) return;
-    last = value;
-    void commands.windowProgress(value);
-  });
-}
-
-/** 订阅后端事件并读取初始状态。返回取消订阅的函数。 */
-export async function initGameEvents(): Promise<() => void> {
-  const store = useGameStore;
-  // 先读取首页的数据，进度、日志、补件和拖放监听同时建立。
-  const instancesReady = store.getState().refreshInstances();
-  void store.getState().refreshRecentWorlds();
-  const unlisten = await Promise.all([
-    events.jobUpdated.listen(({ payload }) => {
-      const previous = store.getState().jobs[payload.id];
-      store.setState((s) => ({
-        jobs: pruneFinishedJobs({ ...s.jobs, [payload.id]: payload }),
-      }));
-      // 拖进窗口装的文件：装完说一声，能直接开始游戏
-      if (payload.key.startsWith("drop:") && previous?.state === "running") {
-        const instanceId = payload.key.slice("drop:".length, payload.key.lastIndexOf(":"));
-        const watching = store.getState().tasksOpen;
-        if (payload.state === "succeeded") {
-          store.getState().bumpContent();
-          void store.getState().refreshRecentWorlds();
-          if (!watching)
-            toast.success(i18n.t("drop.done"), {
-              description: payload.title,
-              action: {
-                label: i18n.t("drop.play"),
-                onClick: () => void store.getState().launch(instanceId),
-              },
-            });
-        } else if (payload.state === "failed" && !watching) {
-          toast.error(i18n.t("drop.failed"), { description: payload.error ?? undefined });
-        }
-      }
-      if (
-        previous?.state !== payload.state &&
-        (payload.state === "succeeded" || payload.state === "failed")
-      ) {
-        onInstanceJob(payload, store);
-      }
-      const justFinished = previous?.state === "running" && payload.state === "succeeded";
-      if (!justFinished) return;
-      if (!payload.key.startsWith("launch:")) playLumiSound("complete");
-      if (payload.key.startsWith("instance-create:") || payload.key.startsWith("modpack-import:")) {
-        void store.getState().refreshInstances();
-        void store.getState().refreshRecentWorlds();
-      }
-      if (payload.key.startsWith("content:")) store.getState().bumpContent();
-      // 世界备份、恢复做完：备份列表要刷新；恢复后世界的天数、封面也变了
-      if (payload.key.startsWith("backup:")) {
-        store.getState().bumpBackups();
-        void store.getState().refreshRecentWorlds();
-      }
-    }),
-    events.backupAsk.listen(({ payload }) => {
-      store.setState({ backupAsk: payload });
-    }),
-    // 后台重新扫了挂上的别家目录，实例有变化
-    events.instancesChanged.listen(() => {
-      void store.getState().refreshInstances();
-      void store.getState().refreshRecentWorlds();
-    }),
-    events.shortcutPlay.listen(({ payload }) => {
-      void instancesReady.then(() => playFromShortcut(payload));
-    }),
-    events.deepLinkReceived.listen(({ payload }) => {
-      useAppStore.getState().setDeepLink(payload);
-    }),
-    events.sessionUpdated.listen(({ payload }) => {
-      store.setState((s) => ({ sessions: { ...s.sessions, [payload.instanceId]: payload } }));
-      // 启动后「上次游玩」变了，首页顺序要更新
-      if (payload.state.kind === "starting") void store.getState().refreshInstances();
-      // 游戏退出后天数、游玩时长、截图都会变
-      if (payload.state.kind === "exited" || payload.state.kind === "crashed") {
-        void store.getState().refreshRecentWorlds();
-      }
-    }),
-    events.launchAuthBlocked.listen(({ payload }) => {
-      const { instanceId, world, serverAddress, memoryMb } = payload;
-      const retry = () =>
-        void store.getState().launch(instanceId, world ?? undefined, serverAddress ?? undefined, {
-          memoryMb: memoryMb ?? undefined,
-        });
-      if (!showLaunchAuthIssue(payload, retry)) toast.error(getBackendErrorMessage(payload));
-    }),
-    events.launchRecordSaved.listen(({ payload }) => {
-      store.setState((s) => ({
-        recordsVersion: {
-          ...s.recordsVersion,
-          [payload.instanceId]: (s.recordsVersion[payload.instanceId] ?? 0) + 1,
-        },
-      }));
-    }),
-    events.gameLogBatch.listen(({ payload }) => {
-      store.setState((s) => {
-        const limit =
-          s.logInstance === payload.instanceId ? MAX_LOG_LINES : MAX_BACKGROUND_LOG_LINES;
-        const incoming = tagLogLines(payload.lines);
-        const existing = s.logs[payload.instanceId] ?? [];
-        const merged =
-          existing.length + incoming.length <= limit
-            ? [...existing, ...incoming]
-            : [...existing, ...incoming].slice(-limit);
-        return { logs: { ...s.logs, [payload.instanceId]: merged } };
-      });
-    }),
-  ]);
-
-  const [jobs, sessions, pendingDeepLink] = await Promise.all([
-    commands.jobsList(),
-    commands.launchSessions(),
-    commands.deepLinkTake().catch(() => null),
-  ]);
-  if (pendingDeepLink) {
-    useAppStore.getState().setDeepLink(pendingDeepLink);
-  }
-  store.setState((current) => ({
-    jobs: { ...Object.fromEntries(jobs.map((j) => [j.id, j])), ...current.jobs },
-    sessions: {
-      ...Object.fromEntries(sessions.map((s) => [s.instanceId, s])),
-      ...current.sessions,
-    },
-  }));
-  const stopProgress = followTaskbarProgress();
-  // 桌面快捷方式只需要实例和会话，不等待存档、截图或补件列表。
-  void commands
-    .shortcutTake()
-    .then(async (request) => {
-      if (!request) return;
-      await instancesReady;
-      await playFromShortcut(request);
-    })
-    .catch((error: unknown) => logError(error, "读取快捷方式的启动参数"));
-
-  const [stopClaims, stopDrops, stopAccounts] = await Promise.all([
-    initClaimEvents(),
-    initDropEvents(),
-    initAccountEvents(),
-  ]);
-
-  return () => {
-    for (const stop of unlisten) stop();
-    stopProgress();
-    stopClaims();
-    stopDrops();
-    stopAccounts();
-  };
-}
+export { initGameEvents, isActive, rememberCopy } from "./gameEvents";

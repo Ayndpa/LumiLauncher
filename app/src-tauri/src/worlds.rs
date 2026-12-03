@@ -492,53 +492,18 @@ pub fn worlds_auto_cover_unlock(
 
 /// 分享卡片 PNG 上限（16 MiB，正常 1200×675 卡片约 0.5–2 MiB）
 const MAX_SHARE_CARD_BYTES: usize = 16 * 1024 * 1024;
+#[cfg(test)]
 const PNG_MAGIC: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
 
 fn decode_png_base64(input: &str) -> Result<Vec<u8>, AppError> {
-    let raw = input
-        .trim()
-        .strip_prefix("data:image/png;base64,")
-        .unwrap_or(input.trim());
-    let mut out = Vec::with_capacity((raw.len() / 4) * 3);
-    let mut buf: u32 = 0;
-    let mut bits: u8 = 0;
-    for b in raw.bytes() {
-        if b.is_ascii_whitespace() {
-            continue;
-        }
-        if b == b'=' {
-            break;
-        }
-        let val: u32 = match b {
-            b'A'..=b'Z' => u32::from(b - b'A'),
-            b'a'..=b'z' => u32::from(b - b'a' + 26),
-            b'0'..=b'9' => u32::from(b - b'0' + 52),
-            b'+' => 62,
-            b'/' => 63,
-            _ => {
-                return Err(AppError::new(
-                    "share_card.invalid",
-                    "分享卡片图片数据格式无效",
-                ));
+    launcher_core::auth::skin::decode_png_base64(input, MAX_SHARE_CARD_BYTES).map_err(|err| {
+        match err {
+            launcher_core::auth::skin::SkinError::TooLarge => {
+                AppError::new("share_card.too_large", "分享卡片图片过大")
             }
-        };
-        buf = (buf << 6) | val;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push(((buf >> bits) & 0xff) as u8);
-            if out.len() > MAX_SHARE_CARD_BYTES {
-                return Err(AppError::new("share_card.too_large", "分享卡片图片过大"));
-            }
+            _ => AppError::new("share_card.invalid", "分享卡片图片数据格式无效"),
         }
-    }
-    if !out.starts_with(PNG_MAGIC) {
-        return Err(AppError::new(
-            "share_card.invalid",
-            "生成的分享卡片不是有效的 PNG 图片",
-        ));
-    }
-    Ok(out)
+    })
 }
 
 fn sanitize_card_file_name(suggested: &str) -> String {

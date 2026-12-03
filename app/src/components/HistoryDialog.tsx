@@ -33,7 +33,7 @@ import { isActive, useGameStore } from "@/stores/game";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { EmptyState } from "./ui/EmptyState";
-import { HoverHint } from "./ui/HoverCard";
+import { HoverHint, Truncated } from "./ui/HoverCard";
 import { Notice } from "./ui/Notice";
 import { Segmented } from "./ui/Segmented";
 import { Tag } from "./ui/Tag";
@@ -480,9 +480,11 @@ export function HistoryDialog({
                             )}
                           </div>
                           {entry.error && (
-                            <p className="mt-1 truncate text-2xs text-danger" title={entry.error}>
-                              {entry.error}
-                            </p>
+                            <Truncated
+                              as="p"
+                              className="mt-1 truncate text-2xs text-danger"
+                              text={entry.error}
+                            />
                           )}
                         </div>
 

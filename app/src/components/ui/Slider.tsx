@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 interface SliderProps {
   value: number;
@@ -13,6 +13,17 @@ interface SliderProps {
   valueText?: string;
   disabled?: boolean;
 }
+
+const COMMIT_KEYS = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
 
 /**
  * 胶囊滑块：拖动时在滑块把手上方实时显示当前数值气泡（lumi-num）。
@@ -29,21 +40,41 @@ export function Slider({
   disabled = false,
 }: SliderProps) {
   const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const commitRef = useRef(onCommit);
+  commitRef.current = onCommit;
   const ratio = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
   const fill = ratio * 100;
+
+  // 防止指针移出轨道/窗口后松开导致气泡卡死不收起，同时补发最终提交
+  useEffect(() => {
+    if (!dragging) return;
+    const onUp = () => {
+      setDragging(false);
+      if (inputRef.current) commitRef.current?.(Number(inputRef.current.value));
+    };
+    const onCancel = () => setDragging(false);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    return () => {
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+    };
+  }, [dragging]);
 
   return (
     <div className="relative flex w-full items-center">
       {dragging && !disabled && (
         <span
           aria-hidden
-          className="lumi-num pointer-events-none absolute -top-7 -translate-x-1/2 rounded-badge lumi-mat-float px-2 py-0.5 text-2xs font-medium"
+          className="lumi-num pointer-events-none absolute -top-7 -translate-x-1/2 rounded-pill lumi-mat-float px-2 py-0.5 text-2xs font-medium"
           style={{ left: `calc(${fill}% + ${9 - ratio * 18}px)` }}
         >
           {valueText ?? value}
         </span>
       )}
       <input
+        ref={inputRef}
         type="range"
         className="ui-slider w-full"
         style={{ "--fill": `${fill}%` } as CSSProperties}
@@ -55,14 +86,13 @@ export function Slider({
         aria-label={label}
         aria-valuetext={valueText}
         onPointerDown={() => setDragging(true)}
-        onPointerUp={(event) => {
-          setDragging(false);
-          onCommit?.(Number(event.currentTarget.value));
-        }}
-        onPointerCancel={() => setDragging(false)}
         onBlur={() => setDragging(false)}
         onChange={(event) => onChange(Number(event.target.value))}
-        onKeyUp={(event) => onCommit?.(Number(event.currentTarget.value))}
+        onKeyUp={(event) => {
+          if (COMMIT_KEYS.has(event.key)) {
+            onCommit?.(Number(event.currentTarget.value));
+          }
+        }}
       />
     </div>
   );

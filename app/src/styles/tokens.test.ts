@@ -104,10 +104,20 @@ describe("tokens.css 四层", () => {
       "--r-item",
       "--hero-tint",
       "--mat-edge-shade",
+      "--surface-elevated",
+      "--shadow-card-hover",
     ];
     for (const name of gone) {
       expect(css.includes(`${name}:`), `${name} 已经删掉了`).toBe(false);
     }
+  });
+
+  it("global.css 零死 @keyframes（所有关键帧定义均有消费方）", () => {
+    const globalCss = readFileSync(new URL("./global.css", import.meta.url), "utf8");
+    const defined = [...globalCss.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1] ?? "");
+    const bodyWithoutDefs = globalCss.replace(/@keyframes\s+[\w-]+\s*\{[\s\S]*?\n\}/g, "");
+    const unused = defined.filter((name) => !new RegExp(`\\b${name}\\b`).test(bodyWithoutDefs));
+    expect(unused, "存在未被引用的死 @keyframes").toEqual([]);
   });
 });
 

@@ -67,7 +67,7 @@
     "trustStrip": "OAuth 2.1 PKCE S256 · 系统浏览器（支持 Passkey）· 零密码接触 · 本地凭据隔离",
     "microsoft": {
       "label": "Microsoft",
-      "signedOut": "您尚未登录任何账户，请在下方登录。如果您尚未拥有 Minecraft，可以前往官方网站购买。",
+      "signedOut": "尚未登录任何账户，请在下方登录。如果还没有 Minecraft，可以前往官方网站购买。",
       "purchase": "购买 Minecraft",
       "signIn": "登录正版 Minecraft",
       "browser": "请在系统浏览器中完成 Microsoft 登录。",
@@ -127,7 +127,7 @@
       "imported": "已导入",
       "pick": "添加文件夹",
       "pickHint": "未找到时可手动选择 .minecraft 目录、其他启动器实例，或含 mods / saves 的散装文件夹。",
-      "modeTip": "小贴士：「关联」会原地读取官方 / PCL / HMCL 的 .minecraft，不复制文件也不占额外空间；「导入」会独立复制一份到 Lumi，互不影响。错过这一步也没关系，随时可把整合包或文件夹直接拖进窗口，或在「设置 → 存储与备份」里管理。",
+      "modeTip": "提示：「关联」会原地读取官方 / PCL / HMCL 的 .minecraft，不复制文件也不占额外空间；「导入」会独立复制一份到 Lumi，互不影响。也可随时将整合包或文件夹拖入窗口，或在「设置 → 存储与备份」中管理。",
       "own": "Lumi 的游戏目录",
       "change": "更改"
     },
@@ -174,7 +174,7 @@
       "new": "新建实例或导入整合包",
       "newHint": "也可以直接将整合包文件拖入窗口",
       "discover": "浏览整合包",
-      "discoverHint": "在发现内容中挑选整合包，一键下载安装",
+      "discoverHint": "在发现内容中挑选整合包，直接下载安装",
       "later": "先进入首页",
       "laterHint": "之后可随时通过侧栏底部的「+」新建实例"
     }
@@ -640,10 +640,10 @@
     "folder": "导入 / 关联本地文件夹",
     "folderHint": "自动识别 .minecraft 游戏目录（原地关联）、其他启动器实例，或含 mods / saves / config 的散装文件夹。",
     "online": "在线找整合包",
-    "onlineHint": "浏览 Modrinth 上的整合包，一键装好别人配好的一整套。",
+    "onlineHint": "浏览 Modrinth 上的整合包，直接装好别人配好的完整版本。",
     "foreign": "扫描本机其他启动器",
     "foreignHint": "自动列出 Prism、CurseForge、ATLauncher、Modrinth App 里的已有实例，复制到 Lumi 独立游玩。",
-    "dragTip": "小贴士：直接把 .mrpack / .zip 整合包、.minecraft 目录或含 mods / saves 的文件夹拖进 Lumi 主窗口，也能自动识别并导入。"
+    "dragTip": "提示：直接把 .mrpack / .zip 整合包、.minecraft 目录或含 mods / saves 的文件夹拖进 Lumi 主窗口，也可自动识别并导入。"
   },
   "looseFolder": {
     "title": "导入散装文件夹",
@@ -872,7 +872,7 @@
       "inPlace": "原地升级",
       "cloneHint": "完整保留当前实例，所有改动只在新副本上进行，随时可切回旧版。",
       "linkedOnlyHint": "为避免破坏原启动器的版本配置，外部关联实例将一步复制为独立 Lumi 实例后再升级，原目录保持不变。",
-      "inPlaceHint": "直接修改当前实例。改动前会自动创建「永不玩坏」快照，出问题可一键回退。"
+      "inPlaceHint": "直接修改当前实例。改动前会自动创建可恢复快照，出问题可随时回退。"
     },
     "option": {
       "updateMods": "自动升级适配新版本的模组",
@@ -913,7 +913,7 @@
     "updateStarted": "开始更新 {{n}} 项，随时能在「改动历史」撤销",
     "lockVersion": "锁定版本",
     "unlockVersion": "取消锁定版本",
-    "lockedHint": "版本已锁定，不会随一键更新变动",
+    "lockedHint": "版本已锁定，不会随批量更新变动",
     "lockedToast": "已锁定「{{name}}」的版本",
     "unlockedToast": "已解除「{{name}}」的版本锁定",
     "switchVersion": "切换版本…",
@@ -1017,7 +1017,7 @@
       "manualLibBadge": "前置库",
       "freedBy": "原由 {{names}} 依赖",
       "orphanCountSize": "顺带清理 {{n}} 项（释放 {{size}}）",
-      "safeUndoNote": "所有被卸载的文件都会保留在内容仓库与时间线中，随时可一键撤销恢复。",
+      "safeUndoNote": "所有被卸载的文件都会保留在内容仓库与时间线中，随时可撤销恢复。",
       "confirmDisable": "仍然停用",
       "confirmRemoveAnyway": "仍然卸载",
       "confirmRemoveOnly": "仅卸载目标模组",
@@ -1590,13 +1590,13 @@
     "speedUnlimited": "不限速",
     "localReuse": "本地跨版本安全复用（零流量水合）",
     "localReuseHint": "只读校验本机已有模组/依赖库的精确 SHA-1 与大小，命中即毫秒级同盘硬链接或原子复制。",
-    "dohHonestHint": "防本地 DNS 污染与劫持；问不到时自动无感退回系统 DNS。",
+    "dohHonestHint": "防本地 DNS 污染与劫持；查询失败时自动退回系统 DNS。",
     "customDohLabel": "自定义 DoH 服务器（HTTPS / RFC 8484）",
     "customDohPlaceholder": "留空仅使用内置默认组；例如 https://dns.quad9.net/dns-query",
     "customDohInvalid": "仅允许合法的公网 HTTPS 443 地址，拒绝 HTTP / 内网 IP / 回环地址",
     "customDohSaved": "自定义 DoH 地址已更新并热生效",
     "sourcePolicy": "下载源路由策略",
-    "sourcePolicyHint": "始终强制校验官方哈希，节点返回异常内容会自动 10 分钟避让并无缝回源官方。",
+    "sourcePolicyHint": "始终强制校验官方哈希，节点返回异常内容会自动避让 10 分钟并回退官方源。",
     "sourcePolicyMode": {
       "officialOnly": "仅官方源",
       "auto": "智能多源",
@@ -1665,7 +1665,7 @@
       "hotbarSaved": "已保存（{{size}}）",
       "hotbarEmpty": "暂未导入",
       "emptySeedTitle": "共享库目前为空",
-      "emptySeedHint": "从任意常用实例一键导入当前游戏设置、服务器列表、命令记录与创造物品栏，随后可点击下方「编辑」逐项微调。",
+      "emptySeedHint": "从任意常用实例导入当前游戏设置、服务器列表、命令记录与创造物品栏，随后可点击下方「编辑」逐项微调。",
       "emptySeedAction": "从实例导入",
       "importFromInstance": "从已有实例导入",
       "importDone": "已从「{{name}}」导入至共享库",
@@ -1778,7 +1778,7 @@
       "securityDoc": "查看安全说明",
       "creditsGroup": "外部服务与社区致谢",
       "credit_modrinth": "开放的模组、整合包、资源包与光影平台，支持检索、依赖解析与版本更新。",
-      "credit_curseforge": "丰富的模组与整合包内容生态，严格尊重作者的第三方下载设置与补件认领流程。",
+      "credit_curseforge": "丰富的模组与整合包资源库，严格尊重作者的第三方下载设置与补件认领流程。",
       "creditsFootnote": "所有游戏资产、模组与账号服务均以官方为准，Lumi 与上述服务均无隶属关系。",
       "thirdPartyGroup": "开源致谢",
       "thirdPartyTitle": "第三方开源组件与许可",
@@ -1898,7 +1898,7 @@
       "dirGroup": "Lumi 数据目录",
       "openFolder": "打开目录",
       "logsDir": "启动器日志目录",
-      "logsDirHint": "查看按天归档的脱敏启动器运行日志，排查问题时可一键打开。",
+      "logsDirHint": "查看按天归档的脱敏启动器运行日志，排查问题时可直接打开。",
       "pathBangWarning": "当前游戏目录路径包含感叹号「!」，部分模组与旧版 Java 加载器在此类路径下可能无法正常启动，建议更换为不含感叹号的文件夹。",
       "usageGroup": "存储占用",
       "total": "总占用 {{size}}",
@@ -2119,9 +2119,9 @@
     },
     "banner": {
       "unverifiedTitle": "当前状态尚未经过游玩验证",
-      "unverifiedHint": "可随时一键回到上次已验证可玩的状态，恢复前会自动保存当前状态，永不丢失。",
+      "unverifiedHint": "可随时回到上次已验证可玩的状态，恢复前会自动保存当前状态，不会丢失数据。",
       "restoreVerified": "回到上次可玩",
-      "unsavedHint": "检测到文件夹内有手动增删或改动，恢复任意节点前将自动为您保留当前状态。"
+      "unsavedHint": "检测到文件夹内有手动增删或改动，恢复任意节点前将自动保留当前状态。"
     },
     "badge": {
       "latestVerified": "上次已验证可玩",
@@ -2172,7 +2172,7 @@
   "safety": {
     "title": "改动后崩溃了，回到改动前？",
     "titleVerified": "改动后崩溃了，回到上次能玩的状态？",
-    "intro": "「{{name}}」从 {{time}} 起改了下面这些，之后游戏崩溃了。可以一键回到改动之前。",
+    "intro": "「{{name}}」从 {{time}} 起改了下面这些，之后游戏崩溃了，可以直接回到改动之前。",
     "introVerified": "「{{name}}」在 {{time}} 还能正常玩。从那以后改了下面这些，然后游戏崩溃了。",
     "change": {
       "added": "新增",
@@ -2337,8 +2337,8 @@
       "world": "地图",
       "schematic": "投影 · 放进 schematics 文件夹",
       "skin": "皮肤",
-      "bundle": "一包东西",
-      "unknown": "认不出"
+      "bundle": "资源集合",
+      "unknown": "未识别"
     },
     "fit": {
       "noLoader": "这个实例是原版，装不了模组：新建一个 NeoForge 实例再装",
@@ -2348,7 +2348,7 @@
       "instanceIs": "这个实例是 {{version}}"
     },
     "problem": {
-      "installer": "这是加载器的安装器，用不着它：新建实例时直接选加载器就行",
+      "installer": "这是加载器的安装器，无需手动运行：新建实例时直接选择对应加载器即可",
       "nestedBundle": "压缩包里又套着一包：先把它解压出来，再拖进来",
       "tooLarge": "太大了（拆出来超过 4 GB）：先解压，再把要装的拖进来",
       "gameDir": "这是整个游戏目录或其他启动器的实例：外部 .minecraft 目录请在「设置 → 存储与备份」中关联，也可在「新建实例 → 导入 / 关联本地文件夹」直接添加。",
@@ -2907,7 +2907,7 @@
   "shareCard": {
     "menu": "分享世界卡片…",
     "title": "世界分享卡片",
-    "subtitle": "纯本地生成高清 PNG 卡片，一键复制或保存分享给好友。",
+    "subtitle": "纯本地生成高清 PNG 卡片，方便复制或保存分享给好友。",
     "themeDark": "深色微光",
     "themeLight": "浅色微光",
     "showMods": "展示核心模组",
@@ -2936,7 +2936,7 @@
     "loadingChangelog": "正在加载更新日志…",
     "noChangelog": "该版本未填写更新日志",
     "localIntroTitle": "从本地整合包文件无损更新",
-    "localIntroDesc": "支持 Modrinth (.mrpack) 与 CurseForge / MultiMC (.zip)。更新会自动比对差异，保留你的存档、自加模组及已修改配置，且支持一键无损回滚。",
+    "localIntroDesc": "支持 Modrinth (.mrpack) 与 CurseForge / MultiMC (.zip)。更新会自动比对差异，保留你的存档、自加模组及已修改配置，并支持完整回滚。",
     "pickLocal": "从本地文件更新…",
     "compare": "下一步：比对差异",
     "checking": "正在读取并比对差异…",
@@ -2951,22 +2951,22 @@
     "noFilterMatch": "没有符合筛选条件的文件",
     "searchPlaceholder": "搜索文件名或路径…",
     "manualTag": "需手动补件",
-    "losslessGuarantee": "存档 saves/ 将 100% 完整保留；检测到 {{playerAdded}} 个你自加的内容、{{playerModified}} 个你修改过的文件，默认原样保留。更新前自动备份，可随时一键回滚。",
-    "losslessGuaranteeAddedOnly": "存档 saves/ 将 100% 完整保留；检测到 {{playerAdded}} 个你自加的内容，将原样保留。更新前自动备份，可随时一键回滚。",
-    "losslessGuaranteeModifiedOnly": "存档 saves/ 将 100% 完整保留；检测到 {{playerModified}} 个你修改过的文件，默认原样保留。更新前自动备份，可随时一键回滚。",
-    "losslessGuaranteeNone": "存档 saves/ 将 100% 完整保留；更新前自动备份，可随时一键回滚。",
+    "losslessGuarantee": "存档 saves/ 将完整保留；检测到 {{playerAdded}} 个你自加的内容、{{playerModified}} 个你修改过的文件，默认原样保留。更新前自动备份，随时可回滚。",
+    "losslessGuaranteeAddedOnly": "存档 saves/ 将完整保留；检测到 {{playerAdded}} 个你自加的内容，将原样保留。更新前自动备份，随时可回滚。",
+    "losslessGuaranteeModifiedOnly": "存档 saves/ 将完整保留；检测到 {{playerModified}} 个你修改过的文件，默认原样保留。更新前自动备份，随时可回滚。",
+    "losslessGuaranteeNone": "存档 saves/ 将完整保留；更新前自动备份，随时可回滚。",
     "noOriginHint": "该实例早于基线清单功能建立，无法识别旧版已废弃的模组；本次将仅新增与更新文件，不会自动删除任何未知文件，更新后即开始精确追踪。",
     "downgradeWarning": "目标整合包的 Minecraft 版本低于当前版本。降级可能导致既有世界存档无法正常读取，请先做好世界备份。",
     "worldVersionHint": "目标整合包包含跨版本 Minecraft 升级，建议先在「世界」页签备份重要存档后再启动新版本。",
     "manualHint": "包含 {{n}} 个作者禁止第三方下载的文件，开始更新后将自动弹出补件引导。",
     "overwriteConfigs": "覆盖我修改过的配置文件",
-    "overwriteConfigsHint": "默认关闭，保留你调整过的配置；开启后将替换为新版配置，旧文件仍支持一键回滚。",
-    "rollbackAvailable": "可一键无损回滚上次更新",
+    "overwriteConfigsHint": "默认关闭，保留你调整过的配置；开启后将替换为新版配置，旧文件仍支持随时回滚。",
+    "rollbackAvailable": "可完整回滚上次更新",
     "rollbackHint": "将实例完整还原回 {{from}}（撤销更新至 {{to}} 的文件、配置与版本改动）",
     "rollbackAction": "回滚上次更新",
     "rollbackConfirm": "确认回滚",
     "rollingBack": "正在无损回滚…",
-    "rollbackDone": "已一键无损回滚整合包",
+    "rollbackDone": "已回滚整合包至更新前状态",
     "rollbackDoneDesc": "已恢复至 {{version}}（还原 {{restored}} 个文件，清理 {{removed}} 个新增文件）",
     "rollbackFailed": "回滚整合包失败",
     "filter": {
@@ -3070,15 +3070,15 @@
     "tools": {
       "bisect": {
         "title": "冲突外科（二分排错）",
-        "desc": "依赖感知自动二分法，约 8 轮从上百个模组中揪出崩溃元凶，随时一键无损复原。"
+        "desc": "依赖感知二分排错，约 8 轮从上百个模组中定位崩溃元凶，随时可无损恢复。"
       },
       "server-doctor": {
         "title": "进服体检与模组比对",
-        "desc": "并排比对双实例模组清单差异，并支持「单人实验室 ↔ 多人生存服」一键切换场景预设。"
+        "desc": "并排比对双实例模组差异，支持在「单人实验室」与「多人生存服」启停预设间快速切换。"
       },
       "keybinds": {
         "title": "键位冲突雷达",
-        "desc": "启动游戏前离线解析 options.txt 与模组中文语言文件，在键盘热图上一键排雷改键。"
+        "desc": "启动前离线解析 options.txt 与模组语言文件，在键盘热图上直观排查冲突并改键。"
       },
       "atlas": {
         "title": "坐标与种子图谱",
@@ -3094,7 +3094,7 @@
       },
       "timemachine": {
         "title": "微光时光机",
-        "desc": "基于内容分块去重的增量存档备份时间轴，一键浏览历史节点与原子回档。"
+        "desc": "基于内容分块去重的增量存档备份时间轴，支持浏览历史节点与原子回档。"
       },
       "sandbox": {
         "title": "穿越沙盒",
@@ -3102,7 +3102,7 @@
       },
       "schematic": {
         "title": "投影工坊",
-        "desc": "原生解析 .litematic / .schem 建筑投影，一键生成精确材料清单与跨实例分发。"
+        "desc": "原生解析 .litematic / .schem 建筑投影，生成精确材料清单并支持跨实例分发。"
       }
     },
     "bisect": {
@@ -3111,7 +3111,7 @@
       "abortedToast": "已中止排错并 100% 恢复原始模组状态",
       "disabledToast": "已恢复其余模组，并禁用 {{count}} 个元凶文件",
       "howItWorksTitle": "工作原理与安全保障",
-      "howItWorksBody": "启动前会自动扫描各模组强依赖库（如 Fabric API 等）并固定为安全底座，对剩余模组自动折半启用；随时点击「中止并恢复」即可 100% 还原所有模组原状。",
+      "howItWorksBody": "启动前会自动扫描各模组必需前置库（如 Fabric API 等）并固定保留，对剩余模组自动折半启用；随时点击「中止并恢复」即可完整还原所有模组原状。",
       "readyTitle": "准备开始自动二分排错",
       "readyDesc": "将扫描实例「{{instance}}」当前所有已启用模组，保存完整原始快照并应用第 1 轮折半方案。",
       "startBtn": "开始依赖感知二分排错",
@@ -3140,7 +3140,7 @@
       "noPeerInstance": "暂无其他实例可比对",
       "compareBtn": "开始比对",
       "needSecondTitle": "需要至少两个实例才能比对",
-      "needSecondBody": "你可以导入朋友或服主提供的整合包作为对照实例，再回到这里一键查出缺少或版本不一致的模组。",
+      "needSecondBody": "你可以导入朋友或服主提供的整合包作为对照实例，再回到这里快速查出缺少或版本不一致的模组。",
       "statMatched": "一致 {{count}}",
       "statVersionDiff": "版本不同 {{count}}",
       "statOnlyLeft": "仅当前有 {{count}}",
@@ -3160,9 +3160,9 @@
       "savePresetBtn": "保存为预设",
       "savedPresetsTitle": "已保存的场景预设",
       "noPresetsTitle": "还没有场景模组预设",
-      "noPresetsHint": "在同一实例下保存多套启停方案，进不同服务器前一键合规切换。",
+      "noPresetsHint": "在同一实例下保存多套启停方案，进不同服务器前按需切换。",
       "presetModCount": "{{count}} 个启用模组",
-      "applyBtn": "一键应用",
+      "applyBtn": "应用预设",
       "deleteBtn": "删除",
       "presetSaved": "已保存场景预设「{{name}}」",
       "presetApplied": "已切换到「{{name}}」（启用 {{enabled}} 个，停用 {{disabled}} 个）",
@@ -3226,7 +3226,7 @@
       "rescanBtn": "重新透视",
       "resourcePacksTitle": "资源包版本与资产统计",
       "noResourcePacksTitle": "当前实例没有安装资源包",
-      "noResourcePacksHint": "在实例详情或发现页安装资源包后，可在此一键排查版本与覆盖冲突。",
+      "noResourcePacksHint": "在实例详情或发现页安装资源包后，可在此直接排查版本与覆盖冲突。",
       "enabledTag": "已启用",
       "disabledTag": "未启用",
       "formatStatus": {

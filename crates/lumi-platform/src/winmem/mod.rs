@@ -48,6 +48,8 @@ pub fn join_args(args: &[&str]) -> String {
 }
 
 #[cfg(windows)]
+mod webview_mem;
+#[cfg(windows)]
 mod window_fx;
 
 #[cfg(windows)]
@@ -55,6 +57,8 @@ pub use imp::{
     maximize_process_window, run_elevated, set_process_window_title, trim,
     trim_current_process_working_set,
 };
+#[cfg(windows)]
+pub use webview_mem::{webview_set_low_memory, webview_set_suspended};
 #[cfg(windows)]
 pub use window_fx::{
     ensure_dwm_transitions_disabled, install_smooth_window_transitions, is_window_minimized,

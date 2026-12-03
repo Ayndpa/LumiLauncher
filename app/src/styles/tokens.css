@@ -241,7 +241,6 @@
   --surface-2: oklch(94.4% 0.007 var(--day-h));
   --surface-recessed: oklch(90.6% 0.009 var(--day-h));
   --surface: oklch(99.6% 0.002 var(--day-h));
-  --surface-elevated: oklch(100% 0 0);
   --overlay: oklch(98.4% 0.003 var(--day-h));
   --overlay-card: oklch(100% 0 0);
   --surface-hover: oklch(91.4% 0.008 var(--day-h));
@@ -272,9 +271,6 @@
   --shadow-raised:
     inset 0 1px 0 var(--specular-top), 0 1px 2px oklch(20% 0.01 var(--day-h) / 0.09),
     0 3px 8px -2px oklch(20% 0.01 var(--day-h) / 0.07);
-  --shadow-card-hover:
-    inset 0 1px 0 var(--specular-top), 0 4px 14px -4px oklch(20% 0.008 var(--day-h) / 0.12),
-    0 1px 3px oklch(20% 0.008 var(--day-h) / 0.06);
   --shadow-overlay:
     inset 0 1px 0 var(--specular-top), 0 12px 32px -8px oklch(18% 0.008 var(--day-h) / 0.16),
     0 2px 8px -2px oklch(18% 0.008 var(--day-h) / 0.07);
@@ -460,7 +456,6 @@
   --surface-2: oklch(17.5% 0.026 var(--night-h));
   --surface-recessed: oklch(13.2% 0.022 var(--night-h));
   --surface: oklch(21.2% 0.028 var(--night-h));
-  --surface-elevated: oklch(24.4% 0.03 var(--night-h));
   --overlay: oklch(19.2% 0.028 var(--night-h));
   --overlay-card: oklch(23.8% 0.03 var(--night-h));
   --surface-hover: oklch(26.5% 0.032 var(--night-h));
@@ -485,9 +480,6 @@
   --success-soft: oklch(76% 0.14 152 / 0.16);
 
   --shadow-raised: inset 0 1px 0 var(--specular-top), 0 2px 4px oklch(0% 0 0 / 0.32);
-  --shadow-card-hover:
-    inset 0 1px 0 oklch(100% 0 0 / 0.14), 0 8px 22px -6px oklch(0% 0 0 / 0.48),
-    0 2px 6px oklch(0% 0 0 / 0.28);
   --shadow-overlay: inset 0 1px 0 oklch(100% 0 0 / 0.12), 0 14px 36px -8px oklch(0% 0 0 / 0.56);
 
   --hero-scrim: oklch(14.5% 0.024 var(--night-h));

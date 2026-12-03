@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -121,7 +121,7 @@ export function Dialog({
       }}
     >
       {open && (
-        <motion.div
+        <m.div
           className="fixed inset-0 z-(--z-dialog) flex items-center justify-center p-6 lumi-window-clip"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
@@ -138,7 +138,7 @@ export function Dialog({
             className="absolute inset-0 bg-scrim"
             onClick={onClose}
           />
-          <motion.div
+          <m.div
             ref={panelRef}
             role="dialog"
             aria-modal="true"
@@ -174,8 +174,8 @@ export function Dialog({
                 )}
               </>
             )}
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

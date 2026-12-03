@@ -147,8 +147,6 @@ export const commands = {
 	catalogGameVersions: () => typedError<string[], AppError>(__TAURI_INVOKE("catalog_game_versions")),
 	/**  全量 Mojang 版本清单（含正式版 / 快照版 / 愚人节版 / 远古版分类与最新发布标记） */
 	catalogGameVersionEntries: () => typedError<GameVersionEntry[], AppError>(__TAURI_INVOKE("catalog_game_version_entries")),
-	/**  某个游戏版本可用的 NeoForge（新的在前） */
-	catalogNeoforgeVersions: (gameVersion: string) => typedError<NeoForgeVersion[], AppError>(__TAURI_INVOKE("catalog_neoforge_versions", { gameVersion })),
 	/**  当前游戏版本可选的加载器版本。None 表示 Lumi 尚未支持这个组合的安装。 */
 	catalogLoaderVersions: (gameVersion: string, kind: LoaderKind) => typedError<LoaderVersion[] | null, AppError>(__TAURI_INVOKE("catalog_loader_versions", { gameVersion, kind })),
 	/**
@@ -1624,7 +1622,7 @@ export type LaunchHooks = {
 	postExit: string,
 };
 
-/**  这一次是怎么结束的。 */
+/**  启动结局分类（供 `lumi-launch` 与 `lumi-content::timeline` 共用）。 */
 export type LaunchOutcome = 
 /**  还在运行 */
 "running" | 
@@ -1916,16 +1914,6 @@ export type NameMatch = {
 	en: string,
 	modrinth: string | null,
 	curseforge: string | null,
-};
-
-/**  一个 NeoForge 版本。 */
-export type NeoForgeVersion = {
-	/**  NeoForge 版本号，例如 `21.1.265` */
-	version: string,
-	/**  对应的 Minecraft 版本，例如 `1.21.1` */
-	gameVersion: string,
-	/**  正式版（不是 beta / alpha） */
-	stable: boolean,
 };
 
 export type NewsEntry = {

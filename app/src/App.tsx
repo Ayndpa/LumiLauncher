@@ -1,10 +1,13 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { MotionConfig } from "motion/react";
-import { useEffect, useState } from "react";
+import { LazyMotion, MotionConfig } from "motion/react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RouterProvider } from "react-router/dom";
 import { Toaster, toast } from "sonner";
 import { TooltipLayer } from "./components/ui/Tooltip";
+
+const loadMotionFeatures = () => import("./lib/motionFeatures").then((mod) => mod.default);
+
 import { unwrap } from "./lib/api";
 import { commands } from "./lib/bindings";
 import { applyEffects, isLowEnd, rememberLowEnd, resolveGpuTier } from "./lib/effects";
@@ -83,8 +86,9 @@ export function App() {
     return initial;
   });
 
-  // 读取版本信息和设置；失败也要继续显示界面（用默认值），并报告错误
+  // 读取版本信息和设置，并同步预热 Motion 能力包；失败也要继续显示界面（用默认值），并报告错误
   useEffect(() => {
+    void loadMotionFeatures();
     boot()
       .catch((error: unknown) => reportError(error, "启动器初始化"))
       .finally(() => setBooted(true));
@@ -124,13 +128,13 @@ export function App() {
     void useAccountStore.getState().refresh();
   }, []);
 
-  // 主题：手动选择或跟随系统，系统切换时实时生效；等待设置加载完成后再同步原生窗口深浅色，避免 F5 刷新前误发 setTheme(null) 把云母刷灰
-  useEffect(() => {
+  // 主题：手动选择或跟随系统，用 useLayoutEffect 同步写入 dataset.theme 根治昼夜虹膜转场竞态；
+  // 等待设置加载完成后再同步原生窗口深浅色，避免 F5 刷新前误发 setTheme(null)
+  useLayoutEffect(() => {
     const apply = (prefersDark: boolean) => {
       const resolved = resolveTheme(themeMode, prefersDark);
       applyTheme(resolved);
       setTheme(resolved);
-      // 窗口自己也换深浅色：Windows 11 的云母背景跟着窗口走，显式传入已解析的深浅色以保证 DWM 与 CSS 永不错位
       if (settingsLoaded) syncNativeWindowTheme(resolved);
     };
     if (savedThemeMode) rememberThemeMode(savedThemeMode);
@@ -205,9 +209,12 @@ export function App() {
   }, [effectsMode, info, setLowEnd]);
 
   // 窗口看不见（最小化、被别的窗口完全挡住——WebView2 被挡住时也报 hidden）或游戏运行中，
-  // 直接同步挂 data-lumi-paused="true"，零 React 整树重渲染且零 GPU 抢帧；失焦但仍可见时照常播放。
+  // 直接同步挂 data-lumi-paused="true"，零 React 整树重渲染且零 GPU 抢帧；
+  // 失焦超过 3 秒或前台完全无操作超过 15 秒时，挂 data-lumi-idle="true"（保留全部黑曜石/白瓷液态玻璃绝不变实心，
+  // 仅暂停无限环境动画与人物空转循环，消除 144–300Hz 高刷屏静置 CPU/GPU 消耗；鼠标移入或回焦 0ms 瞬间恢复）。
   useEffect(() => {
     const playing = sessionUiState === "playing";
+    const busy = sessionUiState === "launching" || hasRunningJob;
     const lumiState =
       sessionUiState === "playing"
         ? "playing"
@@ -216,18 +223,106 @@ export function App() {
           : hasRunningJob
             ? "downloading"
             : sessionUiState;
+    const root = document.documentElement.dataset;
+    const BLUR_IDLE_MS = 3_000;
+    const AFK_IDLE_MS = 15_000;
+    let idleTimer = 0;
+    let lastWakeAt = 0;
+
+    const clearIdleTimer = () => {
+      if (idleTimer) {
+        window.clearTimeout(idleTimer);
+        idleTimer = 0;
+      }
+    };
+
+    const scheduleIdle = (delayMs: number) => {
+      clearIdleTimer();
+      if (playing || busy || document.visibilityState !== "visible") return;
+      idleTimer = window.setTimeout(() => {
+        idleTimer = 0;
+        if (!playing && !busy && document.visibilityState === "visible") {
+          root.lumiIdle = "true";
+        }
+      }, delayMs);
+    };
+
+    const wake = () => {
+      const now = performance.now();
+      // pointermove 高频触发时 500ms 内无需重复清表重建定时器（若已处于静驻态则 0ms 立即唤醒）
+      const wasIdle = root.lumiIdle === "true";
+      if (!wasIdle && now - lastWakeAt < 500) return;
+      lastWakeAt = now;
+      if (wasIdle) delete root.lumiIdle;
+      scheduleIdle(document.hasFocus() ? AFK_IDLE_MS : BLUR_IDLE_MS);
+    };
+
+    const onBlur = () => {
+      scheduleIdle(BLUR_IDLE_MS);
+    };
+
+    const onFocus = () => {
+      if (root.lumiIdle === "true") delete root.lumiIdle;
+      lastWakeAt = performance.now();
+      scheduleIdle(AFK_IDLE_MS);
+    };
+
     const syncPause = () => {
-      const root = document.documentElement.dataset;
       root.lumiState = lumiState;
       if (playing || document.visibilityState !== "visible") {
+        clearIdleTimer();
+        delete root.lumiIdle;
         root.lumiPaused = "true";
       } else {
         delete root.lumiPaused;
+        if (busy) {
+          clearIdleTimer();
+          delete root.lumiIdle;
+        } else {
+          scheduleIdle(document.hasFocus() ? AFK_IDLE_MS : BLUR_IDLE_MS);
+        }
       }
     };
+
+    let unlistenFocus: (() => void) | undefined;
+    let disposed = false;
+    try {
+      void getCurrentWindow()
+        .onFocusChanged(({ payload: focused }) => {
+          if (focused) onFocus();
+          else onBlur();
+        })
+        .then((fn) => {
+          if (disposed) fn();
+          else unlistenFocus = fn;
+        })
+        .catch(() => undefined);
+    } catch {
+      // 浏览器预览模式无原生窗口句柄，回退至 window blur/focus
+    }
+
     syncPause();
     document.addEventListener("visibilitychange", syncPause);
-    return () => document.removeEventListener("visibilitychange", syncPause);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pointermove", wake, { passive: true });
+    window.addEventListener("pointerdown", wake, { passive: true });
+    window.addEventListener("keydown", wake, { passive: true });
+    window.addEventListener("wheel", wake, { passive: true });
+    document.documentElement.addEventListener("pointerenter", wake, { passive: true });
+    return () => {
+      disposed = true;
+      unlistenFocus?.();
+      clearIdleTimer();
+      document.removeEventListener("visibilitychange", syncPause);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
+      window.removeEventListener("wheel", wake);
+      document.documentElement.removeEventListener("pointerenter", wake);
+    };
   }, [hasRunningJob, sessionUiState]);
 
   useEffect(() => {
@@ -311,10 +406,12 @@ export function App() {
 
   return (
     // 流畅模式和减少动效：位移、缩放类动画关掉，只留淡入淡出
-    <MotionConfig reducedMotion={reduceMotion || effects === "lite" ? "always" : "user"}>
-      <RouterProvider router={router} />
-      <TooltipLayer />
-      <Toaster position="top-right" offset={{ top: 56, right: 16 }} theme={theme} />
-    </MotionConfig>
+    <LazyMotion features={loadMotionFeatures} strict>
+      <MotionConfig reducedMotion={reduceMotion || effects === "lite" ? "always" : "user"}>
+        <RouterProvider router={router} />
+        <TooltipLayer />
+        <Toaster position="top-right" offset={{ top: 56, right: 16 }} theme={theme} />
+      </MotionConfig>
+    </LazyMotion>
   );
 }

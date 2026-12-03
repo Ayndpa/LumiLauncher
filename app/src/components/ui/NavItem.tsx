@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { spring } from "@/lib/motion";
 
@@ -37,7 +37,7 @@ export function NavItem({
       {...props}
     >
       {active && (
-        <motion.span
+        <m.span
           layoutId={`nav-beam-${beamId}`}
           aria-hidden
           className="absolute top-1.5 bottom-1.5 left-1 w-(--nav-beam-w) rounded-pill bg-(--nav-beam)"

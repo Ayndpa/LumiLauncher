@@ -15,9 +15,9 @@ const LAYER = new Map([
   ["workspace-hack", -1],
   ["lumi-foundation", 0],
   ["lumi-platform", 0],
-  ["winmem", 0],
   ["lumi-storage", 1],
   ["lumi-net", 1],
+  ["lumi-instance", 1],
   ["lumi-meta", 2],
   ["lumi-auth", 3],
   ["lumi-java", 3],
@@ -34,10 +34,7 @@ const LAYER = new Map([
 ]);
 
 // Explicit allowed edges within the same numeric layer.
-const SAME_LAYER_ALLOWED = new Set([
-  "lumi-platform->lumi-foundation",
-  "winmem->lumi-platform",
-]);
+const SAME_LAYER_ALLOWED = new Set(["lumi-platform->lumi-foundation"]);
 
 // Strict per-crate forbidden dependency rules (cross-cutting isolation).
 const FORBIDDEN_EXTERNAL = [
@@ -55,6 +52,11 @@ const FORBIDDEN_EXTERNAL = [
     match: (dep) => dep === "wasmi",
     allowedOwners: new Set(["lumi-plugin", "workspace-hack"]),
     reason: "WASM runtime must stay quarantined inside lumi-plugin",
+  },
+  {
+    match: (dep) => dep === "reqwest",
+    forbiddenOwners: new Set(["launcher-app"]),
+    reason: "launcher-app (Tauri shell) must remain a thin IPC adapter; move HTTP logic to lumi-net or launcher-core",
   },
 ];
 
@@ -94,7 +96,9 @@ for (const pkg of packages) {
         // Once lumi-storage exists, launcher-core must no longer pull rusqlite directly.
         if (to === "rusqlite" && hasLumiStorage && from === "launcher-core") {
           violations.push(`${from} -> ${to}: rusqlite must be accessed only through lumi-storage`);
-        } else if (!rule.allowedOwners.has(from)) {
+        } else if (rule.forbiddenOwners?.has(from)) {
+          violations.push(`${from} -> ${to}: ${rule.reason}`);
+        } else if (rule.allowedOwners && !rule.allowedOwners.has(from)) {
           violations.push(`${from} -> ${to}: ${rule.reason}`);
         }
       }

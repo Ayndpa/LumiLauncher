@@ -140,7 +140,6 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             game::instances_repair_files,
             game::catalog_game_versions,
             game::catalog_game_version_entries,
-            game::catalog_neoforge_versions,
             game::catalog_loader_versions,
             game::launch_start,
             game::launch_preflight,
@@ -638,7 +637,7 @@ pub fn run() {
             // 上次改到一半被关掉的实例：后台退回改之前
             recovery::spawn(app.handle());
 
-            // 前台每 1 秒、托盘/释放态自动退避至每 5 秒热感知系统代理、计费网络状态与休眠唤醒
+            // 活跃下载期间每 1 秒、前台静置或托盘态自动退避至每 5 秒热感知系统代理、计费网络状态与休眠唤醒
             let watch_app = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let mut idle_ticks: u8 = 0;
@@ -647,11 +646,14 @@ pub fn run() {
                 interval.tick().await;
                 loop {
                     interval.tick().await;
+                    let state = watch_app.state::<AppState>();
                     let window_hidden = window::is_released(&watch_app)
                         || watch_app
                             .get_webview_window(window::MAIN_WINDOW)
                             .is_some_and(|w| !w.is_visible().unwrap_or(true));
-                    if window_hidden {
+                    let transfer_active =
+                        state.engine.metrics().is_active() || state.jobs.has_active_jobs();
+                    if window_hidden || !transfer_active {
                         idle_ticks = idle_ticks.wrapping_add(1);
                         if !idle_ticks.is_multiple_of(5) {
                             continue;
@@ -659,7 +661,6 @@ pub fn run() {
                     } else {
                         idle_ticks = 0;
                     }
-                    let state = watch_app.state::<AppState>();
                     state.engine.set_metered(is_metered_network());
                     let proxy = state.settings.get().download.proxy;
                     if let Some((epoch, snap, woke)) = state.proxy_watcher.poll(&proxy) {

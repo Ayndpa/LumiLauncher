@@ -1,5 +1,5 @@
 import { Check, ChevronUp } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CtaButton } from "@/components/ui/CtaButton";
@@ -45,7 +45,7 @@ export function InstallTray({
   return (
     <AnimatePresence>
       {show && (
-        <motion.div
+        <m.div
           className="-translate-x-1/2 fixed bottom-6 left-[calc(50%+36px)] z-(--z-dock) flex flex-col items-center gap-2"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0, transition: spring.float }}
@@ -58,7 +58,7 @@ export function InstallTray({
         >
           <AnimatePresence>
             {expanded && mine.length > 0 && (
-              <motion.ul
+              <m.ul
                 initial={{ opacity: 0, y: 8, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1, transition: spring.sheet }}
                 exit={{
@@ -82,7 +82,7 @@ export function InstallTray({
                     <span className="min-w-0 flex-1 truncate">{jobTitle(job, t)}</span>
                   </li>
                 ))}
-              </motion.ul>
+              </m.ul>
             )}
           </AnimatePresence>
           <div className="flex items-center gap-3 rounded-pill lumi-mat-float py-1.5 pr-1.5 pl-4">
@@ -114,7 +114,7 @@ export function InstallTray({
               onClick={() => void launch(instanceId, world?.folder)}
             />
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

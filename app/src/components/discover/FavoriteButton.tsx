@@ -1,5 +1,5 @@
 import { Heart } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { FloatingTooltip, useHover } from "@/components/ui/HoverCard";
 import type { FavoriteKind } from "@/lib/bindings";
@@ -41,14 +41,14 @@ export function FavoriteButton({
             : `hover:bg-surface-hover ${on ? "text-accent-text" : "text-fg-muted hover:text-fg"}`
         }`}
       >
-        <motion.span
+        <m.span
           key={on ? "on" : "off"}
           initial={on ? { scale: 0.6 } : false}
           animate={{ scale: 1, transition: spring.snappy }}
           className="grid place-items-center"
         >
           <Heart className={`size-4 ${on ? "fill-current" : ""}`} aria-hidden />
-        </motion.span>
+        </m.span>
       </button>
       <FloatingTooltip anchor={anchor} label={label} />
     </>

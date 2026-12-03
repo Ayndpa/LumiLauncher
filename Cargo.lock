@@ -2691,11 +2691,10 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "launcher-app"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "launcher-core",
  "lumi-platform",
- "reqwest",
  "serde",
  "serde_json",
  "specta",
@@ -2709,20 +2708,17 @@ dependencies = [
  "tauri-plugin-window-state",
  "tauri-specta",
  "tempfile",
- "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
  "uuid",
- "windows-version",
- "winmem",
 ]
 
 [[package]]
 name = "launcher-cli"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -2736,44 +2732,34 @@ dependencies = [
 
 [[package]]
 name = "launcher-core"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
- "apple-native-keyring-store",
- "base64 0.23.1",
- "encoding_rs",
- "flate2",
- "futures-util",
- "getrandom 0.4.3",
  "image",
- "keyring-core",
+ "lumi-auth",
+ "lumi-content",
  "lumi-foundation",
+ "lumi-install",
+ "lumi-instance",
+ "lumi-java",
+ "lumi-launch",
+ "lumi-meta",
+ "lumi-modpack",
  "lumi-net",
  "lumi-platform",
  "lumi-plugin",
  "lumi-saves",
  "lumi-storage",
- "regex",
  "reqwest",
- "rustls",
  "serde",
  "serde_json",
  "sha1",
- "sha2 0.11.1",
  "specta",
- "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "tracing",
- "trash",
- "uuid",
- "win-screenshot",
  "windows",
- "windows-native-keyring-store",
- "winreg",
- "xcap",
- "zbus-secret-service-keyring-store",
  "zip",
 ]
 
@@ -2956,8 +2942,61 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "lumi-auth"
+version = "0.8.3"
+dependencies = [
+ "apple-native-keyring-store",
+ "base64 0.23.1",
+ "getrandom 0.4.3",
+ "image",
+ "keyring-core",
+ "lumi-foundation",
+ "lumi-net",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "windows-native-keyring-store",
+ "zbus-secret-service-keyring-store",
+]
+
+[[package]]
+name = "lumi-content"
+version = "0.8.3"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "futures-util",
+ "image",
+ "lumi-auth",
+ "lumi-foundation",
+ "lumi-instance",
+ "lumi-net",
+ "lumi-platform",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha1",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "zip",
+]
+
+[[package]]
 name = "lumi-foundation"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "regex",
  "serde",
@@ -2972,12 +3011,148 @@ dependencies = [
 ]
 
 [[package]]
-name = "lumi-net"
-version = "0.8.2"
+name = "lumi-install"
+version = "0.8.3"
 dependencies = [
  "futures-util",
  "lumi-foundation",
+ "lumi-instance",
+ "lumi-meta",
+ "lumi-net",
  "lumi-platform",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha1",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "zip",
+]
+
+[[package]]
+name = "lumi-instance"
+version = "0.8.3"
+dependencies = [
+ "lumi-foundation",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio-util",
+ "tracing",
+ "trash",
+ "uuid",
+]
+
+[[package]]
+name = "lumi-java"
+version = "0.8.3"
+dependencies = [
+ "lumi-foundation",
+ "lumi-meta",
+ "lumi-net",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha1",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "winreg",
+]
+
+[[package]]
+name = "lumi-launch"
+version = "0.8.3"
+dependencies = [
+ "encoding_rs",
+ "image",
+ "lumi-auth",
+ "lumi-content",
+ "lumi-foundation",
+ "lumi-install",
+ "lumi-instance",
+ "lumi-java",
+ "lumi-meta",
+ "lumi-net",
+ "lumi-platform",
+ "lumi-saves",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "specta",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "win-screenshot",
+ "winreg",
+ "xcap",
+ "zip",
+]
+
+[[package]]
+name = "lumi-meta"
+version = "0.8.3"
+dependencies = [
+ "lumi-foundation",
+ "lumi-net",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha1",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "lumi-modpack"
+version = "0.8.3"
+dependencies = [
+ "lumi-content",
+ "lumi-foundation",
+ "lumi-install",
+ "lumi-instance",
+ "lumi-java",
+ "lumi-meta",
+ "lumi-net",
+ "lumi-saves",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha1",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "lumi-net"
+version = "0.8.3"
+dependencies = [
+ "futures-util",
+ "lumi-foundation",
  "regex",
  "reqwest",
  "rustls",
@@ -2999,19 +3174,21 @@ dependencies = [
 
 [[package]]
 name = "lumi-platform"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "lumi-foundation",
  "reflink-copy",
  "tempfile",
  "tokio",
+ "webview2-com",
+ "windows-core",
  "windows-sys 0.61.2",
  "winreg",
 ]
 
 [[package]]
 name = "lumi-plugin"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "lumi-foundation",
  "serde",
@@ -3022,13 +3199,11 @@ dependencies = [
 
 [[package]]
 name = "lumi-saves"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "flate2",
  "image",
  "lumi-foundation",
- "lumi-platform",
- "lumi-storage",
  "serde",
  "serde_json",
  "sha1",
@@ -3045,7 +3220,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-storage"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "blake3",
  "fastcdc",
@@ -7024,13 +7199,6 @@ name = "windows_x86_64_msvc"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
-
-[[package]]
-name = "winmem"
-version = "0.8.2"
-dependencies = [
- "lumi-platform",
-]
 
 [[package]]
 name = "winnow"

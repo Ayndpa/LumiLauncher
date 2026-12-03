@@ -1,7 +1,8 @@
-import { motion } from "motion/react";
-import { type ReactNode, useId } from "react";
+import { m } from "motion/react";
+import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
 import { spring } from "@/lib/motion";
 import { playLumiSound } from "@/lib/sound";
+import { Tooltip } from "./Tooltip";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -37,20 +38,48 @@ export function Segmented<T extends string>({
   iconOnly = false,
 }: SegmentedProps<T>) {
   const id = useId();
+  const groupRef = useRef<HTMLFieldSetElement>(null);
   const trackH = size === "sm" ? "h-8" : "h-9";
   const btnH = size === "sm" ? "h-[24px]" : "h-[28px]";
 
+  const onKeyDown = (event: KeyboardEvent<HTMLFieldSetElement>) => {
+    const enabled = options.filter((o) => !o.disabled);
+    if (enabled.length < 2) return;
+    const currentIdx = enabled.findIndex((o) => o.value === value);
+    let nextIdx = -1;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      nextIdx = (currentIdx + 1 + enabled.length) % enabled.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      nextIdx = (currentIdx - 1 + enabled.length) % enabled.length;
+    } else if (event.key === "Home") {
+      nextIdx = 0;
+    } else if (event.key === "End") {
+      nextIdx = enabled.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const next = enabled[nextIdx];
+    if (!next) return;
+    playLumiSound("tick");
+    onChange(next.value);
+    groupRef.current?.querySelector<HTMLButtonElement>(`[data-seg="${next.value}"]`)?.focus();
+  };
+
   return (
     <fieldset
+      ref={groupRef}
+      onKeyDown={onKeyDown}
       className={`${fullWidth ? "flex w-full" : "inline-flex shrink-0"} ${trackH} items-center rounded-pill lumi-mat-well p-[3px]`}
     >
       <legend className="sr-only">{label}</legend>
       {options.map((option) => {
         const active = option.value === value;
-        return (
+        const btn = (
           <button
             key={option.value}
             type="button"
+            data-seg={option.value}
             aria-pressed={active}
             aria-label={iconOnly ? option.label : undefined}
             disabled={option.disabled}
@@ -71,7 +100,7 @@ export function Segmented<T extends string>({
             } ${active ? "font-medium text-sel-fg" : "text-fg-muted enabled:hover:text-fg"}`}
           >
             {active && (
-              <motion.span
+              <m.span
                 layoutId={`segmented-${id}`}
                 className="lumi-mat-card absolute inset-0 rounded-pill"
                 transition={spring.snap}
@@ -82,6 +111,13 @@ export function Segmented<T extends string>({
               {!iconOnly && <span>{option.label}</span>}
             </span>
           </button>
+        );
+        return iconOnly ? (
+          <Tooltip key={option.value} label={option.label} side="top">
+            {btn}
+          </Tooltip>
+        ) : (
+          btn
         );
       })}
     </fieldset>

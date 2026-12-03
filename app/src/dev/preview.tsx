@@ -3105,16 +3105,12 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   claim_list: () => [],
   claim_skip: () => null,
   claim_pick: () => null,
-  catalog_neoforge_versions: (args) =>
-    args.gameVersion === "1.20.1"
-      ? [
-          { version: "47.1.106", beta: false },
-          { version: "47.1.105", beta: false },
-        ]
-      : [
-          { version: "21.1.244", beta: false },
-          { version: "21.1.219", beta: false },
-        ],
+  app_hide_to_tray: () => null,
+  game_dir_open: () => null,
+  logs_dir_open: () => null,
+  linked_roots_open: () => null,
+  loose_folder_import: (args) =>
+    fakeJob(`loose-import:${String(args.id)}`, `导入散装文件夹 ${String(args.name)}`),
   content_update: (args) =>
     fakeJob(`update:${String(args.instanceId)}`, `更新 ${String(args.instanceId)} 模组`),
   content_rollback: () => null,

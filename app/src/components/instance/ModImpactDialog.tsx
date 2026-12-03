@@ -98,7 +98,7 @@ export function ModDepsDetailDialog({
         <div className="flex select-text flex-col gap-4">
           <div className="relative">
             <Search
-              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-fg-muted"
+              className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-fg-muted"
               aria-hidden
             />
             <input

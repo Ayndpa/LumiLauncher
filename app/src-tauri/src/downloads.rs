@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use launcher_core::config::{
     ConcurrencyMode, DiskWriteMode, ProxyMode, ProxySettings, SegmentMode,
@@ -17,10 +17,8 @@ use launcher_core::content::modrinth::PlanItem;
 use launcher_core::instance::{LoaderKind, LoaderRef};
 use launcher_core::jobs::{JobMeta, JobRegistry, JobSnapshot, JobSource, JobState, ProgressUnit};
 use launcher_core::modpack;
-use launcher_core::net::http::USER_AGENT;
-use launcher_core::net::proxy_watch::apply_proxy_settings;
 use launcher_core::net::{
-    DnsProbe, DownloadError, DownloadPriority, QuickFixAction, TransferMetrics,
+    DnsProbe, DownloadError, DownloadPriority, ProxyTestResult, QuickFixAction, TransferMetrics,
 };
 use launcher_core::paths::GameDir;
 use serde::{Deserialize, Serialize};
@@ -426,65 +424,13 @@ pub fn net_runtime_status(state: State<'_, AppState>) -> TransferMetrics {
     state.engine.runtime_metrics()
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ProxyTestResult {
-    pub ok: bool,
-    pub latency_ms: Option<u32>,
-    pub http_status: Option<u16>,
-    pub error: Option<String>,
-}
-
 /// 5 秒超时实测当前输入/选择的代理配置是否可连通官方 Mojang 端点。
 #[tauri::command]
 #[specta::specta]
 pub async fn net_test_proxy(proxy: ProxySettings) -> Result<ProxyTestResult, AppError> {
-    let normalized = proxy.normalized();
-    if normalized.mode == ProxyMode::System
-        && launcher_core::net::proxy_watch::read_system_proxy().has_pac_only()
-    {
-        return Ok(ProxyTestResult {
-            ok: false,
-            latency_ms: None,
-            http_status: None,
-            error: Some(
-                "检测到系统代理使用自动配置脚本（PAC），启动器无法直接测试 PAC 规则；请改用「手动代理」填写 HTTP 或 SOCKS5 地址".to_owned(),
-            ),
-        });
-    }
-    let builder = reqwest::Client::builder()
-        .user_agent(USER_AGENT)
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(5));
-    let client = apply_proxy_settings(builder, &normalized, None)
-        .map_err(|e| AppError::new("network.invalid_proxy", e.to_string()))?
-        .build()
-        .map_err(|e| AppError::new("network.test_failed", e.to_string()))?;
-
-    let started = Instant::now();
-    match client
-        .head("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
-        .send()
+    launcher_core::net::test_proxy(&proxy)
         .await
-    {
-        Ok(resp) => {
-            let ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
-            let status = resp.status().as_u16();
-            let ok = resp.status().is_success() || resp.status().is_redirection();
-            Ok(ProxyTestResult {
-                ok,
-                latency_ms: Some(ms),
-                http_status: Some(status),
-                error: (!ok).then(|| format!("返回状态码 {status}")),
-            })
-        }
-        Err(err) => Ok(ProxyTestResult {
-            ok: false,
-            latency_ms: None,
-            http_status: None,
-            error: Some(launcher_core::redact::redact(&err.to_string()).into_owned()),
-        }),
-    }
+        .map_err(|e| AppError::new("network.invalid_proxy", e.to_string()))
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]

@@ -40,11 +40,18 @@ function motionReduced(): boolean {
 }
 
 function loopPaused(): boolean {
-  return document.hidden || document.documentElement.dataset.lumiPaused === "true";
+  const { lumiPaused, lumiIdle } = document.documentElement.dataset;
+  return document.hidden || lumiPaused === "true" || lumiIdle === "true";
 }
 
 const POINTER_RANGE_X = 420;
 const POINTER_RANGE_Y = 320;
+/** 交互活跃态（移动鼠标、悬停、点击、启动中）封顶 60 FPS，消除 144–300Hz 屏无效空转 */
+const ACTIVE_FRAME_MS = 1000 / 60;
+/** 静置呼吸态平滑降频至 24 FPS（4.4s 慢呼吸肉眼与 300Hz 无差，省 92% 算力） */
+const IDLE_FRAME_MS = 1000 / 24;
+/** 最近一次交互后维持 60 FPS 的宽限时长 */
+const INTERACT_GRACE_MS = 2500;
 
 export function useCharacter({
   anchor,
@@ -61,6 +68,7 @@ export function useCharacter({
   const brainRef = useRef<CharacterBrain | null>(null);
   if (!brainRef.current) brainRef.current = new CharacterBrain(Math.random, performance.now());
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
+  const lastInteractAtRef = useRef<number>(performance.now());
   const inputRef = useRef({ hovered, activity, world });
   inputRef.current = { hovered, activity, world };
   const listeners = useRef(new Set<FrameListener>());
@@ -124,6 +132,7 @@ export function useCharacter({
       if (!liveRef.current) return;
       if (!cachedRect) cachedRect = anchor.current?.getBoundingClientRect() ?? null;
       if (!cachedRect) return;
+      lastInteractAtRef.current = performance.now();
       pointerRef.current = {
         x: (event.clientX - (cachedRect.left + cachedRect.width / 2)) / POINTER_RANGE_X,
         y: (event.clientY - (cachedRect.top + cachedRect.height * 0.3)) / POINTER_RANGE_Y,
@@ -143,17 +152,26 @@ export function useCharacter({
     };
   }, [anchor]);
 
-  // 主循环：暂停 / 减少动效时停住
+  // 主循环：高刷屏限帧（活跃 60 FPS / 静置呼吸 24 FPS），暂停、静驻或减少动效时停住
   useEffect(() => {
     let raf = 0;
-    const frame = () => {
-      tickRef.current();
+    let lastTick = 0;
+    const frame = (now: number) => {
+      const { hovered: h, activity: a } = inputRef.current;
+      const active = h || a !== "idle" || now - lastInteractAtRef.current < INTERACT_GRACE_MS;
+      const minInterval = active ? ACTIVE_FRAME_MS : IDLE_FRAME_MS;
+      // 预留 1.5ms 垂直同步抖动容差，避免 60Hz 屏误跳过帧
+      if (now - lastTick >= minInterval - 1.5) {
+        lastTick = now;
+        tickRef.current();
+      }
       raf = window.requestAnimationFrame(frame);
     };
     const sync = () => {
       window.cancelAnimationFrame(raf);
       raf = 0;
       liveRef.current = !loopPaused() && !motionReduced();
+      lastTick = performance.now();
       // 停住前也算一帧，让静态姿态（坐下打盹、站好）对得上现在的状态
       tickRef.current();
       if (liveRef.current) raf = window.requestAnimationFrame(frame);
@@ -162,7 +180,7 @@ export function useCharacter({
     const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-lumi-paused", "data-fx", "data-reduce-motion"],
+      attributeFilter: ["data-lumi-paused", "data-lumi-idle", "data-fx", "data-reduce-motion"],
     });
     document.addEventListener("visibilitychange", sync);
     return () => {
@@ -174,6 +192,7 @@ export function useCharacter({
 
   // 状态、世界变了：循环停着时也立刻算一帧
   useEffect(() => {
+    lastInteractAtRef.current = performance.now();
     tickRef.current();
   }, [activity, world?.timeOfDay, world?.weather, hovered]);
 
@@ -191,6 +210,7 @@ export function useCharacter({
         };
       },
       click: (hop = true) => {
+        lastInteractAtRef.current = performance.now();
         brainRef.current?.click(performance.now(), hop);
         tickRef.current();
       },

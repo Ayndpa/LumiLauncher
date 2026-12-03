@@ -1,6 +1,7 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LightField } from "@/components/art/LightField";
+import { subscribeAmbient } from "@/lib/ambientClock";
 import type { HeroTone } from "@/lib/cover";
 import { duration, ease } from "@/lib/motion";
 import { type Backdrop, useEffectsLevel } from "@/stores/app";
@@ -22,19 +23,21 @@ function sameBackdrop(a: Backdrop | null, b: Backdrop | null): boolean {
 function useSystemPaused(): boolean {
   const [paused, setPaused] = useState(() => {
     if (typeof document === "undefined") return false;
-    return document.hidden || document.documentElement.dataset.lumiPaused === "true";
+    const { lumiPaused, lumiIdle } = document.documentElement.dataset;
+    return document.hidden || lumiPaused === "true" || lumiIdle === "true";
   });
 
   useEffect(() => {
     const sync = () => {
-      // 遵循 Lumi 3.4 合同：失焦不暂停，仅窗口不可见（最小化/被遮挡）或游戏运行中暂停
-      setPaused(document.hidden || document.documentElement.dataset.lumiPaused === "true");
+      // 仅在窗口不可见、游戏运行中或进入智能静驻（失焦>4s / 无人操作>30s）时暂停视频解码；鼠标移入或回焦 0ms 续播
+      const { lumiPaused, lumiIdle } = document.documentElement.dataset;
+      setPaused(document.hidden || lumiPaused === "true" || lumiIdle === "true");
     };
     document.addEventListener("visibilitychange", sync);
     const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-lumi-paused"],
+      attributeFilter: ["data-lumi-paused", "data-lumi-idle"],
     });
     return () => {
       document.removeEventListener("visibilitychange", sync);
@@ -173,18 +176,12 @@ export function HomeBackdrop({
 
   const effectiveBackdrop = incomingLayer && incomingReady ? incomingLayer : activeLayer;
   const hasPhoto = Boolean(effectiveBackdrop && effectiveBackdrop.kind !== "icon");
-  // 主封面加载后趁空闲提前预热 128px 预模糊小图，第一次离开首页切到实例库/发现时零解码卡顿
-  const [blurMounted, setBlurMounted] = useState(false);
+  // 仅在首次离开首页进入二级页后按需加载 128px 预模糊小图（本地协议 < 5ms），首页直启游戏零多余位图解码
+  const [blurMounted, setBlurMounted] = useState(receded);
   const [blurLoaded, setBlurLoaded] = useState(false);
   useEffect(() => {
-    if (receded) {
-      setBlurMounted(true);
-      return;
-    }
-    if (!activeLoaded || blurMounted) return;
-    const timer = window.setTimeout(() => setBlurMounted(true), 450);
-    return () => window.clearTimeout(timer);
-  }, [receded, activeLoaded, blurMounted]);
+    if (receded && !blurMounted) setBlurMounted(true);
+  }, [receded, blurMounted]);
   const blurSource = activeLayer && !activeLayer.isVideo ? activeLayer.url : null;
   useEffect(() => {
     if (blurSource) setBlurLoaded(false);
@@ -201,9 +198,41 @@ export function HomeBackdrop({
   }, [receded, animated]);
   const videoPaused = receded || systemPaused;
   const keepSharpLayer = !activeLayer?.isVideo || !recededSettled;
+  const heroBreatheRef = useRef<HTMLDivElement>(null);
+  const breatheActive = Boolean(
+    animated &&
+      !receded &&
+      activeLayer &&
+      activeLayer.kind !== "icon" &&
+      !activeLayer.isVideo &&
+      activeLayer.fit !== "contain",
+  );
+
+  // 24s 电影慢呼吸推近（scale 1 -> 1.035 -> 1）交由统一 30 FPS 环境时钟驱动：
+  // 亚像素级丝滑（每帧缩放变化 0.00005），与 LightField 在同一帧对齐提交，避免 144-300Hz 高刷屏重复重模糊
+  useEffect(() => {
+    const el = heroBreatheRef.current;
+    if (!el) return;
+    if (
+      !animated ||
+      !activeLayer ||
+      activeLayer.kind === "icon" ||
+      activeLayer.isVideo ||
+      activeLayer.fit === "contain"
+    ) {
+      el.style.transform = "";
+      return;
+    }
+    if (!breatheActive) return;
+    return subscribeAmbient((elapsed) => {
+      const wave = 0.5 - 0.5 * Math.cos((elapsed * Math.PI * 2) / 24);
+      const scale = 1 + 0.035 * wave;
+      el.style.transform = `scale3d(${scale.toFixed(5)}, ${scale.toFixed(5)}, 1)`;
+    });
+  }, [animated, activeLayer, breatheActive]);
 
   return (
-    <motion.div
+    <m.div
       aria-hidden
       className="pointer-events-none absolute inset-0 overflow-hidden"
       data-home-backdrop={effectiveBackdrop?.kind ?? "default"}
@@ -251,18 +280,20 @@ export function HomeBackdrop({
                     onError={() => setActiveLoaded(true)}
                   />
                 ) : (
-                  <WorldPicture
-                    url={activeLayer.url}
-                    kind={activeLayer.kind}
-                    fit={activeLayer.fit}
-                    width={width}
-                    priority
-                    onLoad={() => setActiveLoaded(true)}
-                    onError={() => setActiveLoaded(true)}
-                    className={`transition-opacity duration-(--motion-page) ease-out ${
-                      activeLayer.fit !== "contain" ? "lumi-hero-breathe" : ""
-                    } ${activeLoaded ? "opacity-100" : "opacity-0"}`}
-                  />
+                  <div ref={heroBreatheRef} className="absolute inset-0">
+                    <WorldPicture
+                      url={activeLayer.url}
+                      kind={activeLayer.kind}
+                      fit={activeLayer.fit}
+                      width={width}
+                      priority
+                      onLoad={() => setActiveLoaded(true)}
+                      onError={() => setActiveLoaded(true)}
+                      className={`transition-opacity duration-(--motion-page) ease-out ${
+                        activeLoaded ? "opacity-100" : "opacity-0"
+                      }`}
+                    />
+                  </div>
                 )}
                 {incomingLayer && incomingLayer.kind !== "icon" && (
                   <div
@@ -286,7 +317,6 @@ export function HomeBackdrop({
                         priority
                         onLoad={() => setIncomingReady(true)}
                         onError={() => setIncomingReady(true)}
-                        className={incomingLayer.fit !== "contain" ? "lumi-hero-breathe" : ""}
                       />
                     )}
                   </div>
@@ -329,7 +359,8 @@ export function HomeBackdrop({
             )}
           </>
         ) : (
-          <div className="absolute inset-0 bg-linear-to-b from-sky-top to-sky-bottom">
+          /* 与预模糊照片层保持一致的 3% 过扫描：切到实例库/发现页外层缩至 0.97 时四边绝不露白边移位 */
+          <div className="absolute -inset-[3%] h-[106%] w-[106%] bg-linear-to-b from-sky-top to-sky-bottom">
             {/* 远景氛围微光层：0.25x 缓动视差 */}
             <div
               className="absolute inset-0"
@@ -404,6 +435,6 @@ export function HomeBackdrop({
             "radial-gradient(circle at 82% 86%, var(--ambient-bleed) 0%, transparent 70%)",
         }}
       />
-    </motion.div>
+    </m.div>
   );
 }

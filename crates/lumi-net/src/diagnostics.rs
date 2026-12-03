@@ -7,11 +7,68 @@ use futures_util::future::join_all;
 use reqwest::{Client, Version};
 use serde::Serialize;
 
-use lumi_foundation::config::ProxyMode;
+use lumi_foundation::config::{ProxyMode, ProxySettings};
 
 use super::diagnosis::{RootCauseKind, classify_reqwest_error};
+use super::http::USER_AGENT;
+use super::proxy_watch::{apply_proxy_settings, read_system_proxy};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(6);
+const PROXY_TEST_TIMEOUT: Duration = Duration::from_secs(5);
+const PROXY_TEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ProxyTestResult {
+    pub ok: bool,
+    pub latency_ms: Option<u32>,
+    pub http_status: Option<u16>,
+    pub error: Option<String>,
+}
+
+/// 5 秒超时实测代理配置是否可连通官方 Mojang 端点。
+pub async fn test_proxy(proxy: &ProxySettings) -> Result<ProxyTestResult, super::HttpError> {
+    let normalized = proxy.clone().normalized();
+    if normalized.mode == ProxyMode::System && read_system_proxy().has_pac_only() {
+        return Ok(ProxyTestResult {
+            ok: false,
+            latency_ms: None,
+            http_status: None,
+            error: Some(
+                "检测到系统代理使用自动配置脚本（PAC），启动器无法直接测试 PAC 规则；请改用「手动代理」填写 HTTP 或 SOCKS5 地址".to_owned(),
+            ),
+        });
+    }
+    let builder = reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .connect_timeout(PROXY_TEST_TIMEOUT)
+        .timeout(PROXY_TEST_TIMEOUT);
+    let client = apply_proxy_settings(builder, &normalized, None)?
+        .build()
+        .map_err(super::HttpError::Build)?;
+
+    let started = Instant::now();
+    match client.head(PROXY_TEST_URL).send().await {
+        Ok(resp) => {
+            let ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
+            let status = resp.status().as_u16();
+            let ok = resp.status().is_success() || resp.status().is_redirection();
+            Ok(ProxyTestResult {
+                ok,
+                latency_ms: Some(ms),
+                http_status: Some(status),
+                error: (!ok).then(|| format!("返回状态码 {status}")),
+            })
+        }
+        Err(err) => Ok(ProxyTestResult {
+            ok: false,
+            latency_ms: None,
+            http_status: None,
+            error: Some(lumi_foundation::redact::redact(&err.to_string()).into_owned()),
+        }),
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]

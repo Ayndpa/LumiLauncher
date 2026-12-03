@@ -1,5 +1,6 @@
-import { motion } from "motion/react";
-import { type ButtonHTMLAttributes, type ReactNode, useState } from "react";
+import { m } from "motion/react";
+import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
+import { subscribeAmbient } from "@/lib/ambientClock";
 import { useMagnetic } from "@/lib/interactions";
 import { playLumiSound } from "@/lib/sound";
 import { LumiIcon } from "../art/LumiIcon";
@@ -18,7 +19,7 @@ const sizes: Record<Size, { button: string; icon: string; glyph: 16 | 20; label:
 
 const variants: Record<Variant, { button: string; icon: string }> = {
   accent: {
-    button: "bg-accent text-on-accent hover:bg-accent-hover shadow-cta",
+    button: "lumi-btn-solid bg-accent text-on-accent hover:bg-accent-hover shadow-cta",
     icon: "bg-on-accent/18 text-on-accent ring-1 ring-on-accent/35 ring-inset",
   },
   /** 次要的大按钮（游戏运行中的「结束游戏」）：浮层材质，压在截图上自动是黑曜石，不再是一块实心白板 */
@@ -55,6 +56,8 @@ export function CtaButton({
   className = "",
   burst = false,
   onClick,
+  onPointerMove,
+  onPointerLeave,
   disabled,
   ...props
 }: CtaButtonProps) {
@@ -62,16 +65,35 @@ export function CtaButton({
   const v = variants[variant];
   const [press, setPress] = useState({ count: 0, burst: false });
   const magnetic = useMagnetic(variant === "accent" && !disabled ? 4 : 0);
+  const breathRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (variant !== "accent") return;
+    const el = breathRef.current;
+    if (!el) return;
+    return subscribeAmbient((elapsed) => {
+      const wave = 0.5 - 0.5 * Math.cos((elapsed * Math.PI * 2) / 3);
+      el.style.opacity = (0.25 + 0.47 * wave).toFixed(3);
+      const scale = 0.84 + 0.28 * wave;
+      el.style.transform = `scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1)`;
+    });
+  }, [variant]);
 
   return (
-    <motion.button
+    <m.button
       type="button"
       disabled={disabled}
-      style={{ x: magnetic.x, y: magnetic.y }}
-      onPointerMove={magnetic.handlers.onPointerMove}
-      onPointerLeave={magnetic.handlers.onPointerLeave}
-      className={`lumi-cta lumi-press group/cta [transition:background-color_var(--motion-press)_var(--motion-ease-out),color_var(--motion-press)_var(--motion-ease-out),opacity_var(--motion-press)_var(--motion-ease-out),scale_360ms_var(--motion-spring-ritual)] relative isolate inline-flex shrink-0 items-center overflow-visible whitespace-nowrap rounded-pill font-semibold disabled:pointer-events-none disabled:opacity-45 ${s.button} ${v.button} ${className}`}
       {...(props as Record<string, unknown>)}
+      style={{ ...props.style, x: magnetic.x, y: magnetic.y }}
+      onPointerMove={(event) => {
+        onPointerMove?.(event);
+        magnetic.handlers.onPointerMove(event);
+      }}
+      onPointerLeave={(event) => {
+        onPointerLeave?.(event);
+        magnetic.handlers.onPointerLeave();
+      }}
+      className={`lumi-cta lumi-press group/cta [transition:background-color_var(--motion-press)_var(--motion-ease-out),color_var(--motion-press)_var(--motion-ease-out),opacity_var(--motion-press)_var(--motion-ease-out),scale_360ms_var(--motion-spring-ritual)] relative isolate inline-flex shrink-0 items-center overflow-visible whitespace-nowrap rounded-pill font-semibold disabled:pointer-events-none disabled:opacity-45 ${s.button} ${v.button} ${className}`}
       onClick={(event) => {
         if (variant === "accent") {
           setPress((previous) => ({ count: previous.count + 1, burst }));
@@ -106,6 +128,7 @@ export function CtaButton({
         {variant === "accent" && (
           <>
             <span
+              ref={breathRef}
               aria-hidden
               className="lumi-cta-breath absolute inset-0 rounded-pill bg-on-accent/15"
             />
@@ -127,6 +150,6 @@ export function CtaButton({
           />
         )}
       </span>
-    </motion.button>
+    </m.button>
   );
 }

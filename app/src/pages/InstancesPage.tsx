@@ -9,7 +9,7 @@ import {
   Plus,
   Search,
 } from "lucide-react";
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, m } from "motion/react";
 import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -152,7 +152,7 @@ const TileList = memo(function TileList({
     <ul className={listClass}>
       <AnimatePresence mode="popLayout" initial={false}>
         {items.map((instance) => (
-          <motion.li
+          <m.li
             key={instance.id}
             layout="position"
             layoutDependency={layoutKey}
@@ -171,7 +171,7 @@ const TileList = memo(function TileList({
               shared={pinnedSection || instance.pinnedAt === null}
               onDelete={onDelete}
             />
-          </motion.li>
+          </m.li>
         ))}
       </AnimatePresence>
     </ul>
@@ -400,7 +400,7 @@ export function InstancesPage() {
         <div className="flex min-h-9 flex-wrap items-center gap-3">
           <div className="relative min-w-56 max-w-96 flex-1">
             <Search
-              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 size-4 text-fg-muted"
+              className="pointer-events-none absolute inset-y-0 left-3.5 my-auto size-4 text-fg-muted"
               aria-hidden
             />
             <TextInput
@@ -526,7 +526,7 @@ export function InstancesPage() {
                 !section.pinned &&
                 sections.filter((s) => !s.pinned).length === 1;
               return (
-                <motion.section
+                <m.section
                   key={section.key}
                   layout="position"
                   layoutDependency={layoutKey}
@@ -570,7 +570,7 @@ export function InstancesPage() {
                     layoutKey={layoutKey}
                     onDelete={setDeleting}
                   />
-                </motion.section>
+                </m.section>
               );
             })}
           </div>

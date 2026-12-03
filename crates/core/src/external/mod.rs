@@ -12,43 +12,7 @@ pub mod root;
 use std::collections::HashMap;
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
-
-/// 是哪家启动器的东西
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(rename_all = "camelCase")]
-pub enum Launcher {
-    /// Minecraft 官方启动器
-    Official,
-    Pcl,
-    Hmcl,
-    Prism,
-    /// MultiMC（和 Prism 同一种实例格式）
-    MultiMc,
-    CurseForge,
-    AtLauncher,
-    ModrinthApp,
-    /// 认不出是谁的 `.minecraft`
-    Other,
-}
-
-impl Launcher {
-    /// 显示用的名字（专有名词，界面直接用）
-    pub fn label(self) -> &'static str {
-        match self {
-            Launcher::Official => "官方启动器",
-            Launcher::Pcl => "PCL",
-            Launcher::Hmcl => "HMCL",
-            Launcher::Prism => "Prism",
-            Launcher::MultiMc => "MultiMC",
-            Launcher::CurseForge => "CurseForge",
-            Launcher::AtLauncher => "ATLauncher",
-            Launcher::ModrinthApp => "Modrinth App",
-            Launcher::Other => "其他启动器",
-        }
-    }
-}
+pub use lumi_foundation::launcher::Launcher;
 
 /// 读「一行一个 `键:值`」的设置文件（PCL 的 `Setup.ini`、PCL 社区版的 `config.v1.yml` 都是这样），
 /// 只留 `wanted` 里的键（别的键可能是账号信息，不读进内存）。文件不在时返回空表

@@ -1,10 +1,11 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { TFunction } from "i18next";
 import { BarChart3, ChevronDown, ChevronUp, Newspaper } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { AmbientPing } from "@/components/ui/AmbientPing";
 import { HoverHint, Truncated } from "@/components/ui/HoverCard";
 import { Tabs } from "@/components/ui/Tabs";
 import { Tag } from "@/components/ui/Tag";
@@ -38,8 +39,8 @@ const DECK_EXIT = {
   pointerEvents: "none" as const,
   transition: { duration: 0.12, ease: [0.4, 0, 1, 1] as const },
 };
-const PANEL_RADIUS = 22;
-const CAPSULE_RADIUS = 14;
+const PANEL_RADIUS = 26;
+const CAPSULE_RADIUS = 16;
 
 const CHALLENGE_COUNT = 12;
 const NEWS_ROTATE_MS = 8000;
@@ -285,7 +286,7 @@ export function LumiHomeDeck({
     <div ref={rootRef} className="relative h-7">
       <AnimatePresence initial={false}>
         {collapsed ? (
-          <motion.button
+          <m.button
             key="capsule"
             layoutId={DECK_LAYOUT_ID}
             transition={spring.silky}
@@ -301,15 +302,13 @@ export function LumiHomeDeck({
             onClick={() => toggleCollapsed(false)}
             className="lumi-mat-float absolute bottom-0 left-0 inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill px-3 font-medium text-on-hero text-xs lumi-press"
           >
-            <motion.span
+            <m.span
               className="inline-flex items-center gap-2"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { delay: 0.08, duration: 0.18 } }}
             >
               <span aria-hidden className="relative flex size-1.5">
-                {unread > 0 && (
-                  <span className="absolute inset-0 animate-ping rounded-pill bg-accent opacity-60" />
-                )}
+                {unread > 0 && <AmbientPing className="bg-accent" baseOpacity={0.6} />}
                 <span
                   className={`relative size-1.5 rounded-pill ${
                     unread > 0 ? "bg-accent shadow-[0_0_8px_var(--accent)]" : "bg-on-hero/40"
@@ -323,10 +322,10 @@ export function LumiHomeDeck({
                 </span>
               )}
               <ChevronUp className="size-4 text-on-hero-muted" aria-hidden />
-            </motion.span>
-          </motion.button>
+            </m.span>
+          </m.button>
         ) : (
-          <motion.aside
+          <m.aside
             key="panel"
             layoutId={DECK_LAYOUT_ID}
             transition={spring.silky}
@@ -360,7 +359,7 @@ export function LumiHomeDeck({
                       </>
                     ) : (
                       <div className="grid size-full place-items-center" style={COSMIC_BG_STYLE}>
-                        <div className="grid size-10 place-items-center rounded-panel lumi-mat-float">
+                        <div className="grid size-10 place-items-center rounded-row lumi-mat-card">
                           <Newspaper className="size-5 text-accent" aria-hidden />
                         </div>
                       </div>
@@ -371,7 +370,7 @@ export function LumiHomeDeck({
                           const active = idx === activeSlideIndex;
                           return (
                             // 宽度变化交给 Motion 的 layout（只动 transform，不重排）
-                            <motion.button
+                            <m.button
                               key={entry.id}
                               layout
                               transition={spring.snap}
@@ -411,7 +410,7 @@ export function LumiHomeDeck({
                             secs > 0 ? Math.max(22, Math.round((secs / maxDaySeconds) * 100)) : 14;
                           return (
                             <div key={day.dateLabel} className="flex h-full flex-1 items-end">
-                              <motion.span
+                              <m.span
                                 layout
                                 transition={{ duration: duration.enter, ease: ease.out }}
                                 style={{ height: `${pct}%` }}
@@ -537,7 +536,7 @@ export function LumiHomeDeck({
                 </div>
               </div>
             </DeckPanelBody>
-          </motion.aside>
+          </m.aside>
         )}
       </AnimatePresence>
     </div>
@@ -547,12 +546,12 @@ export function LumiHomeDeck({
 /** 面板里的内容在变形快结束时再淡入（变形途中被拉伸的字不好看） */
 function DeckPanelBody({ children }: { children: ReactNode }) {
   return (
-    <motion.div
+    <m.div
       className="flex min-w-0 flex-1"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { delay: 0.12, duration: 0.2 } }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

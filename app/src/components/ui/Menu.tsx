@@ -1,6 +1,6 @@
 import { MoreVertical, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { AnimatePresence, m } from "motion/react";
+import { type ComponentType, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "@/lib/layerStack";
 import { duration, ease, spring } from "@/lib/motion";
@@ -51,10 +51,18 @@ export function Menu({
   const menuRef = useRef<HTMLDivElement>(null);
   const open = anchor != null;
 
-  useEscapeLayer(open, () => setAnchor(null));
+  const closeAndRefocus = () => {
+    setAnchor(null);
+    rootRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+  };
+
+  useEscapeLayer(open, closeAndRefocus);
 
   useEffect(() => {
     if (!open) return;
+    const raf = requestAnimationFrame(() => {
+      menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    });
     const close = () => setAnchor(null);
     const onDown = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -67,11 +75,35 @@ export function Menu({
     window.addEventListener("resize", close);
     window.addEventListener("scroll", onScroll, true);
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("resize", close);
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const buttons = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+    );
+    if (buttons.length === 0) return;
+    const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      buttons[(idx + 1 + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      buttons[(idx - 1 + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      buttons[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      buttons[buttons.length - 1]?.focus();
+    } else if (event.key === "Tab") {
+      closeAndRefocus();
+    }
+  };
 
   const upward =
     anchor != null && (up || (window.innerHeight - anchor.bottom < ROOM && anchor.top > ROOM));
@@ -100,7 +132,7 @@ export function Menu({
           <TriggerIcon className={iconSize} aria-hidden />
         ) : (
           <span className="grid *:col-start-1 *:row-start-1" aria-hidden>
-            <motion.span
+            <m.span
               className="grid place-items-center"
               initial={{ opacity: 1, rotate: 0, scale: 1 }}
               animate={
@@ -109,10 +141,10 @@ export function Menu({
               transition={spring.snappy}
             >
               <TriggerIcon className={iconSize} aria-hidden />
-            </motion.span>
+            </m.span>
             <AnimatePresence initial={false}>
               {open && (
-                <motion.span
+                <m.span
                   key="close"
                   className="grid place-items-center"
                   initial={{ opacity: 0, rotate: -90, scale: 0.6 }}
@@ -121,7 +153,7 @@ export function Menu({
                   transition={spring.snappy}
                 >
                   <X className={iconSize} aria-hidden />
-                </motion.span>
+                </m.span>
               )}
             </AnimatePresence>
           </span>
@@ -131,10 +163,12 @@ export function Menu({
         createPortal(
           <AnimatePresence>
             {anchor && (
-              <motion.div
+              <m.div
                 ref={menuRef}
                 role="menu"
-                className={`lumi-mat-float fixed z-(--z-portal-menu) min-w-48 overflow-hidden rounded-panel p-1.5 ${
+                aria-label={label}
+                onKeyDown={onMenuKeyDown}
+                className={`lumi-mat-float fixed z-(--z-portal-menu) max-h-[min(70vh,420px)] min-w-48 overflow-y-auto overflow-x-hidden rounded-panel p-1.5 ${
                   upward
                     ? rightward
                       ? "origin-bottom-left"
@@ -163,7 +197,7 @@ export function Menu({
               >
                 {items.map(
                   ({ key, label: itemLabel, icon: Icon, onSelect, danger, separated }, index) => (
-                    <motion.button
+                    <m.button
                       key={key}
                       type="button"
                       role="menuitem"
@@ -182,7 +216,7 @@ export function Menu({
                         setAnchor(null);
                         onSelect();
                       }}
-                      className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-panel-inner px-2.5 py-2 text-left text-sm transition-colors duration-(--motion-press) hover:bg-surface-hover ${
+                      className={`lumi-option lumi-press flex w-full items-center gap-2.5 whitespace-nowrap rounded-panel-inner px-2.5 py-2 text-left text-sm transition-[background-color,color,scale] duration-(--motion-press) ${
                         (separated || (danger && !items[index - 1]?.danger)) && index > 0
                           ? "relative mt-2 before:absolute before:inset-x-1 before:-top-1 before:h-px before:bg-line"
                           : ""
@@ -193,10 +227,10 @@ export function Menu({
                         aria-hidden
                       />
                       {itemLabel}
-                    </motion.button>
+                    </m.button>
                   ),
                 )}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>,
           document.body,

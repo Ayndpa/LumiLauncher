@@ -1,5 +1,5 @@
 import { Check, LogIn, LogOut, Plus, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountHealthStatus, AccountView } from "@/lib/bindings";
@@ -8,6 +8,7 @@ import { useAccountStore, useCurrentAccount, useSkin } from "@/stores/accounts";
 import { LumiIcon } from "../art/LumiIcon";
 import { PlayerHead } from "../PlayerHead";
 import { Button } from "../ui/Button";
+import { HoverHint } from "../ui/HoverCard";
 import { IconButton } from "../ui/IconButton";
 import { Tag } from "../ui/Tag";
 import { Tooltip } from "../ui/Tooltip";
@@ -139,47 +140,48 @@ export function AccountMenu({
       )}
     </button>
   ) : (
-    <button
-      type="button"
-      aria-label={triggerAriaLabel}
-      title={current && needsAttention ? t("home.dock.needsAuth") : undefined}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
-      className={`relative flex h-9 items-center rounded-pill transition-colors duration-(--motion-press) ${
-        current
-          ? immersive
-            ? `lumi-mat-float gap-2 pr-3 pl-1 text-on-hero text-sm ${
-                needsAttention ? "ring-1 ring-warning/75 ring-inset" : ""
-              }`
-            : `lumi-mat-card gap-2 pr-3 pl-1 text-sm ${
-                needsAttention ? "ring-1 ring-warning/70 ring-inset" : ""
-              }`
-          : immersive
-            ? "lumi-mat-float gap-1.5 px-3 font-medium text-accent-text text-xs"
-            : "lumi-btn-line gap-1.5 px-3 font-medium text-xs"
-      }`}
-    >
-      {current ? (
-        <>
-          <span className="relative inline-flex shrink-0">
-            <PlayerHead name={current.name} skin={skin} className="size-[30px] rounded-pill" />
-            <span
-              aria-hidden
-              className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-pill ring-2 ${
-                immersive ? "ring-hero-scrim/90" : "ring-surface"
-              } ${healthDotClass(healthStatus)}`}
-            />
-          </span>
-          <span className="max-w-28 truncate font-medium">{name}</span>
-        </>
-      ) : (
-        <>
-          <LogIn className="size-4 shrink-0 text-accent" aria-hidden />
-          <span className="whitespace-nowrap">{name}</span>
-        </>
-      )}
-    </button>
+    <HoverHint hint={current && needsAttention ? t("home.dock.needsAuth") : undefined}>
+      <button
+        type="button"
+        aria-label={triggerAriaLabel}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => (current ? setOpen(!open) : setAddOpen(true))}
+        className={`relative flex h-9 items-center rounded-pill transition-colors duration-(--motion-press) ${
+          current
+            ? immersive
+              ? `lumi-mat-float gap-2 pr-3 pl-1 text-on-hero text-sm ${
+                  needsAttention ? "ring-1 ring-warning/75 ring-inset" : ""
+                }`
+              : `lumi-mat-card gap-2 pr-3 pl-1 text-sm ${
+                  needsAttention ? "ring-1 ring-warning/70 ring-inset" : ""
+                }`
+            : immersive
+              ? "lumi-mat-float gap-1.5 px-3 font-medium text-accent-text text-xs"
+              : "lumi-btn-line gap-1.5 px-3 font-medium text-xs"
+        }`}
+      >
+        {current ? (
+          <>
+            <span className="relative inline-flex shrink-0">
+              <PlayerHead name={current.name} skin={skin} className="size-[30px] rounded-pill" />
+              <span
+                aria-hidden
+                className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-pill ring-2 ${
+                  immersive ? "ring-hero-scrim/90" : "ring-surface"
+                } ${healthDotClass(healthStatus)}`}
+              />
+            </span>
+            <span className="max-w-28 truncate font-medium">{name}</span>
+          </>
+        ) : (
+          <>
+            <LogIn className="size-4 shrink-0 text-accent" aria-hidden />
+            <span className="whitespace-nowrap">{name}</span>
+          </>
+        )}
+      </button>
+    </HoverHint>
   );
 
   return (
@@ -193,7 +195,7 @@ export function AccountMenu({
       )}
       <AnimatePresence>
         {open && current && (
-          <motion.div
+          <m.div
             role="dialog"
             aria-label={t("account.menu")}
             className="absolute top-full right-0 z-(--z-popover) mt-1.5 w-80 origin-top-right overflow-hidden rounded-panel lumi-mat-float text-fg"
@@ -234,7 +236,7 @@ export function AccountMenu({
                 {t("account.add")}
               </Button>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

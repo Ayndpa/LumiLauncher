@@ -1,5 +1,5 @@
 import { Lock, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -193,7 +193,7 @@ export function FilterPanel({
       {createPortal(
         <AnimatePresence>
           {anchor && (
-            <motion.div
+            <m.div
               ref={panelRef}
               role="dialog"
               aria-label={t("discover.filter.title")}
@@ -208,6 +208,7 @@ export function FilterPanel({
               exit={{
                 opacity: 0,
                 scale: 0.98,
+                pointerEvents: "none",
                 transition: { duration: duration.press, ease: ease.in },
               }}
             >
@@ -218,7 +219,7 @@ export function FilterPanel({
                   <button
                     type="button"
                     onClick={() => onChange(DEFAULT_FILTER)}
-                    className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-accent text-xs transition-colors duration-(--motion-press) hover:bg-accent-soft"
+                    className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-accent-text text-xs transition-colors duration-(--motion-press) hover:bg-accent-soft"
                   >
                     <RotateCcw className="size-3" aria-hidden />
                     {t("discover.filter.reset")}
@@ -261,7 +262,7 @@ export function FilterPanel({
                       <button
                         type="button"
                         onClick={onUnlockInstance}
-                        className="shrink-0 rounded-pill px-2 py-0.5 font-medium text-accent transition-colors duration-(--motion-press) hover:bg-accent-soft"
+                        className="shrink-0 rounded-pill px-2 py-0.5 font-medium text-accent-text transition-colors duration-(--motion-press) hover:bg-accent-soft"
                       >
                         {t("discover.filter.customize")}
                       </button>
@@ -410,7 +411,7 @@ export function FilterPanel({
                   </section>
                 )}
               </div>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>,
         document.body,

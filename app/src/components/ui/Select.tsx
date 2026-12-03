@@ -1,6 +1,6 @@
 import { ChevronDown, Search } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, m } from "motion/react";
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "@/lib/layerStack";
 import { duration, ease } from "@/lib/motion";
@@ -193,12 +193,14 @@ export function Select({
     }
   };
 
+  const listboxId = useId();
   const listViewportMax = placement
     ? Math.max(
         ROW_HEIGHT,
         placement.maxHeight - LIST_PADDING - (searchable ? SEARCH_HEADER_HEIGHT : 0),
       )
     : MAX_LIST_HEIGHT;
+  const activeOptionId = open && filteredOptions[active] ? `${listboxId}-opt-${active}` : undefined;
 
   return (
     <>
@@ -208,10 +210,13 @@ export function Select({
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={!searchable ? activeOptionId : undefined}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className={`lumi-mat-card flex h-9 w-full items-center justify-between gap-2 rounded-pill pr-3 pl-4 text-left text-sm outline-none disabled:opacity-45 ${className}`}
+        data-icon-still
+        className={`lumi-mat-card flex h-9 w-full items-center justify-between gap-2 rounded-pill pr-3 pl-4 text-left text-sm disabled:opacity-45 ${className}`}
       >
         <span className="truncate">{selected?.label ?? placeholder}</span>
         <ChevronDown
@@ -223,8 +228,9 @@ export function Select({
         createPortal(
           <AnimatePresence>
             {open && placement && (
-              <motion.div
+              <m.div
                 ref={listRef}
+                id={listboxId}
                 role="listbox"
                 aria-label={label}
                 className="lumi-mat-float fixed z-(--z-portal-menu) overflow-hidden rounded-panel p-1.5"
@@ -256,6 +262,8 @@ export function Select({
                       type="text"
                       value={search}
                       placeholder={searchPlaceholder}
+                      aria-controls={listboxId}
+                      aria-activedescendant={activeOptionId}
                       onChange={(e) => {
                         setSearch(e.target.value);
                         setActive(0);
@@ -287,6 +295,7 @@ export function Select({
                       return (
                         <ListOption
                           as="div"
+                          id={`${listboxId}-opt-${index}`}
                           selected={isSelected}
                           active={index === active}
                           tabIndex={-1}
@@ -303,7 +312,7 @@ export function Select({
                     }}
                   />
                 )}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>,
           document.body,

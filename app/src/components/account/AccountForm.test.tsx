@@ -11,7 +11,7 @@ describe("Minecraft 登录弹窗", () => {
   it("未登录时显示说明、购买、登录入口及 OAuth 2.1 信任提示", () => {
     const markup = renderToStaticMarkup(<AccountForm onDone={() => undefined} />);
     expect(markup).toContain(
-      "您尚未登录任何账户，请在下方登录。如果您尚未拥有 Minecraft，可以前往官方网站购买。",
+      "尚未登录任何账户，请在下方登录。如果还没有 Minecraft，可以前往官方网站购买。",
     );
     expect(markup).toContain("购买 Minecraft");
     expect(markup).toContain("登录正版 Minecraft");

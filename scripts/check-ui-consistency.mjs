@@ -159,7 +159,26 @@ const RULES = [
   {
     id: "runtime-blur",
     why: "blur lives only inside lumi-mat-float; page backgrounds use pre-blurred images",
-    test: (line) => /backdrop-blur|(?<![\w-])blur-(\[|sm|md|lg|xl|2xl|3xl)|filter:\s*blur/.test(line),
+    test: (line) =>
+      /backdrop-blur|(?<![\w-])blur-(\[|sm|md|lg|xl|2xl|3xl)|filter:\s*`?blur\(/i.test(line),
+  },
+  {
+    id: "transition-all",
+    why: "never use transition-all; animate only explicit transform/opacity/color properties",
+    test: (line) => /(?<![\w-])transition-all(?![\w-])/.test(line),
+  },
+  {
+    id: "svg-native-title",
+    why: "native SVG <title> triggers browser gray tooltips; use ui/HoverHint or aria-label",
+    test: (line) => /<title[\s>]/.test(line),
+  },
+  {
+    id: "panel-blur-scope",
+    why: "lumi-mat-panel is reserved for AppShell [data-board], Dialog, and LogDrawer to enforce the <= 2 blur layers budget; use lumi-mat-card inside pages",
+    test: (line, rel) =>
+      /(?<![\w-])lumi-mat-panel(?![\w-])/.test(line) &&
+      rel !== "layouts/AppShell.tsx" &&
+      rel !== "components/LogDrawer.tsx",
   },
   {
     id: "color-literal",
@@ -203,25 +222,48 @@ function walk(dir) {
  */
 const ICON_SIZE = /(?<![\w:-])(size-(2\.5|3\.5|4\.5)|h-(2\.5|3\.5|4\.5) w-(2\.5|3\.5|4\.5))(?![\w.-])/;
 const COMPONENT_TAG = /<[A-Z]\w*\b[^>]*>/gs;
+const HTML_TAG_WITH_TITLE = /<(button|div|span|a|img|input|label|li|p|td|th|svg|article|section)\b[^>]*\btitle=/gs;
+const LAYOUT_ID_TRANSFORM = /<[A-Za-z][\w.]*\b[^>]*\blayoutId=[^>]*transition-transform|<[A-Za-z][\w.]*\b[^>]*transition-transform[^>]*\blayoutId=/gs;
 const iconSizeViolations = [];
 
 const violations = [];
 for (const file of walk(root)) {
   const rel = relative(root, file).split(sep).join("/");
   const source = readFileSync(file, "utf8");
-  // 图标尺寸连设计系统自己（components/ui/）一起查，只跳过开发用的展示页
+  // 图标尺寸与跨行原生 title/layoutId 冲突连同全站一起查（跳过开发页）
   if (!rel.startsWith("dev/")) {
     for (const match of source.matchAll(COMPONENT_TAG)) {
       if (!ICON_SIZE.test(match[0])) continue;
       const line = source.slice(0, match.index).split("\n").length;
       iconSizeViolations.push(`${rel}:${line}  ${match[0].replace(/\s+/g, " ").slice(0, 120)}`);
     }
+    if (!EXEMPT_DIRS.some((dir) => rel.startsWith(dir)) && !(rel in EXEMPT_FILES)) {
+      for (const match of source.matchAll(HTML_TAG_WITH_TITLE)) {
+        if (/ui-allow:\s*native-title\b/.test(match[0])) continue;
+        const line = source.slice(0, match.index).split("\n").length;
+        violations.push({
+          rel,
+          line,
+          rule: { id: "native-title", why: "native HTML title= triggers OS gray tooltips; use ui/Tooltip, ui/HoverHint, or ui/Truncated" },
+          text: match[0].replace(/\s+/g, " ").slice(0, 140),
+        });
+      }
+      for (const match of source.matchAll(LAYOUT_ID_TRANSFORM)) {
+        const line = source.slice(0, match.index).split("\n").length;
+        violations.push({
+          rel,
+          line,
+          rule: { id: "layout-id-transform", why: "do not combine layoutId with CSS transition-transform; put hover scale on an inner child" },
+          text: match[0].replace(/\s+/g, " ").slice(0, 140),
+        });
+      }
+    }
   }
   if (EXEMPT_DIRS.some((dir) => rel.startsWith(dir)) || rel in EXEMPT_FILES) continue;
   const lines = source.split(/\r?\n/);
   lines.forEach((line, index) => {
     for (const rule of RULES) {
-      if (!rule.test(line)) continue;
+      if (!rule.test(line, rel)) continue;
       if (new RegExp(`ui-allow:\\s*${rule.id}\\b`).test(line)) continue;
       violations.push({ rel, line: index + 1, rule, text: line.trim().slice(0, 140) });
     }

@@ -24,9 +24,9 @@ use launcher_core::net::{
 };
 
 use crate::error::AppError;
+use launcher_core::net::HttpClient;
 use launcher_core::paths::GameDir;
 use launcher_core::upgrade::UpgradePlan;
-use reqwest::Client;
 
 use crate::sessions::Sessions;
 use crate::window::Backdrop;
@@ -55,9 +55,9 @@ pub struct AppState {
     /// 假装电脑上没有 Java，只用启动器自己下载的（开发时用环境变量 `MCL_IGNORE_SYSTEM_JAVA` 打开，
     /// 用来验收「没装 Java 也能一键启动」）
     pub ignore_system_java: bool,
-    pub client: RwLock<Client>,
+    pub client: RwLock<HttpClient>,
     /// 专用于 Microsoft / Xbox / Mojang 认证与官方材质请求的客户端（启用 DoH + 代理 + 禁重定向）
-    pub auth_client: RwLock<Client>,
+    pub auth_client: RwLock<HttpClient>,
     /// 全局下载引擎单例（托管三池 HTTP 客户端、双优先级网络信号量与磁盘信号量）
     pub engine: std::sync::Arc<DownloadEngine>,
     /// 3 秒系统代理热感知与休眠唤醒断连守卫
@@ -148,7 +148,7 @@ impl AppState {
     }
 
     /// 取当前生效的 HTTP 客户端（克隆极轻，底层共享连接池）。
-    pub fn http_client(&self) -> Client {
+    pub fn http_client(&self) -> HttpClient {
         self.client
             .read()
             .unwrap_or_else(|e| e.into_inner())
@@ -156,7 +156,7 @@ impl AppState {
     }
 
     /// 取当前生效的官方认证 HTTP 客户端。
-    pub fn auth_http_client(&self) -> Client {
+    pub fn auth_http_client(&self) -> HttpClient {
         self.auth_client
             .read()
             .unwrap_or_else(|e| e.into_inner())
@@ -178,8 +178,8 @@ impl AppState {
         Ok(())
     }
 
-    /// 供短接口建连出错时 0ms 即时复查一次系统代理，若代理刚切换同步刷新全局客户端并返回新 `Client`。
-    pub fn refresh_proxy_if_changed(&self) -> Option<Client> {
+    /// 供短接口建连出错时 0ms 即时复查一次系统代理，若代理刚切换同步刷新全局客户端并返回新 `HttpClient`。
+    pub fn refresh_proxy_if_changed(&self) -> Option<HttpClient> {
         let next = self.engine.refresh_proxy_if_changed()?;
         let proxy = self.settings.get().download.proxy;
         let snap = self.proxy_watcher.snapshot();

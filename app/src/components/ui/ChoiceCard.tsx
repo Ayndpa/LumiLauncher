@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, MouseEvent } from "react";
+import type { ButtonHTMLAttributes, KeyboardEvent, MouseEvent } from "react";
 import { playLumiSound } from "@/lib/sound";
 
 /**
@@ -47,19 +47,43 @@ export function ChoiceCard({
   badge = true,
   className = "",
   onClick,
+  onKeyDown,
+  tabIndex,
   children,
   ...props
 }: ChoiceCardProps) {
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    onKeyDown?.(event);
+    if (event.defaultPrevented || kind !== "radio") return;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const group = event.currentTarget.closest('[role="radiogroup"]');
+    if (!group) return;
+    const radios = Array.from(
+      group.querySelectorAll<HTMLButtonElement>('button[role="radio"]:not(:disabled)'),
+    );
+    const idx = radios.indexOf(event.currentTarget);
+    if (idx < 0 || radios.length < 2) return;
+    event.preventDefault();
+    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+    const next = radios[(idx + step + radios.length) % radios.length];
+    if (next) {
+      next.focus();
+      next.click();
+    }
+  };
+
   return (
     <button
       type="button"
       role={kind}
       aria-checked={kind === "option" ? undefined : selected}
       aria-selected={kind === "option" ? selected : undefined}
+      tabIndex={tabIndex ?? (kind === "radio" ? (selected ? 0 : -1) : undefined)}
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
         if (!selected || kind === "checkbox") playLumiSound("tick");
         onClick?.(event);
       }}
+      onKeyDown={handleKeyDown}
       className={`lumi-choice lumi-press-wide relative cursor-pointer text-left disabled:pointer-events-none disabled:opacity-45 ${
         shape === "panel" ? "rounded-panel" : "rounded-row"
       } ${className}`}

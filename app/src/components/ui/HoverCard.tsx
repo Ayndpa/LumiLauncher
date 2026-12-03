@@ -1,5 +1,13 @@
-import { AnimatePresence, motion } from "motion/react";
-import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { AnimatePresence, m } from "motion/react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { getUiLanguage } from "@/lib/i18n";
 import { duration, ease } from "@/lib/motion";
@@ -63,11 +71,16 @@ export function useHover<T extends HTMLElement>(when?: (el: T) => boolean) {
   useEffect(() => {
     if (!anchor) return;
     const close = () => setAnchor(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
     window.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [anchor]);
 
@@ -91,9 +104,11 @@ export function useHover<T extends HTMLElement>(when?: (el: T) => boolean) {
  */
 function Floating({
   anchor,
+  id,
   children,
 }: {
   anchor: HoverAnchor | null | undefined;
+  id?: string;
   children: ReactNode;
 }) {
   // 首次触发之前，列表里每段文字都无需挂载浮层和退场动画。
@@ -117,7 +132,8 @@ function Floating({
   return createPortal(
     <AnimatePresence>
       {anchor && (
-        <motion.div
+        <m.div
+          id={id}
           role="tooltip"
           className="lumi-mat-float pointer-events-none fixed z-(--z-toast) w-max rounded-panel p-2"
           style={style}
@@ -126,7 +142,7 @@ function Floating({
           exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
         >
           {children}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,
@@ -160,12 +176,15 @@ export function MoreTag({
   tone?: "neutral" | "hero";
 }) {
   const { ref, anchor, handlers } = useHover<HTMLSpanElement>();
+  const tipId = useId();
   if (items.length === 0) return null;
   return (
     <>
       <span
         ref={ref}
-        className="inline-flex shrink-0"
+        tabIndex={0}
+        aria-describedby={anchor ? tipId : undefined}
+        className="inline-flex shrink-0 rounded-badge"
         aria-label={items.join(getUiLanguage().toLowerCase().startsWith("zh") ? "、" : ", ")}
         {...handlers}
       >
@@ -173,7 +192,7 @@ export function MoreTag({
           +{items.length}
         </Tag>
       </span>
-      <Floating anchor={anchor}>
+      <Floating anchor={anchor} id={tipId}>
         <div className="flex flex-wrap gap-1.5">
           {items.map((item) => (
             <Tag key={item}>{item}</Tag>
@@ -231,15 +250,21 @@ export function HoverHint({
   children: ReactNode;
 }) {
   const { ref, anchor, handlers } = useHover<HTMLSpanElement>();
+  const tipId = useId();
   if (hint === null || hint === undefined || hint === "") {
     return <span className={className}>{children}</span>;
   }
   return (
     <>
-      <span ref={ref} className={className} {...handlers}>
+      <span
+        ref={ref}
+        aria-describedby={anchor ? tipId : undefined}
+        className={className}
+        {...handlers}
+      >
         {children}
       </span>
-      <Floating anchor={anchor}>
+      <Floating anchor={anchor} id={tipId}>
         <div className="whitespace-pre-line break-words px-1 text-sm leading-5">{hint}</div>
       </Floating>
     </>

@@ -19,8 +19,12 @@ pub mod status;
 pub mod throttle;
 
 pub use diagnosis::{FailureDiagnosis, QuickFixAction, RootCauseKind};
-pub use diagnostics::{EndpointProbe, EndpointStatus, probe_endpoints};
+pub use diagnostics::{
+    EndpointProbe, EndpointStatus, ProxyTestResult, probe_endpoints, test_proxy,
+};
 pub use doh::{DnsProbe, Doh, TransportDnsAction, build_client_with_doh, build_client_with_proxy};
+/// 跨 Crate 传递的不透明 HTTP 客户端别名，避免桌面壳直接依赖 `reqwest`。
+pub type HttpClient = reqwest::Client;
 pub use download::{
     DENIED_PREFIX, DownloadEngine, DownloadError, DownloadItem, DownloadPriority, DownloadProgress,
     DownloadReport, Downloader, FailedDownloadEntry, FileFailure, HostHeader,

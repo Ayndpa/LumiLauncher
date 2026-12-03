@@ -75,7 +75,7 @@ Lists that may exceed 30 items must be virtualized (`@tanstack/react-virtual`, s
 7. Metadata and files come directly from official sources (Mojang, official loader repos, Modrinth, CurseForge). Never hardcode third-party game-file mirrors or derive/guess restricted CurseForge CDN URLs. Official API keys are sent **only** to their exact official hosts
 8. Never copy code from incompatible-license projects. Any ported MIT / Apache code must state its source and retain its original license. New direct dependencies must pass `cargo deny check` and be listed in `app/src/components/settings/aboutData.ts`
 9. Launching the game accepts only an online Java Edition entitlement obtained through Lumi's official Microsoft application and the matching official profile. Offline bypasses, external auth servers, and auth injectors are strictly out of scope
-10. Workspace root enforces `unsafe_code = "forbid"`. The sole exception is the isolated OS HAL crate (`crates/winmem` / `crates/lumi-platform`), where each `unsafe` block contains a single audited call with a `// SAFETY:` justification (checked by `pnpm check:dag` and clippy)
+10. Workspace root enforces `unsafe_code = "forbid"`. The sole exception is the isolated OS HAL crate (`crates/lumi-platform`), where each `unsafe` block contains a single audited call with a `// SAFETY:` justification (checked by `pnpm check:dag` and clippy)
 
 ## 9. Error Handling
 

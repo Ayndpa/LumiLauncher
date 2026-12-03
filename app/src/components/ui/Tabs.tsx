@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { type KeyboardEvent, useId, useRef } from "react";
 import { spring } from "@/lib/motion";
 import { playLumiSound } from "@/lib/sound";
@@ -37,11 +37,15 @@ export function Tabs<T extends string>({
   const listRef = useRef<HTMLDivElement>(null);
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
+    let nextIndex = -1;
     const index = options.findIndex((o) => o.value === value);
-    const step = event.key === "ArrowRight" ? 1 : -1;
-    const next = options[(index + step + options.length) % options.length];
+    if (event.key === "ArrowRight") nextIndex = (index + 1 + options.length) % options.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + options.length) % options.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = options.length - 1;
+    else return;
+    event.preventDefault();
+    const next = options[nextIndex];
     if (!next) return;
     playLumiSound("tab");
     onChange(next.value);
@@ -83,22 +87,19 @@ export function Tabs<T extends string>({
             {count !== undefined && (
               <span
                 className={`lumi-num relative rounded-badge px-1.5 py-0.5 text-2xs leading-none ${
-                  active ? "bg-sel text-sel-fg" : "bg-surface-recessed text-fg-muted"
+                  active ? "bg-sel text-sel-fg" : "lumi-mat-well text-fg-muted"
                 }`}
               >
                 {count}
               </span>
             )}
             {active && (
-              <motion.span
+              <m.span
                 layoutId={`tabs-${id}`}
                 aria-hidden
-                className={`pointer-events-none absolute bottom-0 h-[2.5px] rounded-pill bg-accent ${
+                className={`pointer-events-none absolute bottom-0 h-[2.5px] rounded-pill bg-accent shadow-[0_-2px_8px_var(--accent-soft)] ${
                   small ? "right-1.5 left-1.5" : "right-2 left-2"
                 }`}
-                style={{
-                  boxShadow: "0 -2px 8px var(--accent-soft)",
-                }}
                 transition={spring.snap}
               />
             )}

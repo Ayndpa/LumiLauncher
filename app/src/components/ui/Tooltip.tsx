@@ -1,6 +1,14 @@
-import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
-import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { AnimatePresence, m, useReducedMotionConfig } from "motion/react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
+import { duration, ease } from "@/lib/motion";
 
 type Side = "right" | "bottom" | "top";
 
@@ -16,8 +24,11 @@ type Side = "right" | "bottom" | "top";
 const COLD_DELAY = 200;
 const WARM_WINDOW = 300;
 const GRACE = 80;
+const VIEWPORT_PAD = 8;
 
 interface TipState {
+  id: string;
+  anchor: Element;
   label: string;
   side: Side;
   /** 提示框贴着的点（视口坐标）；配合 side 决定往哪边长 */
@@ -38,17 +49,32 @@ function emit() {
 }
 
 function anchorPoint(rect: DOMRect, side: Side): { x: number; y: number } {
-  if (side === "right") return { x: rect.right + 8, y: rect.top + rect.height / 2 };
-  if (side === "bottom") return { x: rect.right, y: rect.bottom + 6 };
-  return { x: rect.right, y: rect.top - 6 };
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  if (side === "right") {
+    return {
+      x: Math.min(vw - VIEWPORT_PAD, Math.max(VIEWPORT_PAD, rect.right + 8)),
+      y: Math.min(vh - VIEWPORT_PAD, Math.max(VIEWPORT_PAD, rect.top + rect.height / 2)),
+    };
+  }
+  if (side === "bottom") {
+    return {
+      x: Math.min(vw - VIEWPORT_PAD, Math.max(VIEWPORT_PAD, rect.right)),
+      y: Math.min(vh - VIEWPORT_PAD, Math.max(VIEWPORT_PAD, rect.bottom + 6)),
+    };
+  }
+  return {
+    x: Math.min(vw - VIEWPORT_PAD, Math.max(VIEWPORT_PAD, rect.right)),
+    y: Math.min(vh - VIEWPORT_PAD, Math.max(VIEWPORT_PAD, rect.top - 6)),
+  };
 }
 
-function showTip(element: Element, label: string, side: Side) {
+function showTip(element: Element, id: string, label: string, side: Side) {
   window.clearTimeout(hideTimer);
   window.clearTimeout(showTimer);
   const open = () => {
     const point = anchorPoint(element.getBoundingClientRect(), side);
-    current = { label, side, ...point, slide: current !== null };
+    current = { id, anchor: element, label, side, ...point, slide: current !== null };
     emit();
   };
   const warm = current !== null || performance.now() - lastHiddenAt < WARM_WINDOW;
@@ -56,10 +82,12 @@ function showTip(element: Element, label: string, side: Side) {
   else showTimer = window.setTimeout(open, COLD_DELAY);
 }
 
-function hideTip(immediate = false) {
+function hideTip(immediate = false, owner?: Element | null) {
+  if (owner && current && current.anchor !== owner) return;
   window.clearTimeout(showTimer);
   window.clearTimeout(hideTimer);
   const close = () => {
+    if (owner && current && current.anchor !== owner) return;
     if (current) lastHiddenAt = performance.now();
     current = null;
     emit();
@@ -85,17 +113,27 @@ export function Tooltip({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => () => hideTip(true), []);
+  const tipId = useId();
+  const isActive = useSyncExternalStore(
+    subscribe,
+    () => current?.id === tipId,
+    () => false,
+  );
+  useEffect(() => {
+    const el = ref.current;
+    return () => hideTip(true, el);
+  }, []);
   return (
     // 只是转发悬停、聚焦，真正能点的按钮在里面
     <span
       ref={ref}
+      aria-describedby={isActive ? tipId : undefined}
       className="relative flex"
-      onMouseEnter={() => ref.current && showTip(ref.current, label, side)}
-      onMouseLeave={() => hideTip()}
-      onMouseDown={() => hideTip(true)}
-      onFocus={() => ref.current && showTip(ref.current, label, side)}
-      onBlur={() => hideTip()}
+      onMouseEnter={() => ref.current && showTip(ref.current, tipId, label, side)}
+      onMouseLeave={() => hideTip(false, ref.current)}
+      onMouseDown={() => hideTip(true, ref.current)}
+      onFocus={() => ref.current && showTip(ref.current, tipId, label, side)}
+      onBlur={() => hideTip(false, ref.current)}
     >
       {children}
     </span>
@@ -117,54 +155,100 @@ const enterFrom: Record<Side, { x?: number; y?: number }> = {
 /** 全应用唯一的提示框（App 里挂一次） */
 export function TooltipLayer() {
   const tip = useSyncExternalStore(subscribe, () => current);
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
+  const reduced = useReducedMotionConfig();
+  const boxRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useRef<HTMLSpanElement>(null);
   const shown = useRef(false);
 
+  // Escape 键即时收起提示框
   useEffect(() => {
-    if (!tip) {
+    if (!tip) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") hideTip(true);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [tip]);
+
+  // 滑行定位与视口边界夹紧：纯原生 CSS transform（零 Motion animate() 包体），尊重减动效
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!tip || !box) {
       shown.current = false;
       return;
     }
-    if (tip.slide && shown.current) {
-      // 换到相邻按钮：从上一个位置滑过去
-      const opts = { duration: 0.18, ease: [0.4, 0, 0.2, 1] as const };
-      const ax = animate(x, tip.x, opts);
-      const ay = animate(y, tip.y, opts);
-      return () => {
-        ax.stop();
-        ay.stop();
-      };
+    let tx = tip.x;
+    let ty = tip.y;
+    const bubble = bubbleRef.current;
+    if (bubble && typeof window !== "undefined") {
+      const rect = bubble.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (tip.side === "right") {
+        if (tx + rect.width > vw - VIEWPORT_PAD)
+          tx = Math.max(VIEWPORT_PAD, vw - VIEWPORT_PAD - rect.width);
+        const half = rect.height / 2;
+        ty = Math.min(vh - VIEWPORT_PAD - half, Math.max(VIEWPORT_PAD + half, ty));
+      } else {
+        if (tx - rect.width < VIEWPORT_PAD) tx = VIEWPORT_PAD + rect.width;
+        if (tx > vw - VIEWPORT_PAD) tx = vw - VIEWPORT_PAD;
+        if (tip.side === "bottom" && ty + rect.height > vh - VIEWPORT_PAD) {
+          ty = Math.max(VIEWPORT_PAD, vh - VIEWPORT_PAD - rect.height);
+        }
+        if (tip.side === "top" && ty - rect.height < VIEWPORT_PAD) {
+          ty = VIEWPORT_PAD + rect.height;
+        }
+      }
     }
-    x.set(tip.x);
-    y.set(tip.y);
+    const shouldSlide = tip.slide && shown.current && !reduced;
+    box.style.transition = shouldSlide
+      ? `transform ${Math.round(duration.toggle * 1000)}ms cubic-bezier(0.4, 0, 0.2, 1)`
+      : "none";
+    box.style.transform = `translate3d(${Math.round(tx)}px, ${Math.round(ty)}px, 0)`;
     shown.current = true;
-  }, [tip, x, y]);
+  }, [tip, reduced]);
 
   return createPortal(
     <AnimatePresence>
       {tip && (
-        <motion.div
+        <div
+          ref={boxRef}
           key="lumi-tooltip"
           className="pointer-events-none fixed top-0 left-0 z-(--z-toast)"
-          style={{ x, y }}
+          style={{
+            transform: `translate3d(${Math.round(tip.x)}px, ${Math.round(tip.y)}px, 0)`,
+          }}
         >
-          <motion.span
+          <m.span
+            ref={bubbleRef}
+            id={tip.id}
             role="tooltip"
             className={`lumi-mat-float block whitespace-nowrap rounded-pill px-2.5 py-1 text-sm ${grow[tip.side]}`}
-            initial={{ opacity: 0, scale: 0.96, ...enterFrom[tip.side] }}
+            initial={{
+              opacity: 0,
+              scale: reduced ? 1 : 0.96,
+              ...(reduced ? {} : enterFrom[tip.side]),
+            }}
             animate={{
               opacity: 1,
               scale: 1,
               x: 0,
               y: 0,
-              transition: { duration: 0.2, ease: [0, 0, 0.2, 1] },
+              transition: reduced
+                ? { duration: 0.08 }
+                : { duration: duration.overlay, ease: ease.out },
             }}
-            exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.14, ease: [0.4, 0, 1, 1] } }}
+            exit={{
+              opacity: 0,
+              scale: reduced ? 1 : 0.96,
+              transition: reduced
+                ? { duration: 0.06 }
+                : { duration: duration.press, ease: ease.in },
+            }}
           >
             {tip.label}
-          </motion.span>
-        </motion.div>
+          </m.span>
+        </div>
       )}
     </AnimatePresence>,
     document.body,

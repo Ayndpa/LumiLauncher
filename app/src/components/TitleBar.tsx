@@ -514,7 +514,7 @@ export function TitleBar({ launching = false }: { launching?: boolean }) {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="rounded-pill px-1 py-0.5 font-semibold text-base text-fg tracking-tight transition-opacity duration-(--motion-press) hover:opacity-80"
+              className="-mx-1 rounded-pill px-1 py-0.5 font-semibold text-base text-fg tracking-tight transition-opacity duration-(--motion-press) hover:opacity-80"
             >
               {t("app.name")}
             </button>

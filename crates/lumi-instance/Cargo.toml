@@ -1,0 +1,30 @@
+[package]
+name = "lumi-instance"
+description = "Lumi L1 实例模型域：instance.json 读写、覆盖配置、外部关联与原子克隆"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+specta = ["dep:specta", "lumi-foundation/specta"]
+
+[dependencies]
+lumi-foundation = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+specta = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+trash = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

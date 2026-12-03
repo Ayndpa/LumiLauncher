@@ -1,5 +1,5 @@
 import { Pause } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatSize } from "@/lib/format";
@@ -91,7 +91,7 @@ export function TaskCenter({
       onPointerLeave={() => setHovered(false)}
     >
       <Tooltip label={t("tasks.title")} side="bottom">
-        <motion.button
+        <m.button
           ref={triggerRef}
           type="button"
           layout="size"
@@ -143,7 +143,7 @@ export function TaskCenter({
           )}
           <AnimatePresence initial={false} mode="popLayout">
             {lead && (
-              <motion.span
+              <m.span
                 key="running"
                 className="relative min-w-0 truncate"
                 initial={{ opacity: 0, y: 4 }}
@@ -157,7 +157,7 @@ export function TaskCenter({
                 {runningCount === 0 && pausedCount > 0
                   ? t("tasks.pausedPill", { n: pausedCount })
                   : leadTitle}
-              </motion.span>
+              </m.span>
             )}
           </AnimatePresence>
           {runningCount > 0 && speedBps > 0 && (
@@ -181,14 +181,14 @@ export function TaskCenter({
               />
             )
           )}
-        </motion.button>
+        </m.button>
       </Tooltip>
       <span role="status" className="sr-only">
         {runningCount > 0 ? t("tasks.runningCount", { n: runningCount }) : ""}
       </span>
       <AnimatePresence>
         {open && (
-          <motion.div
+          <m.div
             id={panelId}
             className="absolute top-full right-0 z-(--z-popover) mt-2 w-[27rem] origin-top-right overflow-hidden rounded-panel lumi-mat-float"
             initial={{ opacity: 0, scale: 0.98, y: -5 }}
@@ -219,7 +219,7 @@ export function TaskCenter({
                 onClose={() => setOpen(false)}
               />
             </Suspense>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

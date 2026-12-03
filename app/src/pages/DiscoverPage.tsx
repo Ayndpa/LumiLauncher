@@ -1,25 +1,20 @@
-import {
-  ArrowUp,
-  Boxes,
-  Compass,
-  Heart,
-  Layers,
-  LayoutGrid,
-  List,
-  Lock,
-  LockOpen,
-  Map as MapIcon,
-  Package,
-  Palette,
-  Search,
-  Server,
-  Sparkles,
-} from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { LayoutGrid, List, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
-import { LoaderBadgeIcon } from "@/components/art/LoaderBadgeIcon";
+import {
+  DiscoverActiveChips,
+  DiscoverBackToTop,
+  DiscoverDatapackWorldBar,
+  DiscoverEmptyState,
+  DiscoverPageHeader,
+  DiscoverSkeleton,
+  KIND_ICON,
+  NameChoices,
+  savedDiscoverView as savedView,
+  useDiscoverColumns as useColumns,
+  type DiscoverView as View,
+} from "@/components/discover/DiscoverExtras";
 import {
   availableOn,
   DEFAULT_FILTER,
@@ -28,20 +23,15 @@ import {
 } from "@/components/discover/FilterPanel";
 import { InstallTray } from "@/components/discover/InstallTray";
 import { ResultCard, ResultRow } from "@/components/discover/ResultItem";
-import { InstanceThumb, TargetPicker } from "@/components/discover/TargetPicker";
 import {
   type InstallKind,
   useInstall,
   useInstalledContent,
 } from "@/components/discover/useInstall";
-import { ActionChip } from "@/components/ui/ActionChip";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
-import { Select } from "@/components/ui/Select";
 import { Tabs } from "@/components/ui/Tabs";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { VirtualList } from "@/components/VirtualList";
 import { CommandError, unwrap } from "@/lib/api";
 import {
@@ -75,10 +65,7 @@ import {
   toEntry,
   wantedSources,
 } from "@/lib/discover";
-import { instanceSubtitle } from "@/lib/format";
-import { PAGE_CONTENT_MAX, PAGE_X } from "@/lib/layout";
-import { LOADER_LABELS } from "@/lib/loaders";
-import { duration, ease, spring } from "@/lib/motion";
+import { PAGE_X } from "@/lib/layout";
 import { logError, reportError, userMessage } from "@/lib/report";
 import { useAppStore, useEffectsLevel } from "@/stores/app";
 import { useFavorites } from "@/stores/favorites";
@@ -86,53 +73,18 @@ import { useGameStore } from "@/stores/game";
 
 /** 打字停下多久后再搜索（毫秒）；切分类、切平台不等 */
 const SEARCH_DELAY = 250;
-/** 卡片最窄多宽（像素），按窗口宽度决定一排放几张 */
-const CARD_MIN = 290;
-const GAP = 16;
-/** 页面左右留白（和 px-8 一致） */
-const PAD = 32;
 /** 往下滚过这么多（像素）才出现「回到顶部」 */
 const TOP_BUTTON_AFTER = 900;
 /** 「隐藏已安装」后剩下的太少时自动多加载几页，但最多连着加载这么多页 */
 const MAX_AUTO_PAGES = 5;
 const ENOUGH_ROWS = 12;
-
-type View = "cards" | "list";
 const VIEW_KEY = "mcl.discoverView";
-
-function savedView(): View | null {
-  try {
-    const v = localStorage.getItem(VIEW_KEY);
-    return v === "cards" || v === "list" ? v : null;
-  } catch {
-    return null;
-  }
-}
+const HAN = /\p{Script=Han}/u;
 
 /** 一条结果 + 它是哪一类（收藏夹里每条的类型不一样） */
 interface Row {
   entry: Entry;
   kind: InstallKind;
-}
-
-/** 只有每行列数变化时才重新分组卡片。 */
-function useColumns() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [columns, setColumns] = useState<number | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      const width = entry.contentRect.width;
-      const inner = Math.min(width - 2 * PAD, PAGE_CONTENT_MAX);
-      const count = Math.max(1, Math.min(4, Math.floor((inner + GAP) / (CARD_MIN + GAP))));
-      setColumns(width > 0 ? count : null);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, columns };
 }
 
 /**
@@ -619,71 +571,37 @@ export function DiscoverPage() {
         }`}
       >
         <div className={`${PAGE_X} flex flex-col gap-3`}>
-          {fromInstance && instance ? (
-            <header className="flex items-center gap-4">
-              <InstanceThumb
-                instance={instance}
-                world={worldOf.get(instance.id)}
-                className="h-12 w-20 rounded-panel-inner"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-fg-muted text-xs">{t("discover.addTo")}</p>
-                <h1 className="truncate font-semibold text-2xl tracking-tight">{instance.name}</h1>
-                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
-                  <LoaderBadgeIcon
-                    loader={instance.loader}
-                    title={instance.loader ?? t("create.vanilla")}
-                    className="size-4 shrink-0"
-                  />
-                  <span className="truncate">{instanceSubtitle(instance)}</span>
-                </p>
-              </div>
-            </header>
-          ) : (
-            <header className="flex h-9 items-center gap-3">
-              <h1 className="mr-auto font-semibold text-2xl tracking-tight">
-                {t("discover.title")}
-              </h1>
-              <button
-                type="button"
-                aria-pressed={kind === "favorites"}
-                onClick={() =>
-                  setParamsOf({
-                    kind: kind === "favorites" ? "modpack" : "favorites",
-                    cat: null,
-                  })
-                }
-                className="lumi-toggle lumi-press inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill px-3.5 text-sm aria-pressed:font-medium"
-              >
-                <Heart
-                  className={`size-4 ${kind === "favorites" ? "fill-current" : ""}`}
-                  aria-hidden
-                />
-                <span>{t("kind.favorites")}</span>
-              </button>
-              {showTarget && (
-                <TargetPicker
-                  instances={instances}
-                  worldOf={worldOf}
-                  value={instanceId}
-                  onChange={(id) => setParam("instance", id)}
-                />
-              )}
-            </header>
-          )}
-
-          <Tabs
-            label={t("discover.kind")}
-            value={kind === "favorites" ? ("__fav__" as DiscoverKind) : kind}
-            onChange={(value) => setParamsOf({ kind: value, cat: null })}
-            options={KINDS.filter(
-              (k) => k !== "favorites" && (!fromInstance || k !== "modpack"),
-            ).map((k) => ({
-              value: k,
-              label: t(`kind.${k}`),
-              icon: KIND_ICON[k],
-            }))}
+          <DiscoverPageHeader
+            fromInstance={fromInstance}
+            instance={instance}
+            kind={kind}
+            showTarget={showTarget}
+            instances={instances}
+            worldOf={worldOf}
+            instanceId={instanceId}
+            onToggleFavorites={() =>
+              setParamsOf({
+                kind: kind === "favorites" ? "modpack" : "favorites",
+                cat: null,
+              })
+            }
+            onSelectInstance={(id) => setParam("instance", id)}
           />
+
+          <div className="relative -mx-1 px-1 [mask-image:linear-gradient(to_right,transparent_0,black_8px,black_calc(100%-16px),transparent_100%)]">
+            <Tabs
+              label={t("discover.kind")}
+              value={kind === "favorites" ? ("__fav__" as DiscoverKind) : kind}
+              onChange={(value) => setParamsOf({ kind: value, cat: null })}
+              options={KINDS.filter(
+                (k) => k !== "favorites" && (!fromInstance || k !== "modpack"),
+              ).map((k) => ({
+                value: k,
+                label: t(`kind.${k}`),
+                icon: KIND_ICON[k],
+              }))}
+            />
+          </div>
 
           <div className="flex min-h-9 flex-wrap items-center gap-2.5">
             {fixedSource(kind) === null && (
@@ -697,7 +615,7 @@ export function DiscoverPage() {
             )}
             <div className="relative min-w-52 flex-1">
               <Search
-                className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 size-4 text-fg-muted"
+                className="pointer-events-none absolute inset-y-0 left-3.5 my-auto size-4 text-fg-muted"
                 aria-hidden
               />
               <input
@@ -744,116 +662,28 @@ export function DiscoverPage() {
             />
           </div>
 
-          {((isContentKind(kind) || kind === "map") && instance) ||
-          sort !== "relevance" ||
-          category ||
-          hideInstalled ||
-          effectiveGameVersion ||
-          effectiveLoader ||
-          clientOnly ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {(isContentKind(kind) || kind === "map") && instance && (
-                <button
-                  type="button"
-                  onClick={() => setParam("unlock", unlocked ? null : "1")}
-                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-pill lumi-mat-card px-3 text-fg-muted text-xs transition-[background-color,border-color,color,scale] duration-(--motion-press) hover:border-line-accent hover:text-fg lumi-press"
-                >
-                  {unlocked ? (
-                    <LockOpen className="size-4 text-warning" aria-hidden />
-                  ) : (
-                    <Lock className="size-4 text-accent" aria-hidden />
-                  )}
-                  <span className="truncate">
-                    {unlocked
-                      ? t("discover.unlockedHint")
-                      : kind === "map"
-                        ? t("discover.filteredMap", { version: instance.gameVersion })
-                        : t("discover.filtered", {
-                            version: instance.gameVersion,
-                            loader: instance.loader ?? t("create.vanilla"),
-                          })}
-                  </span>
-                  <span className="font-medium text-accent-text">
-                    {unlocked ? t("discover.relock") : t("discover.unlock")}
-                  </span>
-                </button>
-              )}
-              {category && (
-                <ActionChip
-                  label={t(`discover.category.${category.key}`, { defaultValue: category.key })}
-                  trailing="clear"
-                  onClick={() => setParam("cat", null)}
-                />
-              )}
-              {sort !== "relevance" && (
-                <ActionChip
-                  label={t(`discover.filter.sortName.${sort}`)}
-                  trailing="clear"
-                  onClick={() => setParam("sort", null)}
-                />
-              )}
-              {effectiveGameVersion && (
-                <ActionChip
-                  label={effectiveGameVersion}
-                  trailing="clear"
-                  onClick={() => setParam("gv", null)}
-                />
-              )}
-              {effectiveLoader && (
-                <ActionChip
-                  label={t(`discover.loader.${effectiveLoader}`, {
-                    defaultValue: LOADER_LABELS[effectiveLoader],
-                  })}
-                  trailing="clear"
-                  onClick={() => setParam("loader", null)}
-                />
-              )}
-              {clientOnly && (
-                <ActionChip
-                  label={t("discover.side.client")}
-                  trailing="clear"
-                  onClick={() => setParam("client", null)}
-                />
-              )}
-              {hideInstalled && canHide && (
-                <ActionChip
-                  label={
-                    hiddenCount > 0
-                      ? t(
-                          kind === "server"
-                            ? "discover.filter.hiddenJoined"
-                            : "discover.filter.hidden",
-                          { n: hiddenCount },
-                        )
-                      : t("discover.filter.hideInstalled", { defaultValue: "Hide installed" })
-                  }
-                  trailing="clear"
-                  onClick={() => setParam("hide", null)}
-                />
-              )}
-            </div>
-          ) : null}
+          <DiscoverActiveChips
+            kind={kind}
+            instance={instance}
+            unlocked={unlocked}
+            category={category}
+            sort={sort}
+            effectiveGameVersion={effectiveGameVersion}
+            effectiveLoader={effectiveLoader}
+            clientOnly={clientOnly}
+            hideInstalled={hideInstalled}
+            canHide={canHide}
+            hiddenCount={hiddenCount}
+            onSetParam={setParam}
+          />
 
           {cfNotice && kind !== "favorites" && <Notice tone="warning">{cfNotice}</Notice>}
           {kind === "datapack" && instance && (
-            <div className="flex flex-wrap items-center gap-3 rounded-panel lumi-mat-card px-3 py-2 text-xs">
-              <span className="shrink-0 text-fg-muted">{t("datapacks.targetWorld")}</span>
-              {instanceWorlds.length > 0 ? (
-                <div className="w-60">
-                  <Select
-                    label={t("datapacks.targetWorld")}
-                    value={selectedWorld}
-                    onChange={(nextWorld) => setParam("world", nextWorld)}
-                    options={instanceWorlds.map((w) => ({
-                      value: w.folder,
-                      label: w.name,
-                    }))}
-                  />
-                </div>
-              ) : (
-                <span className="text-warning">{t("datapacks.noWorldsInInstance")}</span>
-              )}
-            </div>
+            <DiscoverDatapackWorldBar
+              worlds={instanceWorlds}
+              selectedWorld={selectedWorld}
+              onSelectWorld={(nextWorld) => setParam("world", nextWorld)}
+            />
           )}
           {matches.length > 0 && (
             <NameChoices
@@ -868,32 +698,11 @@ export function DiscoverPage() {
 
       <div ref={listBox} className="flex min-h-0 flex-1 flex-col">
         {empty ? (
-          <div className={`${PAGE_X} pt-4 pb-8`}>
-            {kind === "favorites" ? (
-              <EmptyState
-                icon={Heart}
-                title={t("discover.favoritesEmpty")}
-                hint={t("discover.favoritesEmptyHint")}
-              />
-            ) : hiddenCount > 0 ? (
-              <EmptyState
-                icon={Compass}
-                title={t("discover.filter.allHidden")}
-                hint={t("discover.filter.allHiddenHint")}
-              />
-            ) : (
-              <EmptyState
-                icon={Compass}
-                illustration="empty-search"
-                title={t("discover.noResult")}
-                hint={
-                  category || sort !== "relevance"
-                    ? t("discover.filter.noResultHint")
-                    : t("discover.noResultHint")
-                }
-              />
-            )}
-          </div>
+          <DiscoverEmptyState
+            kind={kind}
+            hiddenCount={hiddenCount}
+            hasFilter={Boolean(category || sort !== "relevance")}
+          />
         ) : entries === null && kind !== "favorites" ? (
           <DiscoverSkeleton view={view} />
         ) : view === "cards" && columns !== null ? (
@@ -962,160 +771,18 @@ export function DiscoverPage() {
         ) : null}
       </div>
 
-      <AnimatePresence>
-        {showTop && (
-          <motion.div
-            className="absolute right-8 bottom-6 z-(--z-dock)"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1, transition: spring.snappy }}
-            exit={{
-              opacity: 0,
-              scale: 0.9,
-              transition: { duration: duration.press, ease: ease.in },
-            }}
-          >
-            <Tooltip label={t("discover.backToTop")} side="top">
-              <button
-                type="button"
-                aria-label={t("discover.backToTop")}
-                onClick={() => {
-                  // 流畅模式、减少动效时直接跳上去，不做平滑滚动
-                  const root = document.documentElement.dataset;
-                  const instant = root.fx === "lite" || root.reduceMotion === "true";
-                  scroller.current?.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
-                }}
-                className="group grid size-11 place-items-center rounded-pill lumi-mat-float text-fg transition-[color,scale] duration-(--motion-press) hover:text-accent lumi-press"
-              >
-                <ArrowUp
-                  className="size-5 transition-transform duration-(--motion-press) group-hover:-translate-y-0.5"
-                  aria-hidden
-                />
-              </button>
-            </Tooltip>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <DiscoverBackToTop
+        show={showTop}
+        onClick={() => {
+          const root = document.documentElement.dataset;
+          const instant = root.fx === "lite" || root.reduceMotion === "true";
+          scroller.current?.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
+        }}
+      />
       {fromInstance && instance && (
         <InstallTray instanceId={instance.id} instanceName={instance.name} />
       )}
       {installer.dialogs}
-    </div>
-  );
-}
-
-const KIND_ICON: Record<DiscoverKind, typeof Boxes> = {
-  mod: Boxes,
-  resourcePack: Palette,
-  shader: Sparkles,
-  modpack: Package,
-  map: MapIcon,
-  datapack: Layers,
-  server: Server,
-  favorites: Heart,
-};
-
-/** 发现内容页面与顶部粘性筛选指令栏。 */
-const HAN = /\p{Script=Han}/u;
-
-const SKELETON_ITEMS = [0, 1, 2, 3, 4, 5];
-
-/** 发现内容加载态骨架占位：按当前卡片 / 列表视图展示低对比占位，首帧即自适应列数避免跳变 */
-function DiscoverSkeleton({ view }: { view: View }) {
-  if (view === "list") {
-    return (
-      <div aria-busy className={`${PAGE_X} flex flex-col gap-2 pt-4 pb-6`}>
-        {SKELETON_ITEMS.map((item) => (
-          <div
-            key={item}
-            className="lumi-skeleton flex items-center gap-4 rounded-panel lumi-mat-card p-3"
-          >
-            <div className="size-12 shrink-0 rounded-row bg-surface-hover" />
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <div className="h-4 w-44 rounded-row bg-surface-hover" />
-              <div className="h-3.5 w-3/4 rounded-row bg-surface-hover" />
-            </div>
-            <div className="h-9 w-28 shrink-0 rounded-pill bg-surface-hover" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div
-      aria-busy
-      className={`${PAGE_X} grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 pt-4 pb-6`}
-    >
-      {SKELETON_ITEMS.map((item) => (
-        <div key={item} className="lumi-skeleton flex flex-col rounded-panel lumi-mat-card p-1.5">
-          <div className="aspect-[2/1] rounded-panel-inner bg-surface-hover" />
-          <div className="flex flex-col gap-2.5 px-2.5 pt-3 pb-2">
-            <div className="flex items-center gap-3">
-              <div className="size-11 shrink-0 rounded-row bg-surface-hover" />
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <div className="h-4 w-2/3 rounded-row bg-surface-hover" />
-                <div className="h-3 w-1/3 rounded-row bg-surface-hover" />
-              </div>
-            </div>
-            <div className="h-3.5 w-full rounded-row bg-surface-hover" />
-            <div className="h-3.5 w-4/5 rounded-row bg-surface-hover" />
-            <div className="flex items-center justify-between pt-2">
-              <div className="h-3.5 w-20 rounded-row bg-surface-hover" />
-              <div className="h-9 w-28 rounded-pill bg-surface-hover" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * 中文搜索换成了哪个英文名：只有一个时说一句「已按 Create 搜索」；
- * 好几个时列出来点着换；最后一个是按原文搜（平台上有中文名字的项目）。
- */
-function NameChoices({
-  matches,
-  raw,
-  current,
-  onPick,
-}: {
-  matches: NameMatch[];
-  raw: string;
-  current: string;
-  onPick: (en: string) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t("discover.zh.maybe")}
-      className="flex min-w-0 flex-wrap items-center gap-2 text-sm"
-    >
-      <span className="text-fg-muted">
-        {matches.length === 1
-          ? t("discover.zh.searchedAs", { name: matches[0]?.en ?? "" })
-          : t("discover.zh.maybe")}
-      </span>
-      {matches.length > 1 &&
-        matches.map((m) => {
-          const selected = m.en === current;
-          return (
-            <ActionChip
-              key={`${m.modrinth ?? ""}:${m.curseforge ?? ""}:${m.en}`}
-              radio
-              selected={selected}
-              label={m.zh}
-              detail={m.en}
-              onClick={() => onPick(m.en)}
-            />
-          );
-        })}
-      <ActionChip
-        radio
-        selected={current === raw}
-        label={t("discover.zh.raw", { text: raw })}
-        onClick={() => onPick(raw)}
-      />
     </div>
   );
 }

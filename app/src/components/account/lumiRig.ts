@@ -104,16 +104,22 @@ export function createLumiRig(
     applyBlink(out.blink);
   };
 
-  const animation = new mod.FunctionAnimation((_player, _progress, delta) => {
-    apply(driver.current(), 1 - Math.exp(-delta * FOLLOW));
-  });
+  let lastAt = performance.now();
 
-  // 循环停着（游戏中、失焦、减少动效）：直接摆好静态姿态，手动画一帧
+  // 由 useCharacter 唯一节拍统一驱动（活跃 60 FPS / 静置呼吸 24 FPS / 静驻 0 FPS），彻底消除与 skinview3d 的双 300Hz 循环并行
   const unsubscribe = driver.onFrame((out, live) => {
-    if (live || viewer.disposed) return;
-    apply(out, 1);
+    if (viewer.disposed) return;
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0.001, (now - lastAt) / 1000));
+    lastAt = now;
+    const k = live ? 1 - Math.exp(-dt * FOLLOW) : 1;
+    apply(out, k);
+    viewer.controls.update();
     viewer.render();
   });
+
+  // 兼容接口保留空动画对象（不交由 skinview3d 内置无上限循环驱动）
+  const animation = new mod.FunctionAnimation(() => {});
 
   return {
     animation,

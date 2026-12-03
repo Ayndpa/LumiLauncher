@@ -11,6 +11,7 @@ import { SectionTitle } from "@/components/ui/SectionTitle";
 import { Tag } from "@/components/ui/Tag";
 import { unwrap } from "@/lib/api";
 import { commands, type InstanceSummary, type KeybindReport } from "@/lib/bindings";
+import { domKeyCodeToMcKey } from "@/lib/mcKeys";
 import { reportError } from "@/lib/report";
 
 interface KeyCap {
@@ -85,53 +86,6 @@ const KEYBOARD_ROWS: KeyCap[][] = [
   ],
 ];
 
-/** 将浏览器 KeyboardEvent.code 转为 Minecraft options.txt 的 `key.keyboard.*` 编码。 */
-function domCodeToMcKey(code: string): string | null {
-  if (code.startsWith("Key") && code.length === 4) {
-    return `key.keyboard.${code.slice(3).toLowerCase()}`;
-  }
-  if (code.startsWith("Digit") && code.length === 6) {
-    return `key.keyboard.${code.slice(5)}`;
-  }
-  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) {
-    return `key.keyboard.${code.toLowerCase()}`;
-  }
-  const map: Record<string, string> = {
-    Space: "key.keyboard.space",
-    Tab: "key.keyboard.tab",
-    Backquote: "key.keyboard.grave.accent",
-    Minus: "key.keyboard.minus",
-    Equal: "key.keyboard.equal",
-    BracketLeft: "key.keyboard.left.bracket",
-    BracketRight: "key.keyboard.right.bracket",
-    Backslash: "key.keyboard.backslash",
-    Semicolon: "key.keyboard.semicolon",
-    Quote: "key.keyboard.apostrophe",
-    Comma: "key.keyboard.comma",
-    Period: "key.keyboard.period",
-    Slash: "key.keyboard.slash",
-    ShiftLeft: "key.keyboard.left.shift",
-    ShiftRight: "key.keyboard.right.shift",
-    ControlLeft: "key.keyboard.left.control",
-    ControlRight: "key.keyboard.right.control",
-    AltLeft: "key.keyboard.left.alt",
-    AltRight: "key.keyboard.right.alt",
-    Enter: "key.keyboard.enter",
-    Backspace: "key.keyboard.backspace",
-    Delete: "key.keyboard.delete",
-    Insert: "key.keyboard.insert",
-    Home: "key.keyboard.home",
-    End: "key.keyboard.end",
-    PageUp: "key.keyboard.page.up",
-    PageDown: "key.keyboard.page.down",
-    ArrowUp: "key.keyboard.up",
-    ArrowDown: "key.keyboard.down",
-    ArrowLeft: "key.keyboard.left",
-    ArrowRight: "key.keyboard.right",
-  };
-  return map[code] ?? null;
-}
-
 export function LabKeybindRadar({ instance }: { instance: InstanceSummary }) {
   const { t } = useTranslation();
   const [report, setReport] = useState<KeybindReport | null>(null);
@@ -187,7 +141,7 @@ export function LabKeybindRadar({ instance }: { instance: InstanceSummary }) {
         setCapturingOptionKey(null);
         return;
       }
-      const mcCode = domCodeToMcKey(event.code);
+      const mcCode = domKeyCodeToMcKey(event.code);
       if (!mcCode) {
         toast.error(t("lab.keybinds.unsupportedKey"));
         return;
@@ -322,7 +276,7 @@ export function LabKeybindRadar({ instance }: { instance: InstanceSummary }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-52 flex-1 max-w-sm">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-fg-muted"
+              className="pointer-events-none absolute inset-y-0 left-3.5 my-auto size-4 text-fg-muted"
               aria-hidden
             />
             <TextInput

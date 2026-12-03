@@ -1,6 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { formatSize } from "@/lib/format";
@@ -137,7 +137,7 @@ export function UpdateSettings() {
       {autoCheckRow}
       <AnimatePresence initial={false}>
         {transferring && (
-          <motion.div
+          <m.div
             key="update-progress"
             className="flex flex-col gap-2 px-4 py-3"
             initial={{ opacity: 0, y: 4 }}
@@ -159,7 +159,7 @@ export function UpdateSettings() {
                     })
                   : t("settings.update.progress", { downloaded: formatSize(downloaded) })}
             </p>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
       {"message" in status && (

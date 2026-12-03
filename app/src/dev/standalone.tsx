@@ -2,6 +2,7 @@
 // http://localhost:1420/components.html 就能看。只在开发时存在，正式包不包含（vite 只打包 index.html）。
 import "@/styles/global.css";
 import "@/lib/i18n";
+import { domMax, LazyMotion } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Toaster } from "sonner";
@@ -89,7 +90,7 @@ const settings: Settings = {
 };
 useAppStore.setState({
   info: {
-    version: "0.8.2（展示页）",
+    version: "0.8.3（展示页）",
     backdrop: "solid",
     memoryMb: 32768,
     gpuRenderer: null,
@@ -105,10 +106,12 @@ if (!container) throw new Error("页面缺少 #root 容器");
 
 createRoot(container).render(
   <StrictMode>
-    <div className="h-full overflow-y-auto">
-      <ComponentsPage />
-    </div>
-    <SettingsDialog />
-    <Toaster position="bottom-right" />
+    <LazyMotion features={domMax} strict>
+      <div className="h-full overflow-y-auto">
+        <ComponentsPage />
+      </div>
+      <SettingsDialog />
+      <Toaster position="bottom-right" />
+    </LazyMotion>
   </StrictMode>,
 );

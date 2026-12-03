@@ -1,22 +1,18 @@
 //! 账户命令只向界面提供受限的摘要。Microsoft 授权留在浏览器和 Rust 后端。
 use std::collections::HashMap;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use launcher_core::auth::accounts::{
-    AccountCape, AccountError, AccountStore, AccountView, VerifyError,
-};
+use launcher_core::auth::accounts::{AccountError, AccountStore, AccountView, VerifyError};
 use launcher_core::auth::microsoft::{
     self, AuthError, AuthStage, LoginOptions, MinecraftProfile, VerifiedSession,
 };
-use launcher_core::auth::skin::{self, Skin, SkinModel};
+use launcher_core::auth::skin::{self, SkinModel};
 use launcher_core::auth::tokens::{MemoryVault, SystemVault, TokenVault, VaultError};
 use launcher_core::auth::{LaunchAccount, LaunchAuthority};
+use launcher_core::net::HttpClient as Client;
 use launcher_core::redact::Secret;
-use reqwest::{Client, Url};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -723,7 +719,7 @@ pub async fn accounts_microsoft_login(
 
     let (skin, capes) = tokio::select! {
         _ = cancel.cancelled() => return Err(AuthError::Cancelled.into()),
-        assets = cache_profile_assets(&client, session.profile(), accounts.store.skins_dir()) => assets,
+        assets = skin::cache_profile_assets(&client, session.profile(), accounts.store.skins_dir()) => assets,
     };
     let _verification = tokio::select! {
         _ = cancel.cancelled() => return Err(AuthError::Cancelled.into()),
@@ -828,44 +824,12 @@ pub async fn accounts_microsoft_copy_url(state: State<'_, AppState>) -> Result<(
     if !url.is_ascii() {
         return Err(AppError::new("auth.copy_failed", "登录链接包含无效字符"));
     }
-    tokio::task::spawn_blocking(move || copy_ascii_to_clipboard(&url))
-        .await
-        .map_err(|_| AppError::new("auth.copy_failed", "复制登录链接失败"))?
-}
-
-fn copy_ascii_to_clipboard(text: &str) -> Result<(), AppError> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let mut child = Command::new("clip")
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| AppError::new("auth.copy_failed", "无法调用系统剪贴板"))?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin
-                .write_all(text.as_bytes())
-                .map_err(|_| AppError::new("auth.copy_failed", "写入剪贴板失败"))?;
-        }
-        let status = child
-            .wait()
-            .map_err(|_| AppError::new("auth.copy_failed", "等待剪贴板完成失败"))?;
-        if !status.success() {
-            return Err(AppError::new("auth.copy_failed", "写入剪贴板失败"));
-        }
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = text;
-        Err(AppError::new(
-            "auth.copy_failed",
-            "当前系统不支持后端直接复制",
-        ))
-    }
+    tokio::task::spawn_blocking(move || {
+        lumi_platform::clipboard::copy_text(&url)
+            .map_err(|err| AppError::new("auth.copy_failed", err.to_string()))
+    })
+    .await
+    .map_err(|_| AppError::new("auth.copy_failed", "复制登录链接失败"))?
 }
 
 #[tauri::command]
@@ -1025,7 +989,7 @@ fn spawn_profile_asset_refresh(
             return;
         }
         let (skin, capes) =
-            cache_profile_assets(&client, &profile, state.accounts.store.skins_dir()).await;
+            skin::cache_profile_assets(&client, &profile, state.accounts.store.skins_dir()).await;
         if state.accounts.store.get(&account_id).is_none() {
             return;
         }
@@ -1055,7 +1019,7 @@ async fn apply_profile_update(
     profile: &MinecraftProfile,
 ) -> Result<AccountsState, AppError> {
     let (skin, capes) =
-        cache_profile_assets(client, profile, state.accounts.store.skins_dir()).await;
+        skin::cache_profile_assets(client, profile, state.accounts.store.skins_dir()).await;
     state.accounts.store.update_profile_assets(
         account_id,
         &profile.name,
@@ -1174,85 +1138,6 @@ pub async fn accounts_cape_set(
         microsoft::set_active_cape(&client, session.game_token(), cape_id.as_deref(), &cancel)
             .await?;
     apply_profile_update(&state, &client, &account_id, &profile).await
-}
-
-/// 展示用的官方皮肤和披风下载。使用 DoH + 代理认证客户端，只取 Mojang 公开材质域，不带凭据。
-async fn cache_profile_assets(
-    client: &Client,
-    profile: &MinecraftProfile,
-    directory: &Path,
-) -> (Option<Skin>, Option<Vec<AccountCape>>) {
-    let skin = match profile.skin_url.as_deref() {
-        Some(raw_url) => download_official_texture(client, raw_url)
-            .await
-            .and_then(|bytes| {
-                skin::check(&bytes).ok()?;
-                let hash = skin::save(directory, &bytes).ok()?;
-                let model = if profile.slim {
-                    SkinModel::Slim
-                } else {
-                    SkinModel::Classic
-                };
-                Some(Skin { hash, model })
-            }),
-        None => None,
-    };
-
-    let mut capes = Vec::with_capacity(profile.capes.len());
-    let mut cape_failed = false;
-    for cape in &profile.capes {
-        let Some(bytes) = download_official_texture(client, &cape.url).await else {
-            cape_failed = true;
-            break;
-        };
-        if skin::check_cape(&bytes).is_err() {
-            cape_failed = true;
-            break;
-        }
-        let Ok(hash) = skin::save(directory, &bytes) else {
-            cape_failed = true;
-            break;
-        };
-        capes.push(AccountCape {
-            id: cape.id.clone(),
-            alias: cape.alias.clone(),
-            hash,
-            active: cape.active,
-        });
-    }
-    let capes_opt = if profile.capes.is_empty() {
-        Some(Vec::new())
-    } else if cape_failed {
-        None
-    } else {
-        Some(capes)
-    };
-    (skin, capes_opt)
-}
-
-async fn download_official_texture(client: &Client, raw_url: &str) -> Option<Vec<u8>> {
-    let mut url = Url::parse(raw_url).ok()?;
-    if url.host_str() != Some("textures.minecraft.net")
-        || url.port().is_some()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || !url.path().starts_with("/texture/")
-    {
-        return None;
-    }
-    url.set_scheme("https").ok()?;
-    let mut response = client.get(url).send().await.ok()?;
-    if !response.status().is_success() {
-        return None;
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.ok()? {
-        if bytes.len().saturating_add(chunk.len()) > skin::MAX_SKIN_BYTES {
-            return None;
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Some(bytes)
 }
 
 #[cfg(test)]

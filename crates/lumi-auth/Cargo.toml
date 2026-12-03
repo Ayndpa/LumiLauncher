@@ -1,0 +1,47 @@
+[package]
+name = "lumi-auth"
+description = "Lumi L3 认证域：Microsoft OAuth 2.1 + PKCE + form_post、官方游玩权核验、系统密钥环与官方皮肤/披风"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+specta = ["dep:specta", "lumi-foundation/specta"]
+# 仅供工作区单元测试在 [dev-dependencies] 中构造模拟 LaunchAccount，严禁在生产依赖启用
+test-support = []
+
+[dependencies]
+lumi-foundation = { workspace = true }
+lumi-net = { workspace = true }
+base64 = { workspace = true }
+getrandom = { workspace = true }
+image = { workspace = true }
+keyring-core = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+specta = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "net", "io-util", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

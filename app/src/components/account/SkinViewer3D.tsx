@@ -100,8 +100,12 @@ function shortestAngleDelta(from: number, to: number): number {
 }
 
 function isDocumentPaused(): boolean {
-  return document.hidden || document.documentElement.dataset.lumiPaused === "true";
+  const { lumiPaused, lumiIdle } = document.documentElement.dataset;
+  return document.hidden || lumiPaused === "true" || lumiIdle === "true";
 }
+
+const STANDALONE_ACTIVE_MS = 1000 / 60;
+const STANDALONE_IDLE_MS = 1000 / 30;
 
 /**
  * 3D 皮肤工坊（skinview3d，MIT，严格按需懒加载不占首屏）：
@@ -150,6 +154,7 @@ export default function SkinViewer3D({
   const resetRafRef = useRef<number | null>(null);
   const lastResetRef = useRef(resetSignal);
   const rigRef = useRef<LumiRig | null>(null);
+  const syncRuntimeRef = useRef<(resetPose?: boolean) => void>(() => {});
   const [contextLost, setContextLost] = useState(false);
 
   const hasRunningGame = useGameStore((s) =>
@@ -206,53 +211,132 @@ export default function SkinViewer3D({
       }
     };
 
-    const syncRuntimeState = () => {
+    // 统一禁用 skinview3d 内置无上限 rAF 循环（300Hz 屏会空转 300 FPS）：
+    // - 首页伴生模式（有 driver）：由 lumiRig 订阅 useCharacter 的 60/24/0 FPS 节拍直接 render，拖拽时按 60 FPS 补帧；
+    // - 皮肤工坊独立模式（无 driver）：由下方限帧循环按 60 FPS（交互/跑走挥手/自旋）或 30 FPS（待机）步进并 render。
+    let loopRaf = 0;
+    let dragRaf = 0;
+    let standaloneAnim: import("skinview3d").PlayerAnimation | null = null;
+    let lastLoopAt = 0;
+    let lastDragAt = 0;
+    let draggingUntil = 0;
+
+    const stopLoop = () => {
+      if (loopRaf) {
+        window.cancelAnimationFrame(loopRaf);
+        loopRaf = 0;
+      }
+    };
+
+    const scheduleDragRender = () => {
+      const viewer = viewerRef.current;
+      if (!viewer || viewer.disposed) return;
+      draggingUntil = performance.now() + 360;
+      if (dragRaf) return;
+      const stepDrag = (now: number) => {
+        dragRaf = 0;
+        const active = viewerRef.current;
+        if (!active || active.disposed) return;
+        if (now - lastDragAt >= STANDALONE_ACTIVE_MS - 1.5) {
+          lastDragAt = now;
+          active.controls.update();
+          active.render();
+        }
+        if (now < draggingUntil) {
+          dragRaf = window.requestAnimationFrame(stepDrag);
+        }
+      };
+      dragRaf = window.requestAnimationFrame(stepDrag);
+    };
+
+    const startStandaloneLoop = () => {
+      if (loopRaf) return;
+      lastLoopAt = performance.now();
+      const tick = (now: number) => {
+        loopRaf = 0;
+        const viewer = viewerRef.current;
+        if (!viewer || viewer.disposed) return;
+        const cur = latestRef.current;
+        if (cur.driver || cur.still || cur.hasRunningGame || isDocumentPaused()) return;
+        const isHighFps = cur.autoRotate || cur.pose !== "idle" || now < draggingUntil;
+        const minInterval = isHighFps ? STANDALONE_ACTIVE_MS : STANDALONE_IDLE_MS;
+        if (now - lastLoopAt >= minInterval - 1.5) {
+          const dt = Math.min(0.1, Math.max(0.001, (now - lastLoopAt) / 1000));
+          lastLoopAt = now;
+          if (cur.autoRotate) {
+            viewer.playerWrapper.rotation.y += dt * viewer.autoRotateSpeed;
+          }
+          if (standaloneAnim && !standaloneAnim.paused) {
+            standaloneAnim.update(viewer.playerObject, dt);
+          }
+          viewer.controls.update();
+          viewer.render();
+        }
+        loopRaf = window.requestAnimationFrame(tick);
+      };
+      loopRaf = window.requestAnimationFrame(tick);
+    };
+
+    const syncRuntimeState = (resetPose = false) => {
       const viewer = viewerRef.current;
       const mod = modRef.current;
       if (!viewer || !mod) return;
       const cur = latestRef.current;
+      // 始终保持 skinview3d 内置无上限循环关闭
+      viewer.renderPaused = true;
+      viewer.autoRotate = false;
+      viewer.controls.autoRotate = false;
+      if (cur.driver) {
+        stopLoop();
+        return;
+      }
       const gpuPaused = cur.hasRunningGame || isDocumentPaused();
-      viewer.renderPaused = gpuPaused;
       if (gpuPaused || cur.still) {
-        viewer.autoRotate = false;
-        viewer.controls.autoRotate = false;
-        if (viewer.animation) {
-          viewer.animation.paused = true;
-        }
-        if (cur.still && !gpuPaused) {
-          viewer.animation = null;
-          viewer.render();
+        stopLoop();
+        if (cur.still) {
+          standaloneAnim = null;
+          if (!gpuPaused) viewer.render();
+        } else if (standaloneAnim) {
+          standaloneAnim.paused = true;
         }
       } else {
-        if (!viewer.animation) {
-          viewer.animation = makeAnimationRef.current(mod);
+        if (resetPose || !standaloneAnim) {
+          standaloneAnim = makeAnimationRef.current(mod);
         }
-        viewer.animation.paused = false;
-        viewer.controls.autoRotate = false;
-        viewer.autoRotate = cur.autoRotate;
+        standaloneAnim.paused = false;
+        startStandaloneLoop();
       }
     };
+    syncRuntimeRef.current = syncRuntimeState;
+    const onRuntimeTrigger = () => syncRuntimeState(false);
 
     const onContextLost = (event: Event) => {
       event.preventDefault();
       cancelResetAnim();
+      stopLoop();
       setContextLost(true);
     };
     const onContextRestored = () => {
       setContextLost(false);
-      syncRuntimeState();
+      syncRuntimeState(false);
     };
-    const onPointerDown = () => cancelResetAnim();
+    const onPointerDown = () => {
+      cancelResetAnim();
+      scheduleDragRender();
+    };
+    const onWheel = () => scheduleDragRender();
+    const onControlsChange = () => scheduleDragRender();
 
     canvas.addEventListener("webglcontextlost", onContextLost);
     canvas.addEventListener("webglcontextrestored", onContextRestored);
     canvas.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("visibilitychange", syncRuntimeState);
+    canvas.addEventListener("wheel", onWheel, { passive: true });
+    document.addEventListener("visibilitychange", onRuntimeTrigger);
 
-    const observer = new MutationObserver(syncRuntimeState);
+    const observer = new MutationObserver(onRuntimeTrigger);
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-lumi-paused"],
+      attributeFilter: ["data-lumi-paused", "data-lumi-idle"],
     });
 
     const capturePng = (): string | null => {
@@ -287,10 +371,11 @@ export default function SkinViewer3D({
           height: cur.height,
           zoom: DEFAULT_ZOOM,
           fov: DEFAULT_FOV,
-          // 默认关闭常驻离屏绘制缓冲，导出截图时同步 render 后立即读取即可
+          // 默认关闭常驻离屏绘制缓冲与内置无上限 rAF 循环，改由限帧调度器按需渲染
           preserveDrawingBuffer: false,
+          renderPaused: true,
         });
-        viewer.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+        viewer.pixelRatio = Math.min(window.devicePixelRatio || 1, cur.driver ? 1.25 : 1.5);
         viewer.controls.enableRotate = true;
         viewer.controls.enableZoom = true;
         viewer.controls.enablePan = false;
@@ -299,6 +384,7 @@ export default function SkinViewer3D({
         viewer.controls.minDistance = 24;
         viewer.controls.maxDistance = 110;
         viewer.controls.autoRotate = false;
+        viewer.controls.addEventListener("change", onControlsChange);
         viewer.autoRotate = false;
         viewer.autoRotateSpeed = 0.55;
 
@@ -327,10 +413,10 @@ export default function SkinViewer3D({
 
         if (cur.driver) {
           rigRef.current = createLumiRig(skinview3d, viewer, cur.driver, cur.skin);
+        } else if (!cur.still) {
+          standaloneAnim = makeAnimationRef.current(skinview3d);
         }
-        if (!cur.still) {
-          viewer.animation = makeAnimationRef.current(skinview3d);
-        }
+        viewer.render();
         syncRuntimeState();
         cur.onCaptureReady?.(capturePng);
       })
@@ -339,12 +425,20 @@ export default function SkinViewer3D({
     return () => {
       disposed = true;
       cancelResetAnim();
+      stopLoop();
+      if (dragRaf) {
+        window.cancelAnimationFrame(dragRaf);
+        dragRaf = 0;
+      }
       observer.disconnect();
       latestRef.current.onCaptureReady?.(null);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
       canvas.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("visibilitychange", syncRuntimeState);
+      canvas.removeEventListener("wheel", onWheel);
+      document.removeEventListener("visibilitychange", onRuntimeTrigger);
+      viewerRef.current?.controls?.removeEventListener("change", onControlsChange);
+      syncRuntimeRef.current = () => {};
       rigRef.current?.dispose();
       rigRef.current = null;
       const viewer = viewerRef.current;
@@ -401,10 +495,8 @@ export default function SkinViewer3D({
     // 换了皮肤：大脑动画要换一套眨眼贴图
     const nextDriver = latestRef.current.driver;
     if (mod && nextDriver && rigRef.current) {
-      const wasPlaying = viewer.animation === rigRef.current.animation;
       rigRef.current.dispose();
       rigRef.current = createLumiRig(mod, viewer, nextDriver, skin);
-      if (wasPlaying) viewer.animation = rigRef.current.animation;
     }
     Promise.resolve(viewer.loadSkin(skin, { model: model === "slim" ? "slim" : "default" }))
       .then(() => {
@@ -430,33 +522,17 @@ export default function SkinViewer3D({
   }, [cape]);
 
   useEffect(() => {
-    const viewer = viewerRef.current;
-    const mod = modRef.current;
-    if (!viewer || !mod) return;
-    const gpuPaused = hasRunningGame || isDocumentPaused();
-    viewer.renderPaused = gpuPaused;
-    viewer.controls.autoRotate = false;
-    if (still || gpuPaused) {
-      viewer.autoRotate = false;
-      if (still) {
-        viewer.animation = null;
-      } else if (viewer.animation) {
-        viewer.animation.paused = true;
-      }
-      if (!gpuPaused) viewer.render();
-    } else {
-      viewer.animation = makeAnimationRef.current(mod);
-      viewer.animation.paused = false;
-      viewer.autoRotate = latestRef.current.autoRotate;
-    }
+    void pose;
+    void still;
+    void hasRunningGame;
+    syncRuntimeRef.current(true);
   }, [pose, still, hasRunningGame]);
 
   useEffect(() => {
-    const viewer = viewerRef.current;
-    if (!viewer) return;
-    const gpuPaused = hasRunningGame || isDocumentPaused();
-    viewer.controls.autoRotate = false;
-    viewer.autoRotate = !still && !gpuPaused && autoRotate;
+    void autoRotate;
+    void still;
+    void hasRunningGame;
+    syncRuntimeRef.current(false);
   }, [autoRotate, still, hasRunningGame]);
 
   useEffect(() => {
@@ -532,10 +608,13 @@ export default function SkinViewer3D({
       );
       active.playerWrapper.rotation.y = startYaw + deltaYaw * eased;
       active.controls.update();
+      active.render();
       if (progress < 1) {
         resetRafRef.current = window.requestAnimationFrame(step);
       } else {
         active.playerWrapper.rotation.y = HEROIC_YAW;
+        active.controls.update();
+        active.render();
         resetRafRef.current = null;
       }
     };

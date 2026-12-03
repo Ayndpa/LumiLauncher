@@ -15,6 +15,7 @@ use launcher_core::jobs::ProgressUnit;
 use launcher_core::launch::MemoryChoice;
 use launcher_core::launch::gpu;
 use launcher_core::launch::memory::{self, MemoryCheck, MemoryStatus, ProgramMemory};
+use lumi_platform::winmem;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 

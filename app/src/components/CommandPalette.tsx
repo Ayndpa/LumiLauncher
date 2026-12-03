@@ -8,7 +8,7 @@ import {
   Package,
   Search,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -367,7 +367,7 @@ export function CommandPalette() {
   return createPortal(
     <AnimatePresence onExitComplete={releaseBlur}>
       {open && (
-        <motion.div
+        <m.div
           className="fixed inset-0 z-(--z-dialog) flex justify-center bg-scrim pt-[13vh] lumi-window-clip"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: duration.overlay, ease: ease.out } }}
@@ -380,7 +380,7 @@ export function CommandPalette() {
             if (event.target === event.currentTarget) close();
           }}
         >
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-label={t("palette.title")}
@@ -450,7 +450,7 @@ export function CommandPalette() {
                         }`}
                       >
                         {isActive && (
-                          <motion.span
+                          <m.span
                             layoutId="palette-active-bar"
                             transition={spring.snap}
                             className="absolute top-2 bottom-2 left-1.5 w-[3px] rounded-pill bg-accent"
@@ -519,8 +519,8 @@ export function CommandPalette() {
               <span>{t("palette.hint.run")}</span>
               <span>{t("palette.hint.close")}</span>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

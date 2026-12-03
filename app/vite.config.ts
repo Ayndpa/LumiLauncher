@@ -39,11 +39,6 @@ export default defineConfig({
               priority: 40,
             },
             {
-              name: "vendor-motion",
-              test: /node_modules[\\/](motion|framer-motion)[\\/]/,
-              priority: 30,
-            },
-            {
               name: "vendor-router-i18n",
               test: /node_modules[\\/](react-router|i18next|react-i18next|zustand|sonner)[\\/]/,
               priority: 20,
@@ -59,10 +54,11 @@ export default defineConfig({
               test: (id: string) => {
                 const norm = id.replaceAll("\\", "/");
                 return (
-                  /\/src\/stores\/(app|game|accounts|updates|downloadMetrics|folders)\.ts$/.test(
+                  /\/src\/(router|App)\.tsx?$/.test(norm) ||
+                  /\/src\/stores\/(app|game|gameEvents|accounts|updates|downloadMetrics|folders|claims|drops|favorites|memory|contentUpdates)\.ts$/.test(
                     norm,
                   ) ||
-                  /\/src\/lib\/(api|bindings|report|i18n|cover|skin2d|jobs|jobLabels|sound|format|layerStack|motion|theme|mediaQuery|windowSingleton|interactions|layout|effects)\.ts$/.test(
+                  /\/src\/lib\/(api|bindings|backendErrors|report|i18n|cover|coverPresets|skin2d|jobs|jobLabels|sound|format|layerStack|motion|theme|themeEngine|mediaQuery|windowSingleton|windowMotion|interactions|layout|effects|iconStroke|color)\.ts$/.test(
                     norm,
                   )
                 );
@@ -77,7 +73,11 @@ export default defineConfig({
                 return (
                   /\/src\/components\/ui\/(ActionChip|Button|ChoiceCard|CtaButton|HoverCard|IconButton|LightSpinner|Menu|NavItem|ProgressBar|Tag|Tooltip)\.tsx$/.test(
                     norm,
-                  ) || /\/src\/components\/(LumiIcon|PlayerHead|LightField)\.tsx$/.test(norm)
+                  ) ||
+                  /\/src\/components\/(art\/LumiIcon|PlayerHead|LightField|HomeHero|HomeBackdrop|HomeQuickStrip|PlayButton|Rail|TitleBar|ServerStatus|Stagger|ErrorBoundary|GlobalModalHost)\.tsx$/.test(
+                    norm,
+                  ) ||
+                  /\/src\/layouts\/AppShell\.tsx$/.test(norm)
                 );
               },
               priority: 8,

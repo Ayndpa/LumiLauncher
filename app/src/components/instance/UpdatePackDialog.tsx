@@ -1,34 +1,12 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronUp,
-  FileCode2,
-  FileMinus2,
-  FilePlus2,
-  FileText,
-  FolderOpen,
-  Image as ImageIcon,
-  Package,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, FolderOpen, RotateCcw, ShieldCheck } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { useVersionChangelog } from "@/hooks/useVersionChangelog";
 import { unwrap } from "@/lib/api";
 import {
-  type BodyFormat,
   commands,
   type InstanceSummary,
-  type LoaderKind,
-  type LoaderRef,
-  type PackDiffItem,
-  type PackDiffKind,
-  type PackFileCategory,
   type PackUpdateChoice,
   type PackVersion,
 } from "@/lib/bindings";
@@ -40,88 +18,13 @@ import { useGameStore } from "@/stores/game";
 import { ActionChip } from "../ui/ActionChip";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
-import { TextInput } from "../ui/Field";
-import { HoverHint, Truncated } from "../ui/HoverCard";
 import { LightSpinner } from "../ui/LightSpinner";
 import { Notice } from "../ui/Notice";
 import { Select } from "../ui/Select";
-import { Switch } from "../ui/Switch";
 import { Tag } from "../ui/Tag";
+import { PackDiffPreview } from "./packUpdate/PackDiffPreview";
 
 const RichText = lazy(() => import("@/components/discover/RichText"));
-
-type DiffFilter = "all" | PackDiffKind;
-
-const LOADER_LABELS: Record<LoaderKind, string> = {
-  neoforge: "NeoForge",
-  fabric: "Fabric",
-  forge: "Forge",
-  quilt: "Quilt",
-  legacyfabric: "Legacy Fabric",
-  babric: "Babric",
-};
-
-function splitPath(path: string): { fileName: string; dirPath: string } {
-  const idx = path.lastIndexOf("/");
-  if (idx < 0) return { fileName: path, dirPath: "" };
-  return { fileName: path.slice(idx + 1), dirPath: path.slice(0, idx + 1) };
-}
-
-function formatLoader(loader: LoaderRef | null, vanillaLabel: string): string {
-  return loader ? `${LOADER_LABELS[loader.kind]} ${loader.version}` : vanillaLabel;
-}
-
-function CategoryIcon({ category }: { category: PackFileCategory }) {
-  const Icon =
-    category === "mod"
-      ? Package
-      : category === "shader"
-        ? Sparkles
-        : category === "resourcePack"
-          ? ImageIcon
-          : category === "config"
-            ? FileCode2
-            : FileText;
-  return <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />;
-}
-
-function DiffBadge({ item, overwriteConfigs }: { item: PackDiffItem; overwriteConfigs: boolean }) {
-  const { t } = useTranslation();
-  const willOverwrite =
-    item.kind === "playerModified" &&
-    overwriteConfigs &&
-    item.hasTarget &&
-    item.category === "config";
-
-  const tone =
-    item.kind === "removed" || willOverwrite
-      ? "text-danger"
-      : item.kind === "added" || item.kind === "updated"
-        ? "text-accent-text"
-        : "text-fg-muted";
-
-  const Icon =
-    item.kind === "added"
-      ? FilePlus2
-      : item.kind === "updated"
-        ? RefreshCw
-        : item.kind === "removed"
-          ? FileMinus2
-          : item.kind === "playerAdded"
-            ? ShieldCheck
-            : FileCode2;
-
-  const label = willOverwrite
-    ? t("packUpdate.diff.willOverwrite")
-    : t(`packUpdate.diff.${item.kind}`);
-
-  return (
-    <span className={`inline-flex shrink-0 items-center gap-1 text-xs ${tone}`}>
-      <Icon className="size-4" aria-hidden />
-      {label}
-    </span>
-  );
-}
 
 /**
  * 整合包一键无损更新弹窗（懒加载，不计入首屏 JS 体积）。
@@ -147,16 +50,12 @@ export default function UpdatePackDialog({
   const [mcFilter, setMcFilter] = useState<string>("all");
   const [releaseOnly, setReleaseOnly] = useState(false);
   const [selectedVersionId, setSelectedVersionId] = useState<string>("");
-  const [expandedChangelogId, setExpandedChangelogId] = useState<string | null>(null);
-  const [loadedChangelogs, setLoadedChangelogs] = useState<
-    Record<string, { body: string; format: BodyFormat } | "loading" | "empty">
-  >({});
+  const changelog = useVersionChangelog(instance.packSource, instance.packProjectId);
+  const expandedChangelogId = changelog.expandedId;
+  const loadedChangelogs = changelog.entries;
 
   const [checking, setChecking] = useState(false);
   const [choice, setChoice] = useState<PackUpdateChoice | null>(null);
-  const [previewChangelogOpen, setPreviewChangelogOpen] = useState(false);
-  const [filter, setFilter] = useState<DiffFilter>("all");
-  const [query, setQuery] = useState("");
   const [overwriteConfigs, setOverwriteConfigs] = useState(false);
   const [starting, setStarting] = useState(false);
   const [rollingBack, setRollingBack] = useState(false);
@@ -165,7 +64,6 @@ export default function UpdatePackDialog({
   const tokenRef = useRef<string | null>(null);
   const previewGenRef = useRef(0);
   const checkingRef = useRef(false);
-  const listRef = useRef<HTMLDivElement>(null);
 
   const releaseToken = (token: string | null) => {
     if (!token) return;
@@ -194,13 +92,9 @@ export default function UpdatePackDialog({
     setMcFilter("all");
     setReleaseOnly(false);
     setSelectedVersionId("");
-    setExpandedChangelogId(null);
-    setLoadedChangelogs({});
+    changelog.reset();
     setChecking(false);
     setChoice(null);
-    setPreviewChangelogOpen(false);
-    setFilter("all");
-    setQuery("");
     setOverwriteConfigs(false);
     setStarting(false);
     setRollingBack(false);
@@ -229,7 +123,15 @@ export default function UpdatePackDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, instance.id, instance.packVersionId, isOnlineManaged, t, cancelAndDiscardPreview]);
+  }, [
+    open,
+    instance.id,
+    instance.packVersionId,
+    isOnlineManaged,
+    t,
+    cancelAndDiscardPreview,
+    changelog.reset,
+  ]);
 
   useEffect(() => {
     tokenRef.current = choice?.token ?? null;
@@ -246,40 +148,8 @@ export default function UpdatePackDialog({
     onClose();
   };
 
-  const toggleVersionChangelog = async (version: PackVersion) => {
-    if (expandedChangelogId === version.id) {
-      setExpandedChangelogId(null);
-      return;
-    }
-    setExpandedChangelogId(version.id);
-    if (loadedChangelogs[version.id]) return;
-    if (version.changelog) {
-      setLoadedChangelogs((prev) => ({
-        ...prev,
-        [version.id]: { body: version.changelog ?? "", format: version.changelogFormat },
-      }));
-      return;
-    }
-    if (!instance.packSource || !instance.packProjectId) {
-      setLoadedChangelogs((prev) => ({ ...prev, [version.id]: "empty" }));
-      return;
-    }
-    setLoadedChangelogs((prev) => ({ ...prev, [version.id]: "loading" }));
-    try {
-      const text = unwrap(
-        await commands.discoverVersionChangelog(
-          instance.packSource,
-          instance.packProjectId,
-          version.id,
-        ),
-      ).trim();
-      setLoadedChangelogs((prev) => ({
-        ...prev,
-        [version.id]: text ? { body: text, format: version.changelogFormat } : "empty",
-      }));
-    } catch {
-      setLoadedChangelogs((prev) => ({ ...prev, [version.id]: "empty" }));
-    }
+  const toggleVersionChangelog = (version: PackVersion) => {
+    changelog.toggle(version);
   };
 
   const previewRemote = async () => {
@@ -297,8 +167,6 @@ export default function UpdatePackDialog({
       }
       releaseToken(tokenRef.current);
       setChoice(result);
-      setFilter("all");
-      setQuery("");
       setOverwriteConfigs(false);
     } catch (error) {
       if (previewGenRef.current === gen) {
@@ -326,8 +194,6 @@ export default function UpdatePackDialog({
       if (!result) return;
       releaseToken(tokenRef.current);
       setChoice(result);
-      setFilter("all");
-      setQuery("");
       setOverwriteConfigs(false);
     } catch (error) {
       if (previewGenRef.current === gen) {
@@ -428,23 +294,6 @@ export default function UpdatePackDialog({
       if (preferred) setSelectedVersionId(preferred.id);
     }
   };
-
-  const filteredItems = useMemo(() => {
-    if (!preview) return [];
-    const needle = query.trim().toLowerCase();
-    return preview.items.filter((item) => {
-      if (filter !== "all" && item.kind !== filter) return false;
-      if (!needle) return true;
-      return item.path.toLowerCase().includes(needle);
-    });
-  }, [preview, filter, query]);
-
-  const virtualizer = useVirtualizer({
-    count: filteredItems.length,
-    getScrollElement: () => listRef.current,
-    estimateSize: () => 38,
-    overscan: 8,
-  });
 
   const hasChanges = preview
     ? preview.addedCount > 0 ||
@@ -761,221 +610,12 @@ export default function UpdatePackDialog({
             )}
           </>
         ) : (
-          <>
-            {/* 三方比对预览头：整合包版本 & MC/加载器变化 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel lumi-mat-well px-3.5 py-2.5 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-fg">{preview.packName}</span>
-                <span className="text-fg-muted tabular-nums">
-                  {preview.currentPackVersion ?? preview.currentGameVersion}
-                </span>
-                <ArrowRight className="size-4 text-fg-muted" aria-hidden />
-                <span className="font-semibold text-accent-text tabular-nums">
-                  {preview.targetPackVersion}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-fg-muted text-xs tabular-nums">
-                <span>
-                  {[
-                    preview.currentGameVersion,
-                    formatLoader(preview.currentLoader, vanillaLabel),
-                  ].join(" · ")}
-                </span>
-                {(preview.mcVersionChanged || preview.loaderChanged) && (
-                  <>
-                    <ArrowRight className="size-3" aria-hidden />
-                    <span className="font-medium text-fg">
-                      {[
-                        preview.targetGameVersion,
-                        formatLoader(preview.targetLoader, vanillaLabel),
-                      ].join(" · ")}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* 安心保护提示 & 风险提示 */}
-            <div className="space-y-2">
-              <Notice tone="info" icon={ShieldCheck}>
-                {preview.playerAddedCount > 0 && preview.playerModifiedCount > 0
-                  ? t("packUpdate.losslessGuarantee", {
-                      playerAdded: preview.playerAddedCount,
-                      playerModified: preview.playerModifiedCount,
-                    })
-                  : preview.playerAddedCount > 0
-                    ? t("packUpdate.losslessGuaranteeAddedOnly", {
-                        playerAdded: preview.playerAddedCount,
-                      })
-                    : preview.playerModifiedCount > 0
-                      ? t("packUpdate.losslessGuaranteeModifiedOnly", {
-                          playerModified: preview.playerModifiedCount,
-                        })
-                      : t("packUpdate.losslessGuaranteeNone")}
-              </Notice>
-
-              {!preview.hasOriginBaseline && (
-                <Notice tone="warning">{t("packUpdate.noOriginHint")}</Notice>
-              )}
-
-              {preview.isDowngrade && (
-                <Notice tone="danger">{t("packUpdate.downgradeWarning")}</Notice>
-              )}
-
-              {preview.mcVersionChanged && preview.hasWorlds && !preview.isDowngrade && (
-                <Notice tone="warning">{t("packUpdate.worldVersionHint")}</Notice>
-              )}
-
-              {preview.manualFiles.length > 0 && (
-                <Notice tone="warning">
-                  {t("packUpdate.manualHint", { n: preview.manualFiles.length })}
-                </Notice>
-              )}
-            </div>
-
-            {preview.changelog && (
-              <div className="rounded-panel lumi-mat-card">
-                <button
-                  type="button"
-                  onClick={() => setPreviewChangelogOpen((v) => !v)}
-                  className="flex w-full items-center justify-between px-3 py-2 font-medium text-fg text-xs transition-colors duration-(--motion-press) hover:bg-surface-hover"
-                >
-                  <span>{t("packUpdate.changelog")}</span>
-                  {previewChangelogOpen ? (
-                    <ChevronUp className="size-4 text-fg-muted" aria-hidden />
-                  ) : (
-                    <ChevronDown className="size-4 text-fg-muted" aria-hidden />
-                  )}
-                </button>
-                {previewChangelogOpen && (
-                  <div className="max-h-36 overflow-y-auto border-line border-t px-3 py-2 text-xs">
-                    <Suspense
-                      fallback={<p className="text-fg-muted">{t("packUpdate.loadingChangelog")}</p>}
-                    >
-                      <RichText body={preview.changelog} format={preview.changelogFormat} />
-                    </Suspense>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* 筛选胶囊 + 搜索框 */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                role="radiogroup"
-                aria-label={t("packUpdate.filter.all")}
-                className="flex flex-wrap items-center gap-1.5"
-              >
-                {(
-                  [
-                    ["all", preview.items.length],
-                    ["updated", preview.updatedCount],
-                    ["added", preview.addedCount],
-                    ["removed", preview.removedCount],
-                    ["playerAdded", preview.playerAddedCount],
-                    ["playerModified", preview.playerModifiedCount],
-                  ] as [DiffFilter, number][]
-                ).map(([key, count]) => {
-                  if (key !== "all" && count === 0) return null;
-                  const active = filter === key;
-                  return (
-                    <ActionChip
-                      key={key}
-                      radio
-                      selected={active}
-                      label={t(`packUpdate.filter.${key}`)}
-                      count={count}
-                      onClick={() => {
-                        if (!active) playLumiSound("tick");
-                        setFilter(key);
-                      }}
-                    />
-                  );
-                })}
-              </div>
-              {preview.items.length > 6 && (
-                <div className="relative w-48">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-muted"
-                    aria-hidden
-                  />
-                  <TextInput
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t("packUpdate.searchPlaceholder")}
-                    className="h-8 pl-8 text-xs"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* 虚拟滚动差异文件列表 */}
-            <div ref={listRef} className="h-52 overflow-y-auto rounded-row lumi-mat-card">
-              {filteredItems.length === 0 ? (
-                <div className="flex h-full items-center justify-center px-4 text-center text-fg-muted text-sm">
-                  {preview.items.length === 0
-                    ? t("packUpdate.upToDate")
-                    : t("packUpdate.noFilterMatch")}
-                </div>
-              ) : (
-                <div
-                  className="relative w-full"
-                  style={{ height: `${virtualizer.getTotalSize()}px` }}
-                >
-                  {virtualizer.getVirtualItems().map((row) => {
-                    const item = filteredItems[row.index];
-                    if (!item) return null;
-                    const { fileName, dirPath } = splitPath(item.path);
-                    return (
-                      <div
-                        key={item.path}
-                        style={{
-                          position: "absolute",
-                          top: 0,
-                          left: 0,
-                          width: "100%",
-                          height: `${row.size}px`,
-                          transform: `translateY(${row.start}px)`,
-                        }}
-                        className="flex items-center justify-between gap-3 border-line/50 border-b px-3 text-xs last:border-b-0"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <CategoryIcon category={item.category} />
-                          <HoverHint hint={item.path}>
-                            <div className="flex min-w-0 items-baseline gap-1.5">
-                              <Truncated text={fileName} className="truncate font-medium text-fg" />
-                              {dirPath && (
-                                <span className="hidden shrink-0 truncate font-mono text-2xs text-fg-muted sm:inline">
-                                  {dirPath}
-                                </span>
-                              )}
-                            </div>
-                          </HoverHint>
-                          {item.manual && <Tag>{t("packUpdate.manualTag")}</Tag>}
-                        </div>
-                        <DiffBadge item={item} overwriteConfigs={overwriteConfigs} />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* 可选开关：是否覆盖玩家改过的配置文件（默认关） */}
-            {preview.playerModifiedCount > 0 && (
-              <div className="flex items-center justify-between gap-3 rounded-panel lumi-mat-well px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <p className="font-medium text-fg text-sm">{t("packUpdate.overwriteConfigs")}</p>
-                  <p className="text-fg-muted text-xs">{t("packUpdate.overwriteConfigsHint")}</p>
-                </div>
-                <Switch
-                  checked={overwriteConfigs}
-                  onChange={setOverwriteConfigs}
-                  label={t("packUpdate.overwriteConfigs")}
-                />
-              </div>
-            )}
-          </>
+          <PackDiffPreview
+            preview={preview}
+            vanillaLabel={vanillaLabel}
+            overwriteConfigs={overwriteConfigs}
+            onOverwriteConfigsChange={setOverwriteConfigs}
+          />
         )}
       </div>
     </Dialog>

@@ -1,5 +1,5 @@
 import { FileDown } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
@@ -55,7 +55,7 @@ export function DropOverlay() {
   return (
     <AnimatePresence>
       {show && (
-        <motion.div
+        <m.div
           aria-hidden
           className="pointer-events-none fixed inset-0 z-(--z-lightbox) grid place-items-center bg-scrim p-10 lumi-window-clip"
           initial={{ opacity: 0 }}
@@ -72,7 +72,7 @@ export function DropOverlay() {
             </p>
             {name && !waiting && <p className="text-sm">{t("drop.overlayTarget", { name })}</p>}
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
+use lumi_platform::winmem;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -132,6 +133,7 @@ pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
         let restore_handle = handle.clone();
         let on_restore = Arc::new(move || {
             settle_minimize();
+            set_webview_hibernated(&restore_handle, false);
             tracing::debug!("主窗口从最小化恢复");
             crate::events::emit(&restore_handle, crate::events::WindowRestored);
         });
@@ -150,7 +152,52 @@ pub fn install_smooth_transitions(handle: &AppHandle, window: &WebviewWindow) {
     }
 }
 
-/// 前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化，并触发轻度内存收缩。
+/// 切换 WebView2 内存目标级别（游戏中保持窗口态可设 `low = true` 压降内存）。
+pub fn set_webview_low_memory(handle: &AppHandle, low: bool) {
+    #[cfg(windows)]
+    {
+        on_main_thread(handle, move |app| {
+            let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+                return;
+            };
+            let _ = window.with_webview(move |wv| {
+                winmem::webview_set_low_memory(&wv.controller(), low);
+            });
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (handle, low);
+    }
+}
+
+/// 一级休眠 / 立即唤醒：最小化或隐藏托盘时同时切 `LOW` 内存级别并 `TrySuspend`；恢复时先 `Resume` 再回 `NORMAL`。
+pub fn set_webview_hibernated(handle: &AppHandle, hibernated: bool) {
+    #[cfg(windows)]
+    {
+        on_main_thread(handle, move |app| {
+            let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+                return;
+            };
+            let _ = window.with_webview(move |wv| {
+                let controller = wv.controller();
+                if hibernated {
+                    winmem::webview_set_low_memory(&controller, true);
+                    winmem::webview_set_suspended(&controller, true);
+                } else {
+                    winmem::webview_set_suspended(&controller, false);
+                    winmem::webview_set_low_memory(&controller, false);
+                }
+            });
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (handle, hibernated);
+    }
+}
+
+/// 前端播完柔和渐变虚化淡出后，执行零 DWM 缩小的最终最小化，并触发轻度内存收缩与 WebView2 一级休眠。
 pub fn finish_minimize(handle: &AppHandle) {
     settle_minimize();
     let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
@@ -172,16 +219,18 @@ pub fn finish_minimize(handle: &AppHandle) {
     if !minimized && let Err(error) = window.minimize() {
         tracing::warn!(%error, "最终最小化主窗口失败");
     }
+    set_webview_hibernated(handle, true);
     schedule_idle_shrink(handle, false);
 }
 
-/// 隐藏到系统托盘（一级休眠立即收缩 Rust 工作集；30 秒未唤起则升级为二级释放销毁 WebView2，点击托盘 0.4s 重建）。
+/// 隐藏到系统托盘（一级休眠立即挂起 WebView2 并收缩 Rust 工作集；30 秒未唤起则升级为二级释放销毁 WebView2，点击托盘 0.4s 重建）。
 pub fn hide_to_tray(handle: &AppHandle) -> Result<(), String> {
     let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
         return Ok(());
     };
     if cfg!(windows) && init_tray(handle).is_ok() {
         window.hide().map_err(|e| e.to_string())?;
+        set_webview_hibernated(handle, true);
         schedule_idle_shrink(handle, true);
         let generation = TRAY_HIDE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
         let app = handle.clone();
@@ -223,6 +272,7 @@ pub fn schedule_idle_shrink(handle: &AppHandle, aggressive: bool) {
 
 pub fn show_main(handle: &AppHandle) {
     TRAY_HIDE_GEN.fetch_add(1, Ordering::SeqCst);
+    set_webview_hibernated(handle, false);
     let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
         tracing::error!("找不到主窗口");
         return;
@@ -243,7 +293,7 @@ pub fn show_main(handle: &AppHandle) {
     crate::events::emit(handle, crate::events::WindowRestored);
 }
 
-/// 启动游戏后最小化主窗口并触发后台内存收缩。
+/// 启动游戏后最小化主窗口并触发 WebView2 休眠与后台内存收缩。
 pub fn minimize_main(handle: &AppHandle) {
     on_main_thread(handle, |handle| {
         if let Some(window) = handle.get_webview_window(MAIN_WINDOW)
@@ -251,6 +301,7 @@ pub fn minimize_main(handle: &AppHandle) {
         {
             tracing::warn!(%error, "最小化主窗口失败");
         }
+        set_webview_hibernated(handle, true);
         schedule_idle_shrink(handle, false);
     });
 }

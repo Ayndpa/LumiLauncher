@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { HoverHint } from "@/components/ui/HoverCard";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { Segmented } from "@/components/ui/Segmented";
 import { unwrap } from "@/lib/api";
@@ -274,11 +275,13 @@ export function WeeklyReportDialog() {
                     className="flex h-full flex-col items-center justify-end gap-1.5"
                   >
                     <div className="flex w-full flex-1 items-end justify-center">
-                      <div
-                        style={{ height: `${pct}%` }}
-                        className={`w-6 rounded-t-badge ${secs > 0 ? "bg-accent" : "bg-line"}`}
-                        title={formatDuration(secs, t)}
-                      />
+                      <HoverHint hint={formatDuration(secs, t)} className="flex h-full items-end">
+                        <div
+                          style={{ height: `${pct}%` }}
+                          aria-label={`${day.dateLabel}: ${formatDuration(secs, t)}`}
+                          className={`w-6 rounded-t-badge ${secs > 0 ? "bg-accent" : "bg-line"}`}
+                        />
+                      </HoverHint>
                     </div>
                     <span className="text-2xs text-fg-muted tabular-nums">{day.dateLabel}</span>
                   </div>

@@ -13,7 +13,6 @@ specta = ["dep:specta", "lumi-foundation/specta"]
 [dependencies]
 futures-util = { workspace = true }
 lumi-foundation = { workspace = true }
-lumi-platform = { workspace = true }
 regex = { workspace = true }
 reqwest = { workspace = true }
 rustls = { workspace = true }

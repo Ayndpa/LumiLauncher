@@ -5,6 +5,7 @@ import { SkinPuppet } from "@/components/account/SkinPuppet";
 import { PlayerHead } from "@/components/PlayerHead";
 import { Button } from "@/components/ui/Button";
 import { HoverHint } from "@/components/ui/HoverCard";
+import { subscribeAmbient } from "@/lib/ambientClock";
 import type { AccountView, TimeOfDay, Weather } from "@/lib/bindings";
 import type { CharacterLight, LauncherActivity } from "@/lib/character/brain";
 import { type CharacterScene, useCharacter } from "@/lib/character/useCharacter";
@@ -52,7 +53,7 @@ function saveView3d(on: boolean) {
 }
 
 const stagePos =
-  "pointer-events-auto absolute top-[clamp(76px,12vh,124px)] right-[clamp(44px,6.5vw,108px)] z-(--z-sticky) hidden min-[940px]:flex flex-col items-center text-on-hero transition-[opacity,transform] duration-(--motion-enter)";
+  "pointer-events-auto absolute top-[clamp(76px,12vh,124px)] right-[clamp(44px,6.5vw,108px)] z-(--z-sticky) hidden min-[940px]:flex flex-col items-center text-on-hero transition-[opacity,scale] duration-(--motion-enter)";
 
 /**
  * 首页 · 右上宽银幕纯净伴生角色舞台（HomeCharacterStage）：
@@ -73,6 +74,20 @@ export function HomeCharacterStage({
   const { t } = useTranslation();
   const account = useCurrentAccount();
   const setAddOpen = useAccountStore((s) => s.setAddOpen);
+  const inviteSparkleRef = useRef<SVGSVGElement>(null);
+
+  useEffect(() => {
+    if (account) return;
+    const el = inviteSparkleRef.current;
+    if (!el) return;
+    return subscribeAmbient((elapsed) => {
+      const wave = 0.5 - 0.5 * Math.cos((elapsed * Math.PI * 2) / 3.2);
+      el.style.opacity = (0.72 + 0.28 * wave).toFixed(3);
+      const scale = 0.94 + 0.18 * wave;
+      const deg = -6 + 18 * wave;
+      el.style.transform = `scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1) rotate(${deg.toFixed(2)}deg)`;
+    });
+  }, [account]);
 
   if (!account) {
     return (
@@ -95,6 +110,7 @@ export function HomeCharacterStage({
           <div className="relative grid size-16 place-items-center rounded-panel bg-accent/16 ring-1 ring-line-accent/70">
             <UserRound className="size-6 text-accent" aria-hidden />
             <Sparkles
+              ref={inviteSparkleRef}
               className="lumi-invite-sparkle absolute -top-1.5 -right-1.5 size-4 text-accent"
               aria-hidden
             />
@@ -145,8 +161,20 @@ function CharacterStage({
   const [hopCount, setHopCount] = useState(0);
   const [hovered, setHovered] = useState(false);
   const figureRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLDivElement>(null);
   const workshopTimer = useRef<number | undefined>(undefined);
   const pressAt = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const el = shadowRef.current;
+    if (!el) return;
+    return subscribeAmbient((elapsed) => {
+      const wave = 0.5 - 0.5 * Math.cos((elapsed * Math.PI * 2) / 4.4);
+      el.style.opacity = (0.85 - 0.23 * wave).toFixed(3);
+      const scale = 1 - 0.07 * wave;
+      el.style.transform = `scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1)`;
+    });
+  }, []);
 
   // 启动器在干什么：启动中 > 游戏中 > 下载中
   const starting = useGameStore((s) =>
@@ -243,6 +271,7 @@ function CharacterStage({
         />
         {/* 脚底柔和雾影与微光托底 */}
         <div
+          ref={shadowRef}
           aria-hidden
           className="lumi-character-shadow pointer-events-none absolute right-4 bottom-0 left-4 h-5 rounded-pill opacity-85 transition-transform duration-(--motion-toggle) group-hover:scale-110"
           style={{

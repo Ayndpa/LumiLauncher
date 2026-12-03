@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InstanceDefaultCover } from "@/components/art/InstanceDefaultCover";
@@ -8,6 +8,7 @@ import type { InstanceSummary, WorldView } from "@/lib/bindings";
 import { imageAt, useCoverAccent } from "@/lib/cover";
 import { instanceSubtitle } from "@/lib/format";
 import { duration, ease, spring } from "@/lib/motion";
+import { HoverHint } from "../ui/HoverCard";
 import { ListOption } from "../ui/ListOption";
 
 /**
@@ -117,19 +118,24 @@ export function TargetPicker({
         <span className="shrink-0 text-fg-muted">{t("discover.installToShort")}</span>
         <span className="truncate font-medium">{current.name}</span>
         <ChevronDown
+          data-icon-still
           className={`size-4 shrink-0 text-fg-muted transition-transform duration-(--motion-toggle) ${open ? "rotate-180" : ""}`}
           aria-hidden
         />
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div
+          <m.div
             role="listbox"
             aria-label={t("discover.target")}
             className="absolute top-full right-0 z-(--z-popover) mt-2 max-h-96 w-96 origin-top-right overflow-y-auto rounded-panel lumi-mat-float p-1.5"
             initial={{ opacity: 0, scale: 0.97, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
-            exit={{ opacity: 0, transition: { duration: duration.press, ease: ease.in } }}
+            exit={{
+              opacity: 0,
+              pointerEvents: "none",
+              transition: { duration: duration.press, ease: ease.in },
+            }}
           >
             <p className="px-2 pt-1 pb-2 text-fg-muted text-xs">{t("discover.target")}</p>
             {instances.map((instance) => {
@@ -152,18 +158,19 @@ export function TargetPicker({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-sm">{instance.name}</span>
                     <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-muted text-xs">
-                      <LoaderBadgeIcon
-                        loader={instance.loader}
-                        title={instance.loader ?? t("create.vanilla")}
-                        className="size-4 shrink-0"
-                      />
+                      <HoverHint
+                        hint={instance.loader ?? t("create.vanilla")}
+                        className="inline-flex shrink-0"
+                      >
+                        <LoaderBadgeIcon loader={instance.loader} className="size-4 shrink-0" />
+                      </HoverHint>
                       <span className="truncate">{instanceSubtitle(instance)}</span>
                     </span>
                   </span>
                 </ListOption>
               );
             })}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

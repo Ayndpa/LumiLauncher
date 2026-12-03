@@ -1,5 +1,5 @@
 import { Check, Download, ExternalLink, Plus } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { LightSpinner } from "@/components/ui/LightSpinner";
 import { duration, ease, spring } from "@/lib/motion";
@@ -105,7 +105,7 @@ export function InstallButton({
         />
       )}
       <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
+        <m.span
           key={state.kind}
           className="relative inline-flex items-center gap-1.5"
           initial={{ opacity: 0, y: 8, scale: state.kind === "done" ? 0.85 : 1 }}
@@ -119,7 +119,7 @@ export function InstallButton({
         >
           {icon}
           {label}
-        </motion.span>
+        </m.span>
       </AnimatePresence>
     </button>
   );

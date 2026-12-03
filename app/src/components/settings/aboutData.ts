@@ -183,11 +183,11 @@ export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
   },
   {
     category: "rust",
-    name: "windows, windows-sys & windows-version",
+    name: "windows, windows-core, windows-sys, windows-version & webview2-com",
     license: "MIT / Apache-2.0",
     usage: {
-      zh: "Windows 版本识别（云母背景）、代理辅助检测与受控内存整理接口封装",
-      en: "Windows version checks for Mica backdrop, proxy helpers, and controlled memory trim bindings",
+      zh: "Windows 版本识别（云母背景）、代理辅助检测、WebView2 低内存休眠与受控内存整理接口封装",
+      en: "Windows version checks for Mica backdrop, proxy helpers, WebView2 low-memory suspension, and controlled memory trim bindings",
     },
   },
   {

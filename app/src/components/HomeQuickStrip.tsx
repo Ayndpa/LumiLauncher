@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronDown, Globe2, Server } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -244,7 +244,7 @@ export function HomeWorldSwitcher({
         createPortal(
           <AnimatePresence>
             {open && place && (
-              <motion.div
+              <m.div
                 ref={popRef}
                 role="listbox"
                 style={{ left: place.left, bottom: place.bottom, width: place.width }}
@@ -268,7 +268,7 @@ export function HomeWorldSwitcher({
                       </p>
                       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                         {worldItems.map((item, idx) => (
-                          <motion.div
+                          <m.div
                             key={item.key}
                             className="min-w-0"
                             initial={{ opacity: 0, y: 6 }}
@@ -279,7 +279,7 @@ export function HomeWorldSwitcher({
                             }}
                           >
                             <SwitcherRow item={item} />
-                          </motion.div>
+                          </m.div>
                         ))}
                       </div>
                     </div>
@@ -292,7 +292,7 @@ export function HomeWorldSwitcher({
                       </p>
                       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                         {serverItems.map((item, idx) => (
-                          <motion.div
+                          <m.div
                             key={item.key}
                             className="min-w-0"
                             initial={{ opacity: 0, y: 6 }}
@@ -306,7 +306,7 @@ export function HomeWorldSwitcher({
                             }}
                           >
                             <SwitcherRow item={item} />
-                          </motion.div>
+                          </m.div>
                         ))}
                       </div>
                     </div>
@@ -334,7 +334,7 @@ export function HomeWorldSwitcher({
                     </button>
                   )}
                 </div>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>,
           document.body,

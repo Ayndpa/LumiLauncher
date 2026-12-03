@@ -32,7 +32,7 @@ export function Group({
           {action && <div className="flex items-center gap-2">{action}</div>}
         </div>
       )}
-      <div className="min-w-0 divide-y divide-line-hairline rounded-panel lumi-mat-card">
+      <div className="@container min-w-0 divide-y divide-line-hairline rounded-panel lumi-mat-card">
         {children}
       </div>
     </section>
@@ -50,13 +50,13 @@ export function Row({
   control: ReactNode;
 }) {
   return (
-    <div className="flex min-h-14 items-center justify-between gap-6 px-5 py-3.5">
-      <div className="min-w-0 flex-1">
+    <div className="flex min-h-14 flex-col items-stretch justify-between gap-x-6 gap-y-2.5 px-5 py-3.5 @md:flex-row @md:flex-wrap @md:items-center">
+      <div className="min-w-44 flex-1">
         <p className="font-medium text-fg text-sm">{label}</p>
         {hint && <p className="mt-0.5 text-fg-muted text-xs leading-relaxed">{hint}</p>}
       </div>
-      {/* 控件不许被说明文字挤窄（中文能在任意两个字之间换行，挤窄就变成一字一行） */}
-      <div className="shrink-0">{control}</div>
+      {/* 窄容器（<448px，例如英文 + 125% 缩放）自动切上下堆叠，宽容器并排且不挤窄控件 */}
+      <div className="max-w-full shrink-0">{control}</div>
     </div>
   );
 }

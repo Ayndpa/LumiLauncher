@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useTranslation } from "react-i18next";
 import type { LogLine } from "@/lib/bindings";
 import { useEscapeLayer, useOverlayBlurLock } from "@/lib/layerStack";
@@ -56,7 +56,7 @@ export function LogDrawer() {
   return (
     <AnimatePresence onExitComplete={releaseBlur}>
       {instanceId && (
-        <motion.aside
+        <m.aside
           className="fixed top-12 right-0 bottom-0 z-(--z-dock) flex w-[min(640px,100%)] flex-col rounded-tl-panel lumi-mat-panel lumi-window-clip-br"
           initial={{ opacity: 0, x: 48 }}
           animate={{ opacity: 1, x: 0, transition: spring.gentle }}
@@ -83,7 +83,7 @@ export function LogDrawer() {
           ) : (
             <LogLines lines={lines} className="min-h-0 flex-1 px-4 py-2" />
           )}
-        </motion.aside>
+        </m.aside>
       )}
     </AnimatePresence>
   );

@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useState } from "react";
 import { spring } from "@/lib/motion";
 import { playLumiSound } from "@/lib/sound";
@@ -32,12 +32,12 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
         playLumiSound(checked ? "toggleOff" : "toggleOn");
         onChange(!checked);
       }}
-      className={`relative h-6 w-10 shrink-0 rounded-pill transition-[background-color,border-color,opacity] duration-(--motion-toggle) disabled:opacity-45 ${
+      className={`lumi-press relative h-6 w-10 shrink-0 rounded-pill transition-[background-color,border-color,opacity,scale] duration-(--motion-toggle) disabled:opacity-45 ${
         checked ? "border border-accent bg-accent" : "lumi-mat-well"
       }`}
     >
-      <motion.span
-        className={`absolute top-[2px] left-[2px] size-[18px] rounded-pill shadow-raised ${
+      <m.span
+        className={`absolute top-[2px] left-[2px] size-[18px] rounded-pill ${
           checked ? "origin-right bg-on-accent" : "origin-left bg-fg-muted"
         }`}
         animate={{

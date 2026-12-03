@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { duration, ease } from "@/lib/motion";
 import { playLumiSound } from "@/lib/sound";
 
@@ -25,7 +25,7 @@ export function CheckboxMark({
     >
       {mixed ? (
         <svg viewBox="0 0 12 12" className="size-3" fill="none">
-          <motion.path
+          <m.path
             d="M2.5 6H9.5"
             stroke="currentColor"
             strokeWidth={2}
@@ -37,7 +37,7 @@ export function CheckboxMark({
         </svg>
       ) : checked ? (
         <svg viewBox="0 0 12 12" className="size-3" fill="none">
-          <motion.path
+          <m.path
             d="M2.4 6.2L4.9 8.7L9.6 3.5"
             stroke="currentColor"
             strokeWidth={2}

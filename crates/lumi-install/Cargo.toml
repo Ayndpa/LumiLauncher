@@ -1,0 +1,42 @@
+[package]
+name = "lumi-install"
+description = "Lumi L4 安装引擎域：原版校验解压、全加载器版本拉取与安装处理器执行"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+specta = [
+    "dep:specta",
+    "lumi-foundation/specta",
+    "lumi-instance/specta",
+    "lumi-meta/specta",
+    "lumi-net/specta",
+]
+
+[dependencies]
+lumi-foundation = { workspace = true }
+lumi-platform = { workspace = true }
+lumi-net = { workspace = true }
+lumi-instance = { workspace = true }
+lumi-meta = { workspace = true }
+futures-util = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+specta = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "process"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+zip = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true
