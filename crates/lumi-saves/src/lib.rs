@@ -317,12 +317,12 @@ pub fn delete_world(instance_dir: &Path, folder: &str) -> Result<(), std::io::Er
     let dir = world_dir(instance_dir, folder)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
     if dir.exists() {
-        #[cfg(not(target_os = "android"))]
+        #[cfg(windows)]
         {
             trash::delete(&dir)
                 .map_err(|e| std::io::Error::other(format!("移入回收站失败：{e}")))?;
         }
-        #[cfg(target_os = "android")]
+        #[cfg(not(windows))]
         {
             std::fs::remove_dir_all(&dir)?;
         }
