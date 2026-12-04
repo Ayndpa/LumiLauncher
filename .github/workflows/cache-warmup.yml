@@ -30,7 +30,7 @@ jobs:
             runner: macos-15
             targets: aarch64-apple-darwin
           - cache_key: macos-x64
-            runner: macos-15
+            runner: macos-15-intel
             targets: x86_64-apple-darwin
           - cache_key: linux-x64
             runner: ubuntu-22.04
@@ -73,6 +73,8 @@ jobs:
 
       - name: Pre-compile Release dependencies for ${{ matrix.cache_key }}
         shell: bash
+        env:
+          CARGO_PROFILE_RELEASE_LTO: 'false'
         run: |
           if [ "${{ runner.os }}" = "Linux" ]; then
             export RUSTFLAGS="-C link-arg=-fuse-ld=lld"
