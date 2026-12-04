@@ -21,12 +21,21 @@ pub struct ScannedModFile {
     pub game_version_subdir: Option<String>,
 }
 
+fn strip_ascii_suffix_ignore_case<'a>(s: &'a str, suffix: &str) -> Option<&'a str> {
+    debug_assert!(suffix.is_ascii());
+    let n = suffix.len();
+    if s.len() > n && s.as_bytes()[s.len() - n..].eq_ignore_ascii_case(suffix.as_bytes()) {
+        s.get(..s.len() - n)
+    } else {
+        None
+    }
+}
+
 /// 剥离末尾的 `.disabled` 开关后缀（大小写不敏感）。
 pub fn strip_disabled_suffix(name: &str) -> (&str, bool) {
-    if name.len() > 9 && name[name.len() - 9..].eq_ignore_ascii_case(".disabled") {
-        (&name[..name.len() - 9], false)
-    } else {
-        (name, true)
+    match strip_ascii_suffix_ignore_case(name, ".disabled") {
+        Some(base) => (base, false),
+        None => (name, true),
     }
 }
 
@@ -54,13 +63,9 @@ pub fn safe_mod_rel_path(mods_dir: &Path, rel_path: &str) -> Result<PathBuf, Uns
 /// 归一化模组文件名主干：去掉 `.disabled`、`.jar`/`.litemod` 以及 Lumi/PCL 中文译名前缀（如 `[机械动力] create-1.20.1`）。
 pub fn normalize_mod_stem(file_name: &str) -> String {
     let (base, _) = strip_disabled_suffix(file_name);
-    let trimmed = if base.len() > 4 && base[base.len() - 4..].eq_ignore_ascii_case(".jar") {
-        &base[..base.len() - 4]
-    } else if base.len() > 8 && base[base.len() - 8..].eq_ignore_ascii_case(".litemod") {
-        &base[..base.len() - 8]
-    } else {
-        base
-    };
+    let trimmed = strip_ascii_suffix_ignore_case(base, ".jar")
+        .or_else(|| strip_ascii_suffix_ignore_case(base, ".litemod"))
+        .unwrap_or(base);
 
     let without_zh = if let Some(rest) = trimmed.strip_prefix('[')
         && let Some(end) = rest.find(']')
@@ -208,5 +213,30 @@ mod tests {
             "create-1.20.1-0.5.1"
         );
         assert_eq!(normalize_mod_stem("VoxelMap.litemod"), "voxelmap");
+    }
+
+    #[test]
+    fn handles_cjk_and_short_filenames_without_utf8_boundary_panic() {
+        for name in [
+            "汉化包.zip",
+            "全息投影信息.zip",
+            "中文材质.ZIP",
+            "猫薄荷.jar",
+            "材质.litemod",
+            "中.zip",
+            ".disabled",
+            "",
+        ] {
+            assert_eq!(strip_disabled_suffix(name), (name, true));
+            let _ = is_mod_archive_name(name);
+            let _ = normalize_mod_stem(name);
+        }
+
+        assert_eq!(
+            strip_disabled_suffix("猫薄荷.JAR.DISABLED"),
+            ("猫薄荷.JAR", false)
+        );
+        assert_eq!(normalize_mod_stem("猫薄荷.JAR.DISABLED"), "猫薄荷");
+        assert_eq!(normalize_mod_stem("材质.LITEMOD"), "材质");
     }
 }
