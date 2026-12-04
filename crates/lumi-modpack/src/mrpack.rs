@@ -14,21 +14,12 @@ use super::check::{
     scan_override_warnings,
 };
 use super::plan::{PackFormat, PackPlan, PackPreview, PlannedFile};
+use lumi_foundation::config::validate_public_https_url;
 use lumi_instance::{LoaderKind, LoaderRef};
-use lumi_net::url_host;
 
 pub(super) const INDEX_FILE: &str = "modrinth.index.json";
 const OVERRIDES: &str = "overrides/";
 const CLIENT_OVERRIDES: &str = "client-overrides/";
-/// Modrinth 规范允许的下载域名（并兼容早期 `.mrpack` 引用的 CurseForge 官方 CDN；所有文件均强制 HTTPS + SHA-1 校验）
-const ALLOWED_HOSTS: &[&str] = &[
-    "cdn.modrinth.com",
-    "github.com",
-    "raw.githubusercontent.com",
-    "gitlab.com",
-    "edge.forgecdn.net",
-    "mediafilez.forgecdn.net",
-];
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,10 +90,18 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
             .hashes
             .get("sha1")
             .map(|h| h.to_ascii_lowercase())
-            .filter(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-            .ok_or_else(|| {
-                ModpackError::Invalid(format!("{} 没有有效的 SHA-1，无法校验", file.path))
-            })?;
+            .filter(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()));
+        let sha512 = file
+            .hashes
+            .get("sha512")
+            .map(|h| h.to_ascii_lowercase())
+            .filter(|h| h.len() == 128 && h.bytes().all(|b| b.is_ascii_hexdigit()));
+        if sha1.is_none() && sha512.is_none() {
+            return Err(ModpackError::Invalid(format!(
+                "{} 缺少有效的 SHA-1 / SHA-512，无法校验",
+                file.path
+            )));
+        }
         if file.downloads.is_empty() {
             return Err(ModpackError::Invalid(format!("{} 没有下载地址", file.path)));
         }
@@ -114,7 +113,9 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
             path: file.path.clone(),
             urls: file.downloads.clone(),
             sha1,
+            sha512,
             size: file.file_size,
+            extract_world: false,
         });
     }
 
@@ -200,11 +201,13 @@ fn loader_of(dependencies: &HashMap<String, String>) -> Result<Option<LoaderRef>
 }
 
 fn check_download_url(url: &str) -> Result<(), ModpackError> {
-    match url_host(url) {
-        Some(host) if ALLOWED_HOSTS.contains(&host.as_str()) => Ok(()),
-        _ => Err(ModpackError::Rejected(format!(
-            "下载地址不在 Modrinth 允许的域名里：{url}"
-        ))),
+    let base = url.split('?').next().unwrap_or(url);
+    if !url.contains('#') && validate_public_https_url(base).is_some() {
+        Ok(())
+    } else {
+        Err(ModpackError::Rejected(format!(
+            "下载地址不符合公网 HTTPS 安全要求：{url}"
+        )))
     }
 }
 
@@ -385,6 +388,7 @@ mod tests {
             "https://cdn.modrinth.com/a.jar",
             "https://edge.forgecdn.net/files/3193/541/mod.jar",
             "https://mediafilez.forgecdn.net/files/3193/541/mod.jar",
+            "https://maven.example.org/releases/mod.jar?token=abc",
         ] {
             let p = pack(&index(&file("mods/a.jar", ok), NEOFORGE), &[], false);
             assert!(inspect(p.path()).is_ok(), "{ok}");
@@ -392,9 +396,9 @@ mod tests {
         for bad in [
             "http://cdn.modrinth.com/a.jar",
             "http://edge.forgecdn.net/a.jar",
-            "https://evil.example.com/a.jar",
-            "https://cdn.modrinth.com.evil.com/a.jar",
-            "https://edge.forgecdn.net.evil.com/a.jar",
+            "https://127.0.0.1/a.jar",
+            "https://192.168.1.5/a.jar",
+            "https://localhost/a.jar",
             "https://user@evil.com/cdn.modrinth.com/a.jar",
         ] {
             let p = pack(&index(&file("mods/a.jar", bad), NEOFORGE), &[], false);
@@ -409,7 +413,21 @@ mod tests {
     fn requires_a_usable_hash() {
         let no_hash = r#"{"path":"mods/a.jar","hashes":{"sha512":"abc"},"downloads":["https://cdn.modrinth.com/a"]}"#;
         let p = pack(&index(no_hash, NEOFORGE), &[], false);
-        assert!(inspect(p.path()).unwrap_err().to_string().contains("SHA-1"));
+        assert!(
+            inspect(p.path())
+                .unwrap_err()
+                .to_string()
+                .contains("SHA-512")
+        );
+
+        let sha512 = "a".repeat(128);
+        let sha512_only = format!(
+            r#"{{"path":"mods/a.jar","hashes":{{"sha512":"{sha512}"}},"downloads":["https://cdn.modrinth.com/a.jar"]}}"#
+        );
+        let p_ok = pack(&index(&sha512_only, NEOFORGE), &[], false);
+        let plan = inspect(p_ok.path()).unwrap();
+        assert_eq!(plan.downloads[0].sha1, None);
+        assert_eq!(plan.downloads[0].sha512.as_deref(), Some(sha512.as_str()));
     }
 
     #[test]

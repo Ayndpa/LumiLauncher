@@ -28,6 +28,46 @@ pub const fn needs_start_on_first_thread() -> bool {
     cfg!(target_os = "macos")
 }
 
+/// 探测宿主机操作系统的语义版本号，用于评估 Mojang `rules[].os.version` 正则表达式。
+/// - Windows：与 Java `os.version` 保持一致返回 `"10.0"`；
+/// - macOS：只读解析 `/System/Library/CoreServices/SystemVersion.plist` 中的 `ProductVersion`；
+/// - Linux：读取 `/proc/sys/kernel/osrelease` 内核版本。
+pub fn os_version() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        "10.0".to_owned()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::fs::read_to_string("/System/Library/CoreServices/SystemVersion.plist")
+            .ok()
+            .and_then(|plist| parse_macos_product_version(&plist))
+            .unwrap_or_default()
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::read_to_string("/proc/sys/kernel/osrelease")
+            .map(|raw| raw.trim().to_owned())
+            .unwrap_or_default()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        String::new()
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn parse_macos_product_version(plist: &str) -> Option<String> {
+    let key_idx = plist.find("<key>ProductVersion</key>")?;
+    let after_key = &plist[key_idx..];
+    let start_tag = "<string>";
+    let start = after_key.find(start_tag)? + start_tag.len();
+    let rest = &after_key[start..];
+    let end = rest.find("</string>")?;
+    let version = rest[..end].trim();
+    (!version.is_empty()).then(|| version.to_owned())
+}
+
 /// 检测可执行文件路径是否落入 macOS App Translocation 只读随机沙盒路径。
 pub fn is_app_translocated_path(exe_path: &Path) -> bool {
     exe_path.to_string_lossy().contains("/AppTranslocation/")
@@ -174,5 +214,24 @@ mod tests {
         assert!(should_disable_webkit_dmabuf(Some("wayland-0"), true));
         assert!(!should_disable_webkit_dmabuf(None, true));
         assert!(!should_disable_webkit_dmabuf(Some("wayland-0"), false));
+    }
+
+    #[test]
+    fn parses_macos_system_version_plist() {
+        let sample = r#"
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>ProductName</key>
+    <string>macOS</string>
+    <key>ProductVersion</key>
+    <string>14.6.1</string>
+</dict>
+</plist>
+"#;
+        assert_eq!(
+            parse_macos_product_version(sample).as_deref(),
+            Some("14.6.1")
+        );
     }
 }

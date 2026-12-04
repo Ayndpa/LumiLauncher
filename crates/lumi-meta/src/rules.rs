@@ -61,13 +61,19 @@ impl Environment {
             "aarch64" => "arm64",
             other => other,
         };
-        let os_version = if cfg!(windows) { "10.0" } else { "" };
+        let os_version = lumi_platform::hal::os_version();
         Self {
             os_name: os_name.to_owned(),
             os_arch: os_arch.to_owned(),
-            os_version: os_version.to_owned(),
+            os_version,
             features: BTreeMap::new(),
         }
+    }
+
+    /// 以实际选定的 Java 进程 CPU 架构（如在 Apple Silicon 上选用 Rosetta x64 Java）覆写规则匹配架构。
+    pub fn with_arch(mut self, os_arch: impl Into<String>) -> Self {
+        self.os_arch = os_arch.into();
+        self
     }
 
     pub fn with_feature(mut self, name: &str, enabled: bool) -> Self {

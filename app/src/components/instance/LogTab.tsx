@@ -266,9 +266,14 @@ function RecordDetail({
       .catch((error: unknown) => reportError(error, "打开启动记录所在的文件夹"));
   };
 
-  // 概要：版本、Java（悬停看路径）、内存、直接进哪里
+  const warnings = record.logWarnings ?? [];
+  // 概要：版本、Java（悬停看路径）、内存、辅助加载器、阶段耗时、直接进哪里
   const facts: { text: string; title?: string }[] = [
-    { text: [record.gameVersion, record.loader].filter(Boolean).join(" · ") },
+    {
+      text: [record.gameVersion, record.loader, ...(record.auxiliaryLoaders ?? [])]
+        .filter(Boolean)
+        .join(" · "),
+    },
     ...(record.javaVersion
       ? [
           {
@@ -279,6 +284,26 @@ function RecordDetail({
       : []),
     ...(record.memoryMb
       ? [{ text: t("detail.logTab.memory", { memory: memoryText(record.memoryMb) }) }]
+      : []),
+    ...(record.classpathSummary?.asmVersion
+      ? [{ text: t("detail.logTab.asmVersion", { version: record.classpathSummary.asmVersion }) }]
+      : []),
+    ...(record.timings?.spawnToMenuMs != null
+      ? [
+          {
+            text: t("detail.logTab.menuTiming", {
+              secs: (record.timings.spawnToMenuMs / 1000).toFixed(1),
+            }),
+          },
+        ]
+      : []),
+    ...(warnings.length > 0
+      ? [
+          {
+            text: t("detail.logTab.logWarnings", { n: warnings.length }),
+            title: warnings.slice(0, 5).join("\n"),
+          },
+        ]
       : []),
     ...(record.quickPlay?.kind === "world"
       ? [{ text: t("detail.logTab.quickWorld", { name: record.quickPlay.folder }) }]

@@ -9,7 +9,8 @@ use serde_json::json;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::record::{LaunchOutcome, LaunchRecord, QuickPlayRecord, record_file, records_dir};
-use lumi_foundation::redact::redact;
+use lumi_foundation::redact::{SanitizeOptions, sanitize_diagnostic_text};
+use lumi_net::RedactedProxySummary;
 
 const LOG_LIMIT: u64 = 2 * 1024 * 1024;
 const REPORT_LIMIT: u64 = 4 * 1024 * 1024;
@@ -76,6 +77,12 @@ pub fn classify(text: &str, error_code: Option<&str>) -> CrashKind {
     {
         CrashKind::Dependency
     } else if has(&[
+        "invalidmixinexception",
+        "mixinapplyerror",
+        "mixintransformerexception",
+        "mixin transformation failed",
+        "critical injection failure",
+    ]) || (has(&[
         "neg_hard_dep",
         "hard_break",
         "duplicatemodsfoundexception",
@@ -86,7 +93,9 @@ pub fn classify(text: &str, error_code: Option<&str>) -> CrashKind {
         "some of your mods are incompatible",
         "但存在匹配的版本",
         "模组冲突",
-    ]) && (text.contains("mod") || text.contains("模组"))
+    ]) && (text.contains("mod")
+        || text.contains("模组")
+        || text.contains("mixin")))
     {
         CrashKind::Conflict
     } else if error_code == Some("install.files_invalid")
@@ -183,12 +192,13 @@ fn read_text(
     Ok(Some(text))
 }
 
-fn reason(record: &LaunchRecord, log: Option<&str>, report: Option<&str>) -> CrashKind {
+fn reason_opt(record: &LaunchRecord, log: Option<&str>, report: Option<&str>) -> Option<CrashKind> {
     if !matches!(
         record.outcome,
         LaunchOutcome::Failed | LaunchOutcome::Crashed
-    ) {
-        return CrashKind::Unknown;
+    ) || (record.exit_code == Some(0) && record.outcome != LaunchOutcome::Crashed)
+    {
+        return None;
     }
     let text = [
         record.error.as_deref().unwrap_or_default(),
@@ -202,29 +212,44 @@ fn reason(record: &LaunchRecord, log: Option<&str>, report: Option<&str>) -> Cra
         && !record.reached_world
         && text.to_ascii_lowercase().contains("quickplay")
     {
-        return CrashKind::QuickPlay;
+        return Some(CrashKind::QuickPlay);
     }
-    kind
+    Some(kind)
 }
 
 pub fn diagnose(dir: &Path, id: &str) -> io::Result<CrashKind> {
     let record = read_record(dir, id)?;
     let log = read_text(dir, id, ".log", LOG_LIMIT, true)?;
     let report = read_text(dir, id, ".crash.txt", REPORT_LIMIT, false)?;
-    Ok(reason(&record, log.as_deref(), report.as_deref()))
+    Ok(reason_opt(&record, log.as_deref(), report.as_deref()).unwrap_or(CrashKind::Unknown))
 }
 
-/// 只打包所选启动的摘要和输出。存档、模组文件、账户和配置不参与读取。
+#[derive(Debug, Clone, Default)]
+pub struct DiagnosticExportContext<'a> {
+    pub home: Option<&'a Path>,
+    pub proxy: Option<RedactedProxySummary>,
+}
+
+/// 只打包所选启动的摘要和输出（默认无附加代理摘要）。
 pub fn export(dir: &Path, id: &str, home: Option<&Path>) -> io::Result<Vec<u8>> {
+    export_with_context(dir, id, DiagnosticExportContext { home, proxy: None })
+}
+
+/// 只打包所选启动的摘要与经过全面脱敏的运行环境/代理摘要。存档、模组与凭据绝不导出。
+pub fn export_with_context(
+    dir: &Path,
+    id: &str,
+    ctx: DiagnosticExportContext<'_>,
+) -> io::Result<Vec<u8>> {
     let record = read_record(dir, id)?;
     let log = read_text(dir, id, ".log", LOG_LIMIT, true)?;
     let report = read_text(dir, id, ".crash.txt", REPORT_LIMIT, false)?;
-    let kind = reason(&record, log.as_deref(), report.as_deref());
+    let kind = reason_opt(&record, log.as_deref(), report.as_deref());
     let server = match &record.quick_play {
         Some(QuickPlayRecord::Server { address }) => Some(address.as_str()),
         _ => None,
     };
-    let sanitize = |text: &str| sanitize(text, dir, home, server);
+    let sanitize = |text: &str| sanitize(text, dir, ctx.home, server);
     let mods: Vec<_> = record
         .mods
         .iter()
@@ -273,11 +298,21 @@ pub fn export(dir: &Path, id: &str, home: Option<&Path>) -> io::Result<Vec<u8>> 
         "endedAt": record.ended_at,
         "gameVersion": sanitize(&record.game_version),
         "loader": record.loader.as_deref().map(sanitize),
+        "javaPath": record.java_path.as_deref().map(sanitize),
         "javaVersion": record.java_version.as_deref().map(sanitize),
         "memoryMb": record.memory_mb,
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "auxiliaryLoaders": record.auxiliary_loaders,
+        "jvmArgs": record.jvm_args.iter().map(|arg| sanitize(arg)).collect::<Vec<_>>(),
+        "classpath": record.classpath_summary,
+        "timings": record.timings,
+        "logWarnings": record.log_warnings.iter().map(|w| sanitize(w)).collect::<Vec<_>>(),
+        "proxy": ctx.proxy,
         "outcome": record.outcome,
         "exitCode": record.exit_code,
         "exitCodeHex": exit_code_hex,
+        "reachedMainMenu": record.reached_main_menu,
         "reachedWorld": record.reached_world,
         "error": record.error.as_deref().map(sanitize),
         "errorCode": record.error_code.as_deref().map(sanitize),
@@ -304,23 +339,100 @@ pub fn export(dir: &Path, id: &str, home: Option<&Path>) -> io::Result<Vec<u8>> 
 }
 
 fn sanitize(text: &str, dir: &Path, home: Option<&Path>, server: Option<&str>) -> String {
-    let mut text = redact(text).into_owned();
-    if text.contains("[CHAT]") {
-        text = text
-            .lines()
-            .filter(|line| !line.contains("[CHAT]"))
-            .collect::<Vec<_>>()
-            .join("\n");
+    sanitize_diagnostic_text(
+        text,
+        &SanitizeOptions {
+            game_dir: Some(dir),
+            home_dir: home,
+            server_address: server,
+            strip_chat: true,
+        },
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::log::{LogLevel, LogLine};
+    use crate::record::{LaunchRecord, RecordEnd, RecordWriter};
+
+    #[test]
+    fn healthy_main_menu_export_has_null_diagnosis_and_redacted_proxy_summary() {
+        let dir = tempfile::tempdir().unwrap();
+        let rec = LaunchRecord::start(1000.0, "1.21.1".into(), None, None, &[]);
+        let id = rec.id.clone();
+        let mut writer = RecordWriter::begin(dir.path(), rec).unwrap();
+        writer.set_launch(Path::new("C:/Users/Alice/java.exe"), "21.0.4", 4096);
+        writer.set_prepared_meta(vec!["OptiFine".into()], vec!["-Xmx4096M".into()], None);
+        writer.append(&[LogLine {
+            level: LogLevel::Info,
+            thread: Some("Render thread".into()),
+            message: "Connecting to 203.0.113.42:25565 with Java 26.0.2.1".into(),
+        }]);
+        writer.finish(RecordEnd {
+            ended_at: 2000.0,
+            outcome: LaunchOutcome::Exited,
+            exit_code: Some(0),
+            reached_world: false,
+            reached_main_menu: true,
+            error: None,
+            crash_report: None,
+            timings: None,
+            log_warnings: Vec::new(),
+        });
+
+        let snap = lumi_net::ProxyWatcher::new().snapshot();
+        let bytes = export_with_context(
+            dir.path(),
+            &id,
+            DiagnosticExportContext {
+                home: Some(Path::new("C:/Users/Alice")),
+                proxy: Some(lumi_net::summarize_proxy(
+                    &lumi_foundation::config::ProxySettings {
+                        mode: lumi_foundation::config::ProxyMode::Custom,
+                        scheme: lumi_foundation::config::ProxyScheme::Http,
+                        host: "198.51.100.77".to_owned(),
+                        port: 7890,
+                    },
+                    &snap,
+                )),
+            },
+        )
+        .unwrap();
+
+        let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let mut record_json = String::new();
+        zip.by_name("record.json")
+            .unwrap()
+            .read_to_string(&mut record_json)
+            .unwrap();
+        let val: serde_json::Value = serde_json::from_str(&record_json).unwrap();
+        assert_eq!(val["diagnosis"], serde_json::Value::Null);
+        assert_eq!(val["reachedMainMenu"], serde_json::Value::Bool(true));
+        assert!(!record_json.contains("198.51.100.77"));
+        assert!(!record_json.contains("7890"));
+        assert!(!record_json.contains("Alice"));
+        assert_eq!(val["proxy"]["mode"], "custom");
+        assert_eq!(val["proxy"]["protocol"], "http");
+        assert_eq!(val["proxy"]["loopback"], false);
+
+        let mut log_txt = String::new();
+        zip.by_name("game.log")
+            .unwrap()
+            .read_to_string(&mut log_txt)
+            .unwrap();
+        assert!(!log_txt.contains("203.0.113.42"));
+        assert!(log_txt.contains("26.0.2.1"));
     }
-    for (path, mask) in [(Some(dir), "<game-dir>"), (home, "<home>")] {
-        if let Some(path) = path.and_then(Path::to_str).filter(|path| !path.is_empty()) {
-            text = text.replace(path, mask);
-            text = text.replace(&path.replace('\\', "/"), mask);
-            text = text.replace(&path.replace('\\', "\\\\"), mask);
-        }
+
+    #[test]
+    fn classifies_invalid_mixin_exception_as_conflict() {
+        assert_eq!(
+            classify(
+                "org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException: bad",
+                None
+            ),
+            CrashKind::Conflict
+        );
     }
-    if let Some(server) = server.filter(|server| !server.is_empty()) {
-        text = text.replace(server, "<server>");
-    }
-    text
 }

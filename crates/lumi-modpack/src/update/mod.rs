@@ -409,7 +409,13 @@ pub(super) async fn write_origin_after_import(
     for file in &plan.downloads {
         let norm = normalize_rel(&file.path);
         if !is_protected_path(&norm) {
-            files.insert(norm, file.sha1.to_ascii_lowercase());
+            let hash = file
+                .sha1
+                .as_deref()
+                .or(file.sha512.as_deref())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            files.insert(norm, hash);
         }
     }
     for file in &plan.preview.manual_files {
@@ -471,6 +477,7 @@ pub async fn preview(
                 return Ok(Vec::new());
             }
             let mut archive = open_archive(&pack_path)?;
+            let index_map = crate::check::build_entry_index_map(&mut archive);
             let mut out = Vec::with_capacity(overrides_list.len());
             let mut buf = [0u8; 64 * 1024];
             for (entry_name, rel) in &overrides_list {
@@ -478,8 +485,15 @@ pub async fn preview(
                 if is_protected_path(&norm) {
                     continue;
                 }
+                let idx = index_map
+                    .get(entry_name)
+                    .copied()
+                    .or_else(|| archive.index_for_name(entry_name))
+                    .ok_or_else(|| {
+                        ModpackError::Invalid(format!("读取 {entry_name} 失败：找不到条目"))
+                    })?;
                 let mut entry = archive
-                    .by_name(entry_name)
+                    .by_index(idx)
                     .map_err(|e| ModpackError::Invalid(format!("读取 {entry_name} 失败：{e}")))?;
                 let size = entry.size();
                 let mut hasher = Sha1::new();
@@ -509,11 +523,17 @@ pub async fn preview(
             continue;
         }
         let key = norm.to_lowercase();
+        let hash = file
+            .sha1
+            .as_deref()
+            .or(file.sha512.as_deref())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
         target_map.insert(
             key,
             TargetFile {
                 rel_path: norm,
-                sha1: file.sha1.to_ascii_lowercase(),
+                sha1: hash,
                 source: TargetSource::Download(file.clone()),
                 size: file.size,
                 keep_disabled: false,

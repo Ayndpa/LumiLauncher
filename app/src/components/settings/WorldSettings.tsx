@@ -7,6 +7,7 @@ import { unwrap } from "@/lib/api";
 import {
   type BackupDirInfo,
   type BackupUsage,
+  type CasStats,
   commands,
   type Settings,
   type StorageReport,
@@ -64,6 +65,8 @@ export function WorldSettings({
   const [backupDir, setBackupDir] = useState<BackupDirInfo | null>(null);
   const [migratingBackupDir, setMigratingBackupDir] = useState(false);
   const [report, setReport] = useState<StorageReport | null>(null);
+  const [casStats, setCasStats] = useState<CasStats | null>(null);
+  const [cleaningCas, setCleaningCas] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [cleaningCache, setCleaningCache] = useState(false);
 
@@ -80,7 +83,12 @@ export function WorldSettings({
   const refreshStorage = useCallback(async () => {
     setScanning(true);
     try {
-      setReport(unwrap(await commands.storageScan()));
+      const [storageRes, casRes] = await Promise.all([
+        commands.storageScan(),
+        commands.storageCasStats(),
+      ]);
+      setReport(unwrap(storageRes));
+      setCasStats(unwrap(casRes));
     } catch (error) {
       reportError(error, "统计磁盘占用");
     } finally {
@@ -167,6 +175,24 @@ export function WorldSettings({
       reportError(error, "清理缓存");
     } finally {
       setCleaningCache(false);
+    }
+  };
+
+  const cleanCasOrphans = async () => {
+    setCleaningCas(true);
+    try {
+      const result = unwrap(await commands.storageCasGc());
+      toast.success(
+        t("settings.storage.casGcDone", {
+          count: result.deleted,
+          size: formatSize(result.reclaimedBytes ?? 0),
+        }),
+      );
+      await refreshStorage();
+    } catch (error) {
+      reportError(error, t("settings.storage.casGcBtn"));
+    } finally {
+      setCleaningCas(false);
     }
   };
 
@@ -444,6 +470,35 @@ export function WorldSettings({
                 ? t("settings.storage.unusedChecking")
                 : t("settings.storage.unusedCheck")}
             </Button>
+          }
+        />
+        <Row
+          label={t("settings.storage.casLabel")}
+          hint={t("settings.storage.casHint")}
+          control={
+            <div className="flex items-center gap-3">
+              <span className="text-fg-muted text-xs tabular-nums">
+                {casStats
+                  ? t("settings.storage.casSummary", {
+                      count: casStats.objectCount,
+                      total: formatSize(casStats.totalBytes ?? 0),
+                      reclaimable: formatSize(casStats.unreferencedBytes ?? 0),
+                    })
+                  : t("common.loading")}
+              </span>
+              <Button
+                variant="secondary"
+                disabled={cleaningCas || !casStats || (casStats.unreferencedBytes ?? 0) === 0}
+                onClick={() => void cleanCasOrphans()}
+              >
+                {cleaningCas ? (
+                  <LightSpinner className="size-4" />
+                ) : (
+                  <Trash2 className="size-4" aria-hidden />
+                )}
+                {t("settings.storage.casGcBtn")}
+              </Button>
+            </div>
           }
         />
       </Group>

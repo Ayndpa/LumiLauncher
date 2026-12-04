@@ -1,3 +1,4 @@
+use super::super::to_hex;
 use super::*;
 
 #[test]
@@ -7,6 +8,7 @@ fn can_segment_respects_all_6_gates() {
         path: PathBuf::from("C:\\tmp\\big.jar"),
         sha1: None,
         size: Some(10 * 1024 * 1024),
+        ..Default::default()
     };
     assert!(can_segment(
         &item,
@@ -203,6 +205,7 @@ async fn zero_head_200_fallback_downloads_without_extra_requests() {
         path: target.clone(),
         sha1: Some(expected_sha1),
         size: Some(payload.len() as u64),
+        ..Default::default()
     };
     downloader
         .download_all(&[item], &CancellationToken::new(), |_| {})
@@ -297,6 +300,7 @@ async fn zero_head_206_range_with_profile_warm_burst_merges_valid_file() {
         path: target.clone(),
         sha1: Some(expected_sha1),
         size: Some(payload.len() as u64),
+        ..Default::default()
     };
     downloader
         .download_all(&[item], &CancellationToken::new(), |_| {})
@@ -395,6 +399,7 @@ async fn pause_and_resume_segmented_keeps_exact_progress_without_double_count() 
         path: target.clone(),
         sha1: Some(expected_sha1),
         size: Some(total_size),
+        ..Default::default()
     };
 
     let max_seen = Arc::new(AtomicU64::new(0));
@@ -507,6 +512,7 @@ async fn resume_with_all_segments_already_completed_merges_without_sending_416_r
         path: target.clone(),
         sha1: Some(expected_sha1),
         size: Some(total),
+        ..Default::default()
     };
     let report = downloader
         .download_all(&[item], &CancellationToken::new(), |_| {})

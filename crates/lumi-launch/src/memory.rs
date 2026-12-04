@@ -87,13 +87,87 @@ fn spare_mb(system: SystemMemory) -> u64 {
     round_down(system.available_mb.saturating_sub(HEADROOM_MB))
 }
 
+/// 基于可用内存的四段式分段线性供给上限（MB）：
+/// - 段 1（`<= 5 GiB` 可用）：仅预留 1 GiB 系统余量，保障极端低空闲下基本可用
+/// - 段 2（`5..10 GiB` 可用）：系统余量从 1 GiB 平滑增至 1.5 GiB
+/// - 段 3（`10..20 GiB` 可用）：系统余量从 1.5 GiB 平滑增至 2 GiB
+/// - 段 4（`> 20 GiB` 可用）：预留 2 GiB 余量并封顶于 16 GiB 与物理内存一半
+fn supply_cap_mb(system: SystemMemory) -> u64 {
+    let avail = system.available_mb;
+    let headroom = if avail <= 5 * 1024 {
+        HEADROOM_MB
+    } else if avail <= 10 * 1024 {
+        let t_num = avail - 5 * 1024;
+        let t_den = 5 * 1024;
+        HEADROOM_MB + (512 * t_num) / t_den
+    } else if avail <= 20 * 1024 {
+        let t_num = avail - 10 * 1024;
+        let t_den = 10 * 1024;
+        (HEADROOM_MB + 512) + (512 * t_num) / t_den
+    } else {
+        HEADROOM_MB * 2
+    };
+    let half = system.total_mb / 2;
+    half.min(avail.saturating_sub(headroom)).min(AUTO_MAX_MB)
+}
+
+/// 实例工作负载档位：结合模组规模（含版本子目录与 `.litemod`）与光影状态估算期望内存。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkloadTier {
+    Vanilla,
+    Light,
+    Medium,
+    Heavy,
+    Ultra,
+}
+
+pub fn instance_wanted_mb(
+    instance_dir: &Path,
+    recommended: Option<u32>,
+    game_version: Option<&str>,
+) -> (usize, u64) {
+    let scanned = lumi_content::mod_scan::scan_mod_files(instance_dir, game_version);
+    let mods = scanned.iter().filter(|m| m.enabled).count();
+    let has_shader_stack = scanned.iter().any(|m| {
+        let lower = m.file_name.to_ascii_lowercase();
+        m.enabled
+            && (lower.contains("iris") || lower.contains("oculus") || lower.contains("optifine"))
+    }) || instance_dir
+        .join("shaderpacks")
+        .read_dir()
+        .ok()
+        .is_some_and(|mut it| it.any(|e| e.is_ok()));
+
+    let tier = match mods {
+        0 => WorkloadTier::Vanilla,
+        1..=25 => WorkloadTier::Light,
+        26..=90 => WorkloadTier::Medium,
+        91..=200 => WorkloadTier::Heavy,
+        _ => WorkloadTier::Ultra,
+    };
+    let tier_floor = match tier {
+        WorkloadTier::Vanilla => 2048,
+        WorkloadTier::Light => 2560,
+        WorkloadTier::Medium => 3584,
+        WorkloadTier::Heavy => 5120,
+        WorkloadTier::Ultra => 8192,
+    };
+    let shader_bonus = if has_shader_stack { 1024 } else { 0 };
+    let wanted = by_mods(mods)
+        .max(tier_floor)
+        .saturating_add(shader_bonus)
+        .max(recommended.map_or(0, u64::from))
+        .clamp(AUTO_MIN_MB.max(BASE_MB), AUTO_MAX_MB);
+    (mods, wanted)
+}
+
 /// 自动模式给多少（MB，256 的整数倍）。`wanted` 来自 [`wanted_mb`]。
 pub fn auto_memory_mb(system: Option<SystemMemory>, wanted: u64) -> u32 {
     let amount = match system {
         None => wanted.min(UNKNOWN_SYSTEM_MAX_MB),
         Some(system) => {
             let half = system.total_mb / 2;
-            let limit = half.min(system.available_mb.saturating_sub(HEADROOM_MB));
+            let limit = supply_cap_mb(system);
             // 再紧张也给到 2 GB（否则游戏起不来）；整台电脑不到 4 GB 时给一半
             wanted.min(limit).max(AUTO_MIN_MB.min(half))
         }
@@ -101,31 +175,33 @@ pub fn auto_memory_mb(system: Option<SystemMemory>, wanted: u64) -> u32 {
     to_u32(round_down(amount))
 }
 
-/// 实例里启用了多少个模组（只数文件，不解析）。
+/// 实例里启用了多少个模组（含 `mods/<game_version>/` 与 `.litemod`）。
 pub fn count_mods(game_dir: &Path) -> usize {
-    std::fs::read_dir(game_dir.join("mods"))
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| {
-                    e.file_name()
-                        .to_str()
-                        .is_some_and(|name| name.to_ascii_lowercase().ends_with(".jar"))
-                })
-                .count()
-        })
-        .unwrap_or(0)
+    lumi_content::mod_scan::scan_mod_files(game_dir, None)
+        .into_iter()
+        .filter(|m| m.enabled)
+        .count()
 }
 
 impl MemoryChoice {
     /// 这次启动实际用多少（MB）。`recommended` 是整合包作者推荐的内存（实例信息里记着）。
     pub fn resolve(self, game_dir: &Path, recommended: Option<u32>) -> u32 {
+        self.resolve_for_instance(game_dir, recommended, None)
+    }
+
+    /// 结合游戏版本子目录与工作负载档位计算最终内存（MB）。
+    pub fn resolve_for_instance(
+        self,
+        instance_dir: &Path,
+        recommended: Option<u32>,
+        game_version: Option<&str>,
+    ) -> u32 {
         match self {
             MemoryChoice::Manual(mb) => mb,
             MemoryChoice::Auto => {
                 let system = system_memory();
-                let mods = count_mods(game_dir);
-                let amount = auto_memory_mb(system, wanted_mb(mods, recommended));
+                let (mods, wanted) = instance_wanted_mb(instance_dir, recommended, game_version);
+                let amount = auto_memory_mb(system, wanted);
                 tracing::info!(amount, mods, ?recommended, ?system, "自动分配内存");
                 amount
             }
@@ -215,19 +291,45 @@ pub fn check_with(
     }
 }
 
+/// 启动前检查（按游戏版本与工作负载档位）。读不到电脑内存时返回 `None`。
+pub fn check_for_instance(
+    choice: MemoryChoice,
+    instance_dir: &Path,
+    recommended: Option<u32>,
+    game_version: Option<&str>,
+) -> Option<MemoryCheck> {
+    let system = system_memory()?;
+    let (mods, wanted) = instance_wanted_mb(instance_dir, recommended, game_version);
+    let half = system.total_mb / 2;
+    let spare = spare_mb(system);
+    let (auto, effective_wanted) = match choice {
+        MemoryChoice::Auto => (true, round_down(wanted.min(half))),
+        MemoryChoice::Manual(mb) => (false, u64::from(mb)),
+    };
+    let fallback = match choice {
+        MemoryChoice::Auto => u64::from(auto_memory_mb(Some(system), wanted)),
+        MemoryChoice::Manual(_) => spare.max(AUTO_MIN_MB.min(half)).min(effective_wanted),
+    };
+    Some(MemoryCheck {
+        auto,
+        mods: u32::try_from(mods).unwrap_or(u32::MAX),
+        wanted_mb: to_u32(effective_wanted),
+        from_pack: auto && from_pack(mods, recommended),
+        spare_mb: to_u32(spare),
+        total_mb: to_u32(system.total_mb),
+        available_mb: to_u32(system.available_mb),
+        enough: effective_wanted <= system.available_mb.saturating_sub(HEADROOM_MB),
+        fallback_mb: to_u32(fallback),
+    })
+}
+
 /// 启动前检查。读不到电脑内存时返回 `None`（不拦，照常启动）。
 pub fn check(
     choice: MemoryChoice,
     game_dir: &Path,
     recommended: Option<u32>,
 ) -> Option<MemoryCheck> {
-    let system = system_memory()?;
-    Some(check_with(
-        system,
-        choice,
-        count_mods(game_dir),
-        recommended,
-    ))
+    check_for_instance(choice, game_dir, recommended, None)
 }
 
 // ---------- 谁占着内存 ----------

@@ -199,7 +199,7 @@ pub async fn maps_search(
         offset,
     }
     .build();
-    cached_search(&state, key, state.curseforge.search(&search)).await
+    cached_search(&state, key, || state.curseforge.search(&search)).await
 }
 
 /// 装一张地图到实例里（后台任务），返回任务编号。装好后单人游戏列表里就有它。
@@ -306,17 +306,24 @@ pub async fn datapacks_search(
         offset,
     }
     .build();
-    let client = state.http_client();
-    let search = modrinth::search_datapacks(
-        &client,
-        &query,
-        gv,
-        sort,
-        category.as_deref(),
-        offset,
-        SEARCH_PAGE,
-    );
-    cached_search(&state, key, search).await
+    let query_ref = &query;
+    let category_ref = category.as_deref();
+    cached_search(&state, key, || {
+        let client = state.http_client();
+        async move {
+            modrinth::search_datapacks(
+                &client,
+                query_ref,
+                gv,
+                sort,
+                category_ref,
+                offset,
+                SEARCH_PAGE,
+            )
+            .await
+        }
+    })
+    .await
 }
 
 /// 下载并校验一个 Modrinth 数据包到指定世界的 `saves/<world>/datapacks/`（后台任务），返回任务编号。
@@ -375,7 +382,9 @@ pub fn datapacks_install(
                 urls: vec![file.url],
                 path: temp_file.clone(),
                 sha1: file.hashes.get("sha1").cloned(),
+                sha512: file.hashes.get("sha512").cloned(),
                 size: Some(file.size),
+                ..Default::default()
             };
             downloader
                 .download_all(std::slice::from_ref(&item), &cancel, |p| {
@@ -444,16 +453,23 @@ pub async fn servers_search(
         offset,
     }
     .build();
-    let client = state.http_client();
-    let search = launcher_core::content::modrinth::search_servers(
-        &client,
-        &query,
-        sort,
-        category.as_deref(),
-        offset,
-        SEARCH_PAGE,
-    );
-    cached_search(&state, key, search).await
+    let query_ref = &query;
+    let category_ref = category.as_deref();
+    cached_search(&state, key, || {
+        let client = state.http_client();
+        async move {
+            launcher_core::content::modrinth::search_servers(
+                &client,
+                query_ref,
+                sort,
+                category_ref,
+                offset,
+                SEARCH_PAGE,
+            )
+            .await
+        }
+    })
+    .await
 }
 
 /// 「装完整合包顺便加服务器」时界面传过来的服务器（也记在重试配方里）

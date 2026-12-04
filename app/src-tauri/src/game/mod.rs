@@ -38,10 +38,7 @@ pub(super) const LOG_FLUSH: Duration = Duration::from_millis(150);
 pub(crate) const SEARCH_PAGE: u32 = 20;
 
 pub(super) fn now() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as f64)
-        .unwrap_or(0.0)
+    launcher_core::now_millis() as f64
 }
 
 /// 批量下载器（游戏本体/整合包等大任务，遵守 75% Batch 配额不饿死交互请求）
@@ -86,7 +83,11 @@ pub(crate) fn game_dir_of(state: &AppState, id: &str) -> Result<PathBuf, AppErro
 pub(crate) fn content_of(state: &AppState, id: &str) -> Result<InstanceContent, AppError> {
     let instance = load_instance(state, id)?;
     let game = state.game();
-    Ok(InstanceContent::for_game(&game, instance.game_dir(&game)?))
+    Ok(InstanceContent::for_game_with_cas(
+        &game,
+        instance.game_dir(&game)?,
+        std::sync::Arc::new(state.cas_store()),
+    ))
 }
 
 /// 下载进度 → 任务进度

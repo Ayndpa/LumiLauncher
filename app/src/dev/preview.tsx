@@ -628,6 +628,33 @@ const record = (
   outcome,
   exitCode: 0,
   reachedWorld: true,
+  reachedMainMenu: outcome !== "failed",
+  auxiliaryLoaders: [] as string[],
+  jvmArgs: [] as string[],
+  classpathSummary:
+    outcome === "failed"
+      ? null
+      : {
+          asmVersion: "9.7.1",
+          duplicateResolvedCount: 0,
+          totalLibraries: 48,
+          resolvedConflicts: [],
+        },
+  timings:
+    outcome === "failed"
+      ? {
+          prepareMs: 310,
+          spawnToWindowMs: null,
+          spawnToMenuMs: null,
+          spawnToWorldMs: null,
+        }
+      : {
+          prepareMs: 620,
+          spawnToWindowMs: 1450,
+          spawnToMenuMs: 7800,
+          spawnToWorldMs: outcome === "exited" ? 11200 : null,
+        },
+  logWarnings: outcome === "crashed" ? ["Mixin transformation warning"] : [],
   error: null,
   hasCrashReport: false,
   errorCode: null,
@@ -647,6 +674,8 @@ const records = [
     javaVersion: null,
     memoryMb: null,
     reachedWorld: false,
+    reachedMainMenu: false,
+    classpathSummary: null,
     logLines: 0,
     mods: [],
     error: "下载 Java 失败：网络连接超时，请检查网络后重试",
@@ -2059,6 +2088,20 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     });
     return { freedBytes, removedCount };
   },
+  app_translocation_warning: () => false,
+  storage_cas_stats: () => ({
+    objectCount: 412,
+    totalBytes: 286_400_000,
+    referencedObjects: 398,
+    unreferencedBytes: 18_200_000,
+  }),
+  storage_cas_gc: () => ({
+    scanned: 412,
+    deleted: 14,
+    reclaimedBytes: 18_200_000,
+    keptReferenced: 398,
+    keptWithinGrace: 0,
+  }),
   backups_dir_info: () => ({
     path: settings.worlds.backupDir,
     custom: settings.worlds.backupDir !== null,

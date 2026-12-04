@@ -1,4 +1,4 @@
-//! 进服体检：双实例模组差异比对与「场景模组预设」（单人实验室 ↔ 多人生存服一键合规切换）。
+//! 联机同步台：双实例模组差异比对与「场景模组预设」（单人实验室 ↔ 多人生存服一键合规切换）。
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -73,9 +73,7 @@ pub struct PresetApplyReport {
 
 /// 从模组文件名提取用于跨版本对齐的规范化模组键（去掉 `.disabled`/`.jar` 及尾部版本号）。
 pub fn normalize_mod_stem(file_name: &str) -> String {
-    let base = file_name.strip_suffix(DISABLED_SUFFIX).unwrap_or(file_name);
-    let stem = base.strip_suffix(".jar").unwrap_or(base);
-    let lower = stem.to_ascii_lowercase();
+    let lower = crate::mod_scan::normalize_mod_stem(file_name);
 
     // 截断首个 `-<数字>` / `+<数字>` / `_<数字>` 版本段，保留模组主名
     let bytes = lower.as_bytes();
@@ -91,31 +89,15 @@ pub fn normalize_mod_stem(file_name: &str) -> String {
 }
 
 fn scan_mods(instance_dir: &Path) -> Vec<(String, String, bool)> {
-    let mut out = Vec::new();
-    let Ok(entries) = fs::read_dir(instance_dir.join("mods")) else {
-        return out;
-    };
-    for entry in entries.flatten() {
-        let p = entry.path();
-        if !p.is_file() {
-            continue;
-        }
-        let Some(fname) = p.file_name().and_then(|n| n.to_str()) else {
-            continue;
-        };
-        let (base, enabled) = if let Some(stripped) = fname.strip_suffix(DISABLED_SUFFIX) {
-            if !stripped.ends_with(".jar") {
-                continue;
-            }
-            (stripped.to_owned(), false)
-        } else if fname.ends_with(".jar") {
-            (fname.to_owned(), true)
-        } else {
-            continue;
-        };
-        let key = normalize_mod_stem(&base);
-        out.push((key, base, enabled));
-    }
+    let mut out: Vec<(String, String, bool)> = crate::mod_scan::scan_mod_files(instance_dir, None)
+        .into_iter()
+        .map(|item| {
+            let (base_rel, enabled) = crate::mod_scan::strip_disabled_suffix(&item.rel_path);
+            let base = base_rel.to_owned();
+            let key = normalize_mod_stem(&base);
+            (key, base, enabled)
+        })
+        .collect();
     out.sort_by(|a, b| a.1.cmp(&b.1));
     out
 }

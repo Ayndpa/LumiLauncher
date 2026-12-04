@@ -83,6 +83,7 @@ where
         path: archive.clone(),
         sha1: file.sha1(),
         size: Some(file.file_length),
+        ..Default::default()
     };
     ctx.downloader
         .download_all(std::slice::from_ref(&item), ctx.cancel, on_progress)
@@ -195,10 +196,8 @@ pub fn extract_world(
         let entry = zip
             .by_index(i)
             .map_err(|e| MapError::BadArchive(e.to_string()))?;
-        // 文件名不是合法 UTF-8 的条目不可能是 level.dat，跳过
-        if let Ok(name) = entry.name() {
-            names.push(name.replace('\\', "/"));
-        }
+        let name = lumi_foundation::zip_name::decode_entry_name(entry.name_raw());
+        names.push(name.replace('\\', "/"));
     }
     let root = names
         .iter()
@@ -241,13 +240,8 @@ fn unpack(zip: &mut zip::ZipArchive<File>, root: &str, dest: &PathBuf) -> Result
         let mut entry = zip
             .by_index(i)
             .map_err(|e| MapError::BadArchive(e.to_string()))?;
-        let name = match entry.name() {
-            Ok(name) => name.replace('\\', "/"),
-            Err(error) => {
-                tracing::warn!(%error, "地图压缩包里有无法识别的文件名，跳过");
-                continue;
-            }
-        };
+        let name =
+            lumi_foundation::zip_name::decode_entry_name(entry.name_raw()).replace('\\', "/");
         if entry.is_symlink() {
             tracing::warn!(entry = %name, "地图压缩包里有符号链接，跳过");
             continue;

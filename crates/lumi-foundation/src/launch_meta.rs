@@ -39,6 +39,8 @@ pub struct LaunchSummary {
     pub ended_at: Option<f64>,
     pub outcome: LaunchOutcome,
     #[serde(default)]
+    pub reached_main_menu: bool,
+    #[serde(default)]
     pub reached_world: bool,
     #[serde(default)]
     pub exit_code: Option<i32>,

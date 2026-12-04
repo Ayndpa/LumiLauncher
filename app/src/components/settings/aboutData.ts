@@ -129,11 +129,20 @@ export const THIRD_PARTY_ENTRIES: readonly ThirdPartyEntry[] = [
   },
   {
     category: "rust",
-    name: "zip & flate2 (zlib-rs)",
+    name: "zip, tar & flate2 (zlib-rs)",
     license: "MIT / Apache-2.0",
     usage: {
-      zh: "整合包导入导出、原生库解压、世界备份与 level.dat 读取",
-      en: "Modpack archives, native extraction, world backups, and gzip level.dat decoding",
+      zh: "整合包与 Linux/macOS Java 归档解压、原生库提取、世界备份及 NBT 读取",
+      en: "Modpack and tar.gz runtime archives, native extraction, world backups, and gzip NBT decoding",
+    },
+  },
+  {
+    category: "rust",
+    name: "toml",
+    license: "MIT / Apache-2.0",
+    usage: {
+      zh: "精准解析 Forge / NeoForge 模组清单（mods.toml / neoforge.mods.toml）与依赖约束",
+      en: "Structured parsing of Forge/NeoForge mods.toml and neoforge.mods.toml dependency constraints",
     },
   },
   {

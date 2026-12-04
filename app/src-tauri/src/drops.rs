@@ -600,7 +600,11 @@ pub fn drops_install(
         }
         let total = files.len() as f64;
         job.set_progress(0.0, Some(total));
-        let content = InstanceContent::for_game(&state.game(), &dir);
+        let content = InstanceContent::for_game_with_cas(
+            &state.game(),
+            &dir,
+            std::sync::Arc::new(state.cas_store()),
+        );
         let mut adds = Vec::new();
         let mut done = 0.0;
         let mut failure: Option<String> = None;

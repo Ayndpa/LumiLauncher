@@ -57,6 +57,8 @@ const ATTEMPTS_PER_URL: u32 = 2;
 pub const DENIED_PREFIX: &str = "下载源拒绝了启动器的凭据";
 pub(crate) const SIZE_MISMATCH: &str = "大小不对：";
 pub(crate) const SHA1_MISMATCH: &str = "SHA-1 校验失败：";
+pub(crate) const SHA256_MISMATCH: &str = "SHA-256 校验失败：";
+pub(crate) const SHA512_MISMATCH: &str = "SHA-512 校验失败：";
 pub(crate) const STRUCTURE_MISMATCH: &str = "文件结构异常：";
 const RETRY_BASE_DELAY: Duration = Duration::from_millis(500);
 
@@ -73,22 +75,35 @@ mod engine;
 mod transfer;
 mod verify;
 pub use engine::*;
-pub use verify::sha1_file;
 use verify::*;
 pub(crate) use verify::{
-    is_binary_target, looks_like_html_payload, parse_retry_after, verify_structure_bytes,
+    ComputedHashes, LiveHashers, is_binary_target, looks_like_html_payload, parse_retry_after,
+    verify_structure_bytes,
 };
+pub use verify::{sha1_file, sha256_file, sha512_file};
 
 /// 一个要下载的文件。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DownloadItem {
     /// 候选地址，按尝试顺序排列
     pub urls: Vec<String>,
     /// 保存位置（调用方负责保证它在允许的目录里）
     pub path: PathBuf,
-    /// 期望的 SHA-1（十六进制）。没有时只校验大小与结构
+    /// 期望的 SHA-1（十六进制）。
     pub sha1: Option<String>,
+    /// 期望的 SHA-256（十六进制）。
+    pub sha256: Option<String>,
+    /// 期望的 SHA-512（十六进制）。
+    pub sha512: Option<String>,
     pub size: Option<u64>,
+}
+
+impl DownloadItem {
+    /// 是否携带至少一种强密码学摘要（SHA-1 / SHA-256 / SHA-512）。
+    #[must_use]
+    pub fn has_strong_hash(&self) -> bool {
+        self.sha1.is_some() || self.sha256.is_some() || self.sha512.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -141,6 +156,8 @@ impl FileFailure {
     pub fn is_integrity_mismatch(&self) -> bool {
         self.reason.starts_with(SIZE_MISMATCH)
             || self.reason.starts_with(SHA1_MISMATCH)
+            || self.reason.starts_with(SHA256_MISMATCH)
+            || self.reason.starts_with(SHA512_MISMATCH)
             || self.reason.starts_with(STRUCTURE_MISMATCH)
     }
 }

@@ -115,85 +115,66 @@ pub fn instances_upgrade_discard(state: State<'_, AppState>, token: String) {
         .remove(&token);
 }
 
-/// 启动实例版本切换 / 升级后台任务（支持原地事务升级与克隆后升级双模式）。
-#[tauri::command]
-#[specta::specta]
-pub fn instances_upgrade_start(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    token: String,
-    options: UpgradeOptions,
+/// 复用版本切换/克隆后台任务入口（供常规升级向导与实验室穿越沙盒共用）。
+pub(crate) fn start_upgrade_plan(
+    app: &AppHandle,
+    state: &AppState,
+    plan: &launcher_core::upgrade::UpgradePlan,
+    options: &UpgradeOptions,
 ) -> Result<UpgradeStarted, AppError> {
-    let plan = state
-        .pending_upgrades
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(&token)
-        .ok_or_else(|| AppError::new("upgrade.expired", "预检结果已过期，请重新检查版本兼容性"))?;
+    let instance_id = plan.preview.instance_id.clone();
+    let instance = load_instance(state, &instance_id)?;
+    ensure_idle(state, &instance_id, &instance.config.name, "切换版本")?;
 
-    let start_setup = (|| -> Result<_, AppError> {
-        let instance_id = plan.preview.instance_id.clone();
-        let instance = load_instance(&state, &instance_id)?;
-        ensure_idle(&state, &instance_id, &instance.config.name, "切换版本")?;
+    let game = state.game();
+    let directory = instance.game_dir(&game)?;
+    let turn = state.turns.try_take(&directory).ok_or_else(busy_error)?;
 
-        let game = state.game();
-        let directory = instance.game_dir(&game)?;
-        let turn = state.turns.try_take(&directory).ok_or_else(busy_error)?;
-
-        let target_label = match &plan.preview.target_loader {
-            Some(loader) => format!(
-                "{} · {} {}",
-                plan.preview.target_game_version,
-                loader.kind.label(),
-                loader.version
-            ),
-            None => plan.preview.target_game_version.clone(),
-        };
-        let (title, expected_instance_id) = match options.mode {
-            UpgradeMode::InPlace => (
-                format!("切换版本 {} → {target_label}", instance.config.name),
-                instance_id.clone(),
-            ),
-            UpgradeMode::Clone => {
-                let clone_name =
-                    upgrade::clone_target_name(&plan.preview, options.clone_name.as_deref());
-                let predicted_id = instance::unique_id(&game, &clone_name);
-                (
-                    format!("克隆并升级 {clone_name} → {target_label}"),
-                    predicted_id,
-                )
-            }
-        };
-
-        let job = state.jobs.start_with(
-            format!("instance-upgrade:{instance_id}"),
-            title,
-            ProgressUnit::Bytes,
-            crate::downloads::meta(JobSource::Game, Some(&expected_instance_id), None, None),
-        )?;
-        Ok((game, turn, expected_instance_id, job))
-    })();
-
-    let (game, turn, expected_instance_id, job) = match start_setup {
-        Ok(ok) => ok,
-        Err(err) => {
-            state
-                .pending_upgrades
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(token, plan);
-            return Err(err);
+    let target_label = match &plan.preview.target_loader {
+        Some(loader) => format!(
+            "{} · {} {}",
+            plan.preview.target_game_version,
+            loader.kind.label(),
+            loader.version
+        ),
+        None => plan.preview.target_game_version.clone(),
+    };
+    let (title, expected_instance_id) = match options.mode {
+        UpgradeMode::InPlace => (
+            format!("切换版本 {} → {target_label}", instance.config.name),
+            instance_id.clone(),
+        ),
+        UpgradeMode::Clone => {
+            let clone_name =
+                upgrade::clone_target_name(&plan.preview, options.clone_name.as_deref());
+            let predicted_id = instance::unique_id(&game, &clone_name);
+            (
+                format!("克隆并升级 {clone_name} → {target_label}"),
+                predicted_id,
+            )
         }
     };
+
+    let job = state.jobs.start_with(
+        format!("instance-upgrade:{instance_id}"),
+        title,
+        ProgressUnit::Bytes,
+        crate::downloads::meta(JobSource::Game, Some(&expected_instance_id), None, None),
+    )?;
+
     let job_id = job.id().to_owned();
     let started = UpgradeStarted {
-        job_id: job_id.clone(),
+        job_id,
         instance_id: expected_instance_id,
     };
 
+    let app_handle = app.clone();
+    let plan_owned = plan.clone();
+    let options_owned = options.clone();
+
     tauri::async_runtime::spawn(async move {
         let _turn = turn;
-        let state = app.state::<AppState>();
+        let state = app_handle.state::<AppState>();
         let cancel = job.cancel_token();
         let result: Result<upgrade::UpgradeOutcome, AppError> = async {
             let dl = crate::game::downloader_for_job(
@@ -201,13 +182,13 @@ pub fn instances_upgrade_start(
                 launcher_core::net::DownloadPriority::Batch,
                 &job,
             );
-            let java = if plan
+            let java = if plan_owned
                 .preview
                 .target_loader
                 .as_ref()
                 .is_some_and(|l| l.kind.uses_processor())
             {
-                pick_java_for(&state, &job, &dl, &plan.preview.target_game_version).await?
+                pick_java_for(&state, &job, &dl, &plan_owned.preview.target_game_version).await?
             } else {
                 PathBuf::new()
             };
@@ -223,8 +204,8 @@ pub fn instances_upgrade_start(
             let outcome = upgrade::execute(
                 &ctx,
                 &state.curseforge,
-                &plan,
-                &options,
+                &plan_owned,
+                &options_owned,
                 |p| match &p {
                     UpgradeProgress::Cloning(d) => {
                         job.set_step("克隆实例");
@@ -255,7 +236,7 @@ pub fn instances_upgrade_start(
                 },
                 |claim_title, manual_files| {
                     let guard =
-                        crate::claims::start(&app, &state, &job, claim_title, manual_files)?;
+                        crate::claims::start(&app_handle, &state, &job, claim_title, manual_files)?;
                     let session = guard.session_arc();
                     Some(upgrade::ActiveClaim::new(session, guard))
                 },
@@ -296,4 +277,33 @@ pub fn instances_upgrade_start(
     });
 
     Ok(started)
+}
+
+/// 启动实例版本切换 / 升级后台任务（支持原地事务升级与克隆后升级双模式）。
+#[tauri::command]
+#[specta::specta]
+pub fn instances_upgrade_start(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    token: String,
+    options: UpgradeOptions,
+) -> Result<UpgradeStarted, AppError> {
+    let plan = state
+        .pending_upgrades
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&token)
+        .ok_or_else(|| AppError::new("upgrade.expired", "预检结果已过期，请重新检查版本兼容性"))?;
+
+    match start_upgrade_plan(&app, &state, &plan, &options) {
+        Ok(started) => Ok(started),
+        Err(err) => {
+            state
+                .pending_upgrades
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(token, plan);
+            Err(err)
+        }
+    }
 }

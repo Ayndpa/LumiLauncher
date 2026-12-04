@@ -3,7 +3,6 @@
 //! 已经装好的文件会被跳过，所以「安装」和「启动前补全」是同一个函数：
 //! 安装时用完整校验，启动前用快速校验（只比大小），断网时也能启动装好的版本。
 
-use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -15,6 +14,8 @@ use tokio_util::sync::CancellationToken;
 use super::InstallError;
 use lumi_foundation::fs::{safe_join, write_atomic};
 use lumi_foundation::paths::GameDir;
+use lumi_foundation::zip_name::decode_entry_name;
+use lumi_meta::maven::{MavenCoord, compare_version};
 use lumi_meta::{
     Environment, Library, MetaError, VersionJson, fetch_manifest, fetch_version_json, resolve,
     rules_allow,
@@ -113,6 +114,17 @@ pub struct AssetObject {
     pub size: u64,
 }
 
+/// 启动 classpath 去重与 ASM 版本诊断摘要
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ClasspathDiagSummary {
+    pub asm_version: Option<String>,
+    pub duplicate_resolved_count: u32,
+    pub total_libraries: u32,
+    pub resolved_conflicts: Vec<String>,
+}
+
 /// 补全完成后，启动需要的全部信息。
 #[derive(Debug, Clone)]
 pub struct InstalledVersion {
@@ -128,6 +140,8 @@ pub struct InstalledVersion {
     /// `1.6` 以前版本需要将资源映射至游戏工作目录下的 `resources/`
     pub map_to_resources: bool,
     pub log_config: Option<PathBuf>,
+    /// classpath 去重及 ASM 版本摘要
+    pub classpath_summary: ClasspathDiagSummary,
 }
 
 /// 读取并合并版本描述。本地有就只读本地（断网也能用）；缺哪个原版就从官方清单补哪个。
@@ -174,24 +188,108 @@ pub(super) async fn fetch_into(
     Ok(())
 }
 
-/// 当同一版本描述中出现同 `group:artifact[:classifier]` 的重复库（例如外部启动器拍平的单文件
-/// JSON 将原版 `asm:9.6` 写在加载器 `asm:9.10.1` 之前）时，保留高版本条目，并优先保留进入
-/// classpath 的库。
+/// 同一版本描述中出现同 `group:artifact[:classifier]` 的重复库时，遵循合并顺序首次命中生效
+/// （加载器/子版本在前的锁版条目不被后续条目按版本号大小强行覆盖），仅当先到的条目不进
+/// classpath 而后到条目需要进 classpath 时允许替换。
+struct TrackedLibrary {
+    index: usize,
+    version: Option<String>,
+    url: Option<String>,
+}
+
+struct CandidateLibrary<'a> {
+    name: &'a str,
+    on_classpath: bool,
+    version: Option<&'a str>,
+    url: Option<&'a str>,
+}
+
 fn should_replace_library(
+    merged_from_inheritance: bool,
     existing_on_classpath: bool,
-    existing_version: Option<&str>,
-    candidate_on_classpath: bool,
-    candidate_version: Option<&str>,
+    existing: &TrackedLibrary,
+    candidate: CandidateLibrary<'_>,
 ) -> bool {
-    if !existing_on_classpath && candidate_on_classpath {
+    if !existing_on_classpath && candidate.on_classpath {
         return true;
     }
-    if existing_on_classpath && !candidate_on_classpath {
+    if existing_on_classpath != candidate.on_classpath {
         return false;
     }
-    match (existing_version, candidate_version) {
-        (Some(old), Some(new)) => lumi_meta::maven::compare_version(new, old) == Ordering::Greater,
-        _ => false,
+    // 继承链合并时（resolve）子版本已被排在前面，保持先到先得不降级
+    if merged_from_inheritance {
+        return false;
+    }
+    // 扁平单文件 JSON（如 PCL2 / 第三方合并格式）常把原版排在前面、加载器库排在后面：
+    // 若后出现的 ASM 或显式加载器仓库库版本号严格高于先前条目，则升级为高版本
+    let is_asm = MavenCoord::parse(candidate.name).is_some_and(|c| c.group == "org.ow2.asm");
+    let loader_overrides_mojang = candidate.url.is_some() && existing.url.is_none();
+    if (is_asm || loader_overrides_mojang)
+        && let (Some(existing_ver), Some(candidate_ver)) =
+            (existing.version.as_deref(), candidate.version)
+    {
+        return compare_version(candidate_ver, existing_ver) == std::cmp::Ordering::Greater;
+    }
+    false
+}
+
+/// 统计最终规划列表中的 ASM 版本与重名库冲突摘要
+pub fn inspect_classpath_conflicts(libraries: &[LibraryFile]) -> ClasspathDiagSummary {
+    let mut asm_version: Option<String> = None;
+    let mut seen: HashMap<String, String> = HashMap::new();
+    let mut resolved_conflicts = Vec::new();
+    let mut total_libraries = 0_u32;
+
+    for file in libraries.iter().filter(|l| l.on_classpath) {
+        total_libraries = total_libraries.saturating_add(1);
+        if let Some(coord) = MavenCoord::parse(&file.name) {
+            if coord.group == "org.ow2.asm" && coord.artifact == "asm" {
+                let replace = asm_version.as_deref().is_none_or(|cur| {
+                    compare_version(&coord.version, cur) == std::cmp::Ordering::Greater
+                });
+                if replace {
+                    asm_version = Some(coord.version.clone());
+                }
+            }
+            let key = format!(
+                "{}:{}:{}",
+                coord.group,
+                coord.artifact,
+                coord.classifier.as_deref().unwrap_or("")
+            );
+            if let Some(prev) = seen.get(&key) {
+                if prev != &coord.version {
+                    resolved_conflicts.push(format!(
+                        "{}:{} {} -> {}",
+                        coord.group, coord.artifact, prev, coord.version
+                    ));
+                }
+            } else {
+                seen.insert(key, coord.version.clone());
+            }
+        }
+    }
+
+    if asm_version.is_none() {
+        for file in libraries.iter().filter(|l| l.on_classpath) {
+            if let Some(coord) = MavenCoord::parse(&file.name)
+                && coord.group == "org.ow2.asm"
+            {
+                let replace = asm_version.as_deref().is_none_or(|cur| {
+                    compare_version(&coord.version, cur) == std::cmp::Ordering::Greater
+                });
+                if replace {
+                    asm_version = Some(coord.version);
+                }
+            }
+        }
+    }
+
+    ClasspathDiagSummary {
+        asm_version,
+        duplicate_resolved_count: resolved_conflicts.len() as u32,
+        total_libraries,
+        resolved_conflicts,
     }
 }
 
@@ -201,15 +299,26 @@ pub fn plan_libraries(
     game: &GameDir,
     env: &Environment,
 ) -> Result<Vec<LibraryFile>, InstallError> {
+    Ok(plan_libraries_with_summary(version, game, env)?.0)
+}
+
+fn plan_libraries_with_summary(
+    version: &VersionJson,
+    game: &GameDir,
+    env: &Environment,
+) -> Result<(Vec<LibraryFile>, ClasspathDiagSummary), InstallError> {
     let mut files: Vec<LibraryFile> = Vec::new();
-    let mut main_libraries: HashMap<String, (usize, Option<String>)> = HashMap::new();
-    let mut native_libraries: HashMap<(String, String), (usize, Option<String>)> = HashMap::new();
+    let mut main_libraries: HashMap<String, TrackedLibrary> = HashMap::new();
+    let mut native_libraries: HashMap<(String, String), TrackedLibrary> = HashMap::new();
+    let mut resolved_conflicts = Vec::new();
+
     for lib in version
         .libraries
         .iter()
         .filter(|l| rules_allow(l.rules.as_deref(), env))
     {
         let lib_version = lib.coord().map(|c| c.version);
+        let lib_url = lib.url.clone();
         // 旧版本写法：natives 把系统名映射到一个 classifier
         if let Some(template) = lib.natives.as_ref().and_then(|n| n.get(&env.os_name)) {
             let bits = if env.os_arch == "x86" { "32" } else { "64" };
@@ -220,20 +329,38 @@ pub fn plan_libraries(
                     None => {
                         let idx = files.len();
                         files.push(file);
-                        native_libraries.insert(key, (idx, lib_version.clone()));
+                        native_libraries.insert(
+                            key,
+                            TrackedLibrary {
+                                index: idx,
+                                version: lib_version.clone(),
+                                url: lib_url.clone(),
+                            },
+                        );
                     }
-                    Some((idx, existing_ver))
+                    Some(tracked) => {
                         if should_replace_library(
-                            files[*idx].on_classpath,
-                            existing_ver.as_deref(),
-                            file.on_classpath,
-                            lib_version.as_deref(),
-                        ) =>
-                    {
-                        files[*idx] = file;
-                        *existing_ver = lib_version.clone();
+                            version.merged_from_inheritance,
+                            files[tracked.index].on_classpath,
+                            tracked,
+                            CandidateLibrary {
+                                name: &lib.name,
+                                on_classpath: file.on_classpath,
+                                version: lib_version.as_deref(),
+                                url: lib_url.as_deref(),
+                            },
+                        ) {
+                            resolved_conflicts.push(format!(
+                                "{} {} -> {}",
+                                lib.identity(),
+                                tracked.version.as_deref().unwrap_or("?"),
+                                lib_version.as_deref().unwrap_or("?")
+                            ));
+                            files[tracked.index] = file;
+                            tracked.version = lib_version.clone();
+                            tracked.url = lib_url.clone();
+                        }
                     }
-                    Some(_) => {}
                 }
             }
             let natives_only = lib.downloads.as_ref().is_none_or(|d| d.artifact.is_none());
@@ -249,24 +376,55 @@ pub fn plan_libraries(
                 None => {
                     let idx = files.len();
                     files.push(file);
-                    main_libraries.insert(key, (idx, lib_version));
+                    main_libraries.insert(
+                        key,
+                        TrackedLibrary {
+                            index: idx,
+                            version: lib_version,
+                            url: lib_url,
+                        },
+                    );
                 }
-                Some((idx, existing_ver))
+                Some(tracked) => {
                     if should_replace_library(
-                        files[*idx].on_classpath,
-                        existing_ver.as_deref(),
-                        file.on_classpath,
-                        lib_version.as_deref(),
-                    ) =>
-                {
-                    files[*idx] = file;
-                    *existing_ver = lib_version;
+                        version.merged_from_inheritance,
+                        files[tracked.index].on_classpath,
+                        tracked,
+                        CandidateLibrary {
+                            name: &lib.name,
+                            on_classpath: file.on_classpath,
+                            version: lib_version.as_deref(),
+                            url: lib_url.as_deref(),
+                        },
+                    ) {
+                        resolved_conflicts.push(format!(
+                            "{} {} -> {}",
+                            key,
+                            tracked.version.as_deref().unwrap_or("?"),
+                            lib_version.as_deref().unwrap_or("?")
+                        ));
+                        files[tracked.index] = file;
+                        tracked.version = lib_version;
+                        tracked.url = lib_url;
+                    } else if tracked.version != lib_version {
+                        resolved_conflicts.push(format!(
+                            "{} kept {} over {}",
+                            key,
+                            tracked.version.as_deref().unwrap_or("?"),
+                            lib_version.as_deref().unwrap_or("?")
+                        ));
+                    }
                 }
-                Some(_) => {}
             }
         }
     }
-    Ok(files)
+
+    let mut summary = inspect_classpath_conflicts(&files);
+    if !resolved_conflicts.is_empty() {
+        summary.duplicate_resolved_count = resolved_conflicts.len() as u32;
+        summary.resolved_conflicts = resolved_conflicts;
+    }
+    Ok((files, summary))
 }
 
 fn main_file(lib: &Library, game: &GameDir) -> Result<Option<LibraryFile>, InstallError> {
@@ -295,6 +453,7 @@ fn main_file(lib: &Library, game: &GameDir) -> Result<Option<LibraryFile>, Insta
             path: path.clone(),
             sha1: artifact.sha1.clone(),
             size: artifact.size,
+            ..Default::default()
         });
         return Ok(Some(LibraryFile {
             name: lib.name.clone(),
@@ -322,6 +481,7 @@ fn main_file(lib: &Library, game: &GameDir) -> Result<Option<LibraryFile>, Insta
             path,
             sha1: lib.sha1.clone(),
             size: lib.size,
+            ..Default::default()
         }),
         on_classpath,
         extract_natives: None,
@@ -383,6 +543,7 @@ fn natives_file(
             path,
             sha1,
             size,
+            ..Default::default()
         }),
         on_classpath: false,
         extract_natives: Some(exclude),
@@ -401,7 +562,7 @@ pub async fn install_files<F>(
 where
     F: Fn(InstallPhase, DownloadProgress) + Send + Sync,
 {
-    let libraries = plan_libraries(&version, game, env)?;
+    let (libraries, classpath_summary) = plan_libraries_with_summary(&version, game, env)?;
     let jar_id = version.jar.clone().unwrap_or_else(|| version.id.clone());
     let client_jar = game.version_jar(&jar_id)?;
 
@@ -416,6 +577,7 @@ where
             path: client_jar.clone(),
             sha1: client.sha1.clone(),
             size: client.size,
+            ..Default::default()
         }),
         None if client_jar.exists() => {}
         None => return Err(InstallError::NoClientDownload(version.id.clone())),
@@ -429,6 +591,7 @@ where
                 path: path.clone(),
                 sha1: logging.file.sha1.clone(),
                 size: logging.file.size,
+                ..Default::default()
             });
             Some(path)
         }
@@ -443,6 +606,7 @@ where
             path: index_path.clone(),
             sha1: index_ref.sha1.clone(),
             size: index_ref.size,
+            ..Default::default()
         };
         downloader
             .download_all(std::slice::from_ref(&index_item), cancel, |p| {
@@ -474,6 +638,7 @@ where
                 path,
                 sha1: Some(object.hash.clone()),
                 size: Some(object.size),
+                ..Default::default()
             });
         }
         index = Some((index_ref.id.clone(), parsed));
@@ -564,6 +729,7 @@ where
         legacy_assets_dir,
         map_to_resources,
         log_config,
+        classpath_summary,
     })
 }
 
@@ -619,14 +785,7 @@ fn extract_natives(jar: &Path, dest: &Path, exclude: &[String]) -> io::Result<()
         if entry.is_dir() {
             continue;
         }
-        // 文件名不是合法 UTF-8 的条目不可能是我们要的本地库，跳过
-        let name = match entry.name() {
-            Ok(name) => name.into_owned(),
-            Err(error) => {
-                tracing::warn!(%error, jar = %jar.display(), "本地库压缩包里有无法识别的文件名，已跳过");
-                continue;
-            }
-        };
+        let name = decode_entry_name(entry.name_raw());
         if name.starts_with("META-INF/") || exclude.iter().any(|e| name.starts_with(e.as_str())) {
             continue;
         }
@@ -855,15 +1014,13 @@ mod tests {
     }
 
     #[test]
-    fn flat_merged_json_upgrades_older_duplicate_library_to_newer_version() {
-        // 复现外部启动器拍平的单文件版本 JSON（原版 asm:9.6 在前，Fabric asm:9.10.1 在后）
-        let vanilla_asm = Library {
-            name: "org.ow2.asm:asm:9.6".into(),
+    fn earlier_pinned_library_order_is_preserved_over_later_duplicate() {
+        let pinned = Library {
+            name: "com.google.guava:guava:17.0".into(),
             ..Library::default()
         };
-        let fabric_asm = Library {
-            name: "org.ow2.asm:asm:9.10.1".into(),
-            url: Some("https://maven.fabricmc.net/".into()),
+        let later_newer = Library {
+            name: "com.google.guava:guava:32.1.2-jre".into(),
             ..Library::default()
         };
         let fabric_asm_tree = Library {
@@ -872,14 +1029,14 @@ mod tests {
             ..Library::default()
         };
         let version = VersionJson {
-            libraries: vec![vanilla_asm, fabric_asm, fabric_asm_tree],
+            libraries: vec![pinned, later_newer, fabric_asm_tree],
             ..VersionJson::default()
         };
         let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
         let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(
             names,
-            vec!["org.ow2.asm:asm:9.10.1", "org.ow2.asm:asm-tree:9.10.1"]
+            vec!["com.google.guava:guava:17.0", "org.ow2.asm:asm-tree:9.10.1"]
         );
     }
 
@@ -900,6 +1057,30 @@ mod tests {
         let files = plan_libraries(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].name, "org.ow2.asm:asm:9.10.1");
+    }
+
+    #[test]
+    fn flat_third_party_json_upgrades_asm_9_6_to_9_10_1() {
+        let mojang_asm = Library {
+            name: "org.ow2.asm:asm:9.6".into(),
+            ..Library::default()
+        };
+        let fabric_asm = Library {
+            name: "org.ow2.asm:asm:9.10.1".into(),
+            url: Some("https://maven.fabricmc.net/".into()),
+            ..Library::default()
+        };
+        let version = VersionJson {
+            libraries: vec![mojang_asm, fabric_asm],
+            merged_from_inheritance: false,
+            ..VersionJson::default()
+        };
+        let (files, summary) =
+            plan_libraries_with_summary(&version, &GameDir::new("D:/mc"), &windows()).unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].name, "org.ow2.asm:asm:9.10.1");
+        assert_eq!(summary.asm_version.as_deref(), Some("9.10.1"));
+        assert_eq!(summary.duplicate_resolved_count, 1);
     }
 
     #[test]

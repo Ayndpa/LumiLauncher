@@ -88,9 +88,42 @@ pub fn detect_launcher(root: &Path) -> Launcher {
     Launcher::Other
 }
 
-/// 官方启动器的 `.minecraft`：`%APPDATA%\.minecraft`
+/// 官方启动器的默认游戏目录（Windows / macOS / Linux + Flatpak）。
 pub fn official_root() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|appdata| PathBuf::from(appdata).join(".minecraft"))
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var_os("APPDATA").map(|appdata| PathBuf::from(appdata).join(".minecraft"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME").map(|home| {
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("minecraft")
+        })
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let home = std::env::var_os("HOME").map(PathBuf::from)?;
+        let native = home.join(".minecraft");
+        if native.is_dir() {
+            return Some(native);
+        }
+        let flatpak = home
+            .join(".var")
+            .join("app")
+            .join("com.mojang.Minecraft")
+            .join(".minecraft");
+        if flatpak.is_dir() {
+            return Some(flatpak);
+        }
+        Some(native)
+    }
+    #[cfg(not(any(target_os = "windows", unix)))]
+    {
+        None
+    }
 }
 
 /// `versions/` 里的文件夹（名字, 路径），按名字排
@@ -244,8 +277,25 @@ fn detect_loader(version: &VersionJson, args: &[String]) -> Option<LoaderRef> {
     if let Some(v) = library_version(version, "org.quiltmc", "quilt-loader") {
         return make(LoaderKind::Quilt, v);
     }
+    if let Some(v) = library_version(version, "net.legacyfabric", "fabric-loader")
+        .or_else(|| library_version(version, "net.legacyfabric", "legacy-fabric-loader"))
+        .or_else(|| library_artifact_version(version, "legacy-fabric-loader"))
+    {
+        return make(LoaderKind::LegacyFabric, v);
+    }
+    if let Some(v) = library_version(version, "babric", "fabric-loader")
+        .or_else(|| library_version(version, "net.babric", "fabric-loader"))
+        .or_else(|| library_artifact_version(version, "babric"))
+    {
+        return make(LoaderKind::Babric, v);
+    }
     if let Some(v) = library_version(version, "net.fabricmc", "fabric-loader") {
         return make(LoaderKind::Fabric, v);
+    }
+    if let Some(v) = library_version(version, "com.cleanroommc", "cleanroom")
+        .or_else(|| library_artifact_version(version, "cleanroom"))
+    {
+        return make(LoaderKind::Forge, v);
     }
     if let Some(v) = arg_value(args, "--fml.forgeVersion") {
         return make(LoaderKind::Forge, v);
@@ -256,6 +306,15 @@ fn detect_loader(version: &VersionJson, args: &[String]) -> Option<LoaderRef> {
         return make(LoaderKind::Forge, strip_game_version(&v));
     }
     None
+}
+
+fn library_artifact_version(version: &VersionJson, artifact: &str) -> Option<String> {
+    version
+        .libraries
+        .iter()
+        .filter_map(|lib| lib.coord())
+        .find(|c| c.artifact == artifact)
+        .map(|c| c.version)
 }
 
 /// 认游戏版本：PCL、HMCL 写的 `clientVersion` → 加载器参数里的 → HMCL 的 `patches` →
@@ -941,6 +1000,43 @@ mod tests {
         assert_eq!(
             group_name(Path::new(r"D:\游戏\我的目录"), Launcher::Other),
             "我的目录"
+        );
+    }
+
+    #[test]
+    fn detects_legacy_fabric_babric_and_cleanroom_loaders() {
+        let make_ver = |coord: &str| {
+            serde_json::from_str::<VersionJson>(&format!(
+                r#"{{"id":"test","type":"release","mainClass":"Main","libraries":[{{"name":"{coord}"}}]}}"#
+            ))
+            .unwrap()
+        };
+        let lf = detect_loader(
+            &make_ver("net.legacyfabric:legacy-fabric-loader:0.15.7"),
+            &[],
+        );
+        assert_eq!(
+            lf,
+            Some(LoaderRef {
+                kind: LoaderKind::LegacyFabric,
+                version: "0.15.7".to_owned(),
+            })
+        );
+        let babric = detect_loader(&make_ver("babric:fabric-loader:0.15.0"), &[]);
+        assert_eq!(
+            babric,
+            Some(LoaderRef {
+                kind: LoaderKind::Babric,
+                version: "0.15.0".to_owned(),
+            })
+        );
+        let cleanroom = detect_loader(&make_ver("com.cleanroommc:cleanroom:0.2.3-alpha"), &[]);
+        assert_eq!(
+            cleanroom,
+            Some(LoaderRef {
+                kind: LoaderKind::Forge,
+                version: "0.2.3-alpha".to_owned(),
+            })
         );
     }
 }

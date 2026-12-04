@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::UNIX_EPOCH;
 
 use sha1::{Digest, Sha1};
+use sha2::Sha256;
 use tokio_util::sync::CancellationToken;
 
 use lumi_foundation::fs::{remove_with_win_retry_sync, rename_with_win_retry_sync};
@@ -23,12 +24,15 @@ use lumi_foundation::hex::to_hex;
 use lumi_foundation::hydrator::{HydrateRequest, Hydrator};
 use lumi_foundation::paths::STORE_DIR;
 
+use crate::db::CatalogDb;
+
 /// 本地内容水合器：按需初始化 SQLite 倒排索引并提供只读核验复用。
 pub struct LocalHydrator {
     game_root: RwLock<PathBuf>,
     external_roots: RwLock<Vec<PathBuf>>,
     db_path: Option<PathBuf>,
     db: Arc<Mutex<Option<rusqlite::Connection>>>,
+    catalog_db: RwLock<Option<Arc<CatalogDb>>>,
 }
 
 impl LocalHydrator {
@@ -39,6 +43,7 @@ impl LocalHydrator {
             external_roots: RwLock::new(Vec::new()),
             db_path,
             db: Arc::new(Mutex::new(None)),
+            catalog_db: RwLock::new(None),
         }
     }
 
@@ -48,7 +53,12 @@ impl LocalHydrator {
             external_roots: RwLock::new(Vec::new()),
             db_path: None,
             db: Arc::new(Mutex::new(None)),
+            catalog_db: RwLock::new(None),
         }
+    }
+
+    pub fn set_catalog_db(&self, catalog_db: Arc<CatalogDb>) {
+        *self.catalog_db.write().unwrap_or_else(|e| e.into_inner()) = Some(catalog_db);
     }
 
     pub fn set_roots(&self, game_root: PathBuf, external_roots: Vec<PathBuf>) {
@@ -66,14 +76,23 @@ impl LocalHydrator {
             .unwrap_or_else(|e| e.into_inner()) = external_roots;
     }
 
-    /// 仅当 `req.sha1.is_some()` 时尝试本地零字节水合；成功返回物化字节数。
+    /// 当 `req.sha1` 或 `req.sha256` 存在时尝试本地零字节水合；成功返回物化字节数。
     pub async fn try_hydrate_request(
         &self,
         req: &HydrateRequest,
         cancel: &CancellationToken,
     ) -> Option<u64> {
-        let expected_sha1 = req.sha1.as_deref()?.to_ascii_lowercase();
-        if expected_sha1.len() < 4 || cancel.is_cancelled() {
+        let expected_sha1 = req
+            .sha1
+            .as_deref()
+            .map(str::to_ascii_lowercase)
+            .filter(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()));
+        let expected_sha256 = req
+            .sha256
+            .as_deref()
+            .map(str::to_ascii_lowercase)
+            .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()));
+        if (expected_sha1.is_none() && expected_sha256.is_none()) || cancel.is_cancelled() {
             return None;
         }
         let expected_size = req.size;
@@ -88,19 +107,26 @@ impl LocalHydrator {
             .read()
             .unwrap_or_else(|e| e.into_inner())
             .clone();
+        let catalog_db = self
+            .catalog_db
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
 
         // 先收集 Tier 1 (O(1)) 候选；Tier 2 SQLite 查询放到 spawn_blocking 内执行，绝不阻塞 Tokio 线程
         let mut candidates = Vec::new();
 
-        // 1) Lumi ContentStore CAS 对象
-        candidates.push((
-            game_root
-                .join(STORE_DIR)
-                .join("objects")
-                .join(&expected_sha1[..2])
-                .join(&expected_sha1),
-            true,
-        ));
+        // 1) Lumi ContentStore CAS v1 对象
+        if let Some(sha1) = &expected_sha1 {
+            candidates.push((
+                game_root
+                    .join(STORE_DIR)
+                    .join("objects")
+                    .join(&sha1[..2])
+                    .join(sha1),
+                true,
+            ));
+        }
 
         // 2) 若目标在 game_root 内部且为共享资产/库/版本路径，按精确相对路径直查外部与官方 .minecraft
         if let Ok(rel) = target.strip_prefix(&game_root) {
@@ -127,8 +153,30 @@ impl LocalHydrator {
         let cancel_inner = cancel.clone();
 
         let matched = tokio::task::spawn_blocking(move || {
-            if let Some(ref db_p) = db_path {
-                for path in query_index_with(db_p, &db, &expected_sha1, expected_size) {
+            // 0) CAS v2 CatalogDb (`SHA-1 -> BLAKE3` / `SHA-256 -> BLAKE3`)
+            if let Some(cat) = catalog_db.as_ref() {
+                let row = expected_sha1
+                    .as_deref()
+                    .and_then(|s| cat.find_cas_by_sha1(s).ok().flatten())
+                    .or_else(|| {
+                        expected_sha256
+                            .as_deref()
+                            .and_then(|s| cat.find_cas_by_sha256(s).ok().flatten())
+                    });
+                if let Some(r) = row
+                    && r.blake3.len() == 64
+                {
+                    let cas_obj = game_root
+                        .join(STORE_DIR)
+                        .join("v2")
+                        .join("objects")
+                        .join(&r.blake3[..2])
+                        .join(&r.blake3);
+                    candidates.insert(0, (cas_obj, true));
+                }
+            }
+            if let (Some(db_p), Some(sha1)) = (&db_path, expected_sha1.as_deref()) {
+                for path in query_index_with(db_p, &db, sha1, expected_size) {
                     let inside_own = path.starts_with(&game_root);
                     candidates.push((path, inside_own));
                 }
@@ -152,7 +200,8 @@ impl LocalHydrator {
                 if let Ok(written) = materialize_verified_file(
                     &src,
                     &target,
-                    &expected_sha1,
+                    expected_sha1.as_deref(),
+                    expected_sha256.as_deref(),
                     expected_size,
                     allow_hardlink,
                 ) {
@@ -399,11 +448,26 @@ fn compute_sha1_sync(path: &Path) -> io::Result<String> {
     Ok(to_hex(&hasher.finalize()))
 }
 
-/// 单遍边复制（或硬链接）边核验 SHA-1 与长度后再原子改名，彻底消除先查后拷的 TOCTOU 竞态与双倍读盘。
+fn compute_sha256_sync(path: &Path) -> io::Result<String> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        sha2::Digest::update(&mut hasher, &buf[..n]);
+    }
+    Ok(to_hex(&sha2::Digest::finalize(hasher)))
+}
+
+/// 单遍边复制（或硬链接）边核验 SHA-1 / SHA-256 与长度后再原子改名，彻底消除先查后拷的 TOCTOU 竞态与双倍读盘。
 fn materialize_verified_file(
     src: &Path,
     target: &Path,
-    expected_sha1: &str,
+    expected_sha1: Option<&str>,
+    expected_sha256: Option<&str>,
     expected_size: Option<u64>,
     allow_hardlink: bool,
 ) -> io::Result<u64> {
@@ -425,7 +489,13 @@ fn materialize_verified_file(
             .filter(|m| expected_size.is_none_or(|exp| m.len() == exp))
             .map(|m| m.len());
         let verified = len_ok.filter(|_| {
-            compute_sha1_sync(&tmp).is_ok_and(|actual| actual.eq_ignore_ascii_case(expected_sha1))
+            let ok1 = expected_sha1.is_none_or(|exp| {
+                compute_sha1_sync(&tmp).is_ok_and(|actual| actual.eq_ignore_ascii_case(exp))
+            });
+            let ok256 = expected_sha256.is_none_or(|exp| {
+                compute_sha256_sync(&tmp).is_ok_and(|actual| actual.eq_ignore_ascii_case(exp))
+            });
+            ok1 && ok256
         });
         if let Some(len) = verified
             && rename_with_win_retry_sync(&tmp, target).is_ok()
@@ -439,7 +509,8 @@ fn materialize_verified_file(
         let mut reader = File::open(src)?;
         let out = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         let mut writer = BufWriter::with_capacity(256 * 1024, out);
-        let mut hasher = Sha1::new();
+        let mut h_sha1 = expected_sha1.map(|_| Sha1::new());
+        let mut h_sha256 = expected_sha256.map(|_| Sha256::new());
         let mut buf = vec![0u8; 64 * 1024];
         let mut written = 0u64;
         loop {
@@ -447,7 +518,12 @@ fn materialize_verified_file(
             if n == 0 {
                 break;
             }
-            hasher.update(&buf[..n]);
+            if let Some(h) = h_sha1.as_mut() {
+                h.update(&buf[..n]);
+            }
+            if let Some(h) = h_sha256.as_mut() {
+                sha2::Digest::update(h, &buf[..n]);
+            }
             writer.write_all(&buf[..n])?;
             written = written.saturating_add(n as u64);
         }
@@ -463,12 +539,23 @@ fn materialize_verified_file(
                 "hydrated length mismatch",
             ));
         }
-        let actual_sha1 = to_hex(&hasher.finalize());
-        if !actual_sha1.eq_ignore_ascii_case(expected_sha1) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "hydrated sha1 mismatch",
-            ));
+        if let (Some(exp), Some(h)) = (expected_sha1, h_sha1) {
+            let actual = to_hex(&h.finalize());
+            if !actual.eq_ignore_ascii_case(exp) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "hydrated sha1 mismatch",
+                ));
+            }
+        }
+        if let (Some(exp), Some(h)) = (expected_sha256, h_sha256) {
+            let actual = to_hex(&sha2::Digest::finalize(h));
+            if !actual.eq_ignore_ascii_case(exp) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "hydrated sha256 mismatch",
+                ));
+            }
         }
         rename_with_win_retry_sync(&tmp, target)?;
         Ok(written)
@@ -493,11 +580,24 @@ fn is_immutable_artifact(target: &Path, game_root: &Path) -> bool {
 }
 
 fn default_official_minecraft_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
+    #[cfg(target_os = "windows")]
     {
         std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join(".minecraft"))
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME").map(|p| {
+            PathBuf::from(p)
+                .join("Library")
+                .join("Application Support")
+                .join("minecraft")
+        })
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".minecraft"))
+    }
+    #[cfg(not(any(target_os = "windows", unix)))]
     {
         None
     }

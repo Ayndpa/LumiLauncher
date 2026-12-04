@@ -9,6 +9,7 @@ use std::sync::Arc;
 use launcher_core::content::InstanceContent;
 use launcher_core::instance::{self, Instance};
 use launcher_core::paths::GameDir;
+use launcher_core::storage_v2::CasStore;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::Mutex as AsyncMutex;
@@ -43,12 +44,13 @@ pub fn spawn(app: &AppHandle) {
         let state = app.state::<AppState>();
         let game = state.game();
         let starting_game = game.clone();
+        let cas = Arc::new(state.cas_store());
         let (world_dirs, found) = tauri::async_runtime::spawn_blocking(move || {
             let world_dirs = crate::backups::directories(&starting_game)
                 .into_iter()
                 .filter(|dir| launcher_core::saves::backup::Backups::new(dir).has_pending_restore())
                 .collect::<Vec<_>>();
-            (world_dirs, pending(&starting_game))
+            (world_dirs, pending(&starting_game, &cas))
         })
         .await
         .unwrap_or_else(|error| {
@@ -129,12 +131,12 @@ pub fn spawn(app: &AppHandle) {
 }
 
 /// 有改动日志或中断整合包更新留着的实例
-fn pending(game: &GameDir) -> Vec<(Instance, InstanceContent)> {
+fn pending(game: &GameDir, cas: &Arc<CasStore>) -> Vec<(Instance, InstanceContent)> {
     instance::list(game)
         .into_iter()
         .filter_map(|instance| {
             let dir = instance.game_dir(game).ok()?;
-            let content = InstanceContent::for_game(game, &dir);
+            let content = InstanceContent::for_game_with_cas(game, &dir, Arc::clone(cas));
             let has_pack = launcher_core::modpack::update::has_pending_update(&dir);
             (content.has_pending() || has_pack).then_some((instance, content))
         })

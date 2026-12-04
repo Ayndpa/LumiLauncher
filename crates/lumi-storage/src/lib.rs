@@ -16,8 +16,13 @@ pub mod migrate;
 pub mod modrinth_reader;
 pub mod packfile;
 
-pub use cas::{CasError, CasGcReport, CasObjectMeta, CasStore};
+pub use cas::{CasError, CasGcReport, CasObjectMeta, CasStats, CasStore};
 pub use db::{CatalogDb, CatalogError, SearchHit, SearchKind};
 pub use hydrator::LocalHydrator;
 pub use migrate::{MigrationError, MigrationReport, migrate_v1_to_v2};
 pub use packfile::{ChunkRef, PackError, PackStore, PackWriteReport};
+
+/// 计算任意字节切片的小写 `BLAKE3` 十六进制摘要。
+pub fn blake3_hex(data: &[u8]) -> String {
+    blake3::hash(data).to_hex().to_string()
+}

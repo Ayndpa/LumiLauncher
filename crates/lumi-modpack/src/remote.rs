@@ -157,12 +157,19 @@ fn pack_file(version: &Version, dir: &Path) -> Result<DownloadItem, ModpackError
         .map(|h| h.to_ascii_lowercase())
         .filter(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or_else(|| ModpackError::Invalid("整合包没有有效的 SHA-1，无法校验".to_owned()))?;
+    let sha512 = file
+        .hashes
+        .get("sha512")
+        .map(|h| h.to_ascii_lowercase())
+        .filter(|h| h.len() == 128 && h.bytes().all(|b| b.is_ascii_hexdigit()));
     Ok(DownloadItem {
         urls: vec![file.url.clone()],
         // 名字固定：`dir` 是这次导入自己的文件夹，重试时下过的整合包校验通过直接用
         path: dir.join("pack.mrpack"),
         sha1: Some(sha1),
+        sha512,
         size: (file.size > 0).then_some(file.size),
+        ..Default::default()
     })
 }
 
@@ -262,6 +269,7 @@ fn curseforge_pack_file(file: &curseforge::File, dir: &Path) -> Result<DownloadI
         path: dir.join("pack.zip"),
         sha1: Some(sha1),
         size: (file.file_length > 0).then_some(file.file_length),
+        ..Default::default()
     })
 }
 

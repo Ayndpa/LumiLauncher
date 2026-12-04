@@ -19,8 +19,9 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::bundle::looks_like_schematic;
-use super::identify::{first_mods_table, manifest_value, read_local_meta};
+use super::identify::read_local_meta;
 use lumi_foundation::fs::safe_file_name;
+use lumi_foundation::zip_name::decode_entry_name;
 
 /// 压缩包最多看这么多个条目（再多不是正常的模组、资源包；整合包的配置文件也到不了）
 const MAX_ENTRIES: usize = 200_000;
@@ -212,12 +213,12 @@ fn inspect_archive(mut found: Dropped, mut archive: zip::ZipArchive<File>) -> Dr
     if archive.len() > MAX_ENTRIES {
         return found.unknown(DropProblem::UnknownArchive);
     }
-    // 文件名不是合法 UTF-8 的条目跳过（不可能是我们要认的那几个文件）
-    let names: Vec<String> = archive
-        .file_names()
-        .filter_map(Result::ok)
-        .map(|n| n.replace('\\', "/"))
-        .collect();
+    let mut names: Vec<String> = Vec::with_capacity(archive.len());
+    for idx in 0..archive.len() {
+        if let Ok(entry) = archive.by_index(idx) {
+            names.push(decode_entry_name(entry.name_raw()).replace('\\', "/"));
+        }
+    }
     let set: HashSet<&str> = names.iter().map(String::as_str).collect();
     let has = |name: &str| set.contains(name);
     let under = |prefix: &str| names.iter().any(|n| n.starts_with(prefix));
@@ -246,80 +247,33 @@ fn inspect_archive(mut found: Dropped, mut archive: zip::ZipArchive<File>) -> Dr
         return found.unknown(DropProblem::Installer);
     }
 
-    // 模组
-    let mut loaders = Vec::new();
-    let mut mod_id = None;
-    if let Some(text) = read_entry(&mut archive, "META-INF/neoforge.mods.toml") {
-        loaders.push("neoforge".to_owned());
-        mod_id = first_mods_table(&text).get("modId").cloned();
-    }
-    if let Some(text) = read_entry(&mut archive, "META-INF/mods.toml") {
-        // NeoForge 1.20.2–1.20.4 也用 mods.toml，靠依赖里的 neoforge 认出来
-        let neo = text.contains("modId=\"neoforge\"") || text.contains("modId = \"neoforge\"");
-        let loader = if neo { "neoforge" } else { "forge" };
-        if !loaders.iter().any(|l| l == loader) {
-            loaders.push(loader.to_owned());
-        }
-        mod_id = mod_id.or_else(|| first_mods_table(&text).get("modId").cloned());
-    }
-    if let Some(text) = read_entry(&mut archive, "fabric.mod.json") {
-        loaders.push("fabric".to_owned());
-        mod_id = mod_id.or_else(|| {
-            serde_json::from_str::<serde_json::Value>(&text)
-                .ok()
-                .and_then(|j| j["id"].as_str().map(str::to_owned))
-        });
-    }
-    if let Some(text) = read_entry(&mut archive, "quilt.mod.json") {
-        loaders.push("quilt".to_owned());
-        mod_id = mod_id.or_else(|| {
-            serde_json::from_str::<serde_json::Value>(&text)
-                .ok()
-                .and_then(|j| j["quilt_loader"]["id"].as_str().map(str::to_owned))
-        });
-    }
-    if loaders.is_empty() && has("mcmod.info") {
-        loaders.push("forge".to_owned());
-    }
-    // 没有说明文件、但是给加载器用的 jar：服务型模组（Sinytra Connector 这类，本体套在
-    // META-INF/jarjar/ 里）、语言支持库。加载器看它注册的服务；看不出来就不填（不拦）
-    if loaders.is_empty() {
-        let service = |prefix: &str| under(&format!("META-INF/services/{prefix}"));
-        if service("net.neoforged.") {
-            loaders.push("neoforge".to_owned());
-        } else if service("net.minecraftforge.") {
-            loaders.push("forge".to_owned());
-        }
-        let manifest = read_entry(&mut archive, "META-INF/MANIFEST.MF");
-        let service_mod = !loaders.is_empty()
-            || has("META-INF/jarjar/metadata.json")
-            || manifest
-                .as_deref()
-                .is_some_and(|m| manifest_value(m, "FMLModType").is_some());
-        if service_mod {
-            let meta = read_local_meta(&found.path);
-            found.kind = DropKind::Mod;
-            found.loaders = loaders;
-            // Sinytra Connector 本身：记下 ID，装了它的实例能用 Fabric 模组（见 `mod_fit`）
-            found.mod_id = read_entry(&mut archive, "META-INF/jarjar/metadata.json")
-                .filter(|text| text.contains("org.sinytra") && text.contains("connector"))
-                .map(|_| FABRIC_BRIDGE.to_owned());
-            found.version = meta.version.or_else(|| {
-                manifest
-                    .as_deref()
-                    .and_then(|m| manifest_value(m, "Implementation-Version"))
-            });
-            found.icon = meta.icon;
-            return found;
-        }
-    }
-    if !loaders.is_empty() {
+    // 模组（统一委托 jar_probe 探测）
+    if let Ok(probe) = crate::jar_probe::probe_jar(&found.path)
+        && (!probe.loader_ids.is_empty()
+            || probe.is_language_provider_or_library
+            || probe.fml_mod_type.is_some()
+            || !probe.embedded_ids.is_empty()
+            || probe.is_optifine)
+    {
         let meta = read_local_meta(&found.path);
         found.kind = DropKind::Mod;
-        found.loaders = loaders;
-        found.mod_id = mod_id;
-        found.title = meta.title;
-        found.version = meta.version;
+        found.loaders = probe
+            .loader_ids
+            .iter()
+            .filter(|id| *id != "optifine")
+            .cloned()
+            .collect();
+        found.mod_id = if probe
+            .embedded_ids
+            .iter()
+            .any(|id| id == "sinytra-connector")
+        {
+            Some(FABRIC_BRIDGE.to_owned())
+        } else {
+            probe.mod_id.clone()
+        };
+        found.title = meta.title.or(probe.name);
+        found.version = meta.version.or(probe.version);
         found.icon = meta.icon;
         return found;
     }

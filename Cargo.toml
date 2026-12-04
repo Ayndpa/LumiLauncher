@@ -21,7 +21,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.8.3"
+version = "0.8.4"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-only"
@@ -103,6 +103,8 @@ win-screenshot = "4"
 trash = { version = "5.3", default-features = false, features = ["coinit_apartmentthreaded"] }
 # 只要解压，用纯 Rust 实现，不编译 C 代码
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+tar = "0.4"
+toml = "0.8"
 tempfile = "3"
 
 # Tauri 2 稳定版；类型生成工具仍是预览版，版本必须精确锁定且三者配套

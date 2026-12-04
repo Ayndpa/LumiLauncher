@@ -615,6 +615,7 @@ mod tests {
                     path: dir.path().join("a.txt"),
                     sha1: None,
                     size: Some(5),
+                    ..Default::default()
                 }],
                 &CancellationToken::new(),
                 |_| {},

@@ -83,10 +83,12 @@ pub(super) fn summarize(verb: &str, changes: &[Change]) -> String {
 
 /// 文件名 → 好看一点的显示名：去掉扩展名
 pub(super) fn display_name(file_name: &str) -> String {
-    let stem = file_name
+    let (base, _) = super::mod_scan::strip_disabled_suffix(file_name);
+    let stem = base
         .strip_suffix(".jar")
-        .or_else(|| file_name.strip_suffix(".zip"))
-        .unwrap_or(file_name);
+        .or_else(|| base.strip_suffix(".litemod"))
+        .or_else(|| base.strip_suffix(".zip"))
+        .unwrap_or(base);
     stem.to_owned()
 }
 

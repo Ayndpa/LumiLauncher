@@ -835,6 +835,7 @@ mod tests {
                     path: wrong_path.clone(),
                     sha1: got.sha1(),
                     size: Some(got.file_length),
+                    ..Default::default()
                 }],
                 &CancellationToken::new(),
                 |_| {},

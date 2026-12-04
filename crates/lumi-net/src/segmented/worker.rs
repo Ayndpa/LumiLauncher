@@ -481,7 +481,7 @@ pub(super) async fn finish_unranged_200_stream(
         }
     };
     let mut writer = BufWriter::with_capacity(WRITE_BUF_BYTES, file);
-    let mut hasher = item.sha1.as_ref().map(|_| Sha1::new());
+    let mut hashers = item.has_strong_hash().then(|| LiveHashers::from_item(item));
     let mut written = 0u64;
     let mut body = response.bytes_stream();
     let _h1_guard = engine.metrics().begin_h1_segment();
@@ -559,8 +559,8 @@ pub(super) async fn finish_unranged_200_stream(
                         connect_failed: false,
                     };
                 }
-                if let Some(h) = hasher.as_mut() {
-                    h.update(&chunk);
+                if let Some(hs) = hashers.as_mut() {
+                    hs.update(&chunk);
                 }
                 let len = chunk.len() as u64;
                 written = written.saturating_add(len);
@@ -590,19 +590,17 @@ pub(super) async fn finish_unranged_200_stream(
             connect_failed: false,
         };
     }
-    if let (Some(expected), Some(h)) = (&item.sha1, hasher) {
-        let actual = to_hex(&h.finalize());
-        if !actual.eq_ignore_ascii_case(expected) {
+    if let Some(hs) = hashers {
+        let computed = hs.finalize();
+        if let Err(reason) = computed.verify_item(item) {
             remove_quietly_local(&seg0, cancel).await;
             return SegmentedOutcome::Retry {
-                reason: format!("{SHA1_MISMATCH}应为 {expected}，实际 {actual}"),
+                reason,
                 delay_override: None,
                 connect_failed: false,
             };
         }
-    } else if item.sha1.is_none()
-        && let Err(reason) = verify_structure_sync(&seg0, &item.path, written)
-    {
+    } else if let Err(reason) = verify_structure_sync(&seg0, &item.path, written) {
         remove_quietly_local(&seg0, cancel).await;
         return SegmentedOutcome::Retry {
             reason,

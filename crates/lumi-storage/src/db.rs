@@ -18,7 +18,7 @@ use lumi_foundation::now_millis;
 
 use crate::fts::{build_fts5_query, tokenize_for_index};
 
-pub const CURRENT_DB_SCHEMA: i64 = 1;
+pub const CURRENT_DB_SCHEMA: i64 = 2;
 const WRITER_QUEUE_CAP: usize = 512;
 const CHECKPOINT_EVERY_WRITES: u64 = 500;
 const MICRO_BATCH_WINDOW: Duration = Duration::from_millis(16);
@@ -140,6 +140,29 @@ impl CatalogDb {
             handle: Some(handle),
             recovered_from_corrupt,
         })
+    }
+
+    /// 启动引导专用入口：若 `<game_root>/.mcl-store/v2/lumi.db` 尚未建立，先安全执行五步 `v1 → v2` 迁徙，
+    /// 任何异常仅记警告日志并自动退回正常打开/新建，绝不阻塞启动。
+    pub fn open_or_migrate(game_root: &Path) -> Result<Self, CatalogError> {
+        if let Err(err) = crate::migrate::migrate_v1_to_v2(game_root) {
+            tracing::warn!(%err, root = %game_root.display(), "v1 → v2 自动迁徙未完成，改用直接打开 CatalogDb");
+        }
+        let db_path = game_root
+            .join(lumi_foundation::paths::STORE_DIR)
+            .join("v2")
+            .join("lumi.db");
+        Self::open(db_path)
+    }
+
+    pub fn schema_version(&self) -> Result<i64, CatalogError> {
+        let conn = self.open_readonly()?;
+        let val: String = conn.query_row(
+            "SELECT value FROM schema_meta WHERE key = 'schema_version'",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok(val.parse::<i64>().unwrap_or(1))
     }
 
     pub fn path(&self) -> &Path {
@@ -514,6 +537,31 @@ pub(crate) fn ensure_schema(conn: &Connection) -> Result<(), rusqlite::Error> {
              updated_at_ms INTEGER NOT NULL
          );
 
+         CREATE TABLE IF NOT EXISTS mod_meta_cache (
+             cache_key TEXT PRIMARY KEY,
+             blake3 TEXT,
+             size INTEGER NOT NULL,
+             mtime_ms INTEGER NOT NULL,
+             meta_json TEXT NOT NULL,
+             mixins_json TEXT,
+             lockfile_pins TEXT,
+             updated_at_ms INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS idx_mod_meta_blake3 ON mod_meta_cache(blake3);
+
+         CREATE TABLE IF NOT EXISTS timemachine_snapshots (
+             snapshot_id TEXT PRIMARY KEY,
+             instance_id TEXT NOT NULL,
+             world_folder TEXT NOT NULL,
+             created_at_ms INTEGER NOT NULL,
+             reason TEXT NOT NULL,
+             raw_bytes INTEGER NOT NULL,
+             stored_bytes INTEGER NOT NULL,
+             manifest_path TEXT NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS idx_timemachine_world
+             ON timemachine_snapshots(instance_id, world_folder, created_at_ms DESC);
+
          CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
              kind UNINDEXED,
              entity_id UNINDEXED,
@@ -523,6 +571,7 @@ pub(crate) fn ensure_schema(conn: &Connection) -> Result<(), rusqlite::Error> {
              tokens
          );",
     )?;
+    conn.execute_batch(&format!("PRAGMA user_version = {CURRENT_DB_SCHEMA};"))?;
     conn.execute(
         "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?1)",
         [CURRENT_DB_SCHEMA.to_string()],
@@ -706,6 +755,23 @@ mod tests {
         )?;
         let hits = db.search("微光", 5)?;
         assert_eq!(hits.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn open_or_migrate_creates_schema_v2_tables() -> Result<(), CatalogError> {
+        let dir = TempDir::new()?;
+        let db = CatalogDb::open_or_migrate(dir.path())?;
+        assert_eq!(db.schema_version()?, CURRENT_DB_SCHEMA);
+        let conn = db.open_readonly()?;
+        for table in ["mod_meta_cache", "timemachine_snapshots", "cas_objects"] {
+            let exists: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+                [table],
+                |r| r.get(0),
+            )?;
+            assert_eq!(exists, 1, "missing table {table}");
+        }
         Ok(())
     }
 }

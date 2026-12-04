@@ -111,11 +111,20 @@ pub struct AppState {
     pub linked: crate::linked::Linked,
     /// 账户与皮肤
     pub accounts: crate::accounts::Accounts,
+    /// `lumi.db` 混合存储索引句柄
+    pub catalog_db: Arc<launcher_core::storage_v2::CatalogDb>,
     /// 部分失败回执（仅留后端内存，保留 `DownloadItem` 以支持「仅重试失败 (N)」）
     pub failure_receipts: Mutex<HashMap<String, FailureReceiptEntry>>,
 }
 
 impl AppState {
+    pub fn cas_store(&self) -> launcher_core::storage_v2::CasStore {
+        launcher_core::storage_v2::CasStore::new(
+            self.game().root().to_path_buf(),
+            self.catalog_db.clone(),
+        )
+    }
+
     /// 当前游戏目录（复制一份，改目录不影响正在进行的任务）
     /// 现在这个游戏目录的中文名、两个平台关联（搜索结果、收藏夹、详情页补中文名用）
     pub fn learned_names(&self) -> std::sync::Arc<launcher_core::content::names::Learned> {

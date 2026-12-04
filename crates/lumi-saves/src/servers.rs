@@ -349,17 +349,25 @@ mod tests {
     fn never_overwrites_a_file_it_cannot_read() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE);
-        std::fs::write(
-            &path,
-            b"\x0a\x00\x00\x07\x00\x01x\x00\x00\x00\x02\x01\x02\x00",
-        )
-        .unwrap();
+        // 损坏的未知 NBT 标签：绝不覆盖原文件
+        std::fs::write(&path, b"\x0a\x00\x00\x7f\x00\x01x").unwrap();
         let before = std::fs::read(&path).unwrap();
         assert!(matches!(
             add(dir.path(), "x", "x.com"),
             Err(ServersError::Corrupt(_))
         ));
         assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn preserves_extra_byte_array_tags_losslessly() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE);
+        let original = b"\x0a\x00\x00\x07\x00\x01x\x00\x00\x00\x02\x01\x02\x00";
+        std::fs::write(&path, original).unwrap();
+        assert!(add(dir.path(), "x", "x.com").unwrap());
+        let saved = nbt::parse(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved.get("x"), Some(&Value::ByteArray(vec![1, 2])));
     }
 
     #[test]

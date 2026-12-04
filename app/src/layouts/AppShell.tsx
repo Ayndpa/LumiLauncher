@@ -1,5 +1,6 @@
 import { AnimatePresence, LayoutGroup, m, useReducedMotionConfig } from "motion/react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useOutlet } from "react-router";
 import { LightField } from "@/components/art/LightField";
 import { GlobalModalHost } from "@/components/GlobalModalHost";
@@ -7,7 +8,9 @@ import { HomeBackdrop } from "@/components/HomeBackdrop";
 import { LaunchCapsule } from "@/components/LaunchCapsule";
 import { SideRail } from "@/components/Rail";
 import { TitleBar } from "@/components/TitleBar";
-import { events } from "@/lib/bindings";
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { commands, events } from "@/lib/bindings";
 import { useHeroChrome, useHeroTone } from "@/lib/cover";
 import { duration, ease, pageVariants, routeDirection } from "@/lib/motion";
 import {
@@ -34,9 +37,28 @@ const Onboarding = lazy(async () => ({
  * 离开首页恢复普通的实底布局（docs/DESIGN.md）。
  */
 export function AppShell() {
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const outlet = useOutlet();
+  const [translocationWarn, setTranslocationWarn] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    commands
+      .appTranslocationWarning()
+      .then((warn) => {
+        if (!cancelled && warn) {
+          setTranslocationWarn(true);
+        }
+      })
+      .catch(() => {
+        // 忽略探测异常，不阻断主界面启动
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const openSettings = useAppStore((s) => s.openSettings);
   const setPaletteOpen = useAppStore((s) => s.setPaletteOpen);
   const backdrop = useAppStore((s) => s.backdrop);
@@ -207,6 +229,22 @@ export function AppShell() {
                 />
               )}
             </AnimatePresence>
+
+            {translocationWarn && (
+              <div className="pointer-events-auto relative z-30 mx-auto mt-14 w-full max-w-3xl px-6">
+                <Notice
+                  tone="warning"
+                  title={t("app.translocationWarningTitle")}
+                  action={
+                    <Button variant="ghost" size="sm" onClick={() => setTranslocationWarn(false)}>
+                      {t("common.dismiss")}
+                    </Button>
+                  }
+                >
+                  {t("app.translocationWarningBody")}
+                </Notice>
+              </div>
+            )}
 
             {/* 唯一一层路由出口：首页与非首页各自锁定独立几何定位；非首页外层严格圆角裁切，内层独立滚动防滚动条破角 */}
             <LayoutGroup id="app-pages">

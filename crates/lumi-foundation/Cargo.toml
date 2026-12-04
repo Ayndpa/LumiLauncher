@@ -11,6 +11,7 @@ publish.workspace = true
 specta = ["dep:specta"]
 
 [dependencies]
+encoding_rs = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

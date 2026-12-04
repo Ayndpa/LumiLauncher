@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::ContentSource;
-use super::identify::{IdentityCache, IdentitySource, first_mods_table};
+use super::identify::{IdentityCache, IdentitySource};
 use super::modrinth::ProjectHit;
 
 /// 语言文件最多读多少（再大就不是正常的语言文件了）
@@ -97,28 +97,24 @@ struct ModInfo {
 
 fn mod_info<R: Read + Seek>(archive: &mut zip::ZipArchive<R>) -> ModInfo {
     let mut info = ModInfo::default();
-    for toml in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
-        if let Some(text) = read_small(archive, toml) {
-            let fields = first_mods_table(&String::from_utf8_lossy(&text));
-            info.ids.extend(fields.get("modId").cloned());
-            info.names.extend(fields.get("displayName").cloned());
-            return info;
-        }
+    let Ok(probe) = super::jar_probe::probe_zip_archive(archive) else {
+        return info;
+    };
+    if let Some(id) = probe.mod_id {
+        info.ids.push(id);
     }
-    let json = |bytes: Vec<u8>| serde_json::from_slice::<Value>(strip_bom(&bytes)).ok();
-    if let Some(value) = read_small(archive, "fabric.mod.json").and_then(json) {
-        info.ids.extend(value["id"].as_str().map(str::to_owned));
-        info.names.extend(value["name"].as_str().map(str::to_owned));
-    } else if let Some(value) = read_small(archive, "quilt.mod.json").and_then(json) {
-        let loader = &value["quilt_loader"];
-        info.ids.extend(loader["id"].as_str().map(str::to_owned));
-        info.names
-            .extend(loader["metadata"]["name"].as_str().map(str::to_owned));
-    } else if let Some(value) = read_small(archive, "mcmod.info").and_then(json) {
-        // 1.12 及以前：[{"modid": "...", "name": "..."}]
-        let first = value.as_array().and_then(|a| a.first()).unwrap_or(&value);
-        info.ids.extend(first["modid"].as_str().map(str::to_owned));
-        info.names.extend(first["name"].as_str().map(str::to_owned));
+    if let Some(name) = probe.name {
+        info.names.push(name);
+    }
+    if info.ids.is_empty() {
+        for sub in probe.embedded_probes {
+            if let Some(id) = sub.mod_id {
+                info.ids.push(id);
+            }
+            if let Some(name) = sub.name {
+                info.names.push(name);
+            }
+        }
     }
     info
 }

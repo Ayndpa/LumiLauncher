@@ -178,6 +178,7 @@ async fn downloads_and_verifies_a_file() {
         path: dir.path().join("sub/a.jar"),
         sha1: Some(sha1_of(&content).await),
         size: Some(content.len() as u64),
+        ..Default::default()
     };
 
     let report = downloader()
@@ -208,6 +209,7 @@ async fn resumes_after_the_connection_drops() {
         path: dir.path().join("big.jar"),
         sha1: Some(sha1_of(&content).await),
         size: Some(content.len() as u64),
+        ..Default::default()
     };
 
     downloader()
@@ -249,6 +251,7 @@ async fn falls_back_to_the_next_url_on_404_and_bad_content() {
         path: dir.path().join("c.jar"),
         sha1: Some(sha1_of(&content).await),
         size: Some(content.len() as u64),
+        ..Default::default()
     };
 
     let last = Mutex::new(DownloadProgress::default());
@@ -293,6 +296,7 @@ async fn skips_files_that_are_already_valid() {
         path,
         sha1: Some(sha1_of(&content).await),
         size: Some(content.len() as u64),
+        ..Default::default()
     };
 
     let report = downloader()
@@ -322,12 +326,14 @@ async fn one_failure_does_not_stop_the_others() {
             path: dir.path().join("good.jar"),
             sha1: Some(sha1_of(&good).await),
             size: Some(good.len() as u64),
+            ..Default::default()
         },
         DownloadItem {
             urls: vec![server.url("/nope")],
             path: dir.path().join("bad.jar"),
             sha1: None,
             size: None,
+            ..Default::default()
         },
     ];
 
@@ -362,6 +368,7 @@ async fn cancelled_downloads_report_cancelled() {
         path: dir.path().join("e"),
         sha1: None,
         size: None,
+        ..Default::default()
     };
 
     let result = downloader().download_all(&[item], &cancel, |_| {}).await;
@@ -384,12 +391,14 @@ async fn progress_reaches_the_total() {
             path: dir.path().join("a"),
             sha1: Some(sha1_of(&a).await),
             size: Some(a.len() as u64),
+            ..Default::default()
         },
         DownloadItem {
             urls: vec![server.url("/b")],
             path: dir.path().join("b"),
             sha1: Some(sha1_of(&b).await),
             size: Some(b.len() as u64),
+            ..Default::default()
         },
     ];
     let last = Arc::new(Mutex::new(DownloadProgress::default()));
@@ -422,6 +431,7 @@ async fn rejects_html_hijack_and_unhashed_truncated_jar() {
         path: dir.path().join("mod.jar"),
         sha1: None,
         size: None,
+        ..Default::default()
     };
     let err = downloader()
         .download_all(&[item], &CancellationToken::new(), |_| {})
@@ -444,6 +454,7 @@ async fn rejects_html_hijack_and_unhashed_truncated_jar() {
                 path: dir.path().join("cut.jar"),
                 sha1: None,
                 size: None,
+                ..Default::default()
             }],
             &CancellationToken::new(),
             |_| {},
@@ -472,6 +483,7 @@ async fn ram_fast_path_spills_over_1_mib_to_disk_cleanly() {
                 path: target.clone(),
                 sha1: Some(expected_sha1),
                 size: None, // 未知大小触发 RAM 快车道 -> >1 MiB 无缝溢出到磁盘
+                ..Default::default()
             }],
             &CancellationToken::new(),
             |_| {},

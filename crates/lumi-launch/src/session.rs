@@ -46,7 +46,8 @@ impl GameState {
 }
 
 const LOADING_MARKERS: &[&str] = &["Setting user:", "Backend library:", "LWJGL Version"];
-const MENU_MARKERS: &[&str] = &["Sound engine started"];
+const MENU_MARKERS: &[&str] = &["Sound engine started", "Game took "];
+const STOPPING_MARKERS: &[&str] = &["Stopping!"];
 /// 注意：只能用不随游戏语言翻译的句子。「xxx joined the game」在中文界面下会变成「xxx加入了游戏」，
 /// 服务器线程的「logged in with entity id」不翻译（实测），单人世界看它。
 const IN_WORLD_MARKERS: &[&str] = &["logged in with entity id"];
@@ -72,6 +73,8 @@ const CRASH_REPORT_PREFIXES: &[&str] = &[
 pub struct SessionTracker {
     state: GameState,
     crashed: bool,
+    stopped_cleanly: bool,
+    reached_main_menu: bool,
     crash_report: Option<String>,
 }
 
@@ -80,6 +83,8 @@ impl Default for SessionTracker {
         Self {
             state: GameState::Starting,
             crashed: false,
+            stopped_cleanly: false,
+            reached_main_menu: false,
             crash_report: None,
         }
     }
@@ -90,11 +95,22 @@ impl SessionTracker {
         &self.state
     }
 
+    pub fn reached_main_menu(&self) -> bool {
+        self.reached_main_menu
+    }
+
+    pub fn stopped_cleanly(&self) -> bool {
+        self.stopped_cleanly
+    }
+
     /// 看一条日志；状态变化时返回新状态。
     pub fn observe(&mut self, line: &LogLine) -> Option<GameState> {
         let message = line.message.as_str();
         if super::log::is_jvm_class_load(message) {
             return None;
+        }
+        if contains_any(message, STOPPING_MARKERS) {
+            self.stopped_cleanly = true;
         }
         if CRASH_MARKERS.iter().any(|m| message.contains(m)) {
             self.crashed = true;
@@ -144,6 +160,12 @@ impl SessionTracker {
             _ => None,
         };
         if let Some(state) = &next {
+            if matches!(
+                state,
+                GameState::MainMenu | GameState::Connecting | GameState::InWorld
+            ) {
+                self.reached_main_menu = true;
+            }
             self.state = state.clone();
         }
         next
@@ -151,7 +173,14 @@ impl SessionTracker {
 
     /// 进程退出时调用，返回最终状态。
     pub fn on_exit(&mut self, code: Option<i32>) -> GameState {
-        let crashed = self.crashed || code.is_some_and(|c| c != 0) || code.is_none();
+        let normal_stop = code == Some(0) && !self.crashed;
+        let crashed = if normal_stop {
+            false
+        } else {
+            self.crashed
+                || code.is_some_and(|c| c != 0)
+                || (code.is_none() && !self.stopped_cleanly)
+        };
         self.state = if crashed {
             GameState::Crashed {
                 code,

@@ -1,0 +1,212 @@
+//! 统一 `mods/` 与 `mods/<game_version>/` 模组扫描器。
+//!
+//! 统一支持：
+//! - `mods/*.jar`、`mods/*.jar.disabled`
+//! - `mods/*.litemod`、`mods/*.litemod.disabled`
+//! - `mods/<game_version>/*.jar(.disabled)` 与 `mods/<game_version>/*.litemod(.disabled)`（1.7.10–1.12.2 Forge / LiteLoader 规范）
+//! - 带子目录相对路径的安全校验（必须走 `safe_join`，不可使用拒绝 `/` 的 `safe_file_name`）
+
+use std::path::{Path, PathBuf};
+
+use lumi_foundation::fs::{UnsafePath, safe_join};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedModFile {
+    pub file_name: String,
+    /// 相对于 `mods/` 根目录的路径（使用正斜杠，例如 `"sodium.jar"` 或 `"1.8.9/voxelmap.litemod"`）
+    pub rel_path: String,
+    pub path: PathBuf,
+    pub enabled: bool,
+    pub is_litemod: bool,
+    pub game_version_subdir: Option<String>,
+}
+
+/// 剥离末尾的 `.disabled` 开关后缀（大小写不敏感）。
+pub fn strip_disabled_suffix(name: &str) -> (&str, bool) {
+    if name.len() > 9 && name[name.len() - 9..].eq_ignore_ascii_case(".disabled") {
+        (&name[..name.len() - 9], false)
+    } else {
+        (name, true)
+    }
+}
+
+/// 判断文件名是否为可识别的模组归档（`.jar` 或 `.litemod`，含 `.disabled`）。
+pub fn is_mod_archive_name(file_name: &str) -> bool {
+    let (base, _) = strip_disabled_suffix(file_name);
+    let lower = base.to_ascii_lowercase();
+    lower.ends_with(".jar") || lower.ends_with(".litemod")
+}
+
+/// 判断目录名是否像 Minecraft 版本子目录（例如 `1.7.10`、`1.8.9`、`1.12.2`、`1.20.1`、`26.1`）。
+pub fn is_version_subdir_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    first.is_ascii_digit() && name.contains('.') && !name.starts_with('.')
+}
+
+/// 安全校验模组相对路径（允许 `mods/<game_version>/<file>` 子目录路径，仍拦截越界与保留名）。
+pub fn safe_mod_rel_path(mods_dir: &Path, rel_path: &str) -> Result<PathBuf, UnsafePath> {
+    safe_join(mods_dir, rel_path)
+}
+
+/// 归一化模组文件名主干：去掉 `.disabled`、`.jar`/`.litemod` 以及 Lumi/PCL 中文译名前缀（如 `[机械动力] create-1.20.1`）。
+pub fn normalize_mod_stem(file_name: &str) -> String {
+    let (base, _) = strip_disabled_suffix(file_name);
+    let trimmed = if base.len() > 4 && base[base.len() - 4..].eq_ignore_ascii_case(".jar") {
+        &base[..base.len() - 4]
+    } else if base.len() > 8 && base[base.len() - 8..].eq_ignore_ascii_case(".litemod") {
+        &base[..base.len() - 8]
+    } else {
+        base
+    };
+
+    let without_zh = if let Some(rest) = trimmed.strip_prefix('[')
+        && let Some(end) = rest.find(']')
+        && end > 0
+        && end < 24
+    {
+        rest[end + 1..].trim_start()
+    } else {
+        trimmed
+    };
+
+    without_zh.trim().to_ascii_lowercase()
+}
+
+/// 扫描实例的 `mods/` 与匹配的 `mods/<game_version>/` 目录下所有模组文件。
+///
+/// - 当 `game_version` 为 `Some(gv)` 时，扫描 `mods/` 与 `mods/<gv>/`。
+/// - 当 `game_version` 为 `None` 时，扫描 `mods/` 与所有形似游戏版本号的子目录（例如 `mods/1.8.9/`）。
+pub fn scan_mod_files(instance_dir: &Path, game_version: Option<&str>) -> Vec<ScannedModFile> {
+    scan_mods_dir_path(&instance_dir.join("mods"), game_version)
+}
+
+/// 直接扫描指定的 `mods/` 目录（包含其下匹配的 `<game_version>/` 子目录）。
+pub fn scan_mods_dir_path(mods_dir: &Path, game_version: Option<&str>) -> Vec<ScannedModFile> {
+    let Ok(entries) = std::fs::read_dir(mods_dir) else {
+        return Vec::new();
+    };
+
+    let mut out = Vec::new();
+    let mut subdirs: Vec<String> = Vec::new();
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let file_name = entry.file_name().to_string_lossy().into_owned();
+        if path.is_file() {
+            if let Some(item) = classify_mod_entry(&file_name, None, path) {
+                out.push(item);
+            }
+        } else if path.is_dir() {
+            let match_sub = game_version
+                .map(|gv| file_name == gv)
+                .unwrap_or_else(|| is_version_subdir_name(&file_name));
+            if match_sub {
+                subdirs.push(file_name);
+            }
+        }
+    }
+
+    subdirs.sort();
+    for sub in subdirs {
+        let Ok(sub_dir) = safe_join(mods_dir, &sub) else {
+            continue;
+        };
+        let Ok(sub_entries) = std::fs::read_dir(&sub_dir) else {
+            continue;
+        };
+        for entry in sub_entries.flatten() {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let file_name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(item) = classify_mod_entry(&file_name, Some(sub.as_str()), path) {
+                out.push(item);
+            }
+        }
+    }
+
+    out.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
+    out
+}
+
+fn classify_mod_entry(
+    file_name: &str,
+    subdir: Option<&str>,
+    path: PathBuf,
+) -> Option<ScannedModFile> {
+    let (base, enabled) = strip_disabled_suffix(file_name);
+    let lower = base.to_ascii_lowercase();
+    let is_litemod = lower.ends_with(".litemod");
+    if !is_litemod && !lower.ends_with(".jar") {
+        return None;
+    }
+    let rel_path = match subdir {
+        Some(sub) => format!("{sub}/{file_name}"),
+        None => file_name.to_owned(),
+    };
+    Some(ScannedModFile {
+        file_name: file_name.to_owned(),
+        rel_path,
+        path,
+        enabled,
+        is_litemod,
+        game_version_subdir: subdir.map(str::to_owned),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn scans_root_and_version_subdir_with_litemod_and_disabled() {
+        let dir = tempdir().unwrap();
+        let mods = dir.path().join("mods");
+        fs::create_dir_all(mods.join("1.8.9")).unwrap();
+        fs::create_dir_all(mods.join("1.12.2")).unwrap();
+
+        fs::write(mods.join("optifine.jar"), b"jar").unwrap();
+        fs::write(mods.join("1.8.9/voxelmap.litemod"), b"lite").unwrap();
+        fs::write(mods.join("1.8.9/old.jar.disabled"), b"dis").unwrap();
+        fs::write(mods.join("1.12.2/other.jar"), b"other").unwrap();
+
+        let scoped = scan_mod_files(dir.path(), Some("1.8.9"));
+        let rels: Vec<&str> = scoped.iter().map(|m| m.rel_path.as_str()).collect();
+        assert_eq!(
+            rels,
+            vec![
+                "1.8.9/old.jar.disabled",
+                "1.8.9/voxelmap.litemod",
+                "optifine.jar"
+            ]
+        );
+        assert!(scoped[1].is_litemod);
+        assert!(!scoped[0].enabled);
+
+        let all = scan_mod_files(dir.path(), None);
+        assert_eq!(all.len(), 4);
+    }
+
+    #[test]
+    fn safe_mod_rel_path_allows_version_subdir_and_blocks_traversal() {
+        let base = Path::new("mods");
+        assert!(safe_mod_rel_path(base, "1.8.9/voxelmap.litemod").is_ok());
+        assert!(safe_mod_rel_path(base, "../secret.jar").is_err());
+        assert!(safe_mod_rel_path(base, "1.8.9/../../secret.jar").is_err());
+    }
+
+    #[test]
+    fn normalizes_chinese_prefixed_mod_stem() {
+        assert_eq!(
+            normalize_mod_stem("[机械动力] create-1.20.1-0.5.1.jar.disabled"),
+            "create-1.20.1-0.5.1"
+        );
+        assert_eq!(normalize_mod_stem("VoxelMap.litemod"), "voxelmap");
+    }
+}

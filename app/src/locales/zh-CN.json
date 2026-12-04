@@ -1,10 +1,13 @@
 {
   "app": {
-    "name": "Lumi"
+    "name": "Lumi",
+    "translocationWarningTitle": "检测到应用正从 macOS 临时隔离路径运行",
+    "translocationWarningBody": "请退出启动器并将 Lumi.app 拖入「应用程序（Applications）」目录，以避免游戏数据或自动更新异常。"
   },
   "common": {
     "cancel": "取消",
     "close": "关闭",
+    "dismiss": "知道了",
     "loading": "加载中……",
     "retry": "重试"
   },
@@ -770,6 +773,9 @@
       },
       "java": "Java {{version}}",
       "memory": "内存 {{memory}}",
+      "asmVersion": "ASM {{version}}",
+      "menuTiming": "进菜单 {{secs}}s",
+      "logWarnings": "关键告警 {{n}} 条",
       "quickWorld": "直接进「{{name}}」",
       "quickServer": "直接进服务器 {{address}}",
       "crashed": "游戏崩溃了。",
@@ -1551,7 +1557,7 @@
     "statusDohReady": "DoH {{summary}}",
     "statusDohOff": "DoH 已关闭",
     "statusMetered": "计费网络",
-    "statusQuickDiag": "快速体检",
+    "statusQuickDiag": "快速排查",
     "proxyTest": "测试连接",
     "proxyTestOk": "代理连通成功（{{ms}} ms）",
     "proxyTestFail": "代理连接失败：{{reason}}",
@@ -1923,6 +1929,11 @@
       "unusedDialogIntro": "以下 {{n}} 个版本目录未被任何实例引用，总计占用 {{size}}。勾选要删除的版本：",
       "unusedDialogConfirm": "删除所选（{{n}}）",
       "unusedCleaned": "已清理 {{n}} 个闲置版本，释放 {{size}}",
+      "casLabel": "全局内容仓库去重（CAS v2）",
+      "casHint": "统计跨实例去重共享对象；仅清理已脱离引用且超过安全宽限期的孤儿文件。",
+      "casSummary": "{{count}} 个对象 · 总计 {{total}} · 可回收 {{reclaimable}}",
+      "casGcBtn": "清理孤儿缓存",
+      "casGcDone": "已清理 {{count}} 个孤儿对象，释放 {{size}}",
       "worldsGroup": "世界备份",
       "backupDir": "备份存放目录",
       "backupDirHint": "更改位置时会自动安全迁移已有世界备份与索引。",
@@ -2290,15 +2301,21 @@
     "restore": "恢复提示",
     "kind": {
       "javaTooOld": "Java 版本过旧",
+      "javaIncompatible": "Java 版本不兼容",
       "wrongLoader": "加载器不匹配",
       "duplicateModId": "模组重复",
-      "missingDependency": "缺少前置"
+      "missingDependency": "缺少前置",
+      "incompatibleDependencyVersion": "版本不兼容",
+      "mixinConflict": "Mixin / 渲染冲突"
     },
     "issue": {
       "javaTooOld": "这个版本需要 Java {{required}} 或更高版本，当前选中的是 Java {{actual}}",
+      "javaIncompatible": "要求使用 {{required}}，当前选中的 {{actual}}",
       "wrongLoader": "「{{mod}}」声明适用于 {{declared}}，与当前实例的加载器不匹配",
       "duplicateModId": "检测到重复的模组 ID「{{id}}」，同时启用通常会直接导致启动崩溃",
-      "missingDependency": "「{{mod}}」需要前置模组「{{dep}}」，但当前未启用"
+      "missingDependency": "「{{mod}}」需要前置模组「{{dep}}」，但当前未启用",
+      "incompatibleDependencyVersion": "「{{mod}}」要求 {{target}}（{{detail}}）",
+      "mixinConflict": "检测到「{{target}}」存在冲突：{{detail}}"
     }
   },
   "drop": {
@@ -3069,11 +3086,11 @@
     },
     "tools": {
       "bisect": {
-        "title": "冲突外科（二分排错）",
+        "title": "崩溃猎手（二分排错）",
         "desc": "依赖感知二分排错，约 8 轮从上百个模组中定位崩溃元凶，随时可无损恢复。"
       },
       "server-doctor": {
-        "title": "进服体检与模组比对",
+        "title": "联机同步台与模组比对",
         "desc": "并排比对双实例模组差异，支持在「单人实验室」与「多人生存服」启停预设间快速切换。"
       },
       "keybinds": {
@@ -3090,19 +3107,19 @@
       },
       "world-repair": {
         "title": "世界修护台",
-        "desc": "只读体检损坏区块与异常实体、安全隔离修复，并支持把存档打包为便携档案。"
+        "desc": "安全勘探损坏区块、卡死实体与荒野热力图，所有修复前自动创建时光机保护快照。"
       },
       "timemachine": {
         "title": "微光时光机",
-        "desc": "基于内容分块去重的增量存档备份时间轴，支持浏览历史节点与原子回档。"
+        "desc": "基于内容分块去重的增量存档备份时间轴，支持差异核对、整档回档与单区块精准回溯。"
       },
       "sandbox": {
         "title": "穿越沙盒",
-        "desc": "写时复制零空间克隆当前实例用于高危试模组或升级测试，验证通过再同步回主实例。"
+        "desc": "零写盘跨版本/跨加载器迁徙推演与冲突解释树，支持一键克隆升级副本。"
       },
       "schematic": {
         "title": "投影工坊",
-        "desc": "原生解析 .litematic / .schem 建筑投影，生成精确材料清单并支持跨实例分发。"
+        "desc": "安全限流解析 .litematic / .schem / 原版 .nbt 蓝图，生成精确材料清单与 2D 俯视网格。"
       }
     },
     "bisect": {

@@ -165,9 +165,7 @@ fn collect_mod_lang_labels(instance_dir: &Path) -> HashMap<String, (String, Stri
             let Ok(mut entry) = archive.by_index(idx) else {
                 continue;
             };
-            let Ok(name) = entry.name().map(|c| c.into_owned()) else {
-                continue;
-            };
+            let name = lumi_foundation::zip_name::decode_entry_name(entry.name_raw());
             let is_zh = name.starts_with("assets/") && name.ends_with("/lang/zh_cn.json");
             let is_en = name.starts_with("assets/") && name.ends_with("/lang/en_us.json");
             if !is_zh && !is_en {

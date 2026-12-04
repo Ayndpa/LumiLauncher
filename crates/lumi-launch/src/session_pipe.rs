@@ -46,7 +46,7 @@ pub(super) fn jvm_args(launch: &LaunchArguments, bootstrap: &Path) -> Vec<String
     } else {
         result.extend(["-cp".to_owned(), format!("{bridge}{separator}.")]);
     }
-    if uses_legacy_forge_module(launch, separator) {
+    if needs_bootstraplauncher_export(launch) {
         result.push(
             "--add-exports=cpw.mods.bootstraplauncher/cpw.mods.bootstraplauncher=ALL-UNNAMED"
                 .to_owned(),
@@ -56,27 +56,19 @@ pub(super) fn jvm_args(launch: &LaunchArguments, bootstrap: &Path) -> Vec<String
     result
 }
 
-/// Forge 1.18.2 的 1.0.0 入口包没有导出，其他已支持的 BootstrapLauncher 已导出该包。
-fn uses_legacy_forge_module(launch: &LaunchArguments, separator: char) -> bool {
+/// 当使用 JPMS `-p` / `--module-path` 启动 `BootstrapLauncher`（覆盖 Forge 1.17.1 `0.1.17`、
+/// 1.18.2 `1.0.0` 及后续全系列）时，自动补全跨模块导出避免 `IllegalAccessException`。
+fn needs_bootstraplauncher_export(launch: &LaunchArguments) -> bool {
     if launch.main != "cpw.mods.bootstraplauncher.BootstrapLauncher" {
         return false;
     }
-    launch
-        .jvm
-        .iter()
-        .enumerate()
-        .filter_map(|(index, arg)| {
-            if matches!(arg.as_str(), "-p" | "--module-path") {
-                launch.jvm.get(index + 1).map(String::as_str)
-            } else {
-                arg.strip_prefix("--module-path=")
-            }
-        })
-        .flat_map(|paths| paths.split(separator))
-        .any(|path| {
-            Path::new(path)
-                .ends_with("cpw/mods/bootstraplauncher/1.0.0/bootstraplauncher-1.0.0.jar")
-        })
+    let has_module_path = launch.jvm.iter().any(|arg| {
+        matches!(arg.as_str(), "-p" | "--module-path") || arg.starts_with("--module-path=")
+    });
+    let already_exported = launch.jvm.iter().any(|arg| {
+        arg.contains("cpw.mods.bootstraplauncher/cpw.mods.bootstraplauncher=ALL-UNNAMED")
+    });
+    has_module_path && !already_exported
 }
 
 pub(super) fn payload(launch: &LaunchArguments) -> io::Result<Secret<Vec<u8>>> {
@@ -118,6 +110,41 @@ pub(super) async fn send(
         () = stop.cancelled() => Err(io::ErrorKind::Interrupted.into()),
         result = tokio::time::timeout(HANDOFF_TIMEOUT, write) => {
             result.map_err(|_| io::ErrorKind::TimedOut)?
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_class_targets_java_7_or_older_bytecode() {
+        assert!(CLASS.len() >= 8);
+        assert_eq!(&CLASS[0..4], &[0xCA, 0xFE, 0xBA, 0xBE]);
+        let major = u16::from_be_bytes([CLASS[6], CLASS[7]]);
+        assert!(
+            major <= 51,
+            "SessionPipe.class 主版本应不超过 Java 7 (51)，实际为 {major}"
+        );
+    }
+
+    #[test]
+    fn adds_bootstraplauncher_export_for_all_jpms_module_versions() {
+        for jar in [
+            "libraries/cpw/mods/bootstraplauncher/0.1.17/bootstraplauncher-0.1.17.jar",
+            "libraries/cpw/mods/bootstraplauncher/1.0.0/bootstraplauncher-1.0.0.jar",
+            "libraries/cpw/mods/bootstraplauncher/2.0.2/bootstraplauncher-2.0.2.jar",
+        ] {
+            let launch = LaunchArguments {
+                jvm: vec!["-p".to_owned(), jar.to_owned()],
+                main: "cpw.mods.bootstraplauncher.BootstrapLauncher".to_owned(),
+                game: Secret::new(Vec::new()),
+            };
+            let args = jvm_args(&launch, Path::new("/tmp/bridge"));
+            assert!(args.iter().any(|a| {
+                a == "--add-exports=cpw.mods.bootstraplauncher/cpw.mods.bootstraplauncher=ALL-UNNAMED"
+            }));
         }
     }
 }

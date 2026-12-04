@@ -3,6 +3,7 @@
 //! 版本号读 Java 目录下的 `release` 文件（不用启动 Java，快）；
 //! 32 / 64 位读 `java.exe` 的文件头判断（有的运行时 `release` 里没写架构）。
 
+pub mod fallback_vendor;
 pub mod prefs;
 pub mod runtime;
 
@@ -10,10 +11,45 @@ pub use prefs::{JavaEntry, JavaOverview, JavaPrefs, JavaPrefsStore, overview};
 pub use runtime::{JavaContext, JavaError, JavaLocator, JavaRequest, find_or_install};
 
 use std::collections::HashSet;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sha1::{Digest, Sha1};
+
+/// Java 可执行文件的真实 CPU 架构（独立于宿主启动器编译目标架构，例如 Apple Silicon 上的 Rosetta x64 Java）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum JavaArch {
+    X64,
+    Arm64,
+    X86,
+    #[default]
+    Unknown,
+}
+
+impl JavaArch {
+    pub const fn is_64bit(self) -> bool {
+        !matches!(self, JavaArch::X86)
+    }
+
+    /// 映射到 Mojang `rules[].os.arch` 字段的规范名称。
+    pub fn as_mojang_arch(self) -> &'static str {
+        match self {
+            JavaArch::X64 => "x86_64",
+            JavaArch::Arm64 => "arm64",
+            JavaArch::X86 => "x86",
+            JavaArch::Unknown => match std::env::consts::ARCH {
+                "aarch64" => "arm64",
+                "x86" => "x86",
+                _ => "x86_64",
+            },
+        }
+    }
+}
 
 /// 这个 Java 是从哪来的（决定界面上能不能删、能不能移除）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -56,6 +92,8 @@ pub struct JavaInstall {
     /// 主版本号，例如 21、8
     pub major: u32,
     pub is_64bit: bool,
+    /// Java 真实指令集架构（通过可执行文件头探测或 `release` / 运行时属性回退确定）
+    pub arch: JavaArch,
     /// 从哪来的
     pub origin: JavaOrigin,
     /// 谁做的（`release` 文件里的 `IMPLEMENTOR`，例如 Microsoft、Eclipse Adoptium）
@@ -100,6 +138,7 @@ pub fn scan(downloaded: &[PathBuf], manual: &[PathBuf]) -> Vec<JavaInstall> {
     collect_path_entries(&mut candidates);
     collect_program_files(&mut candidates);
     collect_registry(&mut candidates);
+    collect_unix_system_javas(&mut candidates);
 
     let mut seen = HashSet::new();
     let mut found = Vec::new();
@@ -114,33 +153,147 @@ pub fn scan(downloaded: &[PathBuf], manual: &[PathBuf]) -> Vec<JavaInstall> {
     found.sort_by(|a, b| {
         b.major
             .cmp(&a.major)
-            .then_with(|| compare_versions(&b.version, &a.version))
+            .then_with(|| lumi_meta::maven::compare_version(&b.version, &a.version))
     });
     found
 }
 
+/// 在给定目录结构中解析真实 `JAVA_HOME`（含 `bin/` 与 `release`）和 `java` 可执行路径：
+/// 兼容普通 `<home>/bin/java`、macOS `<dir>/jre.bundle/Contents/Home/bin/java` 与 `<dir>/Contents/Home/bin/java`。
+fn resolve_java_home_and_bin(dir: &Path) -> Option<(PathBuf, PathBuf)> {
+    let bin_name = if cfg!(windows) { "java.exe" } else { "java" };
+    let candidates = [
+        dir.to_path_buf(),
+        dir.join("jre.bundle").join("Contents").join("Home"),
+        dir.join("Contents").join("Home"),
+    ];
+    for candidate_home in candidates {
+        let exe = candidate_home.join("bin").join(bin_name);
+        if exe.is_file() {
+            return Some((candidate_home, exe));
+        }
+    }
+    None
+}
+
 /// 检查一个目录是不是可用的 Java。
 pub fn inspect(home: &Path, origin: JavaOrigin) -> Option<JavaInstall> {
-    let executable = home
-        .join("bin")
-        .join(if cfg!(windows) { "java.exe" } else { "java" });
-    if !executable.is_file() {
-        return None;
-    }
-    let release = std::fs::read_to_string(home.join("release")).ok()?;
-    let version = release_value(&release, "JAVA_VERSION")?;
+    let (resolved_home, executable) = resolve_java_home_and_bin(home)?;
+    let release = std::fs::read_to_string(resolved_home.join("release")).ok();
+
+    let (version, mut vendor, release_arch) = if let Some(ref rel) = release {
+        let ver = release_value(rel, "JAVA_VERSION");
+        let imp = release_value(rel, "IMPLEMENTOR").filter(|v| !v.is_empty());
+        let arch = release_value(rel, "OS_ARCH").map(|s| arch_from_os_arch(&s));
+        (ver, imp, arch)
+    } else {
+        (None, None, None)
+    };
+
+    let (version, probed_arch) = match version {
+        Some(v) => (v, None),
+        None => {
+            let probe = probe_java_properties(&executable)?;
+            if vendor.is_none() {
+                vendor = probe.vendor;
+            }
+            (probe.version, probe.arch)
+        }
+    };
+
     let major = major_version(&version)?;
-    let is_64bit = executable_is_64bit(&executable).unwrap_or(true);
-    let vendor = release_value(&release, "IMPLEMENTOR").filter(|v| !v.is_empty());
+    let mut arch = detect_binary_arch(&executable);
+    if arch == JavaArch::Unknown {
+        arch = probed_arch.or(release_arch).unwrap_or(JavaArch::Unknown);
+    }
+    let is_64bit = if arch != JavaArch::Unknown {
+        arch.is_64bit()
+    } else {
+        executable_is_64bit(&executable).unwrap_or(true)
+    };
+
     Some(JavaInstall {
         home: home.to_path_buf(),
         executable,
         version,
         major,
         is_64bit,
+        arch,
         origin,
         vendor,
     })
+}
+
+/// 当旧版 JRE 缺失 `release` 文件时，以 3 秒超时运行 `java -XshowSettings:properties -version` 探测版本与架构。
+struct JavaProbeInfo {
+    version: String,
+    vendor: Option<String>,
+    arch: Option<JavaArch>,
+}
+
+fn probe_java_properties(executable: &Path) -> Option<JavaProbeInfo> {
+    let mut cmd = Command::new(executable);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd.args(["-XshowSettings:properties", "-version"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().ok()?;
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(_) => return None,
+        }
+    }
+    let output = child.wait_with_output().ok()?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut version = None;
+    let mut vendor = None;
+    let mut arch = None;
+    for line in stderr.lines() {
+        let trimmed = line.trim();
+        if let Some(val) = trimmed.strip_prefix("java.version =") {
+            let v = val.trim();
+            if !v.is_empty() {
+                version = Some(v.to_owned());
+            }
+        } else if let Some(val) = trimmed.strip_prefix("java.vendor =") {
+            let v = val.trim();
+            if !v.is_empty() {
+                vendor = Some(v.to_owned());
+            }
+        } else if let Some(val) = trimmed.strip_prefix("os.arch =") {
+            arch = Some(arch_from_os_arch(val.trim()));
+        }
+    }
+    Some(JavaProbeInfo {
+        version: version?,
+        vendor,
+        arch,
+    })
+}
+
+fn arch_from_os_arch(raw: &str) -> JavaArch {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "amd64" | "x86_64" | "x64" => JavaArch::X64,
+        "aarch64" | "arm64" => JavaArch::Arm64,
+        "x86" | "i386" | "i486" | "i586" | "i686" => JavaArch::X86,
+        _ => JavaArch::Unknown,
+    }
 }
 
 /// 用户选了一个 java.exe（或者 Java 的目录）：找到它的主目录。
@@ -177,7 +330,7 @@ pub fn select(installs: &[JavaInstall], required: u32) -> Option<&JavaInstall> {
     let better = |a: &&JavaInstall, b: &&JavaInstall| {
         a.is_64bit
             .cmp(&b.is_64bit)
-            .then_with(|| compare_versions(&a.version, &b.version))
+            .then_with(|| lumi_meta::maven::compare_version(&a.version, &b.version))
     };
     if let Some(exact) = installs
         .iter()
@@ -209,45 +362,171 @@ fn release_value(release: &str, key: &str) -> Option<String> {
 
 /// `1.8.0_381` → 8；`21.0.7` → 21；`17` → 17
 fn major_version(version: &str) -> Option<u32> {
-    let mut parts = version.split(['.', '_', '-', '+']);
-    let first: u32 = parts.next()?.parse().ok()?;
-    if first == 1 {
-        parts.next()?.parse().ok()
-    } else {
-        Some(first)
-    }
+    lumi_meta::range::parse_java_major(version)
 }
 
-/// 逐段按数字比较版本号
-fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
-    let parse = |v: &str| -> Vec<u64> {
-        v.split(['.', '_', '-', '+'])
-            .map(|p| p.parse().unwrap_or(0))
-            .collect()
+/// 按兼容主版本列表（如版本补丁声明的 `compatibleJavaMajors`）优先从已装 Java 中挑选。
+pub fn select_compatible<'a>(
+    installs: &'a [JavaInstall],
+    required: u32,
+    compatible_majors: &[u32],
+) -> Option<&'a JavaInstall> {
+    if !compatible_majors.is_empty() {
+        let mut sorted = compatible_majors.to_vec();
+        sorted.sort_unstable();
+        sorted.dedup();
+        if sorted.contains(&required)
+            && let Some(exact) = select(installs, required)
+        {
+            return Some(exact);
+        }
+        for major in sorted.into_iter().rev() {
+            if let Some(found) = select(installs, major) {
+                return Some(found);
+            }
+        }
+    }
+    select(installs, required)
+}
+
+// 跳过手写版本比较，已统一委托 `lumi_meta::maven::compare_version`
+
+/// 纯 Rust 零进程二进制头架构嗅探：同时识别 Windows PE、Linux ELF 与 macOS Mach-O（含 Fat Binary）。
+pub fn detect_binary_arch(path: &Path) -> JavaArch {
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return JavaArch::Unknown;
     };
-    parse(a).cmp(&parse(b))
-}
-
-/// 读 Windows 可执行文件头里的机器类型：0x014C 是 32 位 x86，其余（x64、ARM64）按 64 位算。
-fn executable_is_64bit(path: &Path) -> Option<bool> {
-    use std::io::{Read, Seek, SeekFrom};
-    let mut file = std::fs::File::open(path).ok()?;
-    let mut buf4 = [0u8; 4];
-    file.seek(SeekFrom::Start(0x3C)).ok()?;
-    file.read_exact(&mut buf4).ok()?;
-    let pe_offset = u64::from(u32::from_le_bytes(buf4));
-    file.seek(SeekFrom::Start(pe_offset)).ok()?;
-    file.read_exact(&mut buf4).ok()?;
-    if &buf4 != b"PE\0\0" {
-        return None;
+    let mut header = [0u8; 4096];
+    let Ok(n) = file.read(&mut header) else {
+        return JavaArch::Unknown;
+    };
+    if n < 4 {
+        return JavaArch::Unknown;
     }
-    let mut machine = [0u8; 2];
-    file.read_exact(&mut machine).ok()?;
-    Some(u16::from_le_bytes(machine) != 0x014C)
+    let slice = &header[..n];
+
+    // 1. Windows PE (MZ)
+    if slice.starts_with(b"MZ") && n >= 0x40 {
+        let pe_offset = u32::from_le_bytes([slice[0x3C], slice[0x3D], slice[0x3E], slice[0x3F]]);
+        let pos = pe_offset as usize;
+        let machine = if pos + 6 <= n && &slice[pos..pos + 4] == b"PE\0\0" {
+            Some(u16::from_le_bytes([slice[pos + 4], slice[pos + 5]]))
+        } else if file.seek(SeekFrom::Start(u64::from(pe_offset))).is_ok() {
+            let mut buf = [0u8; 6];
+            if file.read_exact(&mut buf).is_ok() && &buf[0..4] == b"PE\0\0" {
+                Some(u16::from_le_bytes([buf[4], buf[5]]))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(m) = machine {
+            return match m {
+                0x8664 => JavaArch::X64,
+                0xAA64 => JavaArch::Arm64,
+                0x014C => JavaArch::X86,
+                _ => JavaArch::Unknown,
+            };
+        }
+    }
+
+    // 2. Linux ELF (\x7FELF)
+    if slice.starts_with(b"\x7FELF") && n >= 20 {
+        let is_be = slice[5] == 2;
+        let e_machine = if is_be {
+            u16::from_be_bytes([slice[18], slice[19]])
+        } else {
+            u16::from_le_bytes([slice[18], slice[19]])
+        };
+        return match e_machine {
+            62 => JavaArch::X64,
+            183 => JavaArch::Arm64,
+            3 => JavaArch::X86,
+            _ => JavaArch::Unknown,
+        };
+    }
+
+    // 3. macOS Mach-O / Universal Fat Binary
+    if n >= 8 {
+        let magic_be = u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]);
+        let magic_le = u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]);
+        match (magic_be, magic_le) {
+            // Mach-O LE 64 / 32
+            (_, 0xFEED_FACF) | (_, 0xFEED_FACE) => {
+                let cputype = u32::from_le_bytes([slice[4], slice[5], slice[6], slice[7]]);
+                return macho_cpu_to_arch(cputype);
+            }
+            // Mach-O BE 64 / 32
+            (0xFEED_FACF, _) | (0xFEED_FACE, _) => {
+                return macho_cpu_to_arch(u32::from_be_bytes([
+                    slice[4], slice[5], slice[6], slice[7],
+                ]));
+            }
+            // Universal Fat Binary (0xCAFEBABE, distinguish from Java class file via nfat_arch <= 32)
+            (0xCAFE_BABE, _) => {
+                let nfat = u32::from_be_bytes([slice[4], slice[5], slice[6], slice[7]]);
+                if (1..=32).contains(&nfat) {
+                    let mut has_arm64 = false;
+                    let mut has_x64 = false;
+                    let mut has_x86 = false;
+                    for i in 0..(nfat as usize) {
+                        let off = 8 + i * 20;
+                        if off + 4 > n {
+                            break;
+                        }
+                        let cpu = u32::from_be_bytes([
+                            slice[off],
+                            slice[off + 1],
+                            slice[off + 2],
+                            slice[off + 3],
+                        ]);
+                        match macho_cpu_to_arch(cpu) {
+                            JavaArch::Arm64 => has_arm64 = true,
+                            JavaArch::X64 => has_x64 = true,
+                            JavaArch::X86 => has_x86 = true,
+                            JavaArch::Unknown => {}
+                        }
+                    }
+                    if std::env::consts::ARCH == "aarch64" && has_arm64 {
+                        return JavaArch::Arm64;
+                    }
+                    if has_x64 {
+                        return JavaArch::X64;
+                    }
+                    if has_arm64 {
+                        return JavaArch::Arm64;
+                    }
+                    if has_x86 {
+                        return JavaArch::X86;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    JavaArch::Unknown
 }
 
-/// 官方启动器（含微软商店版）自带的运行时。目录有两种结构：
-/// `runtime/<组件>/bin/` 和 `runtime/<组件>/<平台>/<组件>/bin/`
+fn macho_cpu_to_arch(cputype: u32) -> JavaArch {
+    match cputype {
+        0x0100_0007 => JavaArch::X64,
+        0x0100_000C => JavaArch::Arm64,
+        7 => JavaArch::X86,
+        _ => JavaArch::Unknown,
+    }
+}
+
+/// 读可执行文件头判断是否 64 位。
+fn executable_is_64bit(path: &Path) -> Option<bool> {
+    match detect_binary_arch(path) {
+        JavaArch::Unknown => None,
+        arch => Some(arch.is_64bit()),
+    }
+}
+
+/// 官方启动器（含微软商店版与 macOS / Linux 官方版）自带的运行时。
 fn collect_official_runtimes(out: &mut Vec<(PathBuf, JavaOrigin)>) {
     let mut roots = Vec::new();
     if let Some(appdata) = std::env::var_os("APPDATA") {
@@ -262,6 +541,26 @@ fn collect_official_runtimes(out: &mut Vec<(PathBuf, JavaOrigin)>) {
                 .join("Local")
                 .join("runtime"),
         );
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        #[cfg(target_os = "macos")]
+        {
+            roots.push(
+                PathBuf::from(&home)
+                    .join("Library")
+                    .join("Application Support")
+                    .join("minecraft")
+                    .join("runtime"),
+            );
+        }
+        #[cfg(target_os = "linux")]
+        {
+            roots.push(PathBuf::from(&home).join(".minecraft").join("runtime"));
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        {
+            let _ = home;
+        }
     }
     for root in roots {
         for component in subdirs(&root) {
@@ -347,6 +646,54 @@ fn collect_registry(out: &mut Vec<(PathBuf, JavaOrigin)>) {
 #[cfg(not(windows))]
 fn collect_registry(_out: &mut Vec<(PathBuf, JavaOrigin)>) {}
 
+/// 补齐 macOS 与 Linux 系统标准目录、SDKMAN 及 Flatpak 沙盒内的 Java 发现。
+fn collect_unix_system_javas(out: &mut Vec<(PathBuf, JavaOrigin)>) {
+    #[cfg(target_os = "macos")]
+    {
+        for dir in subdirs(Path::new("/Library/Java/JavaVirtualMachines")) {
+            out.push((dir, JavaOrigin::System));
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            let user_jvm = PathBuf::from(&home)
+                .join("Library")
+                .join("Java")
+                .join("JavaVirtualMachines");
+            for dir in subdirs(&user_jvm) {
+                out.push((dir, JavaOrigin::System));
+            }
+            for dir in subdirs(
+                &PathBuf::from(&home)
+                    .join(".sdkman")
+                    .join("candidates")
+                    .join("java"),
+            ) {
+                out.push((dir, JavaOrigin::System));
+            }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        for root in ["/usr/lib/jvm", "/usr/java", "/app/jdk"] {
+            for dir in subdirs(Path::new(root)) {
+                out.push((dir, JavaOrigin::System));
+            }
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            let sdkman = PathBuf::from(home)
+                .join(".sdkman")
+                .join("candidates")
+                .join("java");
+            for dir in subdirs(&sdkman) {
+                out.push((dir, JavaOrigin::System));
+            }
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        let _ = out;
+    }
+}
+
 fn subdirs(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
         .map(|entries| {
@@ -370,6 +717,11 @@ mod tests {
             version: version.to_owned(),
             major: major_version(version).unwrap(),
             is_64bit,
+            arch: if is_64bit {
+                JavaArch::X64
+            } else {
+                JavaArch::X86
+            },
             origin: JavaOrigin::System,
             vendor: None,
         }
@@ -468,7 +820,65 @@ mod tests {
     #[test]
     fn compares_versions_numerically() {
         use std::cmp::Ordering;
-        assert_eq!(compare_versions("21.0.10", "21.0.9"), Ordering::Greater);
-        assert_eq!(compare_versions("1.8.0_381", "1.8.0_45"), Ordering::Greater);
+        assert_eq!(
+            lumi_meta::maven::compare_version("21.0.10", "21.0.9"),
+            Ordering::Greater
+        );
+        assert_eq!(
+            lumi_meta::maven::compare_version("1.8.0_381", "1.8.0_45"),
+            Ordering::Greater
+        );
+    }
+
+    #[test]
+    fn detects_pe_elf_and_macho_binary_architectures() {
+        let dir = tempfile::tempdir().unwrap();
+
+        // PE x64 (0x8664)
+        let pe_x64 = dir.path().join("pe_x64.exe");
+        let mut buf = vec![0u8; 128];
+        buf[0] = b'M';
+        buf[1] = b'Z';
+        buf[0x3C] = 0x40;
+        buf[0x40..0x44].copy_from_slice(b"PE\0\0");
+        buf[0x44..0x46].copy_from_slice(&0x8664u16.to_le_bytes());
+        std::fs::write(&pe_x64, &buf).unwrap();
+        assert_eq!(detect_binary_arch(&pe_x64), JavaArch::X64);
+
+        // ELF ARM64 (e_machine = 183)
+        let elf_arm = dir.path().join("elf_arm");
+        let mut elf = vec![0u8; 64];
+        elf[0..4].copy_from_slice(b"\x7FELF");
+        elf[5] = 1; // LE
+        elf[18..20].copy_from_slice(&183u16.to_le_bytes());
+        std::fs::write(&elf_arm, &elf).unwrap();
+        assert_eq!(detect_binary_arch(&elf_arm), JavaArch::Arm64);
+
+        // Mach-O LE 64 x86_64
+        let macho = dir.path().join("macho_x64");
+        let mut mo = vec![0u8; 32];
+        mo[0..4].copy_from_slice(&0xFEED_FACFu32.to_le_bytes());
+        mo[4..8].copy_from_slice(&0x0100_0007u32.to_le_bytes());
+        std::fs::write(&macho, &mo).unwrap();
+        assert_eq!(detect_binary_arch(&macho), JavaArch::X64);
+    }
+
+    #[test]
+    fn inspects_macos_jre_bundle_layout() {
+        let dir = tempfile::tempdir().unwrap();
+        let bundle_home = dir.path().join("jre.bundle/Contents/Home");
+        std::fs::create_dir_all(bundle_home.join("bin")).unwrap();
+        let exe = if cfg!(windows) { "java.exe" } else { "java" };
+        std::fs::write(bundle_home.join("bin").join(exe), b"").unwrap();
+        std::fs::write(
+            bundle_home.join("release"),
+            "JAVA_VERSION=\"1.8.0_442\"\nOS_ARCH=\"aarch64\"\n",
+        )
+        .unwrap();
+
+        let found = inspect(dir.path(), JavaOrigin::Downloaded).unwrap();
+        assert_eq!(found.home, dir.path());
+        assert_eq!(found.major, 8);
+        assert_eq!(found.arch, JavaArch::Arm64);
     }
 }

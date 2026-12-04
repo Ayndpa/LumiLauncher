@@ -88,10 +88,12 @@ pub fn memory_check(
     let recommended = instance
         .as_ref()
         .and_then(|i| i.config.recommended_memory_mb);
-    let check = memory::check(
+    let game_version = instance.as_ref().map(|i| i.config.game_version.as_str());
+    let check = memory::check_for_instance(
         memory_choice(&state, instance.as_ref()),
         &game_dir,
         recommended,
+        game_version,
     );
     if let Some(check) = check.filter(|c| !c.enough) {
         tracing::info!(
@@ -414,4 +416,62 @@ pub fn undo_gpu(state: &AppState) {
     if let Err(error) = gpu::undo_all(&state.gpu_ledger) {
         tracing::warn!(%error, "撤回高性能显卡设置失败");
     }
+}
+
+// ---------- 跨平台底座与 CAS v2 存储治理 ----------
+
+/// 检测 macOS Gatekeeper 是否将应用隔离挂载在 `/AppTranslocation/` 只读随机路径下。
+#[tauri::command]
+#[specta::specta]
+pub fn app_translocation_warning() -> bool {
+    std::env::current_exe()
+        .ok()
+        .is_some_and(|exe| lumi_platform::hal::is_app_translocated_path(&exe))
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageCasGcReport {
+    pub scanned: u32,
+    pub deleted: u32,
+    pub reclaimed_bytes: f64,
+    pub kept_referenced: u32,
+    pub kept_within_grace: u32,
+}
+
+/// 读取全局 CAS v2 去重对象统计（总对象数、占用空间、未引用可回收空间）。
+#[tauri::command]
+#[specta::specta]
+pub async fn storage_cas_stats(
+    state: State<'_, AppState>,
+) -> Result<launcher_core::storage_v2::CasStats, AppError> {
+    let cas = state.cas_store();
+    tauri::async_runtime::spawn_blocking(move || cas.stats())
+        .await
+        .map_err(|e| AppError::new("storage.stats_failed", "读取存储统计失败").with_detail(e))?
+        .map_err(|e| AppError::new("storage.stats_failed", "读取存储统计失败").with_detail(e))
+}
+
+/// 对无人引用的孤儿 CAS v2 对象执行安全垃圾回收（保留 10 分钟内新建对象；游戏运行中拒绝）。
+#[tauri::command]
+#[specta::specta]
+pub async fn storage_cas_gc(state: State<'_, AppState>) -> Result<StorageCasGcReport, AppError> {
+    if any_game_running(&state) {
+        return Err(AppError::new(
+            "storage.busy",
+            "游戏正在运行，请先退出游戏再清理孤儿缓存",
+        ));
+    }
+    let cas = state.cas_store();
+    let rep = tauri::async_runtime::spawn_blocking(move || cas.gc_sweep(10 * 60 * 1000))
+        .await
+        .map_err(|e| AppError::new("storage.gc_failed", "清理存储失败").with_detail(e))?
+        .map_err(|e| AppError::new("storage.gc_failed", "清理存储失败").with_detail(e))?;
+    Ok(StorageCasGcReport {
+        scanned: u32::try_from(rep.scanned).unwrap_or(u32::MAX),
+        deleted: u32::try_from(rep.deleted).unwrap_or(u32::MAX),
+        reclaimed_bytes: rep.reclaimed_bytes as f64,
+        kept_referenced: u32::try_from(rep.kept_referenced).unwrap_or(u32::MAX),
+        kept_within_grace: u32::try_from(rep.kept_within_grace).unwrap_or(u32::MAX),
+    })
 }

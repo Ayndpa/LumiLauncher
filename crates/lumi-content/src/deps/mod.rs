@@ -8,7 +8,6 @@
 //!    精准区分「自动拉入的前置库」与「玩家主动安装的模组」。
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::io::Read;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -19,11 +18,8 @@ use lumi_foundation::fs::{read_json, write_json_atomic};
 
 const DEPS_CACHE_FILE: &str = "mod-deps.json";
 /// 解析规则升级时递增，自动失效旧缓存并重扫 JAR。
-const DEPS_CACHE_VERSION: u32 = 2;
+const DEPS_CACHE_VERSION: u32 = 3;
 const MAX_CACHE_ENTRIES: usize = 2000;
-const MAX_MANIFEST_BYTES: u64 = 2 * 1024 * 1024;
-const MAX_NESTED_JAR_BYTES: u64 = 16 * 1024 * 1024;
-const MAX_NESTED_JARS: usize = 80;
 
 /// 依赖关系引用的一个本地模组。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -182,130 +178,48 @@ fn is_builtin_mod_id(id: &str) -> bool {
     )
 }
 
-fn read_zip_entry<R: Read + std::io::Seek>(
-    archive: &mut zip::ZipArchive<R>,
-    name: &str,
-    limit: u64,
-) -> Option<Vec<u8>> {
-    let entry = archive.by_name(name).ok()?;
-    if entry.size() > limit {
-        return None;
-    }
-    let mut bytes = Vec::new();
-    // 对实际解压流再加一层上限，防止恶意或损坏 ZIP 伪造 entry.size() 耗尽内存
-    entry
-        .take(limit.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .ok()?;
-    if bytes.len() as u64 > limit {
-        return None;
-    }
-    Some(bytes)
-}
-
-/// 离线解析单个 `.jar` 文件提供的模组 ID、必选依赖 ID 与官方库标记。
-/// 读不了（损坏或非 ZIP）返回空元数据，不报错。
+/// 离线解析单个 `.jar` / `.litemod` 文件提供的模组 ID、必选依赖 ID 与官方库标记（统一委托 `jar_probe`）。
 pub(crate) fn read_jar_deps(file: &Path) -> JarDepMeta {
-    let Ok(handle) = std::fs::File::open(file) else {
-        return JarDepMeta::default();
-    };
-    let Ok(mut archive) = zip::ZipArchive::new(handle) else {
+    let Ok(probe) = crate::jar_probe::probe_jar(file) else {
         return JarDepMeta::default();
     };
 
     let mut provided = BTreeSet::new();
     let mut required = BTreeSet::new();
-    let mut is_library = false;
 
-    // 0. JAR Manifest (`META-INF/MANIFEST.MF`)：Forge / NeoForge 库声明 `FMLModType: LIBRARY / GAMELIBRARY`
-    if let Some(bytes) = read_zip_entry(&mut archive, "META-INF/MANIFEST.MF", MAX_MANIFEST_BYTES) {
-        let text = String::from_utf8_lossy(&bytes);
-        if manifest_declares_library(&text) {
-            is_library = true;
+    let mut collect = |p: &crate::jar_probe::JarProbe, include_requires: bool| {
+        if let Some(id) = p.mod_id.as_deref().and_then(normalize_mod_id) {
+            provided.insert(id);
         }
-    }
-
-    // 1. NeoForge / Forge (`META-INF/neoforge.mods.toml`, `META-INF/mods.toml`) + Jar-in-Jar
-    for (toml_path, is_neoforge) in [
-        ("META-INF/neoforge.mods.toml", true),
-        ("META-INF/mods.toml", false),
-    ] {
-        if let Some(bytes) = read_zip_entry(&mut archive, toml_path, MAX_MANIFEST_BYTES) {
-            let text = String::from_utf8_lossy(&bytes);
-            parse_mods_toml(&text, is_neoforge, &mut provided, &mut required);
-            break;
-        }
-    }
-    if let Some(bytes) = read_zip_entry(
-        &mut archive,
-        "META-INF/jarjar/metadata.json",
-        MAX_MANIFEST_BYTES,
-    ) && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes)
-        && let Some(jars) = json["jars"].as_array()
-    {
-        for entry in jars.iter().take(MAX_NESTED_JARS) {
-            let Some(path) = entry["path"].as_str() else {
-                continue;
-            };
-            let clean = path.trim_start_matches('/');
-            if let Some(jar_bytes) = read_zip_entry(&mut archive, clean, MAX_NESTED_JAR_BYTES)
-                && let Ok(mut inner) = zip::ZipArchive::new(std::io::Cursor::new(jar_bytes))
-            {
-                collect_nested_forge_provides(&mut inner, &mut provided);
+        for alias in &p.provides {
+            if let Some(id) = normalize_mod_id(alias) {
+                provided.insert(id);
             }
         }
-    }
-
-    // 2. Fabric (`fabric.mod.json` + 嵌套 `META-INF/jars/*.jar` 子模块 ID，例如 Fabric API)
-    if let Some(bytes) = read_zip_entry(&mut archive, "fabric.mod.json", MAX_MANIFEST_BYTES)
-        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes)
-    {
-        let (nested_paths, fabric_lib) = parse_fabric_json(&json, &mut provided, &mut required);
-        if fabric_lib {
-            is_library = true;
-        }
-        for nested in nested_paths.into_iter().take(MAX_NESTED_JARS) {
-            let clean = nested.trim_start_matches('/');
-            if let Some(jar_bytes) = read_zip_entry(&mut archive, clean, MAX_NESTED_JAR_BYTES)
-                && let Ok(mut inner) = zip::ZipArchive::new(std::io::Cursor::new(jar_bytes))
-                && let Some(inner_json_bytes) =
-                    read_zip_entry(&mut inner, "fabric.mod.json", MAX_MANIFEST_BYTES)
-                && let Ok(inner_json) =
-                    serde_json::from_slice::<serde_json::Value>(&inner_json_bytes)
-            {
-                collect_fabric_provides(&inner_json, &mut provided);
+        for emb in &p.embedded_ids {
+            if let Some(id) = normalize_mod_id(emb) {
+                provided.insert(id);
             }
         }
-    }
-
-    // 3. Quilt (`quilt.mod.json` + 嵌套 `jars`)
-    if let Some(bytes) = read_zip_entry(&mut archive, "quilt.mod.json", MAX_MANIFEST_BYTES)
-        && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes)
-    {
-        let (nested_paths, quilt_lib) = parse_quilt_json(&json, &mut provided, &mut required);
-        if quilt_lib {
-            is_library = true;
-        }
-        for nested in nested_paths.into_iter().take(MAX_NESTED_JARS) {
-            let clean = nested.trim_start_matches('/');
-            if let Some(jar_bytes) = read_zip_entry(&mut archive, clean, MAX_NESTED_JAR_BYTES)
-                && let Ok(mut inner) = zip::ZipArchive::new(std::io::Cursor::new(jar_bytes))
-            {
-                if let Some(inner_bytes) =
-                    read_zip_entry(&mut inner, "quilt.mod.json", MAX_MANIFEST_BYTES)
-                    && let Ok(inner_json) =
-                        serde_json::from_slice::<serde_json::Value>(&inner_bytes)
+        if include_requires {
+            for dep in &p.depends {
+                if dep
+                    .side
+                    .as_deref()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("server"))
                 {
-                    collect_quilt_provides(&inner_json, &mut provided);
-                } else if let Some(inner_bytes) =
-                    read_zip_entry(&mut inner, "fabric.mod.json", MAX_MANIFEST_BYTES)
-                    && let Ok(inner_json) =
-                        serde_json::from_slice::<serde_json::Value>(&inner_bytes)
-                {
-                    collect_fabric_provides(&inner_json, &mut provided);
+                    continue;
+                }
+                if let Some(id) = normalize_mod_id(&dep.id) {
+                    required.insert(id);
                 }
             }
         }
+    };
+
+    collect(&probe, true);
+    for sub in &probe.embedded_probes {
+        collect(sub, false);
     }
 
     // 移除自依赖（例如同一个多模块 JAR 内部声明的相互依赖）
@@ -316,285 +230,8 @@ pub(crate) fn read_jar_deps(file: &Path) -> JarDepMeta {
     JarDepMeta {
         provided_ids: provided.into_iter().collect(),
         required_ids: required.into_iter().collect(),
-        is_library,
+        is_library: probe.is_language_provider_or_library,
     }
-}
-
-fn manifest_declares_library(text: &str) -> bool {
-    for line in text.lines() {
-        let Some((key, val)) = line.split_once(':') else {
-            continue;
-        };
-        if key.trim().eq_ignore_ascii_case("FMLModType") {
-            let kind = val.trim().to_ascii_uppercase();
-            if kind == "LIBRARY" || kind == "GAMELIBRARY" {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-fn collect_nested_forge_provides<R: Read + std::io::Seek>(
-    inner: &mut zip::ZipArchive<R>,
-    provided: &mut BTreeSet<String>,
-) {
-    let mut ignored_req = BTreeSet::new();
-    for (toml_path, is_neoforge) in [
-        ("META-INF/neoforge.mods.toml", true),
-        ("META-INF/mods.toml", false),
-    ] {
-        if let Some(bytes) = read_zip_entry(inner, toml_path, MAX_MANIFEST_BYTES) {
-            let text = String::from_utf8_lossy(&bytes);
-            parse_mods_toml(&text, is_neoforge, provided, &mut ignored_req);
-            break;
-        }
-    }
-}
-
-fn badges_has_library(badges: &serde_json::Value) -> bool {
-    badges.as_array().is_some_and(|list| {
-        list.iter()
-            .filter_map(|v| v.as_str())
-            .any(|b| b.trim().eq_ignore_ascii_case("library"))
-    })
-}
-
-fn collect_fabric_provides(json: &serde_json::Value, provided: &mut BTreeSet<String>) {
-    if let Some(id) = json["id"].as_str().and_then(normalize_mod_id) {
-        provided.insert(id);
-    }
-    if let Some(list) = json["provides"].as_array() {
-        for item in list {
-            if let Some(id) = item.as_str().and_then(normalize_mod_id) {
-                provided.insert(id);
-            }
-        }
-    }
-}
-
-fn parse_fabric_json(
-    json: &serde_json::Value,
-    provided: &mut BTreeSet<String>,
-    required: &mut BTreeSet<String>,
-) -> (Vec<String>, bool) {
-    collect_fabric_provides(json, provided);
-    let is_library = badges_has_library(&json["custom"]["modmenu"]["badges"]);
-    if let Some(deps) = json["depends"].as_object() {
-        for key in deps.keys() {
-            if let Some(id) = normalize_mod_id(key) {
-                required.insert(id);
-            }
-        }
-    }
-    let mut nested = Vec::new();
-    if let Some(jars) = json["jars"].as_array() {
-        for entry in jars {
-            if let Some(file) = entry["file"].as_str() {
-                nested.push(file.to_owned());
-            }
-        }
-    }
-    (nested, is_library)
-}
-
-fn collect_quilt_provides(json: &serde_json::Value, provided: &mut BTreeSet<String>) {
-    let loader = &json["quilt_loader"];
-    if let Some(id) = loader["id"].as_str().and_then(normalize_mod_id) {
-        provided.insert(id);
-    }
-    if let Some(provides) = loader["provides"].as_array() {
-        for entry in provides {
-            let raw = entry.as_str().or_else(|| entry["id"].as_str());
-            if let Some(id) = raw.and_then(normalize_mod_id) {
-                provided.insert(id);
-            }
-        }
-    }
-}
-
-fn parse_quilt_json(
-    json: &serde_json::Value,
-    provided: &mut BTreeSet<String>,
-    required: &mut BTreeSet<String>,
-) -> (Vec<String>, bool) {
-    collect_quilt_provides(json, provided);
-    let loader = &json["quilt_loader"];
-    let is_library = badges_has_library(&json["modmenu"]["badges"])
-        || badges_has_library(&loader["metadata"]["modmenu"]["badges"]);
-    if let Some(depends) = loader["depends"].as_array() {
-        for entry in depends {
-            if let Some(id) = entry.as_str().and_then(normalize_mod_id) {
-                required.insert(id);
-                continue;
-            }
-            if entry["optional"].as_bool() == Some(true) {
-                continue;
-            }
-            if let Some(id) = entry["id"].as_str().and_then(normalize_mod_id) {
-                required.insert(id);
-            }
-        }
-    }
-    let mut nested = Vec::new();
-    if let Some(jars) = loader["jars"].as_array() {
-        for entry in jars {
-            if let Some(path) = entry.as_str() {
-                nested.push(path.to_owned());
-            }
-        }
-    }
-    (nested, is_library)
-}
-
-/// 解析 `neoforge.mods.toml` / `mods.toml` 中的全部 `[[mods]]` 与 `[[dependencies.*]]` 表。
-fn parse_mods_toml(
-    text: &str,
-    is_neoforge: bool,
-    provided: &mut BTreeSet<String>,
-    required: &mut BTreeSet<String>,
-) {
-    enum Section {
-        None,
-        Mod,
-        Dep {
-            mod_id: Option<String>,
-            mandatory: Option<bool>,
-            dep_type: Option<String>,
-            side: Option<String>,
-        },
-    }
-
-    let flush_dep = |sec: &Section, required: &mut BTreeSet<String>| {
-        if let Section::Dep {
-            mod_id: Some(raw_id),
-            mandatory,
-            dep_type,
-            side,
-        } = sec
-        {
-            // 仅服务端依赖在客户端启动器中跳过
-            if side
-                .as_deref()
-                .is_some_and(|s| s.eq_ignore_ascii_case("server"))
-            {
-                return;
-            }
-            let is_required = if let Some(kind) = dep_type.as_deref() {
-                kind.eq_ignore_ascii_case("required")
-            } else if let Some(flag) = mandatory {
-                *flag
-            } else {
-                // NeoForge 20.5+ 规范：省略 type 与 mandatory 时默认为 required
-                is_neoforge
-            };
-            if is_required && let Some(id) = normalize_mod_id(raw_id) {
-                required.insert(id);
-            }
-        }
-    };
-
-    let mut section = Section::None;
-    for raw_line in text.lines() {
-        let line = strip_toml_comment(raw_line).trim();
-        if line.is_empty() {
-            continue;
-        }
-        if line.starts_with('[') {
-            flush_dep(&section, required);
-            let compact = line.replace(' ', "");
-            if compact == "[[mods]]" {
-                section = Section::Mod;
-            } else if compact.starts_with("[[dependencies.") && compact.ends_with("]]") {
-                section = Section::Dep {
-                    mod_id: None,
-                    mandatory: None,
-                    dep_type: None,
-                    side: None,
-                };
-            } else {
-                section = Section::None;
-            }
-            continue;
-        }
-        let Some((k, v)) = line.split_once('=') else {
-            continue;
-        };
-        let key = k.trim();
-        let val = v.trim();
-        match &mut section {
-            Section::Mod => {
-                if key == "modId"
-                    && let Some(id) = unquote_toml(val).and_then(normalize_mod_id)
-                {
-                    provided.insert(id);
-                }
-            }
-            Section::Dep {
-                mod_id,
-                mandatory,
-                dep_type,
-                side,
-            } => match key {
-                "modId" => {
-                    if let Some(s) = unquote_toml(val) {
-                        *mod_id = Some(s.to_owned());
-                    }
-                }
-                "mandatory" => {
-                    if val.eq_ignore_ascii_case("true") {
-                        *mandatory = Some(true);
-                    } else if val.eq_ignore_ascii_case("false") {
-                        *mandatory = Some(false);
-                    }
-                }
-                "type" => {
-                    if let Some(s) = unquote_toml(val) {
-                        *dep_type = Some(s.to_owned());
-                    }
-                }
-                "side" => {
-                    if let Some(s) = unquote_toml(val) {
-                        *side = Some(s.to_owned());
-                    }
-                }
-                _ => {}
-            },
-            Section::None => {}
-        }
-    }
-    flush_dep(&section, required);
-}
-
-/// 去掉行尾 `# 注释`（忽略引号内的 `#`）。
-fn strip_toml_comment(line: &str) -> &str {
-    let mut in_single = false;
-    let mut in_double = false;
-    let mut escaped = false;
-    for (idx, ch) in line.char_indices() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        match ch {
-            '\\' if in_double => escaped = true,
-            '"' if !in_single => in_double = !in_double,
-            '\'' if !in_double => in_single = !in_single,
-            '#' if !in_single && !in_double => return &line[..idx],
-            _ => {}
-        }
-    }
-    line
-}
-
-fn unquote_toml(value: &str) -> Option<&str> {
-    let quote = value.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-    if value.starts_with("'''") || value.starts_with("\"\"\"") {
-        return None;
-    }
-    let rest = &value[1..];
-    let end = rest.find(quote)?;
-    Some(&rest[..end])
 }
 
 struct ModNode {

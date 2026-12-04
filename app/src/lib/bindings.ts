@@ -419,6 +419,12 @@ export const commands = {
 	javaRemove: (id: string) => typedError<JavaOverview, AppError>(__TAURI_INVOKE("java_remove", { id })),
 	/**  删掉一个启动器下载的 Java（真的删文件；需要时启动器会再下载）。游戏开着时不删。 */
 	javaDelete: (id: string) => typedError<JavaOverview, AppError>(__TAURI_INVOKE("java_delete", { id })),
+	/**  检测 macOS Gatekeeper 是否将应用隔离挂载在 `/AppTranslocation/` 只读随机路径下。 */
+	appTranslocationWarning: () => __TAURI_INVOKE<boolean>("app_translocation_warning"),
+	/**  读取全局 CAS v2 去重对象统计（总对象数、占用空间、未引用可回收空间）。 */
+	storageCasStats: () => typedError<CasStats, AppError>(__TAURI_INVOKE("storage_cas_stats")),
+	/**  对无人引用的孤儿 CAS v2 对象执行安全垃圾回收（保留 10 分钟内新建对象；游戏运行中拒绝）。 */
+	storageCasGc: () => typedError<StorageCasGcReport, AppError>(__TAURI_INVOKE("storage_cas_gc")),
 	/**  实例「设置」页签里的内容。 */
 	instancesSettingsGet: (instanceId: string) => typedError<InstanceSettingsView, AppError>(__TAURI_INVOKE("instances_settings_get", { instanceId })),
 	/**  保存实例的名字和单独设置（只改显示名，文件夹名不变）。改完下次启动生效。 */
@@ -768,6 +774,13 @@ export type CacheCleanResult = {
 	removedFiles: number,
 };
 
+export type CasStats = {
+	objectCount: number,
+	totalBytes: number | null,
+	referencedObjects: number,
+	unreferencedBytes: number | null,
+};
+
 export type ChangeType = "added" | "removed" | "updated" | "enabled" | "disabled";
 
 export type ClaimEntry = {
@@ -812,6 +825,14 @@ export type ClaimState =
 
 /**  补件的进度变了（认领了一个文件、拖错了、结束了……）。 */
 export type ClaimUpdated = ClaimSnapshot;
+
+/**  启动 classpath 去重与 ASM 版本诊断摘要 */
+export type ClasspathDiagSummary = {
+	asmVersion: string | null,
+	duplicateResolvedCount: number,
+	totalLibraries: number,
+	resolvedConflicts: string[],
+};
 
 /**  并发调度模式 */
 export type ConcurrencyMode = "auto" | "manual";
@@ -1665,6 +1686,18 @@ export type LaunchRecord = {
 	exitCode: number | null,
 	/**  这一次进没进过世界 */
 	reachedWorld: boolean,
+	/**  这一次是否抵达过主菜单 */
+	reachedMainMenu?: boolean,
+	/**  辅助加载器或桥接（例如 OptiFine / LiteLoader / Cleanroom / lwjgl3ify） */
+	auxiliaryLoaders?: string[],
+	/**  已脱敏的启动 JVM 参数列表 */
+	jvmArgs?: string[],
+	/**  启动 classpath 去重与 ASM 版本摘要 */
+	classpathSummary?: ClasspathDiagSummary | null,
+	/**  启动阶段耗时（准备/窗口/主菜单/世界） */
+	timings?: LaunchTimings | null,
+	/**  关键运行期告警摘录（已脱敏、去重） */
+	logWarnings?: string[],
 	/**  没启动起来时的原因（中文人话） */
 	error: string | null,
 	/**  准备失败时的稳定错误编号。旧记录没有这一项。 */
@@ -1681,6 +1714,14 @@ export type LaunchRecord = {
 export type LaunchRecordSaved = {
 	instanceId: string,
 	recordId: string,
+};
+
+/**  启动各阶段耗时分解（毫秒） */
+export type LaunchTimings = {
+	prepareMs: number | null,
+	spawnToWindowMs: number | null,
+	spawnToMenuMs: number | null,
+	spawnToWorldMs: number | null,
 };
 
 /**  是哪家启动器的东西 */
@@ -2227,15 +2268,15 @@ export type PlayRequest = {
 
 export type PreflightIssue = {
 	kind: PreflightIssueKind,
-	/**  出问题的模组名称（Java 检查时为空） */
+	/**  出问题的模组名称（版本整体 Java 检查时为空） */
 	modName: string | null,
-	/**  缺失的前置 ID、重复的 modId、所需 Java 版本或模组声明的加载器 */
+	/**  缺失的前置 ID、重复的 modId、所需 Java 区间、版本范围或冲突目标 */
 	target: string,
-	/**  补充说明（例如涉及的两个文件名、当前 Java 版本） */
+	/**  补充说明（涉及的文件名、实际版本或原因） */
 	detail: string,
 };
 
-export type PreflightIssueKind = "javaTooOld" | "wrongLoader" | "duplicateModId" | "missingDependency";
+export type PreflightIssueKind = "javaTooOld" | "javaIncompatible" | "wrongLoader" | "duplicateModId" | "missingDependency" | "incompatibleDependencyVersion" | "mixinConflict";
 
 export type PreflightReport = {
 	issues: PreflightIssue[],
@@ -2582,6 +2623,14 @@ export type SlimeGridResult = {
 	radius: number,
 	slimeCount: number,
 	cells: SlimeCell[],
+};
+
+export type StorageCasGcReport = {
+	scanned: number,
+	deleted: number,
+	reclaimedBytes: number | null,
+	keptReferenced: number,
+	keptWithinGrace: number,
 };
 
 /**  磁盘占用分项报告（前端统一用 f64 字节数，避免 JS 精度丢失） */

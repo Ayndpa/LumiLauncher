@@ -91,6 +91,17 @@ impl From<&ContentItem> for RecordedMod {
     }
 }
 
+/// 启动各阶段耗时分解（毫秒）
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchTimings {
+    pub prepare_ms: Option<u32>,
+    pub spawn_to_window_ms: Option<u32>,
+    pub spawn_to_menu_ms: Option<u32>,
+    pub spawn_to_world_ms: Option<u32>,
+}
+
 /// 一次启动的概要（`<编号>.json`，也原样给界面）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -115,6 +126,24 @@ pub struct LaunchRecord {
     pub exit_code: Option<i32>,
     /// 这一次进没进过世界
     pub reached_world: bool,
+    /// 这一次是否抵达过主菜单
+    #[serde(default)]
+    pub reached_main_menu: bool,
+    /// 辅助加载器或桥接（例如 OptiFine / LiteLoader / Cleanroom / lwjgl3ify）
+    #[serde(default)]
+    pub auxiliary_loaders: Vec<String>,
+    /// 已脱敏的启动 JVM 参数列表
+    #[serde(default)]
+    pub jvm_args: Vec<String>,
+    /// 启动 classpath 去重与 ASM 版本摘要
+    #[serde(default)]
+    pub classpath_summary: Option<lumi_install::ClasspathDiagSummary>,
+    /// 启动阶段耗时（准备/窗口/主菜单/世界）
+    #[serde(default)]
+    pub timings: Option<LaunchTimings>,
+    /// 关键运行期告警摘录（已脱敏、去重）
+    #[serde(default)]
+    pub log_warnings: Vec<String>,
     /// 没启动起来时的原因（中文人话）
     pub error: Option<String>,
     /// 准备失败时的稳定错误编号。旧记录没有这一项。
@@ -154,6 +183,12 @@ impl LaunchRecord {
             outcome: LaunchOutcome::Running,
             exit_code: None,
             reached_world: false,
+            reached_main_menu: false,
+            auxiliary_loaders: Vec::new(),
+            jvm_args: Vec::new(),
+            classpath_summary: None,
+            timings: None,
+            log_warnings: Vec::new(),
             error: None,
             error_code: None,
             has_crash_report: false,
@@ -170,9 +205,12 @@ pub struct RecordEnd {
     pub outcome: LaunchOutcome,
     pub exit_code: Option<i32>,
     pub reached_world: bool,
+    pub reached_main_menu: bool,
     pub error: Option<String>,
     /// 游戏输出里写的崩溃报告位置（只认实例自己 `crash-reports` 里的文件）
     pub crash_report: Option<String>,
+    pub timings: Option<LaunchTimings>,
+    pub log_warnings: Vec<String>,
 }
 
 /// 一次启动的记录正在写。
@@ -223,8 +261,27 @@ impl RecordWriter {
         self.save();
     }
 
+    pub fn set_prepared_meta(
+        &mut self,
+        auxiliary_loaders: Vec<String>,
+        jvm_args: Vec<String>,
+        classpath_summary: Option<lumi_install::ClasspathDiagSummary>,
+    ) {
+        self.record.auxiliary_loaders = auxiliary_loaders;
+        self.record.jvm_args = jvm_args;
+        self.record.classpath_summary = classpath_summary;
+        self.save();
+    }
+
     pub fn set_failure_code(&mut self, code: &str) {
         self.record.error_code = Some(code.to_owned());
+    }
+
+    pub fn mark_reached_main_menu(&mut self) {
+        if !self.record.reached_main_menu {
+            self.record.reached_main_menu = true;
+            self.save();
+        }
     }
 
     /// 这一次进过世界（立刻写进概要：启动器中途被关掉也知道进过）
@@ -242,6 +299,18 @@ impl RecordWriter {
         }
         let elapsed = self.started.elapsed().as_secs();
         for line in lines {
+            if matches!(line.level, LogLevel::Warn | LogLevel::Error)
+                && self.record.log_warnings.len() < 25
+            {
+                let snippet = redact(&line.message)
+                    .trim()
+                    .chars()
+                    .take(240)
+                    .collect::<String>();
+                if !snippet.is_empty() && !self.record.log_warnings.contains(&snippet) {
+                    self.record.log_warnings.push(snippet);
+                }
+            }
             let entry = format_entry(elapsed, line);
             self.record.log_lines = self.record.log_lines.saturating_add(1);
             self.written += entry.len() as u64 + 1;
@@ -321,7 +390,20 @@ impl RecordWriter {
         self.record.outcome = end.outcome;
         self.record.exit_code = end.exit_code;
         self.record.reached_world |= end.reached_world;
+        self.record.reached_main_menu |= end.reached_main_menu;
         self.record.error = end.error;
+        if let Some(timings) = end.timings {
+            self.record.timings = Some(timings);
+        }
+        for warn in end.log_warnings {
+            if self.record.log_warnings.len() >= 25 {
+                break;
+            }
+            let cleaned = redact(&warn).trim().to_owned();
+            if !cleaned.is_empty() && !self.record.log_warnings.contains(&cleaned) {
+                self.record.log_warnings.push(cleaned);
+            }
+        }
         self.save();
         self.record
     }
@@ -654,8 +736,11 @@ mod tests {
             outcome,
             exit_code: Some(0),
             reached_world: true,
+            reached_main_menu: true,
             error: None,
             crash_report: None,
+            timings: None,
+            log_warnings: Vec::new(),
         }
     }
 

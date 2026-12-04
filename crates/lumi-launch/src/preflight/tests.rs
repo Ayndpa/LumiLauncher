@@ -5,7 +5,7 @@ use zip::write::SimpleFileOptions;
 use super::*;
 
 fn write_jar(path: &Path, files: &[(&str, &[u8])]) {
-    let file = File::create(path).unwrap();
+    let file = std::fs::File::create(path).unwrap();
     let mut zip = zip::ZipWriter::new(file);
     let opts = SimpleFileOptions::default();
     for (name, bytes) in files {
@@ -409,31 +409,226 @@ fn preflight_flags_java_too_old_when_mod_requires_newer_java_than_mc() {
 
 #[test]
 fn neoforge_20_5_omitted_dependency_type_defaults_to_required() {
-    let toml = r#"
+    let dir = tempfile::tempdir().unwrap();
+    let nf = dir.path().join("nf.jar");
+    write_jar(
+        &nf,
+        &[(
+            "META-INF/neoforge.mods.toml",
+            br#"
 [[mods]]
 modId="demo"
 
 [[dependencies.demo]]
 modId="architectury"
 side="BOTH"
-"#;
-    let mut ids = Vec::new();
-    let mut display_name = None;
-    let mut deps = Vec::new();
-    parse_mods_toml(toml, &mut ids, &mut display_name, &mut deps, true);
-    assert_eq!(ids, vec!["demo"]);
-    assert_eq!(deps, vec!["architectury"]);
+"#,
+        )],
+    );
+    let nf_probe = lumi_content::jar_probe::probe_jar(&nf).unwrap();
+    assert_eq!(nf_probe.mod_id.as_deref(), Some("demo"));
+    assert!(nf_probe.depends.iter().any(|d| d.id == "architectury"));
 
     // Legacy Forge omitting mandatory/type does NOT default to required
-    let mut forge_ids = Vec::new();
-    let mut forge_display = None;
-    let mut forge_deps = Vec::new();
-    parse_mods_toml(
-        toml,
-        &mut forge_ids,
-        &mut forge_display,
-        &mut forge_deps,
-        false,
+    let forge = dir.path().join("forge.jar");
+    write_jar(
+        &forge,
+        &[(
+            "META-INF/mods.toml",
+            br#"
+[[mods]]
+modId="demo"
+
+[[dependencies.demo]]
+modId="architectury"
+side="BOTH"
+"#,
+        )],
     );
-    assert!(forge_deps.is_empty());
+    let forge_probe = lumi_content::jar_probe::probe_jar(&forge).unwrap();
+    assert!(forge_probe.depends.is_empty());
+}
+
+#[test]
+fn quilt_provides_mcmod_info_and_inline_table_toml() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+
+    write_jar(
+        &mods.join("quilt-lib.jar"),
+        &[(
+            "quilt.mod.json",
+            br#"{"schema_version":1,"quilt_loader":{"id":"myq","provides":["alias_a",{"id":"alias_b"}]}}"#,
+        )],
+    );
+    let q = lumi_content::jar_probe::probe_jar(&mods.join("quilt-lib.jar")).unwrap();
+    assert!(q.provides.contains(&"alias_a".to_owned()));
+    assert!(q.provides.contains(&"alias_b".to_owned()));
+
+    write_jar(
+        &mods.join("legacy-addon.jar"),
+        &[(
+            "mcmod.info",
+            br#"{"modList":[{"modid":"legacyaddon","name":"Legacy Addon","requiredMods":["CodeChickenLib@3.2.0"]}]}"#,
+        )],
+    );
+    let mc = lumi_content::jar_probe::probe_jar(&mods.join("legacy-addon.jar")).unwrap();
+    assert_eq!(mc.mod_id.as_deref(), Some("legacyaddon"));
+    assert_eq!(mc.name.as_deref(), Some("Legacy Addon"));
+    assert!(mc.depends.iter().any(|d| d.id == "CodeChickenLib"));
+
+    let multiline = dir.path().join("multiline.jar");
+    write_jar(
+        &multiline,
+        &[(
+            "META-INF/mods.toml",
+            br#"
+[[mods]]
+modId="ml"
+description="""
+multi
+[[dependencies.fake]]
+"""
+
+[dependencies]
+ml=[{modId="jei",mandatory=true}]
+"#,
+        )],
+    );
+    let ml_probe = lumi_content::jar_probe::probe_jar(&multiline).unwrap();
+    assert_eq!(ml_probe.mod_id.as_deref(), Some("ml"));
+    assert!(ml_probe.depends.iter().any(|d| d.id == "jei"));
+}
+
+#[test]
+fn detects_launchwrapper_java_8_upper_bound_and_optifine_shader_conflict() {
+    let dir = tempfile::tempdir().unwrap();
+    let game = GameDir::new(dir.path().to_path_buf());
+    let config = lumi_instance::InstanceConfig::new(
+        "OF 1.8.9",
+        "1.8.9",
+        Some(lumi_instance::LoaderRef {
+            kind: LoaderKind::Forge,
+            version: "11.15.1.2318".into(),
+        }),
+    );
+    let instance = lumi_instance::register(&game, "of-1.8.9", &config).unwrap();
+    let ver_id = instance.version_id();
+    let ver_dir = game.version_dir(&ver_id).unwrap();
+    std::fs::create_dir_all(&ver_dir).unwrap();
+    std::fs::write(
+        ver_dir.join(format!("{ver_id}.json")),
+        format!(
+            r#"{{"id":"{ver_id}","type":"release","mainClass":"net.minecraft.launchwrapper.Launch","libraries":[{{"name":"net.minecraft:launchwrapper:1.12"}}]}}"#
+        ),
+    )
+    .unwrap();
+    let inst_dir = game.instance_dir("of-1.8.9").unwrap();
+    let mods = inst_dir.join("mods");
+    std::fs::create_dir_all(mods.join("1.8.9")).unwrap();
+    write_jar(
+        &mods.join("OptiFine_1.8.9_HD_U_M5.jar"),
+        &[(
+            "META-INF/MANIFEST.MF",
+            b"Manifest-Version: 1.0\r\nTweakClass: optifine.OptiFineForge\r\n Tweaker\r\n",
+        )],
+    );
+    write_jar(
+        &mods.join("1.8.9/sodium-fake.jar"),
+        &[(
+            "META-INF/mods.toml",
+            br#"[[mods]]
+modId="sodium"
+displayName="Sodium"
+version="0.5.0"
+"#,
+        )],
+    );
+
+    let report = check(&game, &instance, Some(17));
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|i| i.kind == PreflightIssueKind::JavaIncompatible)
+    );
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|i| i.kind == PreflightIssueKind::MixinConflict)
+    );
+}
+
+#[test]
+fn kotlinforforge_langprovider_satisfies_i18nupdatemod_with_no_false_positives() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+
+    // KotlinForForge (-all.jar): FMLModType: LANGPROVIDER + jarjar + service locator + mods.toml
+    let mut kff_inner = std::io::Cursor::new(Vec::new());
+    {
+        let mut z = zip::ZipWriter::new(&mut kff_inner);
+        z.start_file("META-INF/mods.toml", SimpleFileOptions::default())
+            .unwrap();
+        z.write_all(
+            br#"[[mods]]
+modId="kotlinforforge"
+version="4.12.0"
+displayName="Kotlin for Forge"
+"#,
+        )
+        .unwrap();
+        z.finish().unwrap();
+    }
+    write_jar(
+        &mods.join("kotlinforforge-4.12.0-all.jar"),
+        &[
+            (
+                "META-INF/MANIFEST.MF",
+                b"Manifest-Version: 1.0\r\nFMLModType: LANGPROVIDER\r\nImplementation-Version: 4.12.0\r\n",
+            ),
+            (
+                "META-INF/jarjar/metadata.json",
+                br#"{"jars":[{"identifier":{"group":"thedarkcolour","artifact":"kfflang"},"path":"META-INF/jarjar/kfflang-4.12.0.jar"}]}"#,
+            ),
+            (
+                "META-INF/services/net.minecraftforge.forgespi.locating.IModLocator",
+                b"thedarkcolour.kotlinforforge.KotlinModLocator\n",
+            ),
+            ("META-INF/jarjar/kfflang-4.12.0.jar", kff_inner.get_ref()),
+        ],
+    );
+    write_jar(
+        &mods.join("I18nUpdateMod-3.7.0-all.jar"),
+        &[
+            (
+                "META-INF/MANIFEST.MF",
+                b"Manifest-Version: 1.0\r\nImplementation-Version: 3.7.0\r\n",
+            ),
+            (
+                "META-INF/neoforge.mods.toml",
+                br#"
+modLoader="kotlinforforge"
+[[mods]]
+modId="i18nupdatemod"
+version="${file.jarVersion}"
+displayName="I18nUpdateMod"
+[[dependencies.i18nupdatemod]]
+modId="kotlinforforge"
+type="required"
+versionRange="[4.0,)"
+"#,
+            ),
+        ],
+    );
+
+    let (checked, issues) = check_mods_dir(&mods, Some(LoaderKind::NeoForge));
+    assert_eq!(checked, 2);
+    assert!(
+        issues.is_empty(),
+        "KotlinForForge + I18nUpdateMod 不应误报：{issues:?}"
+    );
 }

@@ -1,11 +1,9 @@
 //! 日志手动上传至 mclo.gs。
 //!
-//! 严禁自动上传！必须由用户点击确认后调用；上传前强制经过 [`lumi_foundation::redact::redact`] 脱敏，
-//! 并额外抹除本机 Windows 用户目录名，保护玩家隐私与账号凭据。
+//! 严禁自动上传！必须由用户点击确认后调用；上传前强制经过
+//! [`lumi_foundation::redact::sanitize_shared_log`] 执行统一全量脱敏，
+//! 抹除凭据、JWT、三端用户主目录、非回环 IP 与联机服务器地址，保护玩家隐私。
 
-use std::sync::LazyLock;
-
-use regex::Regex;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 
@@ -39,15 +37,9 @@ struct MclogsResponse {
     error: Option<String>,
 }
 
-#[allow(clippy::expect_used)] // 常量正则，单元测试覆盖
-static USER_PATH_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)([A-Z]:\\Users\\)([^\\/\r\n"'\s]+)"#).expect("用户路径脱敏正则必须合法")
-});
-
-/// 脱敏并裁剪待上传日志：去令牌、去 JWT、隐藏 Windows 用户名路径，超出 2 MiB 保留尾部最新片段。
+/// 脱敏并裁剪待上传日志：去令牌、去 JWT、隐藏三端主目录与非回环 IP，超出 2 MiB 保留尾部最新片段。
 pub fn sanitize_for_upload(raw: &str) -> String {
-    let redacted = lumi_foundation::redact::redact(raw);
-    let masked = USER_PATH_RE.replace_all(&redacted, "${1}<user>");
+    let masked = lumi_foundation::redact::sanitize_shared_log(raw, None, None, None);
     let text = masked.trim();
     if text.len() <= MAX_UPLOAD_BYTES {
         return text.to_owned();
@@ -100,12 +92,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sanitizes_tokens_and_windows_user_paths() {
-        let input = r#"Running from C:\Users\Alice\AppData\Roaming\.minecraft with --accessToken secret123 and Authorization: Bearer tok999"#;
+    fn sanitizes_tokens_paths_ips_and_preserves_java_versions() {
+        let input = concat!(
+            "Java 26.0.2.1 running from C",
+            r":\Users\Alice\AppData\Roaming\.minecraft ",
+            "and /Users/Bob/Library/lumi and /home/Player/mc and C:/Users/Steve/mods ",
+            "Connecting to play.example.net, 25565 peer=203.0.113.10 ",
+            "with --accessToken secret123 and Authorization: Bearer tok999",
+        );
         let out = sanitize_for_upload(input);
-        assert!(out.contains(r"C:\Users\<user>\AppData"));
-        assert!(!out.contains("Alice"));
-        assert!(!out.contains("secret123"));
-        assert!(!out.contains("tok999"));
+        assert!(out.contains("Java 26.0.2.1"), "{out}");
+        assert!(out.contains(r"<USER_HOME>\AppData"), "{out}");
+        assert!(out.contains("<USER_HOME>/Library/lumi"), "{out}");
+        assert!(out.contains("<USER_HOME>/mc"), "{out}");
+        assert!(out.contains("<USER_HOME>/mods"), "{out}");
+        for leaked in [
+            "Alice",
+            "Bob",
+            "Player",
+            "Steve",
+            "secret123",
+            "tok999",
+            "play.example.net",
+            "203.0.113.10",
+        ] {
+            assert!(!out.contains(leaked), "泄漏了 {leaked}：{out}");
+        }
     }
 }

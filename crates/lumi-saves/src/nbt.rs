@@ -1,12 +1,14 @@
-//! 最小的 NBT 读写器：够读 `level.dat`、读写 `servers.dat` 就行（按公开格式自己实现）。
+//! 轻量全功能 NBT 读写器：支持 `level.dat`、`servers.dat`、`.mca` 区块与建筑投影文件（按公开格式实现）。
 //!
 //! 格式：大端；每个带名字的标签是「类型 1 字节 + 名字（2 字节长度 + 修改版 UTF-8）+ 内容」。
-//! 数组类（字节数组、整数数组、长整数数组）只记长度、不留内容，`level.dat` 里用不到它们。
-//! 存档可能被改坏，所以每次读之前都检查剩余长度，嵌套最多 64 层。
+//! 完整无损保留字节数组、整数数组与长整数数组，受 `MAX_LEVEL_BYTES` / `MAX_NBT_BYTES`（≤ 32 MiB）上限保护。
+//! 每次读取均检查剩余字节并限制预分配上限，嵌套最多 64 层。
 
 use std::collections::BTreeMap;
+use std::io::Write;
 
 const MAX_DEPTH: usize = 64;
+const MAX_ARRAY_PREALLOC: usize = 65_536;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -19,8 +21,9 @@ pub enum Value {
     String(String),
     List(Vec<Value>),
     Compound(BTreeMap<String, Value>),
-    /// 字节数组、整数数组、长整数数组：只记元素个数
-    Array(usize),
+    ByteArray(Vec<i8>),
+    IntArray(Vec<i32>),
+    LongArray(Vec<i64>),
 }
 
 impl Value {
@@ -48,6 +51,27 @@ impl Value {
             _ => None,
         }
     }
+
+    pub fn as_i8_array(&self) -> Option<&[i8]> {
+        match self {
+            Value::ByteArray(arr) => Some(arr),
+            _ => None,
+        }
+    }
+
+    pub fn as_i32_array(&self) -> Option<&[i32]> {
+        match self {
+            Value::IntArray(arr) => Some(arr),
+            _ => None,
+        }
+    }
+
+    pub fn as_i64_array(&self) -> Option<&[i64]> {
+        match self {
+            Value::LongArray(arr) => Some(arr),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -60,9 +84,7 @@ pub enum NbtError {
     TooDeep,
     #[error("根标签不是复合标签")]
     NotCompound,
-    #[error("这份数据里有数组，读的时候没保留内容，不能原样写回")]
-    ArrayNotKept,
-    #[error("字符串太长")]
+    #[error("字符串或数组太长")]
     TooLong,
 }
 
@@ -126,15 +148,30 @@ impl Reader<'_> {
             4 => Value::Long(i64::from_be_bytes(self.array()?)),
             5 => Value::Float(f32::from_be_bytes(self.array()?)),
             6 => Value::Double(f64::from_be_bytes(self.array()?)),
-            7 | 11 | 12 => {
-                let size = match tag {
-                    7 => 1,
-                    11 => 4,
-                    _ => 8,
-                };
-                let len = self.length(size)?;
-                self.take(len * size)?;
-                Value::Array(len)
+            7 => {
+                let len = self.length(1)?;
+                let raw = self.take(len)?;
+                let mut out = Vec::with_capacity(len.min(MAX_ARRAY_PREALLOC));
+                for &b in raw {
+                    out.push(b as i8);
+                }
+                Value::ByteArray(out)
+            }
+            11 => {
+                let len = self.length(4)?;
+                let mut out = Vec::with_capacity(len.min(MAX_ARRAY_PREALLOC));
+                for _ in 0..len {
+                    out.push(i32::from_be_bytes(self.array()?));
+                }
+                Value::IntArray(out)
+            }
+            12 => {
+                let len = self.length(8)?;
+                let mut out = Vec::with_capacity(len.min(MAX_ARRAY_PREALLOC));
+                for _ in 0..len {
+                    out.push(i64::from_be_bytes(self.array()?));
+                }
+                Value::LongArray(out)
             }
             8 => Value::String(self.string()?),
             9 => {
@@ -206,7 +243,6 @@ fn decode_modified_utf8(bytes: &[u8]) -> String {
 // ---------- 写 ----------
 
 /// 把根复合标签写成 NBT 字节（不压缩；`servers.dat` 就是这种）。
-/// 读的时候数组只记了长度，遇到就报错，免得把用户的文件写坏。
 pub fn write(root: &Value) -> Result<Vec<u8>, NbtError> {
     let Value::Compound(_) = root else {
         return Err(NbtError::NotCompound);
@@ -218,6 +254,22 @@ pub fn write(root: &Value) -> Result<Vec<u8>, NbtError> {
     Ok(out)
 }
 
+/// 将根复合标签压缩为 Gzip NBT 字节（如 `level.dat` / `.litematic`）。
+pub fn write_gzip_nbt(root: &Value) -> Result<Vec<u8>, std::io::Error> {
+    let raw = write(root).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    enc.write_all(&raw)?;
+    enc.finish()
+}
+
+/// 将根复合标签压缩为 Zlib NBT 字节（如 `.mca` 区块压缩体类型 2）。
+pub fn write_zlib_chunk_nbt(root: &Value) -> Result<Vec<u8>, std::io::Error> {
+    let raw = write(root).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    enc.write_all(&raw)?;
+    enc.finish()
+}
+
 fn tag_of(value: &Value) -> Result<u8, NbtError> {
     Ok(match value {
         Value::Byte(_) => 1,
@@ -226,10 +278,12 @@ fn tag_of(value: &Value) -> Result<u8, NbtError> {
         Value::Long(_) => 4,
         Value::Float(_) => 5,
         Value::Double(_) => 6,
+        Value::ByteArray(_) => 7,
         Value::String(_) => 8,
         Value::List(_) => 9,
         Value::Compound(_) => 10,
-        Value::Array(_) => return Err(NbtError::ArrayNotKept),
+        Value::IntArray(_) => 11,
+        Value::LongArray(_) => 12,
     })
 }
 
@@ -245,6 +299,30 @@ fn write_payload(out: &mut Vec<u8>, value: &Value, depth: usize) -> Result<(), N
         Value::Float(v) => out.extend_from_slice(&v.to_be_bytes()),
         Value::Double(v) => out.extend_from_slice(&v.to_be_bytes()),
         Value::String(v) => write_string(out, v)?,
+        Value::ByteArray(arr) => {
+            let len = i32::try_from(arr.len()).map_err(|_| NbtError::TooLong)?;
+            out.extend_from_slice(&len.to_be_bytes());
+            out.reserve(arr.len());
+            for &b in arr {
+                out.push(b as u8);
+            }
+        }
+        Value::IntArray(arr) => {
+            let len = i32::try_from(arr.len()).map_err(|_| NbtError::TooLong)?;
+            out.extend_from_slice(&len.to_be_bytes());
+            out.reserve(arr.len().saturating_mul(4));
+            for &v in arr {
+                out.extend_from_slice(&v.to_be_bytes());
+            }
+        }
+        Value::LongArray(arr) => {
+            let len = i32::try_from(arr.len()).map_err(|_| NbtError::TooLong)?;
+            out.extend_from_slice(&len.to_be_bytes());
+            out.reserve(arr.len().saturating_mul(8));
+            for &v in arr {
+                out.extend_from_slice(&v.to_be_bytes());
+            }
+        }
         Value::List(items) => {
             // 空列表的元素类型写 0（结束标签），和游戏自己写的一样
             let element = match items.first() {
@@ -270,7 +348,6 @@ fn write_payload(out: &mut Vec<u8>, value: &Value, depth: usize) -> Result<(), N
             }
             out.push(0);
         }
-        Value::Array(_) => return Err(NbtError::ArrayNotKept),
     }
     Ok(())
 }
@@ -394,15 +471,35 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn refuses_to_write_arrays_it_did_not_keep() {
+    fn round_trips_byte_int_and_long_arrays_and_rejects_non_compound() {
         let mut root = BTreeMap::new();
-        root.insert("data".to_owned(), Value::Array(3));
-        assert_eq!(write(&Value::Compound(root)), Err(NbtError::ArrayNotKept));
+        root.insert("bytes".to_owned(), Value::ByteArray(vec![-1, 0, 127]));
+        root.insert("ints".to_owned(), Value::IntArray(vec![10, -20, 30]));
+        root.insert(
+            "longs".to_owned(),
+            Value::LongArray(vec![i64::MIN, 0, i64::MAX]),
+        );
+        let compound = Value::Compound(root);
+        let raw = write(&compound).unwrap();
+        assert_eq!(parse(&raw).unwrap(), compound);
+
+        let gz = write_gzip_nbt(&compound).unwrap();
+        let mut dec = flate2::read::GzDecoder::new(&gz[..]);
+        let mut gz_raw = Vec::new();
+        std::io::Read::read_to_end(&mut dec, &mut gz_raw).unwrap();
+        assert_eq!(parse(&gz_raw).unwrap(), compound);
+
+        let zl = write_zlib_chunk_nbt(&compound).unwrap();
+        let mut zdec = flate2::read::ZlibDecoder::new(&zl[..]);
+        let mut zl_raw = Vec::new();
+        std::io::Read::read_to_end(&mut zdec, &mut zl_raw).unwrap();
+        assert_eq!(parse(&zl_raw).unwrap(), compound);
+
         assert_eq!(write(&Value::Int(1)), Err(NbtError::NotCompound));
     }
 
     #[test]
-    fn reads_nested_compounds_and_skips_arrays() {
+    fn reads_nested_compounds_and_preserves_arrays() {
         let mut w = Writer::new();
         w.begin("Data")
             .string("LevelName", "新的世界")
@@ -418,7 +515,7 @@ pub(crate) mod tests {
         );
         assert_eq!(data.get("DayTime").and_then(Value::as_i64), Some(2_400_000));
         assert_eq!(data.get("hardcore").and_then(Value::as_i64), Some(1));
-        assert_eq!(data.get("UUID"), Some(&Value::Array(4)));
+        assert_eq!(data.get("UUID"), Some(&Value::IntArray(vec![1, 2, 3, 4])));
     }
 
     #[test]

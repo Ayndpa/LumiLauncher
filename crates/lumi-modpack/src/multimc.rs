@@ -14,10 +14,13 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::ModpackError;
-use super::check::{Archive, ConflictChecker, Layer, collect_overrides, open_archive};
+use super::check::{
+    Archive, ConflictChecker, Layer, collect_overrides, find_entry_index, open_archive,
+};
 use super::plan::{PackFormat, PackPlan, PackPreview};
 use lumi_foundation::config::{GcPreset, WindowMode, WindowSettings, clamp_memory_mb};
 use lumi_foundation::fs::safe_join;
+use lumi_foundation::zip_name::decode_entry_name;
 use lumi_instance::{InstanceOverrides, LaunchOverride, LoaderKind, LoaderRef, MemoryOverride};
 use lumi_meta::MetaError;
 use lumi_meta::patches::{InstancePatches, MetaPatch, parse_patch};
@@ -67,15 +70,17 @@ pub struct ParsedInstanceCfg {
 }
 
 /// 判断压缩包是否包含 MultiMC / Prism 实例清单，并返回根前缀（`""` 或 `"<单层目录>/"`）。
-pub(super) fn detect_root_prefix(archive: &Archive) -> Option<String> {
-    if archive.index_for_name(PACK_FILE).is_some() {
+pub(super) fn detect_root_prefix(archive: &mut Archive) -> Option<String> {
+    if find_entry_index(archive, PACK_FILE).is_some() {
         return Some(String::new());
     }
     let mut single_top: Option<String> = None;
     let mut has_nested_pack = false;
-    for raw in archive.file_names() {
-        let Ok(name) = raw else { continue };
-        let normalized = name.replace('\\', "/");
+    for i in 0..archive.len() {
+        let Ok(entry) = archive.by_index_raw(i) else {
+            continue;
+        };
+        let normalized = decode_entry_name(entry.name_raw()).replace('\\', "/");
         let (top, rest) = normalized.split_once('/')?;
         if top.is_empty() {
             return None;
@@ -311,7 +316,7 @@ fn collect_folder_local_libs(root: &Path, dir: &Path, out: &mut Vec<(std::path::
 /// 读取并检查 MultiMC / Prism `.zip` 整合包，产出统一 [`PackPlan`]。
 pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
     let mut archive = open_archive(pack_path)?;
-    let prefix = detect_root_prefix(&archive).ok_or_else(|| {
+    let prefix = detect_root_prefix(&mut archive).ok_or_else(|| {
         ModpackError::Invalid("缺少 mmc-pack.json，不是 MultiMC / Prism 整合包".to_owned())
     })?;
 
@@ -332,7 +337,7 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
 
     // 解析 instance.cfg（可选，缺了就回退到压缩包文件名）
     let cfg_entry = format!("{prefix}{CONFIG_FILE}");
-    let cfg = if archive.index_for_name(&cfg_entry).is_some() {
+    let cfg = if find_entry_index(&mut archive, &cfg_entry).is_some() {
         let bytes = read_bounded(&mut archive, &cfg_entry)?;
         parse_instance_cfg(&String::from_utf8_lossy(&bytes))
     } else {
@@ -341,16 +346,18 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
 
     // 解析 patches/*.json（全部做严格安全校验）
     let patch_prefix = format!("{prefix}patches/");
-    let patch_entries: Vec<String> = archive
-        .file_names()
-        .filter_map(Result::ok)
-        .filter(|name| {
-            name.starts_with(&patch_prefix)
+    let mut patch_entries: Vec<String> = Vec::new();
+    for i in 0..archive.len() {
+        if let Ok(entry) = archive.by_index_raw(i) {
+            let name = decode_entry_name(entry.name_raw()).replace('\\', "/");
+            if name.starts_with(&patch_prefix)
                 && !name.ends_with('/')
                 && name.to_ascii_lowercase().ends_with(".json")
-        })
-        .map(std::borrow::Cow::into_owned)
-        .collect();
+            {
+                patch_entries.push(name);
+            }
+        }
+    }
 
     let mut raw_patches: HashMap<String, MetaPatch> = HashMap::new();
     for entry_name in patch_entries {
@@ -463,8 +470,10 @@ pub fn inspect(pack_path: &Path) -> Result<PackPlan, ModpackError> {
 }
 
 fn read_bounded(archive: &mut Archive, name: &str) -> Result<Vec<u8>, ModpackError> {
+    let idx = find_entry_index(archive, name)
+        .ok_or_else(|| ModpackError::Invalid(format!("缺少 {name}")))?;
     let entry = archive
-        .by_name(name)
+        .by_index(idx)
         .map_err(|_| ModpackError::Invalid(format!("缺少 {name}")))?;
     if entry.is_symlink() {
         return Err(ModpackError::Rejected(format!("包含符号链接：{name}")));
@@ -494,10 +503,7 @@ fn collect_local_libraries(
         let entry = archive
             .by_index(i)
             .map_err(|e| ModpackError::Invalid(format!("压缩包损坏：{e}")))?;
-        let name = entry
-            .name()
-            .map_err(|_| ModpackError::Invalid("压缩包里有无法识别的文件名".to_owned()))?
-            .into_owned();
+        let name = decode_entry_name(entry.name_raw()).replace('\\', "/");
         let Some(relative) = name.strip_prefix(prefix) else {
             continue;
         };

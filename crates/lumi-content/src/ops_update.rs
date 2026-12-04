@@ -492,6 +492,7 @@ impl InstanceContent {
                     path: staged.path_of(index, &entry.new_name)?,
                     sha1: Some(entry.sha1.clone()),
                     size: (entry.size > 0).then_some(entry.size),
+                    ..Default::default()
                 });
             }
         }
@@ -639,7 +640,7 @@ impl InstanceContent {
 
     /// 文件在磁盘上的位置（「在文件夹中显示」用）。
     pub fn locate(&self, kind: ContentKind, file_name: &str) -> Result<PathBuf, ContentError> {
-        safe_file_name(file_name)?;
+        safe_content_name(kind, file_name)?;
         Ok(self.existing(kind, file_name)?.0)
     }
 
@@ -651,7 +652,7 @@ impl InstanceContent {
         file_names: &[String],
     ) -> Result<usize, ContentError> {
         for name in file_names {
-            safe_file_name(name)?;
+            safe_content_name(kind, name)?;
         }
         if file_names.is_empty() {
             return Ok(0);
@@ -720,7 +721,7 @@ impl InstanceContent {
 
     /// 删除：文件进仓库（可以撤销），不是真删。
     pub async fn remove(&self, kind: ContentKind, file_name: &str) -> Result<(), ContentError> {
-        safe_file_name(file_name)?;
+        safe_content_name(kind, file_name)?;
         let (path, _) = self.existing(kind, file_name)?;
         if path.is_dir() {
             return Err(ContentError::Message(
@@ -742,7 +743,7 @@ impl InstanceContent {
         enabled: bool,
     ) -> Result<Vec<String>, ContentError> {
         for name in file_names {
-            safe_file_name(name)?;
+            safe_content_name(kind, name)?;
         }
         if file_names.is_empty() {
             return Ok(Vec::new());

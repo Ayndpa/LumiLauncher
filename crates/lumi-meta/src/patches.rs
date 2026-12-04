@@ -16,8 +16,8 @@ use super::MetaError;
 use super::maven::MavenCoord;
 use super::rules::Rule;
 use super::version::{
-    Argument, Arguments, Extract, JavaVersionReq, Library, LibraryDownloads, VersionDownloads,
-    VersionJson,
+    Argument, Arguments, AssetIndexRef, Extract, JavaVersionReq, Library, LibraryDownloads,
+    VersionDownloads, VersionJson,
 };
 use lumi_foundation::fs::{AtomicWriteError, safe_join, write_json_atomic};
 
@@ -178,6 +178,24 @@ pub struct MetaPatch {
     pub maven_files: Vec<PatchLibrary>,
     #[serde(rename = "mainJar", default, skip_serializing_if = "Option::is_none")]
     pub main_jar: Option<PatchLibrary>,
+    #[serde(default)]
+    pub order: i32,
+    #[serde(
+        rename = "assetIndex",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub asset_index: Option<AssetIndexRef>,
+    #[serde(rename = "-libraries", default, skip_serializing_if = "Vec::is_empty")]
+    pub remove_libraries: Vec<String>,
+    #[serde(rename = "-tweakers", default, skip_serializing_if = "Vec::is_empty")]
+    pub remove_tweakers: Vec<String>,
+    #[serde(rename = "-jvmArgs", default, skip_serializing_if = "Vec::is_empty")]
+    pub remove_jvm_args: Vec<String>,
+    #[serde(rename = "+agents", default, skip_serializing_if = "Vec::is_empty")]
+    pub agents: Vec<PatchLibrary>,
+    #[serde(rename = "jarMods", default, skip_serializing_if = "Vec::is_empty")]
+    pub jar_mods: Vec<PatchLibrary>,
     #[serde(
         rename = "compatibleJavaMajors",
         default,
@@ -379,9 +397,14 @@ pub fn validate_patch(patch: &MetaPatch) -> Result<(), MetaError> {
         .libraries
         .iter()
         .chain(patch.maven_files.iter())
+        .chain(patch.agents.iter())
+        .chain(patch.jar_mods.iter())
         .chain(patch.main_jar.iter())
     {
         validate_library(&patch.uid, lib)?;
+    }
+    if let Some(asset_index) = &patch.asset_index {
+        validate_https_url(&patch.uid, &asset_index.url)?;
     }
     Ok(())
 }
@@ -515,17 +538,48 @@ pub fn apply(
         base.libraries.retain(|lib| !is_lwjgl2_library(&lib.name));
     }
 
+    let mut ordered_patches: Vec<&MetaPatch> = bundle.patches.iter().collect();
+    ordered_patches.sort_by_key(|p| p.order);
+
     let local_libs_root = instance_dir.join(INSTANCE_META_DIR).join(LOCAL_LIBS_DIR);
     let mut all_tweakers: Vec<String> = Vec::new();
     let mut all_jvm_args: Vec<String> = Vec::new();
+    let mut all_traits: Vec<String> = Vec::new();
+    let mut jar_mod_libs: Vec<Library> = Vec::new();
 
-    for patch in &bundle.patches {
+    for patch in ordered_patches {
+        if !patch.remove_libraries.is_empty() {
+            base.libraries.retain(|lib| {
+                !patch
+                    .remove_libraries
+                    .iter()
+                    .any(|rem| rem == &lib.name || rem == &lib.identity())
+            });
+        }
+
         let mut patch_libs = Vec::new();
+        for lib in &patch.jar_mods {
+            jar_mod_libs.push(lib.clone().into_library(&local_libs_root, false)?);
+        }
         for lib in &patch.libraries {
             patch_libs.push(lib.clone().into_library(&local_libs_root, false)?);
         }
         for lib in &patch.maven_files {
             patch_libs.push(lib.clone().into_library(&local_libs_root, true)?);
+        }
+        for agent in &patch.agents {
+            let coord = MavenCoord::parse(&agent.name).ok_or_else(|| {
+                MetaError::InvalidPatch(format!(
+                    "补丁 {} 的 +agents 条目缺少标准 Maven 坐标：{}",
+                    patch.uid, agent.name
+                ))
+            })?;
+            let lib = agent.clone().into_library(&local_libs_root, true)?;
+            patch_libs.push(lib);
+            all_jvm_args.push(format!(
+                "-javaagent:${{library_directory}}/{}",
+                coord.path()
+            ));
         }
         if let Some(main_jar) = &patch.main_jar {
             if patch.uid.eq_ignore_ascii_case("net.minecraft") {
@@ -543,10 +597,10 @@ pub fn apply(
             }
         }
 
-        // 遵循 Prism / MultiMC 组件合并语义：
-        // - `mainClass` / `minecraftArguments` 由靠后的补丁覆写；
-        // - 同标识依赖库原地替换为靠后补丁版本（如 Forge 的 guava 17 替换 15），
-        //   新增库按补丁顺序追加，确保 `LWJGL3ify Early Classpath` 位于 `Forge-LWJGL3` 之前。
+        if let Some(asset_index) = &patch.asset_index {
+            base.asset_index = Some(asset_index.clone());
+            base.assets = Some(asset_index.id.clone());
+        }
         if let Some(main_class) = &patch.main_class {
             base.main_class = Some(main_class.clone());
         }
@@ -555,12 +609,28 @@ pub fn apply(
         }
         merge_patch_libraries(&mut base.libraries, patch_libs);
 
+        for removed in &patch.remove_tweakers {
+            all_tweakers.retain(|t| t != removed);
+        }
         // 遵循 Prism / LaunchWrapper 语义：后出现的同名 tweaker 移至队尾，确保覆盖次序生效
         for tweaker in &patch.tweakers {
             all_tweakers.retain(|existing| existing != tweaker);
             all_tweakers.push(tweaker.clone());
         }
+        for removed in &patch.remove_jvm_args {
+            all_jvm_args.retain(|a| a != removed);
+        }
         all_jvm_args.extend(patch.jvm_args.iter().cloned());
+        for t in &patch.traits {
+            if !all_traits.contains(t) {
+                all_traits.push(t.clone());
+            }
+        }
+    }
+
+    if !jar_mod_libs.is_empty() {
+        jar_mod_libs.extend(std::mem::take(&mut base.libraries));
+        base.libraries = jar_mod_libs;
     }
 
     if replace_lwjgl2 {
@@ -585,10 +655,20 @@ pub fn apply(
             .extend(all_jvm_args.into_iter().map(Argument::Plain));
     }
 
-    if let Some(major) = bundle.preferred_java_major() {
+    if !all_traits.is_empty() {
+        for t in all_traits {
+            if !base.traits.contains(&t) {
+                base.traits.push(t);
+            }
+        }
+    }
+
+    let compatible_majors = bundle.compatible_java_majors();
+    if let Some(major) = preferred_java_major(&compatible_majors) {
         base.java_version = Some(JavaVersionReq {
             component: None,
             major_version: major,
+            compatible_majors,
         });
     }
 

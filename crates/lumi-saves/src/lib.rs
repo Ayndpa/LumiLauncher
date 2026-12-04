@@ -227,10 +227,108 @@ fn with_details(
     note: Option<notes::NoteLine>,
 ) -> World {
     let played_at = UNIX_EPOCH + Duration::from_millis(world.last_played as u64);
-    world.play_seconds = play_seconds(&dir.join("stats"), player_uuid);
+    world.play_seconds = world_stats_dirs(dir)
+        .into_iter()
+        .find_map(|stats| play_seconds(&stats, player_uuid));
     world.image = pick_image(dir, &world.folder, played_at, screenshots, covers);
     world.note = note;
     world
+}
+
+/// 兼容传统存档与 MC `26.1+` 新布局：`players/stats/` 与 `stats/`。
+pub fn world_stats_dirs(world_dir: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    let v26 = world_dir.join("players").join("stats");
+    if v26.is_dir() {
+        dirs.push(v26);
+    }
+    let legacy = world_dir.join("stats");
+    if legacy.is_dir() {
+        dirs.push(legacy);
+    }
+    dirs
+}
+
+/// 兼容传统存档与 MC `26.1+` 新布局：`players/data/` 与 `playerdata/`。
+pub fn world_playerdata_dirs(world_dir: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    let v26 = world_dir.join("players").join("data");
+    if v26.is_dir() {
+        dirs.push(v26);
+    }
+    let legacy = world_dir.join("playerdata");
+    if legacy.is_dir() {
+        dirs.push(legacy);
+    }
+    dirs
+}
+
+/// 返回世界下存在的各维度区块目录（维度标识 + `region` 目录路径），同时兼容传统与 MC `26.1+` `dimensions/` 布局。
+pub fn world_dimension_region_dirs(world_dir: &Path) -> Vec<(&'static str, PathBuf)> {
+    let specs: [(&str, [PathBuf; 2]); 3] = [
+        (
+            "minecraft:overworld",
+            [
+                world_dir.join("region"),
+                world_dir
+                    .join("dimensions")
+                    .join("minecraft")
+                    .join("overworld")
+                    .join("region"),
+            ],
+        ),
+        (
+            "minecraft:the_nether",
+            [
+                world_dir.join("DIM-1").join("region"),
+                world_dir
+                    .join("dimensions")
+                    .join("minecraft")
+                    .join("the_nether")
+                    .join("region"),
+            ],
+        ),
+        (
+            "minecraft:the_end",
+            [
+                world_dir.join("DIM1").join("region"),
+                world_dir
+                    .join("dimensions")
+                    .join("minecraft")
+                    .join("the_end")
+                    .join("region"),
+            ],
+        ),
+    ];
+    let mut out = Vec::new();
+    for (dim, candidates) in specs {
+        for cand in candidates {
+            if cand.is_dir() {
+                out.push((dim, cand));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// 安全删除单个存档目录并同步清除 `Lumi/album/` 中的孤儿成长相册记录。
+pub fn delete_world(instance_dir: &Path, folder: &str) -> Result<(), std::io::Error> {
+    let dir = world_dir(instance_dir, folder)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
+    if dir.exists() {
+        #[cfg(not(target_os = "android"))]
+        {
+            trash::delete(&dir)
+                .map_err(|e| std::io::Error::other(format!("移入回收站失败：{e}")))?;
+        }
+        #[cfg(target_os = "android")]
+        {
+            std::fs::remove_dir_all(&dir)?;
+        }
+    }
+    album::remove_world(instance_dir, folder)?;
+    Ok(())
 }
 
 /// 读 `level.dat`：返回整棵 NBT 和文件修改时间
@@ -692,5 +790,49 @@ mod tests {
         ] {
             assert!(!supports_quick_play(no), "{no}");
         }
+    }
+
+    #[test]
+    fn supports_mc_26_1_layout_and_cleans_album_on_delete() {
+        let dir = tempfile::tempdir().unwrap();
+        let saves = dir.path().join("saves");
+        let w = saves.join("world26");
+        write_level(&w, |lvl| {
+            lvl.string("LevelName", "26.1 世界")
+                .long("LastPlayed", 1_750_000_000_000);
+        });
+        let stats26 = w.join("players").join("stats");
+        let data26 = w.join("players").join("data");
+        let ow26 = w.join("dimensions/minecraft/overworld/region");
+        let nether26 = w.join("dimensions/minecraft/the_nether/region");
+        std::fs::create_dir_all(&stats26).unwrap();
+        std::fs::create_dir_all(&data26).unwrap();
+        std::fs::create_dir_all(&ow26).unwrap();
+        std::fs::create_dir_all(&nether26).unwrap();
+        std::fs::write(
+            stats26.join(format!("{UUID}.json")),
+            r#"{"stats":{"minecraft:custom":{"minecraft:play_time":1200}}}"#,
+        )
+        .unwrap();
+
+        let listed = list(dir.path(), UUID);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].play_seconds, Some(60.0));
+        assert_eq!(world_playerdata_dirs(&w), vec![data26]);
+        let dims = world_dimension_region_dirs(&w);
+        assert_eq!(dims.len(), 2);
+        assert_eq!(dims[0].0, "minecraft:overworld");
+        assert_eq!(dims[1].0, "minecraft:the_nether");
+
+        // 孤儿相册随删除清理
+        let album_dir = dir
+            .path()
+            .join(lumi_foundation::paths::META_DIR)
+            .join("album")
+            .join(cover::world_key("world26"));
+        std::fs::create_dir_all(&album_dir).unwrap();
+        std::fs::write(album_dir.join("1-100.jpg"), b"img").unwrap();
+        let _ = album::remove_world(dir.path(), "world26");
+        assert!(!album_dir.exists());
     }
 }

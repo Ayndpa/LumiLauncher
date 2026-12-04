@@ -19,9 +19,11 @@ pub mod dropped;
 pub mod favorites;
 pub mod fingerprint;
 pub mod identify;
+pub mod jar_probe;
 pub mod journal;
 pub mod keybinds;
 pub mod maps;
+pub mod mod_scan;
 pub mod modrinth;
 pub mod names;
 pub mod pack_audit;
@@ -166,7 +168,7 @@ impl ContentKind {
         let lower = file_name.to_ascii_lowercase();
         let lower = lower.strip_suffix(DISABLED_SUFFIX).unwrap_or(&lower);
         match self {
-            ContentKind::Mod => lower.ends_with(".jar"),
+            ContentKind::Mod => mod_scan::is_mod_archive_name(file_name),
             ContentKind::Shader | ContentKind::ResourcePack => lower.ends_with(".zip"),
         }
     }
@@ -412,13 +414,23 @@ struct Prepared {
 /// `content.json`：键是 `<文件夹>/<文件名>`（启用时的名字）
 type Records = BTreeMap<String, Record>;
 
+pub(crate) fn safe_content_name(kind: ContentKind, file_name: &str) -> Result<(), ContentError> {
+    if kind == ContentKind::Mod {
+        mod_scan::safe_mod_rel_path(Path::new(kind.folder()), file_name)?;
+        Ok(())
+    } else {
+        safe_file_name(file_name)?;
+        Ok(())
+    }
+}
+
 fn record_key(kind: ContentKind, file_name: &str) -> String {
     format!("{}/{file_name}", kind.folder())
 }
 
 /// 文件在实例里的相对路径（改动日志用，`/` 分隔）：`mods/sodium.jar`、停用的 `mods/sodium.jar.disabled`
 fn rel_path(kind: ContentKind, file_name: &str, disabled: bool) -> Result<String, ContentError> {
-    safe_file_name(file_name)?;
+    safe_content_name(kind, file_name)?;
     let suffix = if disabled { DISABLED_SUFFIX } else { "" };
     Ok(format!("{}/{file_name}{suffix}", kind.folder()))
 }

@@ -140,9 +140,12 @@ fn exports_only_the_chosen_record_with_no_launcher_secrets() {
         ended_at: 2.0,
         outcome: LaunchOutcome::Crashed,
         exit_code: Some(1),
+        reached_main_menu: false,
         reached_world: false,
         error: None,
         crash_report: None,
+        timings: Default::default(),
+        log_warnings: Vec::new(),
     });
     assert_eq!(
         diagnose(root.path(), &record.id).unwrap(),

@@ -12,8 +12,8 @@ pub mod vanilla;
 
 pub use processors::{LoaderContext, LoaderProgress};
 pub use vanilla::{
-    AssetIndex, InstallPhase, InstalledVersion, LibraryFile, install_files, load_or_fetch_version,
-    plan_libraries,
+    AssetIndex, ClasspathDiagSummary, InstallPhase, InstalledVersion, LibraryFile,
+    inspect_classpath_conflicts, install_files, load_or_fetch_version, plan_libraries,
 };
 
 use std::path::PathBuf;

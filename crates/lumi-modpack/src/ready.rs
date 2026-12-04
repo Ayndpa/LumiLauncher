@@ -134,6 +134,7 @@ mod tests {
             version: format!("{major}.0.5"),
             major,
             is_64bit: true,
+            arch: lumi_java::JavaArch::X64,
             origin: lumi_java::JavaOrigin::System,
             vendor: None,
         }

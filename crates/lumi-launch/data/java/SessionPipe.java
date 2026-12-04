@@ -6,25 +6,27 @@ import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /** Delivers the prepared Minecraft main arguments through the inherited input pipe. */
 public final class SessionPipe {
     private static final int MAX_ARGUMENTS = 4096;
     private static final int MAX_BYTES = 1024 * 1024;
+    private static final int INT_BYTES = 4;
 
     private SessionPipe() {}
 
     public static void main(String[] commandLine) throws Throwable {
         String mainClass;
         String[] args;
-        try (DataInputStream input = new DataInputStream(new BufferedInputStream(System.in))) {
+        DataInputStream input = null;
+        try {
+            input = new DataInputStream(new BufferedInputStream(System.in));
             int count = input.readInt();
             if (commandLine.length != 0 || count < 0 || count > MAX_ARGUMENTS) {
                 throw new IOException();
             }
-            int[] remaining = {MAX_BYTES - Integer.BYTES};
+            int[] remaining = {MAX_BYTES - INT_BYTES};
             mainClass = readString(input, remaining);
             args = new String[count];
             for (int i = 0; i < args.length; i++) {
@@ -35,6 +37,13 @@ public final class SessionPipe {
             }
         } catch (IOException error) {
             throw new IOException("Lumi could not read the prepared game arguments.");
+        } finally {
+            if (input != null) {
+                try {
+                    input.close();
+                } catch (IOException ignored) {
+                }
+            }
         }
 
         System.setIn(new ByteArrayInputStream(new byte[0]));
@@ -44,6 +53,8 @@ public final class SessionPipe {
         if (separator >= 0) {
             System.setProperty("java.class.path", classPath.substring(separator + 1));
         }
+        // Keep sun.java.command reflecting the target main class (without exposing pipe args).
+        System.setProperty("sun.java.command", mainClass);
         Class<?> entry = Class.forName(mainClass, false, ClassLoader.getSystemClassLoader());
         try {
             entry.getMethod("main", String[].class).invoke(null, (Object) args);
@@ -54,7 +65,7 @@ public final class SessionPipe {
 
     private static String readString(DataInputStream input, int[] remaining) throws IOException {
         int length = input.readInt();
-        remaining[0] -= Integer.BYTES;
+        remaining[0] -= INT_BYTES;
         if (length < 0 || length > remaining[0]) {
             throw new IOException();
         }
@@ -62,7 +73,7 @@ public final class SessionPipe {
         byte[] bytes = new byte[length];
         try {
             input.readFully(bytes);
-            return new String(bytes, StandardCharsets.UTF_8);
+            return new String(bytes, "UTF-8");
         } finally {
             Arrays.fill(bytes, (byte) 0);
         }

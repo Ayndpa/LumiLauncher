@@ -1,10 +1,10 @@
 import {
   CheckCircle2,
+  Crosshair,
   Play,
   RotateCcw,
   ShieldCheck,
   SkipForward,
-  Stethoscope,
   TriangleAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -120,14 +120,14 @@ export function LabBisectStudio({ instance }: { instance: InstanceSummary }) {
 
         <div className="lumi-mat-card flex flex-col items-start gap-4 rounded-panel p-6">
           <div className="flex items-center gap-2.5">
-            <Stethoscope className="size-5 text-accent-text" aria-hidden />
+            <Crosshair className="size-5 text-accent-text" aria-hidden />
             <h2 className="font-semibold text-base text-fg">{t("lab.bisect.readyTitle")}</h2>
           </div>
           <p className="max-w-2xl text-fg-muted text-sm leading-relaxed">
             {t("lab.bisect.readyDesc", { instance: instance.name })}
           </p>
           <Button variant="primary" disabled={busy} onClick={() => void handleStart()}>
-            <Stethoscope className="size-4" aria-hidden />
+            <Crosshair className="size-4" aria-hidden />
             <span>{t("lab.bisect.startBtn")}</span>
           </Button>
         </div>

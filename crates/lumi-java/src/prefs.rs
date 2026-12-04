@@ -175,6 +175,7 @@ mod tests {
             version: version.to_owned(),
             major: version.split('.').next().unwrap().parse().unwrap(),
             is_64bit: true,
+            arch: super::super::JavaArch::X64,
             origin,
             vendor: Some("Microsoft".to_owned()),
         }

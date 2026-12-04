@@ -1,10 +1,12 @@
 //! 系统代理热感知、多协议 Windows 代理字符串解析与休眠唤醒断连检测（全零 `unsafe`）。
 
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
-use lumi_foundation::config::{ProxyMode, ProxySettings};
+use lumi_foundation::config::{ProxyMode, ProxyScheme, ProxySettings};
+use serde::{Deserialize, Serialize};
 
 use super::doh::Doh;
 use super::http::HttpError;
@@ -389,6 +391,125 @@ pub fn ping_sleep_drift_tolerance() -> Duration {
     Duration::from_secs(u64::try_from(SLEEP_WAKE_DRIFT_SECS).unwrap_or(12))
 }
 
+/// 供诊断包 `record.json` 写入的严格脱敏代理摘要：
+/// 绝不输出远端代理主机、远端 IP、远端端口或任何认证凭据；
+/// 仅当目标为本机回环地址时保留 `loopback_port` 以便排查本地代理端口未开。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RedactedProxySummary {
+    /// `"direct"` | `"system"` | `"custom"`
+    pub mode: String,
+    /// `"http"` | `"https"` | `"socks5"` | `"socks4"` | `"pac"` | `None`
+    pub protocol: Option<String>,
+    pub loopback: bool,
+    pub loopback_port: Option<u16>,
+}
+
+fn is_loopback_name(host: &str) -> bool {
+    let trimmed = host
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split('%')
+        .next()
+        .unwrap_or("");
+    trimmed.eq_ignore_ascii_case("localhost")
+        || trimmed.parse::<IpAddr>().is_ok_and(|ip| match ip {
+            IpAddr::V4(v4) => v4.is_loopback() || v4 == Ipv4Addr::UNSPECIFIED,
+            IpAddr::V6(v6) => v6.is_loopback() || v6 == Ipv6Addr::UNSPECIFIED,
+        })
+}
+
+fn parse_proxy_url_summary(url: &str) -> (Option<String>, bool, Option<u16>) {
+    let trimmed = url.trim();
+    let (scheme, rest) = match trimmed.split_once("://") {
+        Some((s, r)) => (Some(s.to_ascii_lowercase()), r),
+        None => (None, trimmed),
+    };
+    let protocol = scheme.map(|s| match s.as_str() {
+        "socks5h" | "socks" => "socks5".to_owned(),
+        "socks4a" => "socks4".to_owned(),
+        other => other.to_owned(),
+    });
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or(authority);
+    let (host, port) = if let Some(after_open) = host_port.strip_prefix('[') {
+        if let Some((h, tail)) = after_open.split_once(']') {
+            let p = tail.strip_prefix(':').and_then(|s| s.parse::<u16>().ok());
+            (h, p)
+        } else {
+            (host_port, None)
+        }
+    } else if let Some((h, p_str)) = host_port.rsplit_once(':') {
+        (h, p_str.parse::<u16>().ok())
+    } else {
+        (host_port, None)
+    };
+    let loopback = !host.is_empty() && is_loopback_name(host);
+    (protocol, loopback, loopback.then_some(port).flatten())
+}
+
+/// 从用户代理配置与系统代理快照构造零隐私泄露的代理摘要。
+pub fn summarize_proxy(
+    user_proxy: &ProxySettings,
+    snap: &SystemProxySnapshot,
+) -> RedactedProxySummary {
+    match user_proxy.mode {
+        ProxyMode::Direct => RedactedProxySummary {
+            mode: "direct".to_owned(),
+            protocol: None,
+            loopback: false,
+            loopback_port: None,
+        },
+        ProxyMode::Custom => {
+            let protocol = Some(match user_proxy.scheme {
+                ProxyScheme::Http => "http".to_owned(),
+                ProxyScheme::Socks5 => "socks5".to_owned(),
+            });
+            let loopback = is_loopback_name(&user_proxy.host);
+            let loopback_port = (loopback && user_proxy.port > 0).then_some(user_proxy.port);
+            RedactedProxySummary {
+                mode: "custom".to_owned(),
+                protocol,
+                loopback,
+                loopback_port,
+            }
+        }
+        ProxyMode::System => {
+            if !snap.enabled {
+                return RedactedProxySummary {
+                    mode: "system".to_owned(),
+                    protocol: snap.has_pac_only().then(|| "pac".to_owned()),
+                    loopback: false,
+                    loopback_port: None,
+                };
+            }
+            let primary = snap
+                .https_proxy
+                .as_deref()
+                .or(snap.http_proxy.as_deref())
+                .or(snap.all_proxy.as_deref());
+            match primary {
+                Some(url) => {
+                    let (protocol, loopback, loopback_port) = parse_proxy_url_summary(url);
+                    RedactedProxySummary {
+                        mode: "system".to_owned(),
+                        protocol,
+                        loopback,
+                        loopback_port,
+                    }
+                }
+                None => RedactedProxySummary {
+                    mode: "system".to_owned(),
+                    protocol: None,
+                    loopback: false,
+                    loopback_port: None,
+                },
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,5 +560,64 @@ mod tests {
             base_mono + Duration::from_secs(6),
             base_wall + Duration::from_secs(30),
         ));
+    }
+
+    #[test]
+    fn summarize_proxy_never_leaks_remote_host_port_or_credentials() {
+        let direct = ProxySettings {
+            mode: ProxyMode::Direct,
+            ..ProxySettings::default()
+        };
+        assert_eq!(
+            summarize_proxy(&direct, &SystemProxySnapshot::default()),
+            RedactedProxySummary {
+                mode: "direct".to_owned(),
+                protocol: None,
+                loopback: false,
+                loopback_port: None,
+            }
+        );
+
+        let local_custom = ProxySettings {
+            mode: ProxyMode::Custom,
+            scheme: ProxyScheme::Socks5,
+            host: "127.0.0.1".to_owned(),
+            port: 7891,
+        };
+        assert_eq!(
+            summarize_proxy(&local_custom, &SystemProxySnapshot::default()),
+            RedactedProxySummary {
+                mode: "custom".to_owned(),
+                protocol: Some("socks5".to_owned()),
+                loopback: true,
+                loopback_port: Some(7891),
+            }
+        );
+
+        let remote_custom = ProxySettings {
+            mode: ProxyMode::Custom,
+            scheme: ProxyScheme::Http,
+            host: "203.0.113.88".to_owned(),
+            port: 31280,
+        };
+        let summary = summarize_proxy(&remote_custom, &SystemProxySnapshot::default());
+        let json = serde_json::to_string(&summary).unwrap();
+        assert!(!json.contains("203.0.113.88"), "{json}");
+        assert!(!json.contains("31280"), "{json}");
+        assert!(!summary.loopback);
+        assert_eq!(summary.loopback_port, None);
+
+        let sys_remote = SystemProxySnapshot {
+            enabled: true,
+            https_proxy: Some("http://user:secretpw@proxy.corp.example:8443".to_owned()),
+            ..SystemProxySnapshot::default()
+        };
+        let sys_summary = summarize_proxy(&ProxySettings::default(), &sys_remote);
+        let sys_json = serde_json::to_string(&sys_summary).unwrap();
+        assert!(!sys_json.contains("proxy.corp.example"), "{sys_json}");
+        assert!(!sys_json.contains("secretpw"), "{sys_json}");
+        assert!(!sys_json.contains("8443"), "{sys_json}");
+        assert_eq!(sys_summary.protocol.as_deref(), Some("http"));
+        assert!(!sys_summary.loopback);
     }
 }

@@ -170,6 +170,23 @@ fn resolve_startup_key(
     )
 }
 
+/// 展开 `reqwest` / `std::error::Error` 多级 `source()` 因果链并强制经过日志脱敏。
+pub(super) fn format_error_chain(err: &dyn std::error::Error) -> String {
+    let mut parts = vec![lumi_foundation::redact::redact(&err.to_string()).into_owned()];
+    let mut cur = err.source();
+    for _ in 0..6 {
+        let Some(src) = cur else {
+            break;
+        };
+        let msg = lumi_foundation::redact::redact(&src.to_string()).into_owned();
+        if !msg.is_empty() && parts.last().is_none_or(|prev| prev != &msg) {
+            parts.push(msg);
+        }
+        cur = src.source();
+    }
+    parts.join(" ← ")
+}
+
 impl CurseForge {
     pub fn new(client: Client, key: Option<Secret<String>>) -> Self {
         let clean = clean_secret(key);
@@ -300,25 +317,40 @@ impl CurseForge {
             .unwrap_or_else(|e| e.into_inner())
             .clone()
             .ok_or(ContentError::NoCurseForgeKey)?;
-        let client = self.http();
-        let mut request = client
-            .request(method, url)
-            .header(reqwest::header::ACCEPT, "application/json")
-            .header(KEY_HEADER, key.expose().as_str());
-        if let Some(body) = body {
-            request = request
-                .header(reqwest::header::CONTENT_TYPE, "application/json")
-                .body(body.to_vec());
-        }
-        let response = request.send().await.map_err(|e| {
-            ContentError::Http(HttpError::AllSourcesFailed {
-                last: format!("{url}：连不上：{e}"),
-            })
-        })?;
+        let build_req = |client: &Client| {
+            let mut request = client
+                .request(method.clone(), url)
+                .header(reqwest::header::ACCEPT, "application/json")
+                .header(KEY_HEADER, key.expose().as_str());
+            if let Some(body) = body {
+                request = request
+                    .header(reqwest::header::CONTENT_TYPE, "application/json")
+                    .body(body.to_vec());
+            }
+            request
+        };
+        let response = match build_req(&self.http()).send().await {
+            Ok(resp) => resp,
+            Err(first_err)
+                if first_err.is_connect() || first_err.is_timeout() || first_err.is_request() =>
+            {
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                build_req(&self.http()).send().await.map_err(|e| {
+                    ContentError::Http(HttpError::AllSourcesFailed {
+                        last: format!("{url}：连不上：{}", format_error_chain(&e)),
+                    })
+                })?
+            }
+            Err(e) => {
+                return Err(ContentError::Http(HttpError::AllSourcesFailed {
+                    last: format!("{url}：连不上：{}", format_error_chain(&e)),
+                }));
+            }
+        };
         let status = response.status();
         let bytes = response.bytes().await.map_err(|e| {
             ContentError::Http(HttpError::AllSourcesFailed {
-                last: format!("{url}：读取响应失败：{e}"),
+                last: format!("{url}：读取响应失败：{}", format_error_chain(&e)),
             })
         })?;
         if status.is_success() {

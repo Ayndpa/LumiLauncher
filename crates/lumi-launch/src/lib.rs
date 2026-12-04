@@ -27,7 +27,7 @@ pub use prepare::{
     LaunchError, LaunchOptions, PrepareContext, PrepareProgress, PreparedLaunch, prepare,
 };
 pub use record::{
-    LaunchOutcome, LaunchRecord, QuickPlayRecord, RecordEnd, RecordLog, RecordWriter,
+    LaunchOutcome, LaunchRecord, LaunchTimings, QuickPlayRecord, RecordEnd, RecordLog, RecordWriter,
 };
 pub use session::{GameState, SessionTracker};
 
@@ -78,7 +78,11 @@ pub async fn run_game(
         }
         return Err(error.into());
     }
-    tracing::info!(pid = child.id(), java = %prepared.java().display(), "游戏进程已启动");
+    tracing::info!(
+        pid = child.id(),
+        java = %lumi_foundation::redact::redact_path(prepared.java()),
+        "游戏进程已启动"
+    );
     if let Some(pid) = child.id() {
         on_event(GameEvent::Spawned(pid));
     }

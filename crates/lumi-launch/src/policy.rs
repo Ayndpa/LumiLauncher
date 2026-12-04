@@ -43,14 +43,12 @@ pub(super) fn protected_game_arg(arg: &str) -> bool {
         .trim_start_matches('-')
         .split(|c: char| c == '=' || c.is_whitespace())
         .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    // 一些旧版游戏允许缩写，因此也阻止认证选项的缩写和单横线写法。
+        .unwrap_or_default();
     name.is_empty()
-        || "demo".starts_with(&name)
+        || name.eq_ignore_ascii_case("demo")
         || GAME_IDENTITY
             .iter()
-            .any(|(key, _)| key[2..].to_ascii_lowercase().starts_with(&name))
+            .any(|(key, _)| key[2..].eq_ignore_ascii_case(name))
 }
 
 pub(super) fn validate_custom_game(args: &[String]) -> Result<(), LaunchParameterError> {
@@ -170,6 +168,9 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
         if contains_session_placeholder(arg) {
             return reject_jvm(arg, version, "session_placeholder");
         }
+        if !arg.starts_with('-') || arg == "-" || arg == "--" {
+            return reject_jvm(arg, version, "disallowed_positional_or_marker");
+        }
         if let Some(prop) = arg.strip_prefix("-D") {
             if !safe_system_property(prop, version) {
                 return reject_jvm(arg, version, "disallowed_system_property");
@@ -190,43 +191,66 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
             }
             continue;
         }
-        if arg.starts_with("-X")
-            && !arg.starts_with("-Xbootclasspath")
-            && !arg.starts_with("-Xrun")
-            && !arg.starts_with("-Xoptionsfile")
-            && arg != "-Xdebug"
-        {
+        if arg.starts_with("-X") {
+            if arg.starts_with("-Xbootclasspath")
+                || arg.starts_with("-Xrun")
+                || arg.starts_with("-Xoptionsfile")
+                || arg == "-Xdebug"
+            {
+                return reject_jvm(arg, version, "disallowed_x_option");
+            }
             continue;
         }
         let (flag, inline) = match arg.split_once('=') {
             Some((flag, value)) => (flag, Some(value)),
             None => (arg, None),
         };
-        match flag {
+        let lower_flag = flag.to_ascii_lowercase();
+        if matches!(
+            lower_flag.as_str(),
+            "-javaagent"
+                | "-agentlib"
+                | "-agentpath"
+                | "-jar"
+                | "-m"
+                | "--module"
+                | "--patch-module"
+                | "--upgrade-module-path"
+                | "--system"
+                | "--illegal-access-error"
+        ) || lower_flag.starts_with("-javaagent:")
+            || lower_flag.starts_with("-agentlib:")
+            || lower_flag.starts_with("-agentpath:")
+        {
+            return reject_jvm(flag, version, "disallowed_flag");
+        }
+        let takes_required_value = matches!(
+            flag,
             "--add-modules"
-            | "--add-exports"
-            | "--add-opens"
-            | "--add-reads"
-            | "--enable-native-access"
-            | "--enable-final-field-mutation"
-            | "--sun-misc-unsafe-memory-access"
-            | "--illegal-native-access"
-            | "--illegal-access"
-            | "--limit-modules" => {}
-            "-cp" | "-classpath" | "--class-path" | "-p" | "--module-path" if version => {}
-            "--enable-preview" | "-ea" | "-da" | "-esa" | "-dsa" | "-enableassertions"
-            | "-disableassertions" | "-verbose" | "-server" | "-client"
-                if inline.is_none() =>
-            {
-                continue;
-            }
-            _ if arg.starts_with("-ea:")
-                || arg.starts_with("-da:")
-                || arg.starts_with("-verbose:") =>
-            {
-                continue;
-            }
-            _ => return reject_jvm(flag, version, "disallowed_flag"),
+                | "--add-exports"
+                | "--add-opens"
+                | "--add-reads"
+                | "--enable-native-access"
+                | "--enable-final-field-mutation"
+                | "--sun-misc-unsafe-memory-access"
+                | "--illegal-native-access"
+                | "--illegal-access"
+                | "--limit-modules"
+        ) || matches!(
+            flag,
+            "-cp" | "-classpath" | "--class-path" | "-p" | "--module-path"
+        );
+        if matches!(
+            flag,
+            "-cp" | "-classpath" | "--class-path" | "-p" | "--module-path"
+        ) && !version
+        {
+            return reject_jvm(flag, version, "disallowed_custom_classpath");
+        }
+        if !takes_required_value {
+            // 其余标准布尔/单 token JVM 参数（如 -showversion / -noverify / --enable-preview / -d64 等）
+            // 直接放行；禁止以单独占位符或未知参数夹带下一行无 '-' 位置主类。
+            continue;
         }
         let valid_value = |value: &str| {
             if value.trim().is_empty()
@@ -241,16 +265,8 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
                 }
                 "--illegal-native-access" => matches!(value, "allow" | "warn" | "deny"),
                 "--illegal-access" => matches!(value, "permit" | "warn" | "debug" | "deny"),
-                "-cp" | "-classpath" | "--class-path" => value == "${classpath}",
-                "-p" | "--module-path" => value.split("${classpath_separator}").all(|entry| {
-                    entry
-                        .strip_prefix("${library_directory}/")
-                        .is_some_and(|path| {
-                            !path.contains(['\\', ';', ':'])
-                                && !path.contains("${")
-                                && path.split('/').all(|part| !matches!(part, "" | "." | ".."))
-                        })
-                }),
+                "-cp" | "-classpath" | "--class-path" => is_safe_loader_path_list(value, true),
+                "-p" | "--module-path" => is_safe_loader_path_list(value, false),
                 _ => true,
             }
         };
@@ -264,10 +280,48 @@ fn validate_jvm(args: impl Iterator<Item = impl AsRef<str>>, version: bool) -> b
     true
 }
 
+fn is_safe_loader_path_list(value: &str, allow_classpath_var: bool) -> bool {
+    !value.is_empty()
+        && value.split("${classpath_separator}").all(|entry| {
+            if entry.is_empty() {
+                return false;
+            }
+            if allow_classpath_var && entry == "${classpath}" {
+                return true;
+            }
+            let rel = entry.strip_prefix("${library_directory}/").unwrap_or(entry);
+            is_safe_rel_path(rel)
+        })
+}
+
+fn is_safe_rel_path(path: &str) -> bool {
+    !path.is_empty()
+        && !path.starts_with(['/', '\\'])
+        && !path.contains(['\\', ';', ':'])
+        && !path.contains("${")
+        && path.split('/').all(|part| !matches!(part, "" | "." | ".."))
+}
+
 fn contains_session_placeholder(arg: &str) -> bool {
     ["${auth_access_token}", "${auth_session}"]
         .iter()
         .any(|placeholder| arg.contains(placeholder))
+}
+
+fn is_allowed_version_class_loader(class_name: &str) -> bool {
+    let valid_ident = !class_name.is_empty()
+        && class_name.split('.').all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
+        });
+    if !valid_ident {
+        return false;
+    }
+    class_name == "com.gtnewhorizons.retrofuturabootstrap.RfbSystemClassLoader"
+        || class_name.starts_with("com.cleanroommc.")
+        || class_name.starts_with("top.outlands.foundation.")
 }
 
 fn safe_system_property(property: &str, version: bool) -> bool {
@@ -278,13 +332,10 @@ fn safe_system_property(property: &str, version: bool) -> bool {
     {
         return version && property == "libraryDirectory=${library_directory}";
     }
-    // GTNH / lwjgl3ify（1.7.10 on Java 17–26）需要版本补丁声明官方 RetroFuturaBootstrap 系统类加载器；
-    // 仅允许来自版本/补丁描述（禁止用户自定义 JVM 参数），且精确锁定唯一类名。
-    if version
-        && property
-            == "java.system.class.loader=com.gtnewhorizons.retrofuturabootstrap.RfbSystemClassLoader"
+    if let Some((raw_key, value)) = property.split_once('=')
+        && raw_key.eq_ignore_ascii_case("java.system.class.loader")
     {
-        return true;
+        return version && is_allowed_version_class_loader(value.trim());
     }
     let key = property
         .split_once('=')
@@ -308,6 +359,7 @@ fn safe_system_property(property: &str, version: bool) -> bool {
             "java.system.class.loader"
                 | "java.class.path"
                 | "sun.boot.class.path"
+                | "sun.boot.library.path"
                 | "java.security.properties"
         )
 }
@@ -321,13 +373,13 @@ mod tests {
         for arg in [
             "--username=Other",
             "-uuid",
-            "--accessT",
+            "--accessToken",
             "--userType",
             "--session",
             "--profileProperties",
             "--clientId",
             "--xuid",
-            "--dem",
+            "--demo",
             "--",
         ] {
             assert_eq!(
@@ -336,7 +388,19 @@ mod tests {
                 "{arg}"
             );
         }
-        assert!(validate_custom_game(&["--fullscreen".to_owned()]).is_ok());
+        for allowed in [
+            "--fullscreen",
+            "-s",
+            "-d",
+            "--client",
+            "--profile",
+            "--width=1280",
+        ] {
+            assert!(
+                validate_custom_game(&[allowed.to_owned()]).is_ok(),
+                "{allowed} 不应被误杀"
+            );
+        }
     }
 
     #[test]
@@ -475,11 +539,25 @@ mod tests {
             Err(LaunchParameterError::Version)
         );
 
-        // GTNH 2.9+ lwjgl3ify / RetroFuturaBootstrap 仅在版本补丁内精确放行，用户自定义 JVM 参数与其他类名仍拒绝
+        // GTNH 2.9+ lwjgl3ify 与 Cleanroom 仅在版本/补丁内精确放行，用户自定义 JVM 参数与其他类名仍拒绝
         let rfb = "-Djava.system.class.loader=com.gtnewhorizons.retrofuturabootstrap.RfbSystemClassLoader";
+        let cleanroom = "-Djava.system.class.loader=top.outlands.foundation.boot.ActualClassLoader";
         assert!(
             validate_version_jvm([rfb, "--enable-native-access", "ALL-UNNAMED"].into_iter())
                 .is_ok()
+        );
+        assert!(validate_version_jvm([cleanroom, "-showversion"].into_iter()).is_ok());
+        assert!(
+            validate_version_jvm(
+                [
+                    "-p",
+                    "libraries/cpw/mods/bootstraplauncher/0.1.17/bootstraplauncher-0.1.17.jar",
+                    "-cp",
+                    "${classpath}${classpath_separator}libraries/extra/shim.jar"
+                ]
+                .into_iter()
+            )
+            .is_ok()
         );
         assert_eq!(
             validate_custom_jvm(&[rfb.to_owned()]),
@@ -489,6 +567,11 @@ mod tests {
             validate_version_jvm(["-Djava.system.class.loader=com.example.EvilLoader"].into_iter()),
             Err(LaunchParameterError::Version)
         );
+        assert_eq!(
+            validate_version_jvm(["-Dsun.boot.library.path=/tmp/evil"].into_iter()),
+            Err(LaunchParameterError::Version)
+        );
+        assert!(validate_custom_jvm(&["-showversion".to_owned(), "-noverify".to_owned()]).is_ok());
     }
 
     #[test]

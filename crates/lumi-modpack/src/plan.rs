@@ -127,8 +127,10 @@ impl PackPlan {
 pub(super) struct PlannedFile {
     pub(super) path: String,
     pub(super) urls: Vec<String>,
-    pub(super) sha1: String,
+    pub(super) sha1: Option<String>,
+    pub(super) sha512: Option<String>,
     pub(super) size: Option<u64>,
+    pub(super) extract_world: bool,
 }
 
 /// 导入需要的环境。
@@ -217,15 +219,36 @@ where
     };
 
     // 2. 整合包里的文件
+    let world_staging = staging.join("worlds");
+    let mut world_archives: Vec<(PathBuf, String)> = Vec::new();
     let items = plan
         .downloads
         .iter()
-        .map(|file| {
+        .enumerate()
+        .map(|(idx, file)| {
+            let dest_path = if file.extract_world {
+                let file_name = Path::new(&file.path)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("world.zip");
+                let staged_world = safe_join(&world_staging, &format!("{idx}-{file_name}"))?;
+                let fallback_name = Path::new(file_name)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("World")
+                    .to_owned();
+                world_archives.push((staged_world.clone(), fallback_name));
+                staged_world
+            } else {
+                safe_join(&content, &file.path)?
+            };
             Ok(DownloadItem {
                 urls: file.urls.clone(),
-                path: safe_join(&content, &file.path)?,
-                sha1: Some(file.sha1.clone()),
+                path: dest_path,
+                sha1: file.sha1.clone(),
+                sha512: file.sha512.clone(),
                 size: file.size,
+                ..Default::default()
             })
         })
         .collect::<Result<Vec<_>, ModpackError>>()?;
@@ -235,6 +258,19 @@ where
             on_progress(ImportProgress::Files(p))
         })
         .await?;
+
+    if !world_archives.is_empty() {
+        let saves_dir = content.join("saves");
+        tokio::task::spawn_blocking(move || {
+            for (archive_path, fallback_name) in world_archives {
+                lumi_content::maps::extract_world(&archive_path, &saves_dir, &fallback_name)
+                    .map_err(|e| ModpackError::Invalid(format!("解压世界存档失败：{e}")))?;
+            }
+            Ok::<_, ModpackError>(())
+        })
+        .await
+        .map_err(|e| ModpackError::Invalid(format!("世界解压任务异常结束：{e}")))??;
+    }
 
     // 3. 用户补的文件（补件会话在后台一直盯着下载文件夹，这里等它补齐）
     if !plan.preview.manual_files.is_empty() {
@@ -357,9 +393,15 @@ pub(super) fn extract_overrides(
     content: &Path,
 ) -> Result<(), ModpackError> {
     let mut archive = super::check::open_archive(pack)?;
+    let index_map = super::check::build_entry_index_map(&mut archive);
     for (entry_name, relative) in overrides {
+        let idx = index_map
+            .get(entry_name)
+            .copied()
+            .or_else(|| archive.index_for_name(entry_name))
+            .ok_or_else(|| ModpackError::Invalid(format!("读取 {entry_name} 失败：找不到条目")))?;
         let mut entry = archive
-            .by_name(entry_name)
+            .by_index(idx)
             .map_err(|e| ModpackError::Invalid(format!("读取 {entry_name} 失败：{e}")))?;
         // 边解压边写（外部审阅指出）：整合包里的大文件（世界、材质包）不先整个读进内存
         write_atomic_from(&safe_join(content, relative)?, &mut entry)?;

@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use base64::Engine as _;
 use lumi_foundation::fs::{read_json, write_atomic, write_json_atomic};
+use lumi_foundation::jsonc::parse_lenient_json;
 
 pub(crate) const CACHE_FILE: &str = "identity.json";
 const CACHE_FORMAT: u32 = 1;
@@ -235,50 +237,61 @@ pub fn read_local_meta(file: &Path) -> LocalMeta {
         Some(bytes)
     };
 
-    // NeoForge / Forge
-    for toml in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
-        if let Some(text) = read(toml).map(|b| String::from_utf8_lossy(&b).into_owned()) {
-            let fields = first_mods_table(&text);
-            let mut version = fields.get("version").cloned();
-            if version.as_deref().is_some_and(|v| v.contains("${")) {
-                version = read("META-INF/MANIFEST.MF")
-                    .map(|b| String::from_utf8_lossy(&b).into_owned())
-                    .and_then(|m| manifest_value(&m, "Implementation-Version"));
+    // 模组元数据统一交给 jar_probe 解析，这里只额外提取图标字节
+    if let Ok(probe) = crate::jar_probe::probe_jar(file)
+        && (probe.mod_id.is_some()
+            || probe.is_optifine
+            || probe.is_language_provider_or_library
+            || probe.loader.is_some())
+    {
+        let mut icon_path: Option<String> = None;
+        for toml_path in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
+            if let Some(text) = read(toml_path).map(|b| String::from_utf8_lossy(&b).into_owned()) {
+                icon_path = first_mods_table(&text).get("logoFile").cloned();
+                break;
             }
-            let icon = fields
-                .get("logoFile")
-                .and_then(|f| read(f.trim_start_matches('/')));
-            return LocalMeta {
-                title: fields.get("displayName").or(fields.get("modId")).cloned(),
-                version,
-                icon: icon.filter(|i| i.len() <= MAX_ICON_BYTES),
+        }
+        if icon_path.is_none()
+            && let Some(json) = read("mcmod.info").and_then(|b| parse_lenient_json(&b))
+            && let Some(entry) = json
+                .as_array()
+                .and_then(|arr| arr.first())
+                .or_else(|| json["modList"].as_array().and_then(|arr| arr.first()))
+        {
+            icon_path = entry["logoFile"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned);
+        }
+        if icon_path.is_none()
+            && let Some(json) = read("quilt.mod.json").and_then(|b| parse_lenient_json(&b))
+        {
+            icon_path = json["quilt_loader"]["metadata"]["icon"]
+                .as_str()
+                .map(str::to_owned);
+        }
+        if icon_path.is_none()
+            && let Some(json) = read("fabric.mod.json").and_then(|b| parse_lenient_json(&b))
+        {
+            icon_path = match &json["icon"] {
+                serde_json::Value::String(path) => Some(path.clone()),
+                serde_json::Value::Object(sizes) => sizes
+                    .iter()
+                    .max_by_key(|(size, _)| size.parse::<u32>().unwrap_or(0))
+                    .and_then(|(_, path)| path.as_str().map(str::to_owned)),
+                _ => None,
             };
         }
-    }
-    // Fabric
-    if let Some(json) =
-        read("fabric.mod.json").and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-    {
-        let icon_path = match &json["icon"] {
-            serde_json::Value::String(path) => Some(path.clone()),
-            // {"16": "a.png", "128": "b.png"}：取最大的
-            serde_json::Value::Object(sizes) => sizes
-                .iter()
-                .max_by_key(|(size, _)| size.parse::<u32>().unwrap_or(0))
-                .and_then(|(_, path)| path.as_str().map(str::to_owned)),
-            _ => None,
-        };
+        let icon = icon_path
+            .and_then(|p| read(p.trim_start_matches('/')))
+            .filter(|i| i.len() <= MAX_ICON_BYTES);
         return LocalMeta {
-            title: json["name"]
-                .as_str()
-                .or(json["id"].as_str())
-                .map(str::to_owned),
-            version: json["version"].as_str().map(str::to_owned),
-            icon: icon_path
-                .and_then(|p| read(p.trim_start_matches('/')))
-                .filter(|i| i.len() <= MAX_ICON_BYTES),
+            title: probe.name.or(probe.mod_id),
+            version: probe.version,
+            icon,
         };
     }
+
     // 材质包
     if read("pack.mcmeta").is_some() {
         return LocalMeta {
@@ -290,49 +303,26 @@ pub fn read_local_meta(file: &Path) -> LocalMeta {
     LocalMeta::default()
 }
 
-/// 取 `mods.toml` 里第一个 `[[mods]]` 表的单行键值（够用了：名字、版本、图标都是单行）
+/// 用标准 TOML 解析 `mods.toml` / `neoforge.mods.toml` 里第一个 `[[mods]]` 表的字符串键值（完整支持多行字面量与行内表）。
 pub(crate) fn first_mods_table(text: &str) -> BTreeMap<String, String> {
     let mut fields = BTreeMap::new();
-    let mut inside = false;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            if inside {
-                break;
-            }
-            // 官方模板写的是「[[mods]] #mandatory」：表头后面也可以跟注释
-            let header = line.split('#').next().unwrap_or(line).trim();
-            inside = header.replace(' ', "") == "[[mods]]";
-            continue;
-        }
-        if !inside {
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        if let Some(v) = quoted(value.trim()) {
-            fields.insert(key.trim().to_owned(), v.to_owned());
+    let Ok(parsed) = toml::from_str::<toml::Value>(text) else {
+        return fields;
+    };
+    let Some(first) = parsed
+        .get("mods")
+        .and_then(|v| v.as_array())
+        .and_then(|arr| arr.first())
+        .and_then(|v| v.as_table())
+    else {
+        return fields;
+    };
+    for (key, value) in first {
+        if let Some(s) = value.as_str() {
+            fields.insert(key.clone(), s.to_owned());
         }
     }
     fields
-}
-
-/// 引号里的值（后面可以跟 `#注释`）；多行字符串（三个引号）不要
-fn quoted(value: &str) -> Option<&str> {
-    let quote = value.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-    if value.starts_with("'''") || value.starts_with("\"\"\"") {
-        return None;
-    }
-    let rest = &value[1..];
-    rest.find(quote).map(|end| &rest[..end])
-}
-
-pub(crate) fn manifest_value(manifest: &str, key: &str) -> Option<String> {
-    manifest.lines().find_map(|line| {
-        let (k, v) = line.split_once(':')?;
-        (k.trim() == key).then(|| v.trim().to_owned())
-    })
 }
 
 /// 把图标存进仓库的 icons/ 下，返回文件名
@@ -361,28 +351,10 @@ pub fn icon_data_url(store_root: &Path, name: &str) -> Option<String> {
     } else {
         "image/jpeg"
     };
-    Some(format!("data:{mime};base64,{}", base64(&bytes)))
-}
-
-fn base64(bytes: &[u8]) -> String {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let b = [
-            chunk[0],
-            *chunk.get(1).unwrap_or(&0),
-            *chunk.get(2).unwrap_or(&0),
-        ];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        for (i, shift) in [18, 12, 6, 0].into_iter().enumerate() {
-            if i <= chunk.len() {
-                out.push(char::from(TABLE[((n >> shift) & 63) as usize]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
+    Some(format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&bytes)
+    ))
 }
 
 #[cfg(test)]
@@ -517,11 +489,12 @@ modId="balm"
 
     #[test]
     fn base64_matches_the_standard() {
-        assert_eq!(base64(b""), "");
-        assert_eq!(base64(b"f"), "Zg==");
-        assert_eq!(base64(b"fo"), "Zm8=");
-        assert_eq!(base64(b"foo"), "Zm9v");
-        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        let enc = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        assert_eq!(enc(b""), "");
+        assert_eq!(enc(b"f"), "Zg==");
+        assert_eq!(enc(b"fo"), "Zm8=");
+        assert_eq!(enc(b"foo"), "Zm9v");
+        assert_eq!(enc(b"foobar"), "Zm9vYmFy");
     }
 
     #[test]
@@ -530,5 +503,22 @@ modId="balm"
         let name = save_icon(dir.path(), b"\x89PNG....").unwrap();
         let url = icon_data_url(dir.path(), &name).unwrap();
         assert!(url.starts_with("data:image/png;base64,"));
+    }
+
+    #[test]
+    fn reads_multiline_mods_toml_and_legacy_mcmod_info() {
+        let toml = "[[mods]]\nmodId=\"coolmod\"\ndisplayName=\"Cool # Mod\"\ndescription='''\nLine 1\nLine 2\n'''\n";
+        let fields = first_mods_table(toml);
+        assert_eq!(fields.get("modId").map(String::as_str), Some("coolmod"));
+        assert_eq!(
+            fields.get("displayName").map(String::as_str),
+            Some("Cool # Mod")
+        );
+
+        let mcmod = br#"[{"modid":"legacycraft","name":"Legacy Craft","version":"1.7.10-1.0"}]"#;
+        let file = jar(&[("mcmod.info", mcmod)]);
+        let meta = read_local_meta(file.path());
+        assert_eq!(meta.title.as_deref(), Some("Legacy Craft"));
+        assert_eq!(meta.version.as_deref(), Some("1.7.10-1.0"));
     }
 }

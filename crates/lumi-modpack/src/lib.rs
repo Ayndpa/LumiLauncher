@@ -69,13 +69,12 @@ pub async fn discard_staging(staging: &Path) {
 
 /// 看压缩包里有什么来判断整合包格式（会读压缩包，在后台线程里调用）。
 pub fn detect(pack_path: &Path) -> Result<PackFormat, ModpackError> {
-    let archive = check::open_archive(pack_path)?;
-    let has = |name: &str| archive.index_for_name(name).is_some();
-    if has(mrpack::INDEX_FILE) {
+    let mut archive = check::open_archive(pack_path)?;
+    if check::find_entry_index(&mut archive, mrpack::INDEX_FILE).is_some() {
         Ok(PackFormat::Modrinth)
-    } else if has(curseforge::MANIFEST_FILE) {
+    } else if check::find_entry_index(&mut archive, curseforge::MANIFEST_FILE).is_some() {
         Ok(PackFormat::CurseForge)
-    } else if multimc::detect_root_prefix(&archive).is_some() {
+    } else if multimc::detect_root_prefix(&mut archive).is_some() {
         Ok(PackFormat::MultiMc)
     } else {
         Err(ModpackError::Invalid(

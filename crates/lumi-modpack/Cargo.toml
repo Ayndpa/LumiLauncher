@@ -43,6 +43,7 @@ uuid = { workspace = true }
 zip = { workspace = true }
 
 [dev-dependencies]
+encoding_rs = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros"] }
 

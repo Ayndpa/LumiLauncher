@@ -28,7 +28,7 @@ pub type HttpClient = reqwest::Client;
 pub use download::{
     DENIED_PREFIX, DownloadEngine, DownloadError, DownloadItem, DownloadPriority, DownloadProgress,
     DownloadReport, Downloader, FailedDownloadEntry, FileFailure, HostHeader,
-    PartialFailureReceipt, sha1_file,
+    PartialFailureReceipt, sha1_file, sha256_file, sha512_file,
 };
 pub use http::{
     ClientBundle, HttpError, build_auth_client, build_client, expand_official_fallbacks, get_bytes,
@@ -42,7 +42,7 @@ pub use metrics::{
     TransferMetricsHub, TransportProtocol,
 };
 pub use profile::{HostPerfProfile, NetworkProfileStore, compute_network_signature};
-pub use proxy_watch::ProxyWatcher;
+pub use proxy_watch::{ProxyWatcher, RedactedProxySummary, summarize_proxy};
 pub use segmented::{clean_orphan_part_files, has_resumable_artifacts, scan_orphan_part_files};
 pub use throttle::{DiskMediaDetector, DiskMediaKind, TokenBucket, is_metered_network};
 

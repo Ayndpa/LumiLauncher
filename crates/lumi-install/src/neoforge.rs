@@ -64,30 +64,38 @@ pub fn version_id(loader_version: &str) -> String {
 /// - 1.20.1 早期分叉：`47.1.106` / `1.20.1-47.1.106` → `1.20.1`
 /// - 2026 年以前：`21.1.265` → `1.21.1`，`21.0.167` → `1.21`
 /// - 年份版本号：`26.3.0.102` → `26.3`，`26.3.1.5` → `26.3.1`
+/// - 快照后缀：`26.1.0.0-alpha.1+snapshot-1` → `26.1+snapshot-1`
 ///
-/// 快照版用的 `+snapshot-N` 版本和愚人节版本认不出来，返回 `None`（不支持）。
+/// 愚人节等特殊前缀版本号（如 `0.25w14craftmine.3`）返回 `None`。
 pub fn game_version_of(loader_version: &str) -> Option<String> {
     if legacy_1201_short(loader_version).is_some() {
         return Some("1.20.1".to_owned());
     }
-    if loader_version.contains('+') {
-        return None;
-    }
-    let core = loader_version.split('-').next()?;
+    let (without_plus, plus_suffix) = match loader_version.split_once('+') {
+        Some((head, suffix)) => (head, Some(suffix)),
+        None => (loader_version, None),
+    };
+    let core = without_plus.split('-').next()?;
     let parts: Vec<u32> = core
         .split('.')
         .map(|p| p.parse().ok())
         .collect::<Option<_>>()?;
-    match parts.as_slice() {
-        [year, drop, hotfix, _build] if *year >= 26 => Some(if *hotfix == 0 {
-            format!("{year}.{drop}")
-        } else {
-            format!("{year}.{drop}.{hotfix}")
-        }),
-        [minor, 0, _build] if *minor < 26 => Some(format!("1.{minor}")),
-        [minor, patch, _build] if *minor < 26 => Some(format!("1.{minor}.{patch}")),
-        _ => None,
-    }
+    let base = match parts.as_slice() {
+        [year, drop, hotfix, _build] if *year >= 26 => {
+            if *hotfix == 0 {
+                format!("{year}.{drop}")
+            } else {
+                format!("{year}.{drop}.{hotfix}")
+            }
+        }
+        [minor, 0, _build] if *minor < 26 && *minor >= 20 => format!("1.{minor}"),
+        [minor, patch, _build] if *minor < 26 && *minor >= 20 => format!("1.{minor}.{patch}"),
+        _ => return None,
+    };
+    Some(match plus_suffix {
+        Some(suffix) if !suffix.is_empty() => format!("{base}+{suffix}"),
+        _ => base,
+    })
 }
 
 /// 拉取全部 NeoForge 版本（新的在前），并合并 1.20.1 旧坐标 `net/neoforged/forge` 的 47.1.x 版本。
@@ -250,7 +258,10 @@ mod tests {
             game_version_of("1.20.1-47.1.106").as_deref(),
             Some("1.20.1")
         );
-        assert_eq!(game_version_of("26.1.0.0-alpha.1+snapshot-1"), None);
+        assert_eq!(
+            game_version_of("26.1.0.0-alpha.1+snapshot-1").as_deref(),
+            Some("26.1+snapshot-1")
+        );
         assert_eq!(game_version_of("0.25w14craftmine.3"), None);
     }
 
@@ -283,10 +294,20 @@ mod tests {
         let names: Vec<&str> = versions.iter().map(|v| v.version.as_str()).collect();
         assert_eq!(
             names,
-            ["21.1.10", "21.1.9", "21.1.1", "21.1.0-beta", "21.0.167"]
+            [
+                "26.1.0.0-alpha.1+snapshot-1",
+                "21.1.10",
+                "21.1.9",
+                "21.1.1",
+                "21.1.0-beta",
+                "21.0.167"
+            ]
         );
-        assert!(!versions[3].stable);
-        assert_eq!(versions[0].version_id(), "neoforge-21.1.10");
+        assert!(!versions[4].stable);
+        assert_eq!(
+            versions[0].version_id(),
+            "neoforge-26.1.0.0-alpha.1+snapshot-1"
+        );
     }
 
     #[test]

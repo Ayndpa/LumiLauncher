@@ -12,6 +12,7 @@ specta = ["dep:specta", "lumi-foundation/specta", "lumi-net/specta"]
 
 [dependencies]
 lumi-foundation = { workspace = true }
+lumi-platform = { workspace = true }
 lumi-net = { workspace = true }
 regex = { workspace = true }
 reqwest = { workspace = true }

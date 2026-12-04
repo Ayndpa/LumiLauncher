@@ -518,6 +518,9 @@ fn apply_open(handle: &AppHandle, action: OpenAction) {
                     main.lock().finish_rebuild(result.is_ok());
                     match result {
                         Ok(()) => {
+                            if let Some(window) = handle.get_webview_window(MAIN_WINDOW) {
+                                install_smooth_transitions(handle, &window);
+                            }
                             spawn_show_fallback(handle);
                             tracing::info!("启动器界面已重建");
                         }
@@ -541,7 +544,6 @@ fn rebuild_main(handle: &AppHandle) -> tauri::Result<()> {
     // 重建时窗口状态插件已经恢复了记住的大小；换了更小的显示器、放不下时按屏幕重算
     crate::window_size::fit_to_screen(&window, true);
     let backdrop = apply_backdrop(&window);
-    install_smooth_transitions(handle, &window);
     *handle
         .state::<AppState>()
         .backdrop

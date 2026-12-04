@@ -1,12 +1,14 @@
 //! 日志脱敏：日志会被用户贴到 QQ 群、贴吧、GitHub，一次泄漏就是一个账号。
-//! 所有写进日志和诊断包的文本都要经过 [`redact`]；token 类的值用 [`Secret`] 包起来，
-//! 即使被 `{:?}` 打印也只会显示 `<redacted>`。
+//! 所有写进日志和诊断包的文本都要经过 [`redact`] / [`sanitize_diagnostic_text`]；
+//! token 类的值用 [`Secret`] 包起来，即使被 `{:?}` 打印也只会显示 `<redacted>`。
 
 use std::borrow::Cow;
 use std::fmt;
+use std::net::{Ipv4Addr, Ipv6Addr};
+use std::path::Path;
 use std::sync::LazyLock;
 
-use regex::Regex;
+use regex::{Captures, Regex};
 
 pub const MASK: &str = "<redacted>";
 
@@ -79,6 +81,378 @@ pub fn redact(text: &str) -> Cow<'_, str> {
         }
     }
     current
+}
+
+#[allow(clippy::expect_used)]
+static HOME_PATH_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(?:[A-Za-z]:[\\/]Users[\\/][^\\/]+|/(?:Users|home)/[^/]+)")
+        .expect("用户主目录正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static EMBEDDED_WIN_ESCAPED_HOME_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)[A-Za-z]:\\\\Users\\\\[^\\/\r\n"'\s]+"#).expect("JSON 转义主目录正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static EMBEDDED_WIN_HOME_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)[A-Za-z]:[\\/]Users[\\/][^\\/\r\n"'\s]+"#)
+        .expect("Windows 嵌入主目录正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static EMBEDDED_UNIX_HOME_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(^|[\s"'(=,:;])/(?:Users|home)/[^/\r\n"'\s]+"#)
+        .expect("Unix 嵌入主目录正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static SENSITIVE_JVM_PROP_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)(-D(?:https?\.proxyPassword|socksProxyPassword|https?\.proxyUser|java\.net\.socks\.(?:username|password)|user\.home|user\.name|[A-Za-z0-9._-]*(?:token|secret|password|api[-_]?key)[A-Za-z0-9._-]*)=)(\S+)"#,
+    )
+    .expect("敏感 JVM -D 属性正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static PROXY_HOST_JVM_PROP_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(-D(?:https?\.proxyHost|socksProxyHost)=)([^\s]+)")
+        .expect("代理主机 JVM -D 属性正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static URL_USERINFO_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b([a-z][a-z0-9+.\-]*://)([^\s/@]+@)").expect("URL 凭据正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static CONNECTING_SERVER_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(Connecting to |Can't ping |Failed to connect to )([^\s,:\r\n]+)")
+        .expect("联机日志服务器地址正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static IPV4_WITH_PORT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})\b").expect("带端口 IPv4 正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static INET_SLASH_IPV4_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(^|[\s(\[,=:])/(\d{1,3}(?:\.\d{1,3}){3})($|[:\s)\],;])")
+        .expect("InetAddress 斜杠 IPv4 正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static CONTEXT_IPV4_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)\b(ip|host|addr|address|remote|peer|proxy|server|endpoint|socket|connected to|resolved|from)(\s*[:=]\s*|\s+)(\d{1,3}(?:\.\d{1,3}){3})\b",
+    )
+    .expect("网络上下文 IPv4 正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static RFC1918_192_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b192\.168\.\d{1,3}\.\d{1,3}\b").expect("192.168 私网段正则必须有效")
+});
+
+#[allow(clippy::expect_used)]
+static IPV6_CANDIDATE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"\[([0-9A-Fa-f:]{2,}(?:%[A-Za-z0-9_.\-]+)?)\]|(^|[\s=(,:;])([0-9A-Fa-f]{0,4}:[0-9A-Fa-f:]*:[0-9A-Fa-f:.]{0,15}(?:%[A-Za-z0-9_.\-]+)?)",
+    )
+    .expect("IPv6 候选正则必须有效")
+});
+
+/// 脱敏文件系统路径：隐藏当前用户目录前缀（替换为 `<USER_HOME>`），避免日志泄漏系统用户名。
+pub fn redact_path(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    redact_path_str(&raw)
+}
+
+/// 脱敏任意路径字符串：优先剥离环境变量中的真实 `USERPROFILE`/`HOME`，再兜底匹配标准用户目录格式。
+pub fn redact_path_str(raw: &str) -> String {
+    let replaced: Cow<'_, str> = {
+        let mut out: Option<String> = None;
+        for var in ["USERPROFILE", "HOME"] {
+            if let Ok(home) = std::env::var(var) {
+                let home_trimmed = home.trim_end_matches(['/', '\\']);
+                if home_trimmed.is_empty() {
+                    continue;
+                }
+                let matches_prefix = if cfg!(windows) {
+                    raw.len() >= home_trimmed.len()
+                        && raw
+                            .get(..home_trimmed.len())
+                            .is_some_and(|p| p.eq_ignore_ascii_case(home_trimmed))
+                } else {
+                    raw.starts_with(home_trimmed)
+                };
+                if matches_prefix {
+                    let rest = &raw[home_trimmed.len()..];
+                    if rest.is_empty() || rest.starts_with(['\\', '/']) {
+                        out = Some(format!("<USER_HOME>{rest}"));
+                        break;
+                    }
+                }
+            }
+        }
+        match out {
+            Some(s) => Cow::Owned(s),
+            None => HOME_PATH_RE.replace(raw, "<USER_HOME>"),
+        }
+    };
+    redact(&replaced).into_owned()
+}
+
+/// 统一诊断与日志分享脱敏选项。
+#[derive(Debug, Default, Clone, Copy)]
+pub struct SanitizeOptions<'a> {
+    pub game_dir: Option<&'a Path>,
+    pub home_dir: Option<&'a Path>,
+    pub server_address: Option<&'a str>,
+    pub strip_chat: bool,
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    let trimmed = host
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split('%')
+        .next()
+        .unwrap_or("");
+    trimmed.eq_ignore_ascii_case("localhost")
+        || trimmed
+            .parse::<Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
+        || trimmed
+            .parse::<Ipv6Addr>()
+            .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
+}
+
+fn is_non_loopback_ipv4(raw: &str) -> bool {
+    raw.parse::<Ipv4Addr>()
+        .is_ok_and(|ip| !ip.is_loopback() && !ip.is_unspecified())
+}
+
+fn is_non_loopback_ipv6(raw: &str) -> bool {
+    let no_zone = raw.split('%').next().unwrap_or(raw);
+    if no_zone.matches(':').count() < 2 {
+        return false;
+    }
+    no_zone
+        .parse::<Ipv6Addr>()
+        .is_ok_and(|ip| !ip.is_loopback() && !ip.is_unspecified())
+}
+
+fn replace_path_variants(text: &mut String, path: &Path, mask: &str) {
+    let Some(raw) = path.to_str().map(str::trim).filter(|p| !p.is_empty()) else {
+        return;
+    };
+    let trimmed = raw.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() {
+        return;
+    }
+    let slash = trimmed.replace('\\', "/");
+    let escaped = trimmed.replace('\\', "\\\\");
+    for variant in [escaped.as_str(), trimmed, slash.as_str()] {
+        if !variant.is_empty() && text.contains(variant) {
+            *text = text.replace(variant, mask);
+        }
+    }
+}
+
+/// 对诊断文本与导出日志执行全量脱敏（供 `diagnostics` 与 `mclo.gs` 共用）：
+/// - 令牌 / JWT / Header / 查询参数 / XBL3.0；
+/// - 敏感 `-D` JVM 属性与非回环代理主机；
+/// - URL `user:pass@` 凭据；
+/// - 实例目录、环境变量主目录及嵌入式 Windows/macOS/Linux 主目录路径（含 `/` 与 JSON `\\`）；
+/// - 手动联机服务器地址与联机日志中的非回环主机；
+/// - 网络上下文中的非回环 IPv4 与任意非回环 IPv6（绝不误伤 `Java 26.0.2.1` 等四段版本号）。
+pub fn sanitize_diagnostic_text(text: &str, opts: &SanitizeOptions<'_>) -> String {
+    let mut out = redact(text).into_owned();
+
+    if opts.strip_chat && out.contains("[CHAT]") {
+        out = out
+            .lines()
+            .filter(|line| !line.contains("[CHAT]"))
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+
+    if SENSITIVE_JVM_PROP_RE.is_match(&out) {
+        out = SENSITIVE_JVM_PROP_RE
+            .replace_all(&out, "${1}<redacted>")
+            .into_owned();
+    }
+    if PROXY_HOST_JVM_PROP_RE.is_match(&out) {
+        out = PROXY_HOST_JVM_PROP_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if is_loopback_host(&caps[2]) {
+                    caps[0].to_owned()
+                } else {
+                    format!("{}<redacted-host>", &caps[1])
+                }
+            })
+            .into_owned();
+    }
+    if URL_USERINFO_RE.is_match(&out) {
+        out = URL_USERINFO_RE
+            .replace_all(&out, "${1}<redacted>@")
+            .into_owned();
+    }
+
+    if let Some(dir) = opts.game_dir {
+        replace_path_variants(&mut out, dir, "<game-dir>");
+    }
+    if let Some(home) = opts.home_dir {
+        replace_path_variants(&mut out, home, "<USER_HOME>");
+    }
+    for var in ["USERPROFILE", "HOME"] {
+        if let Ok(val) = std::env::var(var) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                replace_path_variants(&mut out, Path::new(trimmed), "<USER_HOME>");
+            }
+        }
+    }
+
+    if EMBEDDED_WIN_ESCAPED_HOME_RE.is_match(&out) {
+        out = EMBEDDED_WIN_ESCAPED_HOME_RE
+            .replace_all(&out, "<USER_HOME>")
+            .into_owned();
+    }
+    if EMBEDDED_WIN_HOME_RE.is_match(&out) {
+        out = EMBEDDED_WIN_HOME_RE
+            .replace_all(&out, "<USER_HOME>")
+            .into_owned();
+    }
+    if EMBEDDED_UNIX_HOME_RE.is_match(&out) {
+        out = EMBEDDED_UNIX_HOME_RE
+            .replace_all(&out, "${1}<USER_HOME>")
+            .into_owned();
+    }
+
+    if let Some(server) = opts.server_address.map(str::trim).filter(|s| !s.is_empty())
+        && !is_loopback_host(server)
+    {
+        out = out.replace(server, "<server>");
+        if let Some((host, _port)) = server.rsplit_once(':')
+            && !host.is_empty()
+            && !is_loopback_host(host)
+        {
+            out = out.replace(host, "<server>");
+        }
+    }
+
+    if CONNECTING_SERVER_RE.is_match(&out) {
+        out = CONNECTING_SERVER_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if is_loopback_host(&caps[2]) {
+                    caps[0].to_owned()
+                } else {
+                    format!("{}<server>", &caps[1])
+                }
+            })
+            .into_owned();
+    }
+
+    if IPV4_WITH_PORT_RE.is_match(&out) {
+        out = IPV4_WITH_PORT_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if is_non_loopback_ipv4(&caps[1]) {
+                    format!("<redacted-ip>:{}", &caps[2])
+                } else {
+                    caps[0].to_owned()
+                }
+            })
+            .into_owned();
+    }
+    if INET_SLASH_IPV4_RE.is_match(&out) {
+        out = INET_SLASH_IPV4_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if is_non_loopback_ipv4(&caps[2]) {
+                    format!("{}/<redacted-ip>{}", &caps[1], &caps[3])
+                } else {
+                    caps[0].to_owned()
+                }
+            })
+            .into_owned();
+    }
+    if CONTEXT_IPV4_RE.is_match(&out) {
+        out = CONTEXT_IPV4_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if is_non_loopback_ipv4(&caps[3]) {
+                    format!("{}{}<redacted-ip>", &caps[1], &caps[2])
+                } else {
+                    caps[0].to_owned()
+                }
+            })
+            .into_owned();
+    }
+    if RFC1918_192_RE.is_match(&out) {
+        out = RFC1918_192_RE
+            .replace_all(&out, "<redacted-ip>")
+            .into_owned();
+    }
+    if IPV6_CANDIDATE_RE.is_match(&out) {
+        out = IPV6_CANDIDATE_RE
+            .replace_all(&out, |caps: &Captures<'_>| {
+                if let Some(bracketed) = caps.get(1) {
+                    if is_non_loopback_ipv6(bracketed.as_str()) {
+                        "[<redacted-ip>]".to_owned()
+                    } else {
+                        caps[0].to_owned()
+                    }
+                } else if let (Some(prefix), Some(bare)) = (caps.get(2), caps.get(3)) {
+                    if is_non_loopback_ipv6(bare.as_str()) {
+                        format!("{}<redacted-ip>", prefix.as_str())
+                    } else {
+                        caps[0].to_owned()
+                    }
+                } else {
+                    caps[0].to_owned()
+                }
+            })
+            .into_owned();
+    }
+
+    out
+}
+
+/// 分享到公共渠道（如 mclo.gs）或导出诊断包时的统一日志脱敏入口（自动剔除 `[CHAT]`）。
+pub fn sanitize_shared_log(
+    text: &str,
+    game_dir: Option<&Path>,
+    home_dir: Option<&Path>,
+    server: Option<&str>,
+) -> String {
+    sanitize_diagnostic_text(
+        text,
+        &SanitizeOptions {
+            game_dir,
+            home_dir,
+            server_address: server,
+            strip_chat: true,
+        },
+    )
+}
+
+/// 对将要写入启动记录或诊断包的 JVM 参数列表执行统一脱敏。
+pub fn redact_jvm_args(
+    args: &[String],
+    game_dir: Option<&Path>,
+    home_dir: Option<&Path>,
+) -> Vec<String> {
+    let opts = SanitizeOptions {
+        game_dir,
+        home_dir,
+        server_address: None,
+        strip_chat: false,
+    };
+    args.iter()
+        .map(|arg| sanitize_diagnostic_text(arg, &opts))
+        .collect()
 }
 
 /// 敏感值的包装。`Debug` 和 `Display` 都只显示 `<redacted>`，真实值必须显式调用 `expose`。
@@ -192,5 +566,79 @@ mod tests {
         assert!(constant_time_eq(b"abc", b"abc"));
         assert!(!constant_time_eq(b"abc", b"abd"));
         assert!(!constant_time_eq(b"abc", b"abcd"));
+    }
+
+    #[test]
+    fn masks_user_home_paths_across_platforms() {
+        let win_home = concat!("C", r":\Users\Alice\AppData\Roaming\.minecraft\java.exe");
+        assert_eq!(
+            redact_path(Path::new(win_home)),
+            r"<USER_HOME>\AppData\Roaming\.minecraft\java.exe"
+        );
+        assert_eq!(
+            redact_path(Path::new("/Users/Alice/Library/Application Support/lumi")),
+            "<USER_HOME>/Library/Application Support/lumi"
+        );
+        assert_eq!(
+            redact_path(Path::new("/home/Alice/.local/share/lumi")),
+            "<USER_HOME>/.local/share/lumi"
+        );
+        let non_home = concat!("D", r":\Games\Minecraft\java.exe");
+        assert_eq!(
+            redact_path(Path::new(non_home)),
+            r"D:\Games\Minecraft\java.exe"
+        );
+    }
+
+    #[test]
+    fn sanitizes_embedded_paths_network_ips_and_preserves_dotted_versions() {
+        let raw = concat!(
+            "Java 26.0.2.1 Forge 14.23.5.2860 OS 10.0.22631.1\n",
+            "WinBack=C",
+            r":\Users\Alice\AppData\.minecraft",
+            "\nWinFwd=C:/Users/Bob/Lumi/mods\n",
+            r#"WinEsc="C:\\Users\\Steve\\java.exe""#,
+            "\nMac=/Users/Player/Library/lumi Linux=/home/User/.minecraft\n",
+            "Connecting to play.example-smp.net, 25565\n",
+            "Connecting to 203.0.113.45, 25565\n",
+            "Failed peer=198.51.100.77 socket=/203.0.113.99:443 ipv6=[2001:db8::42]:25565 bare=2001:db8:1::9\n",
+            "Local loopback 127.0.0.1:7890 and [::1]:1080 and 192.168.50.12\n",
+            "[12:34:56] [Render thread/INFO]: Loaded 42 mods\n",
+            "[12:34:57] [Render thread/INFO]: [CHAT] secret chat line\n",
+            "-Dhttp.proxyHost=proxy.corp.example -Dhttp.proxyPassword=pw123 -Dhttps.proxyHost=127.0.0.1\n",
+        );
+        let out = sanitize_shared_log(raw, None, None, Some("mc.custom.host:25565"));
+
+        // 版本号与时间戳绝不被误伤
+        assert!(out.contains("Java 26.0.2.1"), "{out}");
+        assert!(out.contains("Forge 14.23.5.2860"), "{out}");
+        assert!(out.contains("OS 10.0.22631.1"), "{out}");
+        assert!(out.contains("[12:34:56]"), "{out}");
+
+        // 三端主目录脱敏（含反斜杠、正斜杠、双反斜杠）
+        for leaked in ["Alice", "Bob", "Steve", "Player", "User"] {
+            assert!(!out.contains(leaked), "泄漏了用户名 {leaked}：{out}");
+        }
+        assert!(out.contains("<USER_HOME>"));
+
+        // 非回环 IPv4 / IPv6 / 手动联机主机 / 代理凭据脱敏，回环保留
+        for leaked in [
+            "play.example-smp.net",
+            "203.0.113.45",
+            "198.51.100.77",
+            "203.0.113.99",
+            "2001:db8::42",
+            "2001:db8:1::9",
+            "192.168.50.12",
+            "secret chat line",
+            "proxy.corp.example",
+            "pw123",
+        ] {
+            assert!(!out.contains(leaked), "泄漏了敏感项 {leaked}：{out}");
+        }
+        assert!(out.contains("127.0.0.1:7890"), "{out}");
+        assert!(out.contains("[::1]:1080"), "{out}");
+        assert!(out.contains("-Dhttps.proxyHost=127.0.0.1"), "{out}");
+        assert!(out.contains("-Dhttp.proxyHost=<redacted-host>"), "{out}");
     }
 }

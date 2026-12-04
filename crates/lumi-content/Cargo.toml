@@ -11,6 +11,7 @@ publish.workspace = true
 specta = [
     "dep:specta",
     "lumi-foundation/specta",
+    "lumi-meta/specta",
     "lumi-instance/specta",
     "lumi-net/specta",
     "lumi-auth/specta",
@@ -19,8 +20,10 @@ specta = [
 [dependencies]
 lumi-foundation = { workspace = true }
 lumi-platform = { workspace = true }
+lumi-storage = { workspace = true }
 lumi-net = { workspace = true }
 lumi-instance = { workspace = true }
+lumi-meta = { workspace = true }
 lumi-auth = { workspace = true }
 base64 = { workspace = true }
 flate2 = { workspace = true }
@@ -34,6 +37,7 @@ specta = { workspace = true, optional = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["sync", "fs", "io-util", "time", "rt"] }
 tokio-util = { workspace = true }
+toml = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 zip = { workspace = true }

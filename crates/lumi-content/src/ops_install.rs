@@ -209,6 +209,7 @@ impl InstanceContent {
                     path: staged.path_of(entry)?,
                     sha1: Some(entry.sha1.clone()),
                     size: (entry.size > 0).then_some(entry.size),
+                    ..Default::default()
                 });
             }
         }

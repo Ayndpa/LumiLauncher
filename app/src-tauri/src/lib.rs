@@ -259,6 +259,9 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             system::java_set_default,
             system::java_remove,
             system::java_delete,
+            system::app_translocation_warning,
+            system::storage_cas_stats,
+            system::storage_cas_gc,
             instances::instances_settings_get,
             instances::instances_settings_set,
             instances::instances_notes_get,
@@ -508,11 +511,21 @@ pub fn run() {
             let proxy_watcher = std::sync::Arc::new(ProxyWatcher::new());
             let doh = std::sync::Arc::new(Doh::new(current_download.doh_enabled)?);
             let snap = proxy_watcher.snapshot();
-            let hydrator: std::sync::Arc<dyn launcher_core::hydrator::Hydrator> =
+            let catalog_db = std::sync::Arc::new(
+                launcher_core::storage_v2::CatalogDb::open_or_migrate(&game_root).or_else(
+                    |err| {
+                        tracing::warn!(%err, "CatalogDb 打开游戏目录失败，回退应用数据目录");
+                        launcher_core::storage_v2::CatalogDb::open(data_dir.join("lumi.db"))
+                    },
+                )?,
+            );
+            let local_hydrator =
                 std::sync::Arc::new(launcher_core::storage_v2::LocalHydrator::new(
                     game_root.clone(),
                     Some(data_dir.clone()),
                 ));
+            local_hydrator.set_catalog_db(catalog_db.clone());
+            let hydrator: std::sync::Arc<dyn launcher_core::hydrator::Hydrator> = local_hydrator;
             let engine = match doh
                 .sync_proxy_with_snapshot(&current_download.proxy, Some(&snap))
                 .and_then(|()| {
@@ -630,6 +643,7 @@ pub fn run() {
                 names: launcher_core::content::names::NameBook::default(),
                 linked,
                 accounts,
+                catalog_db,
                 failure_receipts: Mutex::default(),
             });
             // 挂上的别家目录：别家新装、删掉的版本跟着变，放后台不耽误首屏

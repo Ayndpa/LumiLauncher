@@ -224,28 +224,12 @@ pub struct UpgradeOutcome {
     pub skipped_manual: u32,
 }
 
-/// 解析正式版 Minecraft 版本号为可比较元组，支持经典 `1.x[.y]` 与年份版 `26.x[.y]`。
-fn parse_release_tuple(version: &str) -> Option<(u32, u32, u32)> {
-    let trimmed = version.trim();
-    if trimmed.is_empty() || trimmed.contains('-') || trimmed.contains('w') {
-        return None;
-    }
-    let mut parts = trimmed.split('.');
-    let major = parts.next()?.parse::<u32>().ok()?;
-    let minor = parts.next()?.parse::<u32>().ok()?;
-    let patch = match parts.next() {
-        Some(p) => p.parse::<u32>().ok()?,
-        None => 0,
-    };
-    if parts.next().is_some() {
-        return None;
-    }
-    Some((major, minor, patch))
-}
-
 /// 粗略判断目标正式版是否低于当前正式版（用于原位降级毁档提示）。
 pub fn is_version_downgrade(current: &str, target: &str) -> bool {
-    match (parse_release_tuple(current), parse_release_tuple(target)) {
+    match (
+        lumi_foundation::parse_release_version(current),
+        lumi_foundation::parse_release_version(target),
+    ) {
         (Some(cur), Some(tgt)) => tgt < cur,
         _ => false,
     }

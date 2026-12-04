@@ -26,16 +26,16 @@ use lumi_foundation::jobs::PauseControl;
 use super::diagnosis::{classify_io_error, classify_reqwest_error};
 use super::doh::{Doh, TransportDnsAction};
 use super::download::{
-    Counters, Credit, DENIED_PREFIX, DownloadEngine, DownloadItem, DownloadPriority, HostHeader,
-    SHA1_MISMATCH, SIZE_MISMATCH, STRUCTURE_MISMATCH, is_binary_target, looks_like_html_payload,
-    parse_retry_after, verify_structure_bytes,
+    ComputedHashes, Counters, Credit, DENIED_PREFIX, DownloadEngine, DownloadItem,
+    DownloadPriority, HostHeader, LiveHashers, SIZE_MISMATCH, STRUCTURE_MISMATCH, is_binary_target,
+    looks_like_html_payload, parse_retry_after, verify_structure_bytes,
 };
 use super::http::{RedirectSendError, send_following_safe_redirects};
 use super::metrics::{TransferMetricEventKind, TransferMetricsHub};
 use super::profile::compute_network_signature;
 use super::proxy_watch::classify_proxy_tag;
 use super::throttle::{DiskMediaKind, TokenBucket};
-use super::{to_hex, url_host};
+use super::url_host;
 
 pub const MIN_SEGMENT_FILE_SIZE: u64 = 4 * 1024 * 1024; // 4 MiB
 const MIN_SPLIT_CHUNK: u64 = 512 * 1024; // 512 KiB

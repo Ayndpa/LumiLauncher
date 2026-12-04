@@ -643,6 +643,7 @@ pub(crate) async fn fetch_version(id: &str, game_dir: &Path, concurrency: usize)
         path: version_dir.join(format!("{id}.jar")),
         sha1: client_jar.sha1.clone(),
         size: client_jar.size,
+        ..Default::default()
     };
     run_downloads(&[item], concurrency).await?;
     println!("客户端已下载并校验");

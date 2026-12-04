@@ -203,7 +203,7 @@ where
     install(ctx, request, on_progress).await
 }
 
-/// 下载并装好一个 Mojang 运行时，返回装好的 Java。已经下过的文件校验通过就跳过。
+/// 下载并装好一个运行时：优先 Mojang 官方清单，缺失平台/版本时回退 Adoptium (Temurin) / Azul Zulu 官方 HTTPS API。
 pub async fn install<F>(
     ctx: &JavaContext<'_>,
     request: &JavaRequest,
@@ -212,20 +212,26 @@ pub async fn install<F>(
 where
     F: Fn(DownloadProgress) + Send + Sync,
 {
-    let not_offered = || JavaError::NotOffered {
-        major: request.major,
+    let Some(platform) = platform_key(std::env::consts::OS, std::env::consts::ARCH) else {
+        return super::fallback_vendor::install_vendor_runtime(ctx, request, &on_progress).await;
     };
-    let platform =
-        platform_key(std::env::consts::OS, std::env::consts::ARCH).ok_or_else(not_offered)?;
     let mut all: BTreeMap<String, serde_json::Value> =
         get_json(ctx.client, &[ALL_RUNTIMES_URL.to_owned()]).await?;
-    let runtimes: BTreeMap<String, Vec<RuntimeEntry>> = all
+    let runtimes: BTreeMap<String, Vec<RuntimeEntry>> = match all
         .remove(platform)
         .map(serde_json::from_value)
         .transpose()
         .map_err(|e| JavaError::Manifest(e.to_string()))?
-        .ok_or_else(not_offered)?;
-    let (component, entry) = pick_runtime(&runtimes, request).ok_or_else(not_offered)?;
+    {
+        Some(runtimes) => runtimes,
+        None => {
+            return super::fallback_vendor::install_vendor_runtime(ctx, request, &on_progress)
+                .await;
+        }
+    };
+    let Some((component, entry)) = pick_runtime(&runtimes, request) else {
+        return super::fallback_vendor::install_vendor_runtime(ctx, request, &on_progress).await;
+    };
     let manifest = fetch_manifest(ctx, &entry.manifest).await?;
 
     let home = safe_join(&ctx.locator.managed_root, component)?;
@@ -242,6 +248,7 @@ where
 
     let mut items = Vec::new();
     let mut executables = Vec::new();
+    let mut links: Vec<(PathBuf, String)> = Vec::new();
     for (name, file) in &manifest.files {
         // 清单来自网络：文件名只能落在这个 Java 的目录里
         let path = safe_join(&home, name)?;
@@ -264,9 +271,19 @@ where
                     path,
                     sha1: Some(raw.sha1.clone()),
                     size: Some(raw.size),
+                    ..Default::default()
                 });
             }
-            // 符号链接只在 macOS / Linux 的运行时里有（指向许可文件），不影响运行
+            "link" => {
+                if let Some(target) = file
+                    .target
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                {
+                    links.push((path, target.to_owned()));
+                }
+            }
             other => tracing::debug!(name, kind = other, "跳过清单里的条目"),
         }
     }
@@ -279,6 +296,7 @@ where
     ctx.downloader
         .download_all(&items, ctx.cancel, on_progress)
         .await?;
+    materialize_links(&home, &links)?;
     mark_executable(&executables);
 
     let install = inspect(&home, JavaOrigin::Downloaded).ok_or(JavaError::Broken {
@@ -294,6 +312,75 @@ where
     )?;
     tracing::info!(version = %install.version, home = %home.display(), "Java 已装好");
     Ok(install)
+}
+
+pub(crate) fn write_vendor_marker(
+    home: &Path,
+    component: &str,
+    version: &str,
+    sha256: &str,
+) -> Result<(), JavaError> {
+    write_json_atomic(
+        &home.join(MARKER),
+        &Marker {
+            component: component.to_owned(),
+            version: version.to_owned(),
+            manifest_sha1: sha256.to_owned(),
+        },
+    )?;
+    Ok(())
+}
+
+/// 还原 Mojang 运行时清单中的 `"type": "link"` 条目（先核验相对目标不越出 `home` 根目录）。
+fn materialize_links(home: &Path, links: &[(PathBuf, String)]) -> Result<(), JavaError> {
+    for (link_path, raw_target) in links {
+        let Some(parent) = link_path.parent() else {
+            continue;
+        };
+        if raw_target.starts_with(['/', '\\']) || raw_target.contains(':') {
+            continue;
+        }
+        let resolved_target = match clean_relative_under(home, parent, raw_target) {
+            Some(p) => p,
+            None => continue,
+        };
+        if let Some(parent_dir) = link_path.parent() {
+            let _ = std::fs::create_dir_all(parent_dir);
+        }
+        #[cfg(unix)]
+        {
+            if link_path.symlink_metadata().is_ok() {
+                let _ = std::fs::remove_file(link_path);
+            }
+            if let Err(err) = std::os::unix::fs::symlink(raw_target, link_path) {
+                tracing::debug!(%err, link = %link_path.display(), "创建 Java 符号链接失败，跳过");
+            }
+            let _ = resolved_target;
+        }
+        #[cfg(not(unix))]
+        {
+            if !link_path.exists() && resolved_target.is_file() {
+                let _ = std::fs::copy(&resolved_target, link_path);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn clean_relative_under(root: &Path, base: &Path, rel: &str) -> Option<PathBuf> {
+    let mut cur = base.to_path_buf();
+    for seg in rel.replace('\\', "/").split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                if cur == root || !cur.pop() || !cur.starts_with(root) {
+                    return None;
+                }
+            }
+            part => cur.push(part),
+        }
+    }
+    cur.starts_with(root).then_some(cur)
 }
 
 /// 从官方地址下载运行时的文件清单并核对它自己的 SHA-1
@@ -398,6 +485,8 @@ struct ManifestFile {
     kind: String,
     #[serde(default)]
     executable: bool,
+    #[serde(default)]
+    target: Option<String>,
     #[serde(default)]
     downloads: Option<FileDownloads>,
 }
@@ -558,6 +647,7 @@ mod tests {
             version: version.to_owned(),
             major: version.split('.').next().unwrap().parse().unwrap(),
             is_64bit: true,
+            arch: super::super::JavaArch::X64,
             origin,
             vendor: None,
         }

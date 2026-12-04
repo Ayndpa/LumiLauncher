@@ -63,6 +63,16 @@ pub struct CasGcReport {
     pub kept_within_grace: usize,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct CasStats {
+    pub object_count: u32,
+    pub total_bytes: f64,
+    pub referenced_objects: u32,
+    pub unreferenced_bytes: f64,
+}
+
 /// 单遍流式同时计算 `BLAKE3` + `SHA-1` + `SHA-256` 与字节数（零重复读盘）。
 pub fn hash_file_multi(path: &Path) -> io::Result<CasObjectMeta> {
     let mut file = File::open(path)?;
@@ -240,6 +250,44 @@ impl CasStore {
         Ok(materialize_mutable(&blob, dst)?)
     }
 
+    /// 读取当前 CAS v2 对象统计（总对象数、总字节数、被引用数、未引用可清理字节数）。
+    pub fn stats(&self) -> Result<CasStats, CasError> {
+        let conn = self.db.open_readonly()?;
+        let mut referenced = HashSet::new();
+        {
+            let mut stmt = conn.prepare("SELECT DISTINCT blake3 FROM cas_refs")?;
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+            for item in rows {
+                referenced.insert(item?);
+            }
+        }
+        let mut stmt = conn.prepare("SELECT blake3, size FROM cas_objects")?;
+        let rows = stmt.query_map([], |r| {
+            let size: i64 = r.get(1)?;
+            Ok((r.get::<_, String>(0)?, u64::try_from(size).unwrap_or(0)))
+        })?;
+        let mut object_count = 0u32;
+        let mut referenced_objects = 0u32;
+        let mut total_bytes = 0u64;
+        let mut unreferenced_bytes = 0u64;
+        for row in rows {
+            let (hash, size) = row?;
+            object_count = object_count.saturating_add(1);
+            total_bytes = total_bytes.saturating_add(size);
+            if referenced.contains(&hash) {
+                referenced_objects = referenced_objects.saturating_add(1);
+            } else {
+                unreferenced_bytes = unreferenced_bytes.saturating_add(size);
+            }
+        }
+        Ok(CasStats {
+            object_count,
+            total_bytes: total_bytes as f64,
+            referenced_objects,
+            unreferenced_bytes: unreferenced_bytes as f64,
+        })
+    }
+
     /// 在线 Mark-and-Sweep 垃圾回收：
     /// - 保留所有 `cas_refs` 仍在引用的对象；
     /// - 保留所有处于 `grace_period_ms` 宽限租约期内（默认 10 分钟）的新对象，绝不与正在进行的下载/启动竞争。
@@ -344,6 +392,10 @@ mod tests {
         assert_eq!(fs::read(&inst_b)?, b"sodium-mod-binary-payload");
 
         // 有引用时 GC 绝不删除
+        let st_before = cas.stats()?;
+        assert_eq!(st_before.object_count, 1);
+        assert_eq!(st_before.referenced_objects, 1);
+        assert_eq!(st_before.unreferenced_bytes, 0.0);
         let gc1 = cas.gc_sweep(0)?;
         assert_eq!(gc1.deleted, 0);
         assert_eq!(gc1.kept_referenced, 1);

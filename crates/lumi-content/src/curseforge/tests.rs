@@ -299,3 +299,34 @@ fn custom_curseforge_key_beats_builtin_and_restores_status() {
     let cleared = cf.set_custom_key(None, false);
     assert!(!cleared.in_memory_only);
 }
+
+#[test]
+fn formats_nested_error_chain_and_redacts_secrets() {
+    #[derive(Debug)]
+    struct Inner(&'static str);
+    impl std::fmt::Display for Inner {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str(self.0)
+        }
+    }
+    impl std::error::Error for Inner {}
+
+    #[derive(Debug)]
+    struct Outer(Inner);
+    impl std::fmt::Display for Outer {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("error sending request")
+        }
+    }
+    impl std::error::Error for Outer {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+
+    let err = Outer(Inner("connect failed x-api-key: SECRET_KEY"));
+    let formatted = format_error_chain(&err);
+    assert!(formatted.contains("error sending request ← "));
+    assert!(!formatted.contains("SECRET_KEY"));
+    assert!(formatted.contains("<redacted>"));
+}

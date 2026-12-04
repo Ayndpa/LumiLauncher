@@ -8,19 +8,42 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use lumi_net::sha1_file;
+use lumi_platform::cow::materialize_mutable;
+use lumi_storage::CasStore;
 
 pub use lumi_foundation::paths::STORE_DIR;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ContentStore {
     root: PathBuf,
+    cas: Option<Arc<CasStore>>,
+}
+
+impl std::fmt::Debug for ContentStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ContentStore")
+            .field("root", &self.root)
+            .field("cas_enabled", &self.cas.is_some())
+            .finish()
+    }
 }
 
 impl ContentStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            cas: None,
+        }
+    }
+
+    pub fn with_cas(root: impl Into<PathBuf>, cas: Arc<CasStore>) -> Self {
+        Self {
+            root: root.into(),
+            cas: Some(cas),
+        }
     }
 
     pub fn root(&self) -> &Path {
@@ -39,11 +62,16 @@ impl ContentStore {
     }
 
     pub fn contains(&self, sha1: &str) -> bool {
+        if let Some(cas) = &self.cas
+            && cas.resolve_by_sha1(sha1).ok().flatten().is_some()
+        {
+            return true;
+        }
         self.object(sha1).is_ok_and(|p| p.is_file())
     }
 
     /// 把实例里的文件**移进**仓库（文件要被删除或替换时用），返回它的 SHA-1。
-    /// 仓库里已经有同样的内容时，直接删掉原文件。
+    /// 优先写入 `CasStore` v2（BLAKE3 去重 + SHA-1 映射），否则回落至传统 v1 对象库。
     pub async fn take(&self, file: &Path) -> io::Result<String> {
         let sha1 = sha1_file(file).await?;
         self.move_in(file, &sha1).await?;
@@ -64,6 +92,19 @@ impl ContentStore {
     }
 
     async fn move_in(&self, file: &Path, sha1: &str) -> io::Result<()> {
+        if let Some(cas) = &self.cas {
+            let cas = cas.clone();
+            let src = file.to_path_buf();
+            let expected = sha1.to_owned();
+            tokio::task::spawn_blocking(move || {
+                cas.ingest_file(&src, Some(&expected), None)
+                    .map_err(|e| io::Error::other(e.to_string()))
+            })
+            .await
+            .map_err(io::Error::other)??;
+            tokio::fs::remove_file(file).await?;
+            return Ok(());
+        }
         let object = self.object(sha1)?;
         if object.is_file() {
             tokio::fs::remove_file(file).await?;
@@ -83,6 +124,19 @@ impl ContentStore {
     /// 把一个文件**复制**进仓库（原文件不动，补件时用户下载文件夹里的文件就是这样进来的）。
     /// 复制完再核对一次哈希，防止复制途中文件被改；仓库里已经有了就什么都不做。
     pub async fn add_copy(&self, file: &Path, sha1: &str) -> io::Result<()> {
+        if let Some(cas) = &self.cas {
+            let cas = cas.clone();
+            let src = file.to_path_buf();
+            let expected = sha1.to_owned();
+            tokio::task::spawn_blocking(move || {
+                cas.ingest_file(&src, Some(&expected), None)
+                    .map(|_| ())
+                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))
+            })
+            .await
+            .map_err(io::Error::other)??;
+            return Ok(());
+        }
         let object = self.object(sha1)?;
         if object.is_file() {
             return Ok(());
@@ -110,8 +164,36 @@ impl ContentStore {
         result
     }
 
-    /// 从仓库**复制**一份放回实例（仓库里保留，方便以后再撤销）。放回前核对哈希。
+    /// 从仓库**复制或 CoW Reflink 物化**一份放回实例（绝不硬链接可变模组/配置；放回前核对 SHA-1）。
     pub async fn restore(&self, sha1: &str, dest: &Path) -> io::Result<()> {
+        if let Some(cas) = &self.cas {
+            let cas = cas.clone();
+            let sha1_owned = sha1.to_owned();
+            let dest_owned = dest.to_path_buf();
+            let hit = tokio::task::spawn_blocking(move || -> io::Result<bool> {
+                let Some(blob) = cas
+                    .resolve_by_sha1(&sha1_owned)
+                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?
+                else {
+                    return Ok(false);
+                };
+                materialize_mutable(&blob, &dest_owned)?;
+                Ok(true)
+            })
+            .await
+            .map_err(io::Error::other)??;
+            if hit {
+                let actual = sha1_file(dest).await?;
+                if !actual.eq_ignore_ascii_case(sha1) {
+                    let _ = tokio::fs::remove_file(dest).await;
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("仓库里的文件已损坏（{sha1}）"),
+                    ));
+                }
+                return Ok(());
+            }
+        }
         let object = self.object(sha1)?;
         let actual = sha1_file(&object).await?;
         if !actual.eq_ignore_ascii_case(sha1) {
@@ -195,5 +277,24 @@ mod tests {
         assert!(store.restore(&sha1, &file).await.is_err());
         assert!(store.restore("../../evil", &file).await.is_err());
         assert!(!store.contains("zz"));
+    }
+
+    #[tokio::test]
+    async fn with_cas_v2_round_trips_and_restores_writable_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Arc::new(lumi_storage::CatalogDb::open_or_migrate(dir.path()).unwrap());
+        let cas = Arc::new(CasStore::new(dir.path(), db));
+        let store = ContentStore::with_cas(dir.path().join(STORE_DIR), cas);
+        let file = dir.path().join("mods/cas_mod.jar");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, b"cas-v2-payload").unwrap();
+
+        let sha1 = store.take(&file).await.unwrap();
+        assert!(!file.exists());
+        assert!(store.contains(&sha1));
+
+        store.restore(&sha1, &file).await.unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"cas-v2-payload");
+        assert!(!std::fs::metadata(&file).unwrap().permissions().readonly());
     }
 }

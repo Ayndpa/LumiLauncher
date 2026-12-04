@@ -1,0 +1,163 @@
+use super::*;
+use std::io::Write;
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
+
+fn build_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut buf = Cursor::new(Vec::new());
+    {
+        let mut writer = ZipWriter::new(&mut buf);
+        let opts = SimpleFileOptions::default();
+        for (name, data) in entries {
+            writer.start_file(*name, opts).unwrap();
+            writer.write_all(data).unwrap();
+        }
+        writer.finish().unwrap();
+    }
+    buf.into_inner()
+}
+
+#[test]
+fn parses_72_byte_folded_optifine_manifest_and_tweak_class() {
+    let manifest = concat!(
+        "Manifest-Version: 1.0\r\n",
+        "Implementation-Title: Opti\r\n",
+        " Fine HD U M5\r\n",
+        "Implementation-Version: 1.8.9_HD_\r\n",
+        " U_M5\r\n",
+        "TweakClass: optifine.OptiFineForge\r\n",
+        " Tweaker\r\n",
+    );
+    let zip = build_zip(&[
+        ("META-INF/MANIFEST.MF", manifest.as_bytes()),
+        ("optifine/Config.class", b"\xCA\xFE\xBA\xBE"),
+    ]);
+    let probe = probe_jar_bytes(&zip).unwrap();
+    assert!(probe.is_optifine);
+    assert_eq!(probe.mod_id.as_deref(), Some("optifine"));
+    assert_eq!(probe.name.as_deref(), Some("OptiFine HD U M5"));
+    assert_eq!(probe.version.as_deref(), Some("1.8.9_HD_U_M5"));
+    assert_eq!(
+        probe.tweak_class.as_deref(),
+        Some("optifine.OptiFineForgeTweaker")
+    );
+    assert_eq!(probe.loader.as_deref(), Some("optifine"));
+}
+
+#[test]
+fn recognizes_kotlinforforge_langprovider_with_jij() {
+    let inner = build_zip(&[(
+        "META-INF/mods.toml",
+        br#"
+modLoader="javafml"
+loaderVersion="[47,)"
+[[mods]]
+modId="kotlinforforge"
+version="4.12.0"
+displayName="Kotlin for Forge"
+"#,
+    )]);
+    let jarjar_meta = br#"{"jars":[{"identifier":{"group":"thedarkcolour","artifact":"kfflang"},"path":"META-INF/jarjar/kfflang-4.12.0.jar"}]}"#;
+    let manifest =
+        b"Manifest-Version: 1.0\r\nFMLModType: LANGPROVIDER\r\nImplementation-Version: 4.12.0\r\n";
+    let outer = build_zip(&[
+        ("META-INF/MANIFEST.MF", manifest),
+        ("META-INF/jarjar/metadata.json", jarjar_meta),
+        (
+            "META-INF/services/net.minecraftforge.forgespi.locating.IModLocator",
+            b"thedarkcolour.kotlinforforge.KotlinModLocator\n",
+        ),
+        ("META-INF/jarjar/kfflang-4.12.0.jar", &inner),
+    ]);
+    let probe = probe_jar_bytes(&outer).unwrap();
+    assert!(probe.is_language_provider_or_library);
+    assert_eq!(probe.fml_mod_type.as_deref(), Some("LANGPROVIDER"));
+    assert!(probe.has_recognized_identity());
+    assert!(probe.matches_id("kotlinforforge"));
+    assert!(probe.matches_id("kfflang"));
+}
+
+#[test]
+fn parses_jsonc_fabric_mod_json_with_java_and_breaks() {
+    let jsonc = r#"{
+      // 野生注释 + 尾逗号
+      "schemaVersion": 1,
+      "id": "sodium",
+      "version": "0.6.13",
+      "name": "Sodium",
+      "provides": ["indium"],
+      "depends": {
+        "fabricloader": ">=0.16.0",
+        "minecraft": ["1.21.1", "1.21.4"],
+        "java": ">=21",
+      },
+      "breaks": {
+        "optifabric": "*",
+      },
+      "mixins": ["sodium.mixins.json"],
+    }"#
+    .as_bytes();
+    let zip = build_zip(&[
+        ("fabric.mod.json", jsonc),
+        ("sodium.mixins.json", br#"{"required":true}"#),
+    ]);
+    let probe = probe_jar_bytes(&zip).unwrap();
+    assert_eq!(probe.loader.as_deref(), Some("fabric"));
+    assert_eq!(probe.mod_id.as_deref(), Some("sodium"));
+    assert!(probe.has_mixin_config);
+    assert_eq!(probe.minecraft_range.as_deref(), Some("1.21.1 || 1.21.4"));
+    assert_eq!(probe.java_range.as_ref().unwrap().min_major(), Some(21));
+    assert!(probe.matches_id("indium"));
+    assert_eq!(probe.breaks.len(), 1);
+    assert_eq!(probe.breaks[0].id, "optifabric");
+}
+
+#[test]
+fn parses_litemod_with_mixin_tweaker_and_jar_version_placeholder() {
+    let litemod = br#"{
+      "name": "VoxelMap",
+      "version": "1.6.22",
+      "mcversion": "1.8.9",
+      "mixinConfigs": ["mixins.voxelmap.json"]
+    }"#;
+    let zip = build_zip(&[
+        ("litemod.json", litemod),
+        ("org/spongepowered/asm/launch/MixinTweaker.class", b"class"),
+    ]);
+    let probe = probe_jar_bytes(&zip).unwrap();
+    assert_eq!(probe.loader.as_deref(), Some("liteloader"));
+    assert_eq!(probe.mod_id.as_deref(), Some("VoxelMap"));
+    assert_eq!(probe.minecraft_range.as_deref(), Some("1.8.9"));
+    assert!(probe.has_mixin_config);
+
+    let neo = build_zip(&[
+        (
+            "META-INF/MANIFEST.MF",
+            b"Manifest-Version: 1.0\r\nImplementation-Version: 3.7.0\r\n",
+        ),
+        (
+            "META-INF/neoforge.mods.toml",
+            br#"
+modLoader="javafml"
+loaderVersion="[1,)"
+[[mods]]
+modId="i18nupdatemod"
+version="${file.jarVersion}"
+displayName="I18nUpdateMod"
+[[dependencies.i18nupdatemod]]
+modId="kotlinforforge"
+type="required"
+versionRange="[4.0,)"
+[[dependencies.i18nupdatemod]]
+modId="optifine"
+type="incompatible"
+versionRange="*"
+"#,
+        ),
+    ]);
+    let neo_probe = probe_jar_bytes(&neo).unwrap();
+    assert_eq!(neo_probe.loader.as_deref(), Some("neoforge"));
+    assert_eq!(neo_probe.version.as_deref(), Some("3.7.0"));
+    assert!(neo_probe.depends.iter().any(|d| d.id == "kotlinforforge"));
+    assert!(neo_probe.breaks.iter().any(|b| b.id == "optifine"));
+}

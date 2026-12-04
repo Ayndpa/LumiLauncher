@@ -381,3 +381,65 @@ type="required"
     assert!(orphan_files.contains("fml-lib.jar"));
     assert!(impact.orphans.iter().all(|o| !o.auto_dependency));
 }
+
+#[test]
+fn parses_multiline_mods_toml_mcmod_info_and_quilt_provides() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+
+    // 多行描述与行内表测试
+    make_jar(
+        &mods.join("toml_edge.jar"),
+        &[(
+            "META-INF/mods.toml",
+            br#"
+[[mods]]
+modId="edge_mod"
+description='''
+line1
+# not comment inside multiline
+'''
+
+[dependencies]
+edge_mod=[{modId="curios",mandatory=true}]
+"#,
+        )],
+    );
+    let edge_meta = read_jar_deps(&mods.join("toml_edge.jar"));
+    assert!(edge_meta.provided_ids.contains(&"edge_mod".to_owned()));
+    assert!(edge_meta.required_ids.contains(&"curios".to_owned()));
+
+    // mcmod.info 1.7.10/1.12.2 测试
+    make_jar(
+        &mods.join("legacy.jar"),
+        &[(
+            "mcmod.info",
+            br#"[{"modid":"thaumcraft","name":"Thaumcraft","requiredMods":["baubles@1.5.2"]}]"#,
+        )],
+    );
+    let legacy_meta = read_jar_deps(&mods.join("legacy.jar"));
+    assert!(legacy_meta.provided_ids.contains(&"thaumcraft".to_owned()));
+    assert!(legacy_meta.required_ids.contains(&"baubles".to_owned()));
+
+    // quilt.mod.json provides 字符串与对象混合测试
+    make_jar(
+        &mods.join("quilt_alias.jar"),
+        &[(
+            "quilt.mod.json",
+            br#"{"schema_version":1,"quilt_loader":{"id":"qsl_core","provides":["fabric-api-base",{"id":"quilted_helper"}]}}"#,
+        )],
+    );
+    let quilt_meta = read_jar_deps(&mods.join("quilt_alias.jar"));
+    assert!(quilt_meta.provided_ids.contains(&"qsl_core".to_owned()));
+    assert!(
+        quilt_meta
+            .provided_ids
+            .contains(&"fabric-api-base".to_owned())
+    );
+    assert!(
+        quilt_meta
+            .provided_ids
+            .contains(&"quilted_helper".to_owned())
+    );
+}

@@ -31,13 +31,19 @@ pub(super) async fn finalize_completed_segments(
 
     let target_clone = item.path.clone();
     let expected_sha1 = item.sha1.clone();
+    let expected_sha256 = item.sha256.clone();
+    let expected_sha512 = item.sha512.clone();
     let merge_started = Instant::now();
     let merge_res = tokio::task::spawn_blocking(move || {
-        merge_segments_relay_hash_sync(
+        merge_segments_relay_hashes_sync(
             &target_clone,
             &snapshot_segs,
             total_expected,
-            expected_sha1.as_deref(),
+            ExpectedHashes {
+                sha1: expected_sha1.as_deref(),
+                sha256: expected_sha256.as_deref(),
+                sha512: expected_sha512.as_deref(),
+            },
             live_hasher,
         )
     })
@@ -96,12 +102,40 @@ pub(super) async fn finalize_completed_segments(
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub(super) struct ExpectedHashes<'a> {
+    pub(super) sha1: Option<&'a str>,
+    pub(super) sha256: Option<&'a str>,
+    pub(super) sha512: Option<&'a str>,
+}
+
 /// 将所有分片单趟追加进 `.part.s0`，仅扫描每个字节一次完成活体 SHA-1 校验并原子改名。
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn merge_segments_relay_hash_sync(
     target: &Path,
     segments: &[SavedSegment],
     total_size: u64,
     expected_sha1: Option<&str>,
+    seg0_live_hasher: Option<Sha1>,
+) -> Result<(), MergeError> {
+    merge_segments_relay_hashes_sync(
+        target,
+        segments,
+        total_size,
+        ExpectedHashes {
+            sha1: expected_sha1,
+            sha256: None,
+            sha512: None,
+        },
+        seg0_live_hasher,
+    )
+}
+
+pub(super) fn merge_segments_relay_hashes_sync(
+    target: &Path,
+    segments: &[SavedSegment],
+    total_size: u64,
+    expected: ExpectedHashes<'_>,
     seg0_live_hasher: Option<Sha1>,
 ) -> Result<(), MergeError> {
     let mut sorted = segments.to_vec();
@@ -110,11 +144,23 @@ pub(super) fn merge_segments_relay_hash_sync(
     let seg0_id = sorted.first().map_or(0, |s| s.id);
     let seg0_path = part_seg_path(target, seg0_id);
 
-    let mut hasher = if expected_sha1.is_some() {
-        if let Some(h) = seg0_live_hasher {
-            Some(h)
+    let has_strong_hash =
+        expected.sha1.is_some() || expected.sha256.is_some() || expected.sha512.is_some();
+    let need_sha2 = expected.sha256.is_some() || expected.sha512.is_some();
+
+    let mut hashers = if has_strong_hash {
+        if !need_sha2 && let Some(h) = seg0_live_hasher {
+            Some(LiveHashers {
+                sha1: Some(h),
+                sha256: None,
+                sha512: None,
+            })
         } else {
-            let mut h = Sha1::new();
+            let mut hs = LiveHashers::new(
+                expected.sha1.is_some(),
+                expected.sha256.is_some(),
+                expected.sha512.is_some(),
+            );
             let mut f0 = File::open(&seg0_path).map_err(MergeError::Io)?;
             let mut buf = vec![0u8; WRITE_BUF_BYTES];
             loop {
@@ -122,9 +168,9 @@ pub(super) fn merge_segments_relay_hash_sync(
                 if n == 0 {
                     break;
                 }
-                h.update(&buf[..n]);
+                hs.update(&buf[..n]);
             }
-            Some(h)
+            Some(hs)
         }
     } else {
         None
@@ -150,8 +196,8 @@ pub(super) fn merge_segments_relay_hash_sync(
                 if n == 0 {
                     break;
                 }
-                if let Some(h) = hasher.as_mut() {
-                    h.update(&buf[..n]);
+                if let Some(hs) = hashers.as_mut() {
+                    hs.update(&buf[..n]);
                 }
                 writer.write_all(&buf[..n]).map_err(MergeError::Io)?;
                 copied += n as u64;
@@ -175,14 +221,19 @@ pub(super) fn merge_segments_relay_hash_sync(
         )));
     }
 
-    if let (Some(expected), Some(h)) = (expected_sha1, hasher) {
-        let actual = to_hex(&h.finalize());
-        if !actual.eq_ignore_ascii_case(expected) {
-            return Err(MergeError::Mismatch(format!(
-                "{SHA1_MISMATCH}应为 {expected}，实际 {actual}"
-            )));
-        }
-    } else if expected_sha1.is_none() {
+    if let Some(hs) = hashers {
+        let computed: ComputedHashes = hs.finalize();
+        let probe_item = DownloadItem {
+            path: target.to_path_buf(),
+            sha1: expected.sha1.map(str::to_owned),
+            sha256: expected.sha256.map(str::to_owned),
+            sha512: expected.sha512.map(str::to_owned),
+            ..Default::default()
+        };
+        computed
+            .verify_item(&probe_item)
+            .map_err(MergeError::Mismatch)?;
+    } else {
         verify_structure_sync(&seg0_path, target, final_len).map_err(MergeError::Mismatch)?;
     }
 

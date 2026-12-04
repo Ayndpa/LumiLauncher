@@ -249,18 +249,26 @@ pub fn inspect_world_atlas(
         .and_then(Value::as_i64)
         .or_else(|| data.get("RandomSeed").and_then(Value::as_i64));
 
-    let spawn_x = data
-        .get("SpawnX")
-        .and_then(Value::as_i64)
-        .and_then(|v| i32::try_from(v).ok());
-    let spawn_y = data
-        .get("SpawnY")
-        .and_then(Value::as_i64)
-        .and_then(|v| i32::try_from(v).ok());
-    let spawn_z = data
-        .get("SpawnZ")
-        .and_then(Value::as_i64)
-        .and_then(|v| i32::try_from(v).ok());
+    let spawn_pos = data
+        .get("spawn")
+        .and_then(|s| s.get("pos"))
+        .and_then(Value::as_i32_array)
+        .filter(|arr| arr.len() >= 3);
+    let spawn_x = spawn_pos.map(|arr| arr[0]).or_else(|| {
+        data.get("SpawnX")
+            .and_then(Value::as_i64)
+            .and_then(|v| i32::try_from(v).ok())
+    });
+    let spawn_y = spawn_pos.map(|arr| arr[1]).or_else(|| {
+        data.get("SpawnY")
+            .and_then(Value::as_i64)
+            .and_then(|v| i32::try_from(v).ok())
+    });
+    let spawn_z = spawn_pos.map(|arr| arr[2]).or_else(|| {
+        data.get("SpawnZ")
+            .and_then(Value::as_i64)
+            .and_then(|v| i32::try_from(v).ok())
+    });
 
     let (player_x, player_y, player_z, player_dimension) = match data.get("Player") {
         Some(player) => {
@@ -409,5 +417,24 @@ mod tests {
         assert_eq!(info.seed.as_deref(), Some("-42424242424242"));
         assert_eq!(info.spawn_x, Some(128));
         assert_eq!(info.spawn_z, Some(-64));
+
+        // 1.21.9+ / 26.1+ Data.spawn.pos IntArray
+        let save2 = dir.path().join("saves/test-world-26");
+        std::fs::create_dir_all(&save2).unwrap();
+        let spawn = Value::Compound(BTreeMap::from([(
+            "pos".to_owned(),
+            Value::IntArray(vec![320, 64, -512]),
+        )]));
+        let data2 = Value::Compound(BTreeMap::from([("spawn".to_owned(), spawn)]));
+        let root2 = Value::Compound(BTreeMap::from([("Data".to_owned(), data2)]));
+        std::fs::write(
+            save2.join("level.dat"),
+            nbt::write_gzip_nbt(&root2).unwrap(),
+        )
+        .unwrap();
+        let info2 = inspect_world_atlas(dir.path(), "test-world-26").unwrap();
+        assert_eq!(info2.spawn_x, Some(320));
+        assert_eq!(info2.spawn_y, Some(64));
+        assert_eq!(info2.spawn_z, Some(-512));
     }
 }

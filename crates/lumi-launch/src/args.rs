@@ -469,6 +469,7 @@ mod tests {
             legacy_assets_dir: None,
             map_to_resources: false,
             log_config: Some(PathBuf::from("D:/mc/assets/log_configs/client-1.12.xml")),
+            classpath_summary: Default::default(),
         }
     }
 
@@ -747,7 +748,7 @@ mod tests {
             account: &account,
             max_memory_mb: 2048,
             launcher_name: "Lumi",
-            launcher_version: "0.8.3",
+            launcher_version: "0.8.4",
             resolution: None,
             quick_play: None,
             extra_jvm_args: Vec::new(),

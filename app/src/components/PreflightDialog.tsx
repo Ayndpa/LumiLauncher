@@ -14,6 +14,12 @@ function issueSummary(issue: PreflightIssue, t: TFunction) {
   switch (issue.kind) {
     case "javaTooOld":
       return t("preflight.issue.javaTooOld", { required: issue.target, actual: issue.detail });
+    case "javaIncompatible":
+      return t("preflight.issue.javaIncompatible", {
+        required: issue.target,
+        actual: issue.detail,
+        mod: issue.modName ?? "",
+      });
     case "wrongLoader":
       return t("preflight.issue.wrongLoader", {
         mod: issue.modName ?? issue.detail,
@@ -25,6 +31,17 @@ function issueSummary(issue: PreflightIssue, t: TFunction) {
       return t("preflight.issue.missingDependency", {
         mod: issue.modName ?? issue.detail,
         dep: issue.target,
+      });
+    case "incompatibleDependencyVersion":
+      return t("preflight.issue.incompatibleDependencyVersion", {
+        mod: issue.modName ?? "",
+        target: issue.target,
+        detail: issue.detail,
+      });
+    case "mixinConflict":
+      return t("preflight.issue.mixinConflict", {
+        target: issue.target,
+        detail: issue.detail,
       });
   }
 }
@@ -45,8 +62,8 @@ export function PreflightDialog() {
 
   const instance = ask ? instances.find((i) => i.id === ask.instanceId) : undefined;
   const issues = ask?.report.issues ?? [];
-  const hasJavaIssue = issues.some((i) => i.kind === "javaTooOld");
-  const hasModIssue = issues.some((i) => i.kind !== "javaTooOld");
+  const hasJavaIssue = issues.some((i) => i.kind === "javaTooOld" || i.kind === "javaIncompatible");
+  const hasModIssue = issues.some((i) => i.kind !== "javaTooOld" && i.kind !== "javaIncompatible");
 
   return (
     <Dialog

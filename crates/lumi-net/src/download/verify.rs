@@ -365,7 +365,7 @@ impl Downloader {
         let stream_started = Instant::now();
         let mut buf = Vec::with_capacity(expected_size.min(256 * 1024) as usize);
         let mut ram_meter = RamMeter(0, self.engine.as_deref());
-        let mut hasher = item.sha1.is_some().then(Sha1::new);
+        let mut hashers = LiveHashers::from_item(item);
         let mut body = response.bytes_stream();
         let stall_timeout = Duration::from_secs(STALL_TIMEOUTS_SECS[0]);
 
@@ -392,9 +392,7 @@ impl Downloader {
                     "收到的内容比预期大，可能不是正确的文件",
                 ));
             }
-            if let Some(h) = hasher.as_mut() {
-                h.update(&chunk);
-            }
+            hashers.update(&chunk);
             buf.extend_from_slice(&chunk);
             ram_meter.0 += chunk.len();
             let len_u64 = chunk.len() as u64;
@@ -417,14 +415,11 @@ impl Downloader {
                 buf.len()
             )));
         }
-        if let (Some(expected), Some(h)) = (&item.sha1, hasher) {
-            let actual = to_hex(&h.finalize());
-            if !actual.eq_ignore_ascii_case(expected) {
-                return Err(AttemptError::retry(format!(
-                    "{SHA1_MISMATCH}应为 {expected}，实际 {actual}"
-                )));
-            }
-        } else if item.sha1.is_none()
+        let computed = hashers.finalize();
+        if let Err(reason) = computed.verify_item(item) {
+            return Err(AttemptError::retry(reason));
+        }
+        if !item.has_strong_hash()
             && let Err(reason) = verify_structure_bytes(&buf, &item.path)
         {
             return Err(AttemptError::retry(reason));
@@ -613,7 +608,21 @@ pub(super) async fn finish_file(
     engine: Option<&DownloadEngine>,
     cancel: &CancellationToken,
 ) -> Result<(), AttemptError> {
-    match verify_with_precomputed(part, item, precomputed_sha1).await {
+    let precomputed = ComputedHashes {
+        sha1: precomputed_sha1.map(str::to_owned),
+        ..Default::default()
+    };
+    finish_file_with_hashes(part, item, &precomputed, engine, cancel).await
+}
+
+pub(super) async fn finish_file_with_hashes(
+    part: &Path,
+    item: &DownloadItem,
+    precomputed: &ComputedHashes,
+    engine: Option<&DownloadEngine>,
+    cancel: &CancellationToken,
+) -> Result<(), AttemptError> {
+    match verify_with_precomputed_hashes(part, item, precomputed).await {
         Ok(Ok(())) => {}
         Ok(Err(mismatch)) => {
             remove_quietly(part, cancel).await;
@@ -671,10 +680,110 @@ pub(super) async fn finish_file(
     })
 }
 
-pub(super) async fn verify_with_precomputed(
+#[derive(Default)]
+pub(crate) struct LiveHashers {
+    pub(crate) sha1: Option<Sha1>,
+    pub(crate) sha256: Option<sha2::Sha256>,
+    pub(crate) sha512: Option<sha2::Sha512>,
+}
+
+#[derive(Default, Clone)]
+pub(crate) struct ComputedHashes {
+    pub(crate) sha1: Option<String>,
+    pub(crate) sha256: Option<String>,
+    pub(crate) sha512: Option<String>,
+}
+
+impl LiveHashers {
+    pub(crate) fn from_item(item: &DownloadItem) -> Self {
+        Self::new(
+            item.sha1.is_some(),
+            item.sha256.is_some(),
+            item.sha512.is_some(),
+        )
+    }
+
+    pub(crate) fn new(need_sha1: bool, need_sha256: bool, need_sha512: bool) -> Self {
+        Self {
+            sha1: need_sha1.then(Sha1::new),
+            sha256: need_sha256.then(sha2_new_256),
+            sha512: need_sha512.then(sha2_new_512),
+        }
+    }
+
+    pub(crate) fn update(&mut self, data: &[u8]) {
+        if let Some(h) = self.sha1.as_mut() {
+            h.update(data);
+        }
+        if let Some(h) = self.sha256.as_mut() {
+            sha2_update_256(h, data);
+        }
+        if let Some(h) = self.sha512.as_mut() {
+            sha2_update_512(h, data);
+        }
+    }
+
+    pub(crate) fn finalize(self) -> ComputedHashes {
+        ComputedHashes {
+            sha1: self.sha1.map(|h| to_hex(&h.finalize())),
+            sha256: self.sha256.map(|h| to_hex(&sha2_finalize_256(h))),
+            sha512: self.sha512.map(|h| to_hex(&sha2_finalize_512(h))),
+        }
+    }
+}
+
+impl ComputedHashes {
+    pub(crate) fn verify_item(&self, item: &DownloadItem) -> Result<(), String> {
+        if let Some(expected) = &item.sha1 {
+            let actual = self.sha1.as_deref().unwrap_or("");
+            if !actual.eq_ignore_ascii_case(expected) {
+                return Err(format!("{SHA1_MISMATCH}应为 {expected}，实际 {actual}"));
+            }
+        }
+        if let Some(expected) = &item.sha256 {
+            let actual = self.sha256.as_deref().unwrap_or("");
+            if !actual.eq_ignore_ascii_case(expected) {
+                return Err(format!("{SHA256_MISMATCH}应为 {expected}，实际 {actual}"));
+            }
+        }
+        if let Some(expected) = &item.sha512 {
+            let actual = self.sha512.as_deref().unwrap_or("");
+            if !actual.eq_ignore_ascii_case(expected) {
+                return Err(format!("{SHA512_MISMATCH}应为 {expected}，实际 {actual}"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn sha2_new_256() -> sha2::Sha256 {
+    <sha2::Sha256 as sha2::Digest>::new()
+}
+
+fn sha2_new_512() -> sha2::Sha512 {
+    <sha2::Sha512 as sha2::Digest>::new()
+}
+
+fn sha2_update_256(h: &mut sha2::Sha256, data: &[u8]) {
+    sha2::Digest::update(h, data);
+}
+
+fn sha2_update_512(h: &mut sha2::Sha512, data: &[u8]) {
+    sha2::Digest::update(h, data);
+}
+
+fn sha2_finalize_256(h: sha2::Sha256) -> [u8; 32] {
+    sha2::Digest::finalize(h).into()
+}
+
+fn sha2_finalize_512(h: sha2::Sha512) -> [u8; 64] {
+    sha2::Digest::finalize(h).into()
+}
+
+pub(super) async fn verify_with_precomputed_hashes(
     path: &Path,
     item: &DownloadItem,
-    precomputed_sha1: Option<&str>,
+    precomputed: &ComputedHashes,
 ) -> io::Result<Result<(), String>> {
     let len = fs::metadata(path).await?.len();
     if let Some(size) = item.size
@@ -684,24 +793,48 @@ pub(super) async fn verify_with_precomputed(
             "{SIZE_MISMATCH}应为 {size} 字节，实际 {len} 字节"
         )));
     }
-    if let Some(expected) = &item.sha1 {
-        let actual = match precomputed_sha1 {
-            Some(sha1) => sha1.to_owned(),
-            None => sha1_file(path).await?,
-        };
-        if !actual.eq_ignore_ascii_case(expected) {
-            return Ok(Err(format!(
-                "{SHA1_MISMATCH}应为 {expected}，实际 {actual}"
-            )));
+    if item.has_strong_hash() {
+        let need_sha1 = item.sha1.is_some() && precomputed.sha1.is_none();
+        let need_sha256 = item.sha256.is_some() && precomputed.sha256.is_none();
+        let need_sha512 = item.sha512.is_some() && precomputed.sha512.is_none();
+        let mut computed = precomputed.clone();
+        if need_sha1 || need_sha256 || need_sha512 {
+            let path = path.to_path_buf();
+            let freshly = tokio::task::spawn_blocking(move || {
+                let mut file = std::fs::File::open(&path)?;
+                let mut hashers = LiveHashers::new(need_sha1, need_sha256, need_sha512);
+                let mut buffer = vec![0u8; 64 * 1024];
+                loop {
+                    let n = file.read(&mut buffer)?;
+                    if n == 0 {
+                        break;
+                    }
+                    hashers.update(&buffer[..n]);
+                }
+                io::Result::Ok(hashers.finalize())
+            })
+            .await
+            .map_err(io::Error::other)??;
+            if computed.sha1.is_none() {
+                computed.sha1 = freshly.sha1;
+            }
+            if computed.sha256.is_none() {
+                computed.sha256 = freshly.sha256;
+            }
+            if computed.sha512.is_none() {
+                computed.sha512 = freshly.sha512;
+            }
         }
-    } else if let Err(reason) = verify_structure_file(path, &item.path, len).await? {
+        return Ok(computed.verify_item(item));
+    }
+    if let Err(reason) = verify_structure_file(path, &item.path, len).await? {
         return Ok(Err(reason));
     }
     Ok(Ok(()))
 }
 
 pub(super) async fn verify(path: &Path, item: &DownloadItem) -> io::Result<Result<(), String>> {
-    verify_with_precomputed(path, item, None).await
+    verify_with_precomputed_hashes(path, item, &ComputedHashes::default()).await
 }
 
 pub(super) async fn is_valid_existing(item: &DownloadItem, quick: bool) -> bool {
@@ -866,6 +999,46 @@ pub async fn sha1_file(path: &Path) -> io::Result<String> {
             hasher.update(&buffer[..n]);
         }
         Ok(to_hex(&hasher.finalize()))
+    })
+    .await
+    .map_err(io::Error::other)?
+}
+
+/// 计算文件的 SHA-256（小写十六进制），在后台线程里读，不阻塞异步任务。
+pub async fn sha256_file(path: &Path) -> io::Result<String> {
+    let path = path.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let mut file = std::fs::File::open(&path)?;
+        let mut hashers = LiveHashers::new(false, true, false);
+        let mut buffer = vec![0u8; 64 * 1024];
+        loop {
+            let n = file.read(&mut buffer)?;
+            if n == 0 {
+                break;
+            }
+            hashers.update(&buffer[..n]);
+        }
+        Ok(hashers.finalize().sha256.unwrap_or_default())
+    })
+    .await
+    .map_err(io::Error::other)?
+}
+
+/// 计算文件的 SHA-512（小写十六进制），在后台线程里读，不阻塞异步任务。
+pub async fn sha512_file(path: &Path) -> io::Result<String> {
+    let path = path.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let mut file = std::fs::File::open(&path)?;
+        let mut hashers = LiveHashers::new(false, false, true);
+        let mut buffer = vec![0u8; 64 * 1024];
+        loop {
+            let n = file.read(&mut buffer)?;
+            if n == 0 {
+                break;
+            }
+            hashers.update(&buffer[..n]);
+        }
+        Ok(hashers.finalize().sha512.unwrap_or_default())
     })
     .await
     .map_err(io::Error::other)?

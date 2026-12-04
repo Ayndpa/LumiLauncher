@@ -49,6 +49,8 @@ struct Manifest {
     files: Vec<ManifestFile>,
     #[serde(default = "default_overrides")]
     overrides: String,
+    #[serde(default)]
+    client_overrides: Option<String>,
 }
 
 fn default_overrides() -> String {
@@ -120,11 +122,29 @@ fn inspect_archive(archive: &mut Archive, pack_path: &Path) -> Result<CfPack, Mo
         return Err(ModpackError::Invalid("整合包没写游戏版本".to_owned()));
     }
     let loader = loader_of(&manifest.minecraft.version, &manifest.minecraft.mod_loaders)?;
-    let overrides_dir = manifest.overrides.trim_matches(['/', '\\']).to_owned();
-    check_relative(&overrides_dir)?;
-    let prefix = format!("{overrides_dir}/");
+    let trimmed_overrides = manifest.overrides.trim_matches(['/', '\\']).trim();
+    let prefix = if trimmed_overrides.is_empty() || trimmed_overrides == "." {
+        String::new()
+    } else {
+        check_relative(trimmed_overrides)?;
+        format!("{trimmed_overrides}/")
+    };
+    let client_prefix = manifest
+        .client_overrides
+        .as_deref()
+        .map(|s| s.trim_matches(['/', '\\']).trim())
+        .filter(|s| !s.is_empty() && *s != ".")
+        .map(|dir| {
+            check_relative(dir)?;
+            Ok::<_, ModpackError>(format!("{dir}/"))
+        })
+        .transpose()?;
+    let mut layers: Vec<(&str, Layer)> = vec![(&prefix, Layer::Overrides)];
+    if let Some(cp) = &client_prefix {
+        layers.push((cp.as_str(), Layer::ClientOverrides));
+    }
     let mut conflicts = ConflictChecker::default();
-    let overrides = collect_overrides(archive, &[(&prefix, Layer::Overrides)], &mut conflicts)?;
+    let overrides = collect_overrides(archive, &layers, &mut conflicts)?;
     Ok(CfPack {
         manifest,
         loader,
@@ -222,25 +242,47 @@ pub async fn resolve(
             project.map_or_else(|| format!("项目 {}", entry.project_id), |m| m.name.clone());
         let file_name = safe_file_name(&file.file_name)
             .map_err(|reason| ModpackError::Rejected(format!("文件名不安全（{reason}）")))?;
-        let (kind, folder) =
-            target_of(project.and_then(|m| m.class_id), file_name).ok_or_else(|| {
-                ModpackError::Invalid(format!(
-                    "暂不支持整合包里的这类内容：{project_name}（{file_name}）"
-                ))
-            })?;
-        // 可选文件装上但默认停用（CurseForge 整合包里「不是必需」就是作者没勾选）
-        let disabled = !entry.required && kind == ContentKind::Mod;
-        let path = if disabled {
-            format!("{folder}/{file_name}.disabled")
-        } else {
-            format!("{folder}/{file_name}")
-        };
-        check_relative(&path)?;
-        conflicts.add(&path, Layer::Files)?;
+        let (kind, path, extract_world) =
+            match resolve_entry_target(project.and_then(|m| m.class_id), file_name).ok_or_else(
+                || {
+                    ModpackError::Invalid(format!(
+                        "暂不支持整合包里的这类内容：{project_name}（{file_name}）"
+                    ))
+                },
+            )? {
+                EntryTarget::Content {
+                    kind,
+                    folder,
+                    can_disable,
+                } => {
+                    // 可选文件装上但默认停用（CurseForge 整合包里「不是必需」就是作者没勾选）
+                    let disabled = !entry.required && can_disable;
+                    let path = if disabled {
+                        format!("{folder}/{file_name}.disabled")
+                    } else {
+                        format!("{folder}/{file_name}")
+                    };
+                    (kind, path, false)
+                }
+                EntryTarget::WorldArchive => (
+                    ContentKind::ResourcePack,
+                    format!("saves/.incoming/{file_name}"),
+                    true,
+                ),
+                EntryTarget::DataPack => (
+                    ContentKind::ResourcePack,
+                    format!("datapacks/{file_name}"),
+                    false,
+                ),
+            };
+        if !extract_world {
+            check_relative(&path)?;
+            conflicts.add(&path, Layer::Files)?;
+        }
         let sha1 = file.sha1().ok_or_else(|| {
             ModpackError::Invalid(format!("{file_name} 没有有效的 SHA-1，无法校验"))
         })?;
-        if !entry.required {
+        if !entry.required && !extract_world {
             optional_files.push(path.clone());
         }
         match (file.usable_download_url(), &file.download_url) {
@@ -249,8 +291,10 @@ pub async fn resolve(
                 downloads.push(PlannedFile {
                     path,
                     urls: vec![url.to_owned()],
-                    sha1,
+                    sha1: Some(sha1),
+                    sha512: None,
                     size: (file.file_length > 0).then_some(file.file_length),
+                    extract_world,
                 });
             }
             (None, Some(other)) => {
@@ -368,9 +412,11 @@ fn split_by_modrinth(
                     file.size as u64
                 };
                 replaced.push(PlannedFile {
+                    extract_world: file.path.starts_with("saves/.incoming/"),
                     path: file.path,
                     urls: vec![on_modrinth.url.clone()],
-                    sha1: file.sha1,
+                    sha1: Some(file.sha1),
+                    sha512: on_modrinth.hashes.get("sha512").cloned(),
                     size: (size > 0).then_some(size),
                 });
             }
@@ -380,18 +426,46 @@ fn split_by_modrinth(
     (replaced, still)
 }
 
-/// 按项目类型决定放哪个文件夹。存档、数据包这些暂不支持（`None`）。
-fn target_of(class_id: Option<u32>, file_name: &str) -> Option<(ContentKind, &'static str)> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EntryTarget {
+    Content {
+        kind: ContentKind,
+        folder: &'static str,
+        can_disable: bool,
+    },
+    WorldArchive,
+    DataPack,
+}
+
+fn resolve_entry_target(class_id: Option<u32>, file_name: &str) -> Option<EntryTarget> {
     match class_id {
-        Some(class::MOD) => Some((ContentKind::Mod, "mods")),
-        Some(class::RESOURCE_PACK) => Some((ContentKind::ResourcePack, "resourcepacks")),
-        Some(class::SHADER) => Some((ContentKind::Shader, "shaderpacks")),
-        Some(class::WORLD | class::DATA_PACK | class::MODPACK) => None,
+        Some(class::MOD) => Some(EntryTarget::Content {
+            kind: ContentKind::Mod,
+            folder: "mods",
+            can_disable: true,
+        }),
+        Some(class::RESOURCE_PACK) => Some(EntryTarget::Content {
+            kind: ContentKind::ResourcePack,
+            folder: "resourcepacks",
+            can_disable: false,
+        }),
+        Some(class::SHADER) => Some(EntryTarget::Content {
+            kind: ContentKind::Shader,
+            folder: "shaderpacks",
+            can_disable: false,
+        }),
+        Some(class::WORLD) => Some(EntryTarget::WorldArchive),
+        Some(class::DATA_PACK) => Some(EntryTarget::DataPack),
+        Some(class::MODPACK) => None,
         // 查不到类型的（项目被删了之类）：.jar 只可能是模组
         _ => file_name
             .to_ascii_lowercase()
             .ends_with(".jar")
-            .then_some((ContentKind::Mod, "mods")),
+            .then_some(EntryTarget::Content {
+                kind: ContentKind::Mod,
+                folder: "mods",
+                can_disable: true,
+            }),
     }
 }
 
@@ -541,20 +615,76 @@ mod tests {
     #[test]
     fn picks_the_folder_by_project_type() {
         assert_eq!(
-            target_of(Some(class::MOD), "a.jar"),
-            Some((ContentKind::Mod, "mods"))
+            resolve_entry_target(Some(class::MOD), "a.jar"),
+            Some(EntryTarget::Content {
+                kind: ContentKind::Mod,
+                folder: "mods",
+                can_disable: true
+            })
         );
         assert_eq!(
-            target_of(Some(class::RESOURCE_PACK), "[1.6] Enhanced Boss Bars.zip"),
-            Some((ContentKind::ResourcePack, "resourcepacks"))
+            resolve_entry_target(Some(class::RESOURCE_PACK), "[1.6] Enhanced Boss Bars.zip"),
+            Some(EntryTarget::Content {
+                kind: ContentKind::ResourcePack,
+                folder: "resourcepacks",
+                can_disable: false
+            })
         );
         assert_eq!(
-            target_of(Some(class::SHADER), "BSL.zip"),
-            Some((ContentKind::Shader, "shaderpacks"))
+            resolve_entry_target(Some(class::SHADER), "BSL.zip"),
+            Some(EntryTarget::Content {
+                kind: ContentKind::Shader,
+                folder: "shaderpacks",
+                can_disable: false
+            })
         );
-        assert_eq!(target_of(Some(class::WORLD), "map.zip"), None);
-        assert_eq!(target_of(None, "a.jar"), Some((ContentKind::Mod, "mods")));
-        assert_eq!(target_of(None, "a.zip"), None);
+        assert_eq!(
+            resolve_entry_target(Some(class::WORLD), "map.zip"),
+            Some(EntryTarget::WorldArchive)
+        );
+        assert_eq!(
+            resolve_entry_target(Some(class::DATA_PACK), "dp.zip"),
+            Some(EntryTarget::DataPack)
+        );
+        assert_eq!(
+            resolve_entry_target(None, "a.jar"),
+            Some(EntryTarget::Content {
+                kind: ContentKind::Mod,
+                folder: "mods",
+                can_disable: true
+            })
+        );
+        assert_eq!(resolve_entry_target(None, "a.zip"), None);
+    }
+
+    #[test]
+    fn supports_root_dot_overrides_and_client_overrides() {
+        let json = manifest(NEOFORGE, "").replace(
+            r#""overrides":"overrides""#,
+            r#""overrides":".","clientOverrides":"client-overrides""#,
+        );
+        let p = pack(
+            &json,
+            &[
+                ("options.txt", "lang:zh_cn"),
+                ("config/a.toml", "x=1"),
+                ("client-overrides/options.txt", "lang:en_us"),
+                ("modlist.html", "<ul></ul>"),
+            ],
+        );
+        let cf = inspect(p.path()).unwrap();
+        let rels: Vec<&str> = cf.overrides.iter().map(|(_, rel)| rel.as_str()).collect();
+        assert!(rels.contains(&"options.txt"));
+        assert!(rels.contains(&"config/a.toml"));
+        assert!(
+            !rels
+                .iter()
+                .any(|r| r.contains("manifest.json") || r.contains("modlist.html"))
+        );
+        assert_eq!(
+            cf.overrides.last().unwrap().0,
+            "client-overrides/options.txt"
+        );
     }
 
     #[test]
@@ -596,7 +726,11 @@ mod tests {
             replaced[0].path, "mods/a.jar",
             "放的位置和文件名按整合包的来"
         );
-        assert_eq!(replaced[0].sha1, on_modrinth, "照样按哈希校验");
+        assert_eq!(
+            replaced[0].sha1.as_deref(),
+            Some(on_modrinth.as_str()),
+            "照样按哈希校验"
+        );
         assert!(replaced[0].urls[0].starts_with("https://cdn.modrinth.com/"));
         assert_eq!(still.len(), 1);
         assert_eq!(still[0].file_name, "b.jar");

@@ -156,6 +156,9 @@ pub struct PreparedLaunch {
     java: PathBuf,
     java_version: String,
     memory_mb: u32,
+    auxiliary_loaders: Vec<String>,
+    redacted_jvm_args: Vec<String>,
+    classpath_summary: Option<lumi_install::ClasspathDiagSummary>,
     command: PreparedCommand,
     game_dir: PathBuf,
     env: Secret<Vec<(String, String)>>,
@@ -174,6 +177,18 @@ impl PreparedLaunch {
 
     pub fn memory_mb(&self) -> u32 {
         self.memory_mb
+    }
+
+    pub fn auxiliary_loaders(&self) -> &[String] {
+        &self.auxiliary_loaders
+    }
+
+    pub fn redacted_jvm_args(&self) -> &[String] {
+        &self.redacted_jvm_args
+    }
+
+    pub fn classpath_summary(&self) -> Option<&lumi_install::ClasspathDiagSummary> {
+        self.classpath_summary.as_ref()
     }
 
     pub fn game_dir(&self) -> &Path {
@@ -255,6 +270,9 @@ impl PreparedLaunch {
             java: program,
             java_version: "test".to_owned(),
             memory_mb: 1024,
+            auxiliary_loaders: Vec::new(),
+            redacted_jvm_args: Vec::new(),
+            classpath_summary: None,
             command: PreparedCommand::Fixture(Secret::new(args)),
             game_dir,
             env: Secret::new(env),
@@ -375,7 +393,14 @@ where
         version =
             lumi_meta::patches::apply(version, bundle, &game_dir).map_err(InstallError::from)?;
     }
-    let env = Environment::current();
+
+    // 先确定本次启动实际使用的 Java，并按其真实可执行架构构造 Environment，
+    // 确保 Apple Silicon Rosetta x64 Java / Windows on ARM64 x64 Java 精准拉取对应架构的 natives 与库。
+    let java_request =
+        java_request_for(&version, instance_patches.as_ref(), &game_dir, ctx.java).await;
+    let java = pick_game_java(ctx, &java_request, &on_progress).await?;
+    let env = Environment::current().with_arch(java.arch.as_mojang_arch());
+
     ctx.account.ensure_selected(ctx.cancel)?;
     validate_version(&version, &env, resolution, quick_play.as_ref())?;
     let installed = install_files(
@@ -397,20 +422,29 @@ where
             .await
             .map_err(|e| LaunchError::Process(std::io::Error::other(e)))??;
     }
-    let java_request = java_request_for(
-        &installed.version,
-        instance_patches.as_ref(),
-        &game_dir,
-        ctx.java,
-    )
-    .await;
-    let java = pick_game_java(ctx, &java_request, &on_progress).await?;
 
     let recommended = instance
         .as_ref()
         .and_then(|i| i.config.recommended_memory_mb);
-    let memory_mb = ctx.memory.resolve(&game_dir, recommended);
-    let extra_jvm = extra_jvm_args(ctx.options.gc, java.major, &ctx.options.jvm_args);
+    let version_id_str = installed.version.id.clone();
+    let auxiliary_loaders = installed.version.detect_auxiliary_loaders();
+    let classpath_summary = Some(installed.classpath_summary.clone());
+    let memory_mb = ctx
+        .memory
+        .resolve_for_instance(&game_dir, recommended, Some(&version_id_str));
+    let mut extra_jvm = extra_jvm_args(ctx.options.gc, java.major, &ctx.options.jvm_args);
+    if lumi_platform::hal::needs_start_on_first_thread()
+        && instance_patches.as_ref().is_some_and(|bundle| {
+            bundle.patches.iter().any(|p| {
+                p.traits
+                    .iter()
+                    .any(|t| t.eq_ignore_ascii_case("FirstThreadOnMacOS"))
+            })
+        })
+        && !extra_jvm.iter().any(|a| a == "-XstartOnFirstThread")
+    {
+        extra_jvm.push("-XstartOnFirstThread".to_owned());
+    }
     ctx.account.ensure_current(ctx.cancel)?;
     let spec = LaunchSpec {
         installed: &installed,
@@ -426,6 +460,11 @@ where
         extra_game_args: extra_game,
     };
     let args = build_args(&spec, &env)?;
+    let home_dir = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from);
+    let redacted_jvm_args =
+        lumi_foundation::redact::redact_jvm_args(&args.jvm, Some(&game_dir), home_dir.as_deref());
     if instance.is_some()
         && let Err(error) = instance::touch_last_played(own_game, id)
     {
@@ -435,6 +474,9 @@ where
         java: java.executable,
         java_version: java.version,
         memory_mb,
+        auxiliary_loaders,
+        redacted_jvm_args,
+        classpath_summary,
         command: PreparedCommand::Game(args),
         game_dir,
         env: Secret::new(
@@ -459,6 +501,12 @@ async fn java_request_for(
     locator: &JavaLocator,
 ) -> JavaRequest {
     let mut request = JavaRequest::of(version);
+    if let Some(eff_min) = version.effective_java_range().min_major()
+        && eff_min > request.major
+    {
+        request.major = eff_min;
+        request.component = None;
+    }
     if let Some(bundle) = patches {
         let majors = bundle.compatible_java_majors();
         if !majors.is_empty() {

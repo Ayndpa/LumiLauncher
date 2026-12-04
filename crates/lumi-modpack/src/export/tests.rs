@@ -56,6 +56,7 @@ fn sample(game: &GameDir) -> Instance {
             main_jar: None,
             libraries: Vec::new(),
             maven_files: Vec::new(),
+            ..Default::default()
         }],
         false,
     );

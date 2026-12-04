@@ -136,19 +136,18 @@ fn children(dir: &Path) -> Vec<ForeignInstance> {
 /// 电脑上各家启动器默认位置里的实例：Prism、CurseForge、ATLauncher、Modrinth App
 pub fn known_instances() -> Vec<ForeignInstance> {
     let mut found = Vec::new();
-    let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
-    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
-    if let Some(prism) = appdata.as_ref().map(|a| a.join("PrismLauncher")) {
+    for prism in default_prism_dirs() {
         found.extend(children(&prism_instance_dir(&prism)));
     }
-    if let Some(home) = &home {
-        for base in [home.clone(), home.join("Documents")] {
-            found.extend(children(
-                &base.join("curseforge").join("minecraft").join("Instances"),
-            ));
-        }
+    for cf_base in default_curseforge_bases() {
+        found.extend(children(
+            &cf_base
+                .join("curseforge")
+                .join("minecraft")
+                .join("Instances"),
+        ));
     }
-    if let Some(atl) = appdata.as_ref().map(|a| a.join("ATLauncher")) {
+    for atl in default_atlauncher_dirs() {
         found.extend(children(&atl.join("instances")));
     }
     found.extend(super::modrinth_app::instances());
@@ -156,6 +155,77 @@ pub fn known_instances() -> Vec<ForeignInstance> {
     let mut seen = std::collections::HashSet::new();
     found.retain(|i| seen.insert(instance::path_key(&i.folder)));
     found
+}
+
+fn default_prism_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    #[cfg(target_os = "windows")]
+    if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
+        dirs.push(appdata.join("PrismLauncher"));
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        dirs.push(
+            home.join("Library")
+                .join("Application Support")
+                .join("PrismLauncher"),
+        );
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+            dirs.push(xdg.join("PrismLauncher"));
+        }
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+            dirs.push(home.join(".local").join("share").join("PrismLauncher"));
+            dirs.push(
+                home.join(".var")
+                    .join("app")
+                    .join("org.prismlauncher.PrismLauncher")
+                    .join("data")
+                    .join("PrismLauncher"),
+            );
+        }
+    }
+    dirs
+}
+
+fn default_curseforge_bases() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from);
+    if let Some(home) = home {
+        dirs.push(home.clone());
+        dirs.push(home.join("Documents"));
+    }
+    dirs
+}
+
+fn default_atlauncher_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    #[cfg(target_os = "windows")]
+    if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
+        dirs.push(appdata.join("ATLauncher"));
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        dirs.push(
+            home.join("Library")
+                .join("Application Support")
+                .join("ATLauncher"),
+        );
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+            dirs.push(xdg.join("ATLauncher"));
+        }
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+            dirs.push(home.join(".local").join("share").join("ATLauncher"));
+        }
+    }
+    dirs
 }
 
 /// Prism 放实例的文件夹：`prismlauncher.cfg` 的 `InstanceDir`（默认 `instances`，可以是绝对路径）

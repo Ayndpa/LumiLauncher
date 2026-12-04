@@ -29,6 +29,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use lumi_foundation::fs::{UnsafePath, read_json, safe_file_name, write_atomic, write_json_atomic};
+use lumi_foundation::parse_release_version;
 use lumi_foundation::paths::GameDir;
 
 pub use lumi_foundation::paths::{LEGACY_META_DIRS, META_DIR, is_meta_dir};
@@ -92,13 +93,17 @@ impl LoaderKind {
     }
 
     /// 各加载器对应的游戏版本兼容范围：
-    /// - `NeoForge`: 1.20.1+ / 26.x+ 正式版
-    /// - `Forge`: 1.5.2+ / 26.x+ 正式版（1.5.2–1.12.2 走旧版安装器管线，1.13+ 走处理器管线）
-    /// - `Fabric` / `Quilt`: 1.14+ / 26.x+ 正式版以及 18w43+ 现代快照 / 愚人节版
-    /// - `LegacyFabric`: 1.3.2–1.13.2 正式版
+    /// - `NeoForge`: 1.20.1+ / 26.x+（含快照 / pre 版本）
+    /// - `Forge`: 1.5.2+ / 26.x+
+    /// - `Fabric` / `Quilt`: 1.14+ / 26.x+ / 18w43+ 现代快照与愚人节版
+    /// - `LegacyFabric`: 1.3.2–1.13.2
     /// - `Babric`: Beta `b1.7.3`
     pub fn installable_for(self, game_version: &str) -> bool {
-        let release = parse_release_version(game_version);
+        let base_ver = game_version
+            .split(['-', '+', '_'])
+            .next()
+            .unwrap_or(game_version);
+        let release = parse_release_version(base_ver);
         match self {
             Self::NeoForge => {
                 matches!(release, Some((1, 20, p)) if p >= 1)
@@ -126,20 +131,6 @@ impl LoaderKind {
     pub fn uses_processor(self) -> bool {
         matches!(self, LoaderKind::NeoForge | LoaderKind::Forge)
     }
-}
-
-fn parse_release_version(version: &str) -> Option<(u32, u32, u32)> {
-    let mut parts = version.split('.');
-    let major = parts.next()?.parse::<u32>().ok()?;
-    let minor = parts.next()?.parse::<u32>().ok()?;
-    let patch = match parts.next() {
-        Some(seg) => seg.parse::<u32>().ok()?,
-        None => 0,
-    };
-    if parts.next().is_some() {
-        return None;
-    }
-    Some((major, minor, patch))
 }
 
 fn is_modern_snapshot_for_fabric(version: &str) -> bool {
@@ -1017,8 +1008,9 @@ mod tests {
         assert!(LoaderKind::NeoForge.installable_for("1.21.1"));
         assert!(LoaderKind::NeoForge.installable_for("1.20.1"));
         assert!(LoaderKind::NeoForge.installable_for("26.1"));
+        assert!(LoaderKind::NeoForge.installable_for("26.1+snapshot-1"));
+        assert!(LoaderKind::NeoForge.installable_for("26.4-pre-1"));
         assert!(!LoaderKind::NeoForge.installable_for("1.19.2"));
-        assert!(!LoaderKind::NeoForge.installable_for("26.4-pre-1"));
 
         assert!(LoaderKind::Forge.installable_for("1.21.1"));
         assert!(LoaderKind::Forge.installable_for("1.12.2"));

@@ -24,10 +24,7 @@ const MAX_SHOWN_LINES: usize = 8_000;
 pub(crate) type Recorder = Arc<Mutex<Option<RecordWriter>>>;
 
 fn now() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as f64)
-        .unwrap_or(0.0)
+    launcher_core::now_millis() as f64
 }
 
 /// 开始记这一次：记下游戏版本、加载器、直接进哪里、当时装着的模组。失败只记日志。
@@ -41,12 +38,16 @@ pub(crate) fn begin(
         .game_dir(&game)
         .map_err(|e| e.to_string())
         .and_then(|dir| {
-            let mods = InstanceContent::for_game(&game, dir.clone())
-                .list_summary(ContentKind::Mod)
-                .unwrap_or_else(|error| {
-                    tracing::warn!(%error, "启动记录：读不到模组列表，这一次不记模组");
-                    Vec::new()
-                });
+            let mods = InstanceContent::for_game_with_cas(
+                &game,
+                dir.clone(),
+                std::sync::Arc::new(state.cas_store()),
+            )
+            .list_summary(ContentKind::Mod)
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "启动记录：读不到模组列表，这一次不记模组");
+                Vec::new()
+            });
             let config = &instance.config;
             let record = LaunchRecord::start(
                 now(),
@@ -220,10 +221,21 @@ pub async fn launch_record_diagnostic_export(
 
     let dir = instance_dir(&state, &instance_id)?;
     let home = app.path().home_dir().ok();
+    let proxy_summary = launcher_core::net::summarize_proxy(
+        &state.settings.get().download.proxy,
+        &state.proxy_watcher.snapshot(),
+    );
     let name = format!("Lumi-diagnostic-{record_id}.zip");
     tauri::async_runtime::spawn_blocking(move || {
-        let bytes = launcher_core::launch::diagnostics::export(&dir, &record_id, home.as_deref())
-            .map_err(export_failed)?;
+        let bytes = launcher_core::launch::diagnostics::export_with_context(
+            &dir,
+            &record_id,
+            launcher_core::launch::diagnostics::DiagnosticExportContext {
+                home: home.as_deref(),
+                proxy: Some(proxy_summary),
+            },
+        )
+        .map_err(export_failed)?;
         let mut dialog = app
             .dialog()
             .file()

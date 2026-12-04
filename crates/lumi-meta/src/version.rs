@@ -57,6 +57,12 @@ pub struct VersionJson {
     /// HMCL 等第三方启动器单文件版本描述中的组件补丁数组（如 `game` + `forge` + `optifine`）
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patches: Vec<VersionJson>,
+    /// MultiMC / Prism 补丁链透传的运行时特征标志（如 `FirstThreadOnMacOS`、`legacyLaunch`）
+    #[serde(skip)]
+    pub traits: Vec<String>,
+    /// 该版本是否通过 `inheritsFrom` 或内嵌 `patches` 合并而来（平铺第三方 JSON 时为 `false`）
+    #[serde(skip)]
+    pub merged_from_inheritance: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -186,6 +192,12 @@ pub struct JavaVersionReq {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component: Option<String>,
     pub major_version: u32,
+    #[serde(
+        default,
+        alias = "compatibleJavaMajors",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub compatible_majors: Vec<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -224,6 +236,123 @@ impl VersionJson {
     pub fn required_java(&self) -> u32 {
         self.java_version.as_ref().map_or(8, |j| j.major_version)
     }
+
+    /// 识别主加载器链之外的辅助加载器 / 运行时扩展（如 OptiFine、LiteLoader、Cleanroom、lwjgl3ify）。
+    pub fn detect_auxiliary_loaders(&self) -> Vec<String> {
+        let mut loaders = Vec::new();
+        let mut has_optifine = false;
+        let mut has_liteloader = false;
+        let mut has_cleanroom = false;
+        let mut has_lwjgl3ify = false;
+
+        let check_text = |s: &str,
+                          has_optifine: &mut bool,
+                          has_liteloader: &mut bool,
+                          has_cleanroom: &mut bool,
+                          has_lwjgl3ify: &mut bool| {
+            let lower = s.to_ascii_lowercase();
+            if lower.contains("optifine") {
+                *has_optifine = true;
+            }
+            if lower.contains("liteloader") {
+                *has_liteloader = true;
+            }
+            if lower.contains("cleanroom") {
+                *has_cleanroom = true;
+            }
+            if lower.contains("lwjgl3ify") {
+                *has_lwjgl3ify = true;
+            }
+        };
+
+        for lib in &self.libraries {
+            check_text(
+                &lib.name,
+                &mut has_optifine,
+                &mut has_liteloader,
+                &mut has_cleanroom,
+                &mut has_lwjgl3ify,
+            );
+        }
+        if let Some(mc) = &self.main_class {
+            let lower = mc.to_ascii_lowercase();
+            if lower.contains("cleanroom") {
+                has_cleanroom = true;
+            }
+            if lower.contains("lwjgl3ify") {
+                has_lwjgl3ify = true;
+            }
+        }
+        if let Some(args) = &self.minecraft_arguments {
+            check_text(
+                args,
+                &mut has_optifine,
+                &mut has_liteloader,
+                &mut has_cleanroom,
+                &mut has_lwjgl3ify,
+            );
+        }
+        if let Some(arguments) = &self.arguments {
+            for arg in &arguments.game {
+                let strs: &[String] = match arg {
+                    Argument::Plain(s) => std::slice::from_ref(s),
+                    Argument::Conditional { value, .. } => value.values(),
+                };
+                for s in strs {
+                    check_text(
+                        s,
+                        &mut has_optifine,
+                        &mut has_liteloader,
+                        &mut has_cleanroom,
+                        &mut has_lwjgl3ify,
+                    );
+                }
+            }
+        }
+
+        if has_optifine {
+            loaders.push("OptiFine".to_owned());
+        }
+        if has_liteloader {
+            loaders.push("LiteLoader".to_owned());
+        }
+        if has_cleanroom {
+            loaders.push("Cleanroom".to_owned());
+        }
+        if has_lwjgl3ify {
+            loaders.push("lwjgl3ify".to_owned());
+        }
+        loaders
+    }
+
+    /// 计算此版本实际可用的 Java 主版本区间。
+    ///
+    /// 依赖 `net.minecraft.launchwrapper.Launch` 且未接入 `lwjgl3ify` / `Cleanroom` 的老版本
+    /// Forge / LiteLoader / OptiFine 实例无法在 Java 9+ 下启动，钳制到 `[8, 8]`。
+    pub fn effective_java_range(&self) -> crate::range::JavaVersionSet {
+        let base_major = self.required_java();
+        let aux = self.detect_auxiliary_loaders();
+        let has_modern_bridge = aux
+            .iter()
+            .any(|name| name == "Cleanroom" || name == "lwjgl3ify");
+        let uses_launchwrapper = self
+            .main_class
+            .as_deref()
+            .is_some_and(|mc| mc.contains("net.minecraft.launchwrapper.Launch"))
+            || self
+                .libraries
+                .iter()
+                .any(|lib| lib.name.starts_with("net.minecraft:launchwrapper:"));
+
+        if uses_launchwrapper && !has_modern_bridge && base_major <= 8 {
+            return crate::range::JavaVersionSet::exact(8);
+        }
+        if aux.iter().any(|name| name == "Cleanroom") {
+            return crate::range::JavaVersionSet::at_least(base_major.max(21));
+        }
+
+        crate::range::JavaVersionSet::at_least(base_major)
+    }
 }
 
 /// 把子版本叠到父版本上（规则见文件开头）。
@@ -245,13 +374,18 @@ pub fn merge(child: VersionJson, parent: VersionJson) -> VersionJson {
             .or_default()
             .push(library);
     }
-    // 旧版 Mojang 描述在同一层提供多种系统规则，以及单独的本地库条目。
+    // 旧版 Mojang 描述在同一层提供多种系统规则，以及单独的本地库条目；
+    // 当子版本将同名库升级到不同版本时，同步剔除父版本遗留的旧版本 natives，避免主库与原生库版本错配。
     let inherited = parent.libraries.into_iter().filter(|library| {
         !overrides
             .get(&library.identity())
             .is_some_and(|candidates| {
                 candidates.iter().any(|candidate| {
-                    candidate.natives == library.natives
+                    let same_version =
+                        candidate.coord().map(|c| c.version) == library.coord().map(|c| c.version);
+                    let replaces_stale_natives =
+                        library.natives.is_some() && candidate.natives.is_none() && !same_version;
+                    (candidate.natives == library.natives || replaces_stale_natives)
                         && (candidate.rules.as_ref().is_none_or(Vec::is_empty)
                             || candidate.rules == library.rules)
                 })
@@ -260,6 +394,13 @@ pub fn merge(child: VersionJson, parent: VersionJson) -> VersionJson {
     let inherited: Vec<_> = inherited.collect();
     let mut libraries = child.libraries;
     libraries.extend(inherited);
+
+    let mut traits = parent.traits;
+    for t in child.traits {
+        if !traits.contains(&t) {
+            traits.push(t);
+        }
+    }
 
     VersionJson {
         id: child.id,
@@ -277,6 +418,8 @@ pub fn merge(child: VersionJson, parent: VersionJson) -> VersionJson {
         release_time: child.release_time.or(parent.release_time),
         jar: child.jar.or(parent.jar),
         patches: Vec::new(),
+        traits,
+        merged_from_inheritance: true,
     }
 }
 
@@ -328,6 +471,7 @@ fn flatten_embedded_patches(mut root: VersionJson) -> VersionJson {
         folded.logging = folded.logging.or(root.logging);
         folded.release_time = folded.release_time.or(root.release_time);
         folded.jar = folded.jar.or(root.jar);
+        folded.merged_from_inheritance = true;
     }
     folded
 }
@@ -350,6 +494,7 @@ pub fn resolve(
         chain.push(flatten_embedded_patches(load(&parent_id)?));
     }
 
+    let had_inheritance = chain.len() > 1 || chain.iter().any(|v| v.merged_from_inheritance);
     let mut merged = match chain.pop() {
         Some(root) => root,
         None => return Err(MetaError::NotFound(id.to_owned())),
@@ -361,6 +506,7 @@ pub fn resolve(
     while let Some(child) = chain.pop() {
         merged = merge(child, merged);
     }
+    merged.merged_from_inheritance = had_inheritance;
     Ok(merged)
 }
 
@@ -412,7 +558,11 @@ mod tests {
             ..VersionJson::default()
         };
         let merged = merge(child, parent);
-        assert_eq!(merged.libraries, vec![override_main, windows_natives]);
+        assert_eq!(
+            merged.libraries,
+            vec![override_main],
+            "子版本升级主库版本后不应残留父版本旧版 natives"
+        );
     }
 
     fn vanilla() -> VersionJson {
@@ -436,6 +586,7 @@ mod tests {
             java_version: Some(JavaVersionReq {
                 component: None,
                 major_version: 21,
+                compatible_majors: Vec::new(),
             }),
             ..VersionJson::default()
         }
@@ -603,5 +754,30 @@ mod tests {
         assert!(game_args.contains(&Argument::Plain(
             "net.minecraftforge.fml.common.launcher.FMLTweaker".into()
         )));
+        assert!(resolved.merged_from_inheritance);
+        assert_eq!(resolved.detect_auxiliary_loaders(), vec!["OptiFine"]);
+        assert_eq!(resolved.effective_java_range().max_major(), Some(8));
+    }
+
+    #[test]
+    fn cleanroom_and_lwjgl3ify_lift_java_8_cap() {
+        let mut cleanroom = VersionJson {
+            id: "1.12.2-cleanroom".into(),
+            main_class: Some("com.cleanroommc.boot.Main".into()),
+            libraries: vec![
+                lib("net.minecraft:launchwrapper:1.12"),
+                lib("com.cleanroommc:cleanroom:0.3.0"),
+            ],
+            ..VersionJson::default()
+        };
+        assert_eq!(cleanroom.detect_auxiliary_loaders(), vec!["Cleanroom"]);
+        assert!(cleanroom.effective_java_range().contains(21));
+        assert!(!cleanroom.effective_java_range().contains(8));
+
+        cleanroom
+            .libraries
+            .push(lib("io.github.legacymoddingmc:lwjgl3ify:2.1.0"));
+        let aux = cleanroom.detect_auxiliary_loaders();
+        assert!(aux.contains(&"lwjgl3ify".to_owned()));
     }
 }

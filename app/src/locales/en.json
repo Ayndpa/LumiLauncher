@@ -1,10 +1,13 @@
 {
   "app": {
-    "name": "Lumi"
+    "name": "Lumi",
+    "translocationWarningTitle": "Lumi is running from a macOS App Translocation path",
+    "translocationWarningBody": "Please quit and drag Lumi.app into your Applications folder so game data and auto-updates work reliably."
   },
   "common": {
     "cancel": "Cancel",
     "close": "Close",
+    "dismiss": "Dismiss",
     "loading": "Loading…",
     "retry": "Retry"
   },
@@ -772,6 +775,9 @@
       },
       "java": "Java {{version}}",
       "memory": "Memory {{memory}}",
+      "asmVersion": "ASM {{version}}",
+      "menuTiming": "Menu in {{secs}}s",
+      "logWarnings": "{{n}} key warnings",
       "quickWorld": "Quick Play · “{{name}}”",
       "quickServer": "Quick Connect · {{address}}",
       "crashed": "The game crashed.",
@@ -1925,6 +1931,11 @@
       "unusedDialogIntro": "The following {{n}} version folders aren't used by any instance ({{size}} total). Select the ones to remove:",
       "unusedDialogConfirm": "Delete selected ({{n}})",
       "unusedCleaned": "Removed {{n}} unused versions. Freed {{size}}.",
+      "casLabel": "Global content store dedup (CAS v2)",
+      "casHint": "Shared content objects across instances. Sweeps unreferenced blobs older than the active lease window.",
+      "casSummary": "{{count}} objects · {{total}} total · {{reclaimable}} reclaimable",
+      "casGcBtn": "Sweep orphan blobs",
+      "casGcDone": "Removed {{count}} orphan objects, freed {{size}}.",
       "worldsGroup": "World backups",
       "backupDir": "Backup location",
       "backupDirHint": "Existing world backups and indexes are safely migrated when changing this folder.",
@@ -2532,15 +2543,21 @@
     "restore": "Restore warnings",
     "kind": {
       "javaTooOld": "Java too old",
+      "javaIncompatible": "Incompatible Java",
       "wrongLoader": "Wrong loader",
       "duplicateModId": "Duplicate mod",
-      "missingDependency": "Missing dependency"
+      "missingDependency": "Missing dependency",
+      "incompatibleDependencyVersion": "Version mismatch",
+      "mixinConflict": "Mixin / Renderer conflict"
     },
     "issue": {
       "javaTooOld": "This version requires Java {{required}} or newer, but Java {{actual}} is selected",
+      "javaIncompatible": "Requires {{required}}, but {{actual}} is selected",
       "wrongLoader": "“{{mod}}” targets {{declared}}, which doesn't match this instance's loader",
       "duplicateModId": "Duplicate mod ID “{{id}}” detected; loading both usually crashes on startup",
-      "missingDependency": "“{{mod}}” requires “{{dep}}”, which isn't enabled"
+      "missingDependency": "“{{mod}}” requires “{{dep}}”, which isn't enabled",
+      "incompatibleDependencyVersion": "“{{mod}}” requires {{target}} ({{detail}})",
+      "mixinConflict": "Conflict with “{{target}}”: {{detail}}"
     }
   },
   "drop": {
@@ -3311,11 +3328,11 @@
     },
     "tools": {
       "bisect": {
-        "title": "Conflict Surgeon (Bisect)",
+        "title": "Crash Hunter (Bisect)",
         "desc": "Dependency-aware binary search that isolates crashing mods in ~8 rounds with one-click full restore."
       },
       "server-doctor": {
-        "title": "Server Doctor & Mod Diff",
+        "title": "Multiplayer Sync & Mod Diff",
         "desc": "Compare mod lists side by side across instances and switch scene presets with one click."
       },
       "keybinds": {
@@ -3332,19 +3349,19 @@
       },
       "world-repair": {
         "title": "World Repair Bench",
-        "desc": "Read-only diagnostics for corrupted chunks and runaway entities with safe quarantine and portable export."
+        "desc": "Inspect corrupted chunks, runaway entities, and chunk heatmaps with automatic Time Machine safety snapshots."
       },
       "timemachine": {
         "title": "Lumi Time Machine",
-        "desc": "Content-defined deduplicated world backup timeline with instant inspection and atomic rollback."
+        "desc": "FastCDC content-defined incremental backup timeline with diff inspection, full rollback, and chunk restore."
       },
       "sandbox": {
-        "title": "Copy-on-Write Sandbox",
-        "desc": "Clone instances in milliseconds for risky mod trials or upgrades, then merge back only when verified."
+        "title": "Migration Sandbox",
+        "desc": "Zero-write cross-version/loader dry-run simulation with conflict trees and one-click clone upgrade."
       },
       "schematic": {
         "title": "Schematic Workshop",
-        "desc": "Parse .litematic and .schem builds natively for exact material checklists and cross-instance sharing."
+        "desc": "Parse .litematic, .schem, and vanilla .nbt builds natively with 2D preview and material checklists."
       }
     },
     "bisect": {

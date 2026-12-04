@@ -116,6 +116,7 @@ async fn downloads_an_empty_file_without_a_partial_file() {
         path: path.clone(),
         sha1: Some("da39a3ee5e6b4b0d3255bfef95601890afd80709".to_owned()),
         size: Some(0),
+        ..Default::default()
     };
     let downloader = Downloader::new(Client::builder().no_proxy().build().unwrap(), 1);
     downloader
@@ -275,12 +276,14 @@ async fn pause_resume_mixed_batch_has_zero_bounce_and_exact_total() {
             path: small_path.clone(),
             sha1: Some(small_sha1),
             size: Some(small_data.len() as u64),
+            ..Default::default()
         },
         DownloadItem {
             urls: vec![format!("http://{addr}/big.jar")],
             path: big_path.clone(),
             sha1: Some(big_sha1),
             size: Some(big_data.len() as u64),
+            ..Default::default()
         },
     ];
 
@@ -413,6 +416,7 @@ async fn tampered_source_and_ssrf_redirect_are_blocked_and_fallback() {
                 path: out1.clone(),
                 sha1: Some(good_sha1),
                 size: Some(good_payload.len() as u64),
+                ..Default::default()
             }],
             &CancellationToken::new(),
             |_| {},
@@ -494,6 +498,7 @@ async fn batch_tail_hedge_rescues_stalled_small_file() {
             path: dir.path().join(format!("f{i}.bin")),
             sha1: Some(sha1s[i].clone()),
             size: Some(payloads[i].len() as u64),
+            ..Default::default()
         })
         .collect();
     let total_expected: u64 = payloads.iter().map(|p| p.len() as u64).sum();
@@ -590,6 +595,7 @@ async fn batch_tail_hedge_is_strictly_zero_when_metered_or_throttled() {
             path: dir_a.path().join(format!("a_{i}.bin")),
             sha1: Some(sha1s[i].clone()),
             size: Some(payloads[i].len() as u64),
+            ..Default::default()
         })
         .collect();
     let rep_a = downloader
@@ -615,6 +621,7 @@ async fn batch_tail_hedge_is_strictly_zero_when_metered_or_throttled() {
             path: dir_b.path().join(format!("b_{i}.bin")),
             sha1: Some(sha1s[i].clone()),
             size: Some(payloads[i].len() as u64),
+            ..Default::default()
         })
         .collect();
     let rep_b = downloader
@@ -692,6 +699,7 @@ async fn concurrent_downloads_to_same_path_serialize_without_corruption() {
         path: target.clone(),
         sha1: Some(expected_sha1),
         size: Some(payload.len() as u64),
+        ..Default::default()
     };
     let dl1 = Downloader::from_engine(engine.clone(), DownloadPriority::Interactive, 2);
     let dl2 = Downloader::from_engine(engine, DownloadPriority::Batch, 2);
@@ -765,6 +773,7 @@ async fn single_stream_resume_skips_html_sniff_on_middle_bytes_and_validates_eta
         path: target.clone(),
         sha1: Some(expected_sha1),
         size: Some(payload.len() as u64),
+        ..Default::default()
     };
     let rep = dl
         .download_all(&[item], &CancellationToken::new(), |_| {})
@@ -837,6 +846,7 @@ fn custom_mirror_root_enforces_https_ssrf_allowlist_and_excludes_credentials() {
         path: PathBuf::from("x.jar"),
         sha1: Some("0123456789abcdef0123456789abcdef01234567".to_owned()),
         size: Some(12),
+        ..Default::default()
     };
     let planned_cf = cf_dl.plan_download_candidates(&cf_item);
     assert_eq!(planned_cf.len(), 1);
@@ -860,4 +870,144 @@ fn custom_mirror_root_enforces_https_ssrf_allowlist_and_excludes_credentials() {
             .starts_with("https://mirror.example.org/mc/")
     );
     assert!(planned_ok[1].url.starts_with("https://cdn.modrinth.com/"));
+
+    // 仅携带 SHA-256 或 SHA-512 也视为强哈希，可走自定义镜像并由校验防篡改
+    let sha256_only = DownloadItem {
+        sha1: None,
+        sha256: Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".to_owned()),
+        ..cf_item.clone()
+    };
+    assert_eq!(pub_dl.plan_download_candidates(&sha256_only).len(), 2);
+}
+
+#[tokio::test]
+async fn sha256_and_sha512_verify_and_reject_tamper() {
+    use tokio::io::AsyncReadExt;
+
+    let small_payload = b"hello lumi sha256 ram fast path".to_vec();
+    let expected_sha256 = {
+        let mut hs = LiveHashers::new(false, true, false);
+        hs.update(&small_payload);
+        hs.finalize().sha256.unwrap()
+    };
+    let mut big_payload = vec![0x5Au8; 1_250_000];
+    big_payload[123] = 0xAB;
+    let expected_sha512 = {
+        let mut hs = LiveHashers::new(false, false, true);
+        hs.update(&big_payload);
+        hs.finalize().sha512.unwrap()
+    };
+
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = server.local_addr().unwrap();
+    let s_payload = small_payload.clone();
+    let b_payload = big_payload.clone();
+    let serve = tokio::spawn(async move {
+        for _ in 0..8 {
+            let Ok((mut socket, _)) = server.accept().await else {
+                break;
+            };
+            let sp = s_payload.clone();
+            let bp = b_payload.clone();
+            tokio::spawn(async move {
+                let mut req = [0u8; 4096];
+                let n = socket.read(&mut req).await.unwrap_or(0);
+                let head = String::from_utf8_lossy(&req[..n]);
+                let body = if head.contains("/ram-ok") || head.contains("/ram-bad") {
+                    sp
+                } else {
+                    bp
+                };
+                let resp_head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = socket.write_all(resp_head.as_bytes()).await;
+                let _ = socket.write_all(&body).await;
+            });
+        }
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(Client::builder().no_proxy().build().unwrap(), 2);
+
+    // 1) RAM 快车道 SHA-256 校验通过与篡改拦截
+    let ram_ok = dir.path().join("ram-ok.bin");
+    dl.download_all(
+        &[DownloadItem {
+            urls: vec![format!("http://{addr}/ram-ok")],
+            path: ram_ok.clone(),
+            sha256: Some(expected_sha256.clone()),
+            size: Some(small_payload.len() as u64),
+            ..Default::default()
+        }],
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await
+    .unwrap_or_else(|e| panic!("ram-ok failed: {e:?}"));
+    assert_eq!(fs::read(&ram_ok).await.unwrap(), small_payload);
+
+    let ram_bad = dir.path().join("ram-bad.bin");
+    let err = dl
+        .download_all(
+            &[DownloadItem {
+                urls: vec![format!("http://{addr}/ram-bad")],
+                path: ram_bad.clone(),
+                sha256: Some("0".repeat(64)),
+                size: Some(small_payload.len() as u64),
+                ..Default::default()
+            }],
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+    let DownloadError::Failed(failures) = err else {
+        panic!("expected Failed, got {err:?}");
+    };
+    assert!(failures[0].reason.contains("SHA-256"), "{failures:?}");
+    assert!(failures[0].is_integrity_mismatch());
+    assert!(!ram_bad.exists());
+
+    // 2) >1 MiB 溢出磁盘通道 SHA-512 校验通过与篡改拦截
+    let disk_ok = dir.path().join("disk-ok.bin");
+    dl.download_all(
+        &[DownloadItem {
+            urls: vec![format!("http://{addr}/disk-ok")],
+            path: disk_ok.clone(),
+            sha512: Some(expected_sha512),
+            size: Some(big_payload.len() as u64),
+            ..Default::default()
+        }],
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await
+    .unwrap_or_else(|e| panic!("disk-ok failed: {e:?}"));
+    assert_eq!(fs::read(&disk_ok).await.unwrap(), big_payload);
+
+    let disk_bad = dir.path().join("disk-bad.bin");
+    let err512 = dl
+        .download_all(
+            &[DownloadItem {
+                urls: vec![format!("http://{addr}/disk-bad")],
+                path: disk_bad.clone(),
+                sha512: Some("f".repeat(128)),
+                size: Some(big_payload.len() as u64),
+                ..Default::default()
+            }],
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+    let DownloadError::Failed(failures512) = err512 else {
+        panic!("expected Failed, got {err512:?}");
+    };
+    assert!(failures512[0].reason.contains("SHA-512"), "{failures512:?}");
+    assert!(failures512[0].is_integrity_mismatch());
+    assert!(!disk_bad.exists());
+
+    serve.abort();
 }

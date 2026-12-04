@@ -9,9 +9,9 @@ impl Downloader {
         if let Some(d) = doh {
             urls.sort_by_key(|u| u8::from(url_host(u).is_some_and(|h| d.is_host_degraded(&h))));
         }
-        // 仅当存在官方 SHA-1 强哈希且请求绝不携带凭据头时，将校验后的自定义 HTTPS 端点排在官方源之前；
+        // 仅当存在官方强哈希且请求绝不携带凭据头时，将校验后的自定义 HTTPS 端点排在官方源之前；
         // 失配时 download_one 会自动删除损坏文件并顺序回退官方源。
-        if item.sha1.is_some()
+        if item.has_strong_hash()
             && self.host_header.is_none()
             && let Some(root) = self
                 .engine
@@ -65,12 +65,12 @@ impl Downloader {
         // 零字节跨启动器本地内容水合（仅强哈希文件，100% 校验后物化，不计入网络速度）
         if let Some(engine) = &self.engine
             && engine.local_reuse_enabled()
-            && item.sha1.is_some()
+            && item.has_strong_hash()
         {
             let req = HydrateRequest {
                 target: item.path.clone(),
                 sha1: item.sha1.clone(),
-                sha256: None,
+                sha256: item.sha256.clone(),
                 size: item.size,
             };
             if let Some(reused_bytes) = engine.hydrator().try_hydrate(&req, cancel).await {
@@ -702,7 +702,8 @@ impl Downloader {
             Sink::Disk(BufWriter::with_capacity(WRITE_BUF_BYTES, file))
         };
 
-        let mut live_hasher = (!resuming && item.sha1.is_some()).then(Sha1::new);
+        let mut live_hashers =
+            (!resuming && item.has_strong_hash()).then(|| LiveHashers::from_item(item));
         let mut written = resume_from;
         let mut sniff_buf = Vec::with_capacity(512);
         let mut sniff_checked = !is_binary || resuming;
@@ -790,8 +791,8 @@ impl Downloader {
                         }
                     }
 
-                    if let Some(hasher) = live_hasher.as_mut() {
-                        hasher.update(&chunk);
+                    if let Some(hashers) = live_hashers.as_mut() {
+                        hashers.update(&chunk);
                     }
 
                     // RAM 超限 1 MiB 无缝溢出到磁盘 `.part`
@@ -853,7 +854,7 @@ impl Downloader {
             }
         }
 
-        let live_sha1 = live_hasher.map(|h| to_hex(&h.finalize()));
+        let live_hashes = live_hashers.map(LiveHashers::finalize);
 
         match sink {
             Sink::Ram(buf, _mem_p) => {
@@ -885,14 +886,13 @@ impl Downloader {
                     );
                     return Err(AttemptError::retry(reason));
                 }
-                if let (Some(expected), Some(actual)) = (&item.sha1, &live_sha1)
-                    && !actual.eq_ignore_ascii_case(expected)
+                if let Some(computed) = &live_hashes
+                    && let Err(reason) = computed.verify_item(item)
                 {
                     cleanup_ram();
-                    let reason = format!("{SHA1_MISMATCH}应为 {expected}，实际 {actual}");
                     return Err(AttemptError::retry(reason));
                 }
-                if item.sha1.is_none()
+                if !item.has_strong_hash()
                     && let Err(reason) = verify_structure_bytes(&buf, &item.path)
                 {
                     cleanup_ram();
@@ -918,14 +918,9 @@ impl Downloader {
                         format!("{SIZE_MISMATCH}应为 {expected} 字节，实际 {written} 字节");
                     return Err(AttemptError::retry(reason));
                 }
-                finish_file(
-                    &part,
-                    item,
-                    live_sha1.as_deref(),
-                    self.engine.as_deref(),
-                    cancel,
-                )
-                .await?;
+                let precomputed = live_hashes.unwrap_or_default();
+                finish_file_with_hashes(&part, item, &precomputed, self.engine.as_deref(), cancel)
+                    .await?;
             }
         }
 

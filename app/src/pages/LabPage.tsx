@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   Compass,
+  Crosshair,
   FlaskConical,
   GitCompareArrows,
   History,
@@ -10,7 +11,6 @@ import {
   Search,
   Sparkles,
   Star,
-  Stethoscope,
   TestTube2,
   Wrench,
 } from "lucide-react";
@@ -62,7 +62,7 @@ const LAB_TOOLS: LabToolDef[] = [
   {
     id: "bisect",
     category: "diagnose",
-    icon: Stethoscope,
+    icon: Crosshair,
     ready: true,
     requiresInstance: true,
   },

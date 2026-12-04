@@ -11,11 +11,33 @@ use super::Launcher;
 use super::foreign::ForeignInstance;
 use crate::instance::{LoaderKind, LoaderRef};
 
-/// Modrinth App 的数据库
+/// Modrinth App 的数据库（跨 Windows / macOS / Linux + `theseus` 旧目录 + Flatpak）。
 fn database() -> Option<PathBuf> {
-    let appdata = std::env::var_os("APPDATA")?;
-    let path = PathBuf::from(appdata).join("ModrinthApp").join("app.db");
-    path.is_file().then_some(path)
+    let mut candidates = Vec::new();
+    #[cfg(target_os = "windows")]
+    if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
+        candidates.push(appdata.join("ModrinthApp").join("app.db"));
+        candidates.push(appdata.join("com.modrinth.theseus").join("app.db"));
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        let support = home.join("Library").join("Application Support");
+        candidates.push(support.join("ModrinthApp").join("app.db"));
+        candidates.push(support.join("com.modrinth.theseus").join("app.db"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+            candidates.push(xdg.join("ModrinthApp").join("app.db"));
+            candidates.push(xdg.join("com.modrinth.theseus").join("app.db"));
+        }
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+            candidates.push(home.join(".local/share/ModrinthApp/app.db"));
+            candidates.push(home.join(".config/com.modrinth.theseus/app.db"));
+            candidates.push(home.join(".var/app/com.modrinth.ModrinthApp/data/ModrinthApp/app.db"));
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
 }
 
 /// 电脑上 Modrinth App 的全部实例；没装、读不了时是空的（读不了记日志）

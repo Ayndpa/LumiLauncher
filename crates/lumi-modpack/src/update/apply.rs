@@ -133,8 +133,10 @@ where
                     download_items.push(DownloadItem {
                         urls: pf.urls.clone(),
                         path: staged_file.clone(),
-                        sha1: Some(pf.sha1.clone()),
+                        sha1: pf.sha1.clone(),
+                        sha512: pf.sha512.clone(),
                         size: pf.size,
+                        ..Default::default()
                     });
                 }
                 TargetSource::Manual(m) => {

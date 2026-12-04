@@ -6,6 +6,7 @@ pub mod manifest;
 pub mod maven;
 pub mod news;
 pub mod patches;
+pub mod range;
 pub mod rules;
 pub mod version;
 
@@ -16,6 +17,7 @@ pub use manifest::{
 pub use maven::MavenCoord;
 pub use news::{NewsEntry, fetch_news_feed};
 pub use patches::{InstancePatches, MetaPatch, PatchLibrary};
+pub use range::{JavaVersionSet, PackFormatSpec, PackFormatVersion, VersionSet};
 pub use rules::{Environment, Rule, RuleAction, rules_allow};
 pub use version::{
     ArgValue, Argument, Arguments, Artifact, AssetIndexRef, JavaVersionReq, Library, VersionJson,

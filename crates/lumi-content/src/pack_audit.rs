@@ -9,6 +9,8 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::Path;
 
+use lumi_foundation::zip_name::decode_entry_name;
+use lumi_meta::range::{PackFormatSpec, expected_resource_pack_format as meta_pack_format};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -62,50 +64,9 @@ pub struct PackAuditReport {
     pub shader_advice: Vec<ShaderChainAdvice>,
 }
 
-/// 常见 MC Java 版对应的资源包 `pack_format` 基准值。
+/// 常见 MC Java 版对应的资源包主 `pack_format` 基准值（含 1.21.9–1.21.11 与 26.x）。
 pub fn expected_resource_pack_format(game_version: &str) -> Option<u32> {
-    let v = game_version.trim();
-    if v.starts_with("26.")
-        || v.starts_with("1.21.5")
-        || v.starts_with("1.21.6")
-        || v.starts_with("1.21.7")
-    {
-        Some(55)
-    } else if v.starts_with("1.21.4") {
-        Some(46)
-    } else if v.starts_with("1.21.2") || v.starts_with("1.21.3") {
-        Some(42)
-    } else if v.starts_with("1.21") {
-        Some(34)
-    } else if v.starts_with("1.20.5") || v.starts_with("1.20.6") {
-        Some(32)
-    } else if v.starts_with("1.20.3") || v.starts_with("1.20.4") {
-        Some(22)
-    } else if v.starts_with("1.20.2") {
-        Some(18)
-    } else if v.starts_with("1.20") {
-        Some(15)
-    } else if v.starts_with("1.19.4") {
-        Some(13)
-    } else if v.starts_with("1.19.3") {
-        Some(12)
-    } else if v.starts_with("1.19") {
-        Some(9)
-    } else if v.starts_with("1.18") {
-        Some(8)
-    } else if v.starts_with("1.17") {
-        Some(7)
-    } else if v.starts_with("1.16") {
-        Some(6)
-    } else if v.starts_with("1.15") {
-        Some(5)
-    } else if v.starts_with("1.13") || v.starts_with("1.14") {
-        Some(4)
-    } else if v.starts_with("1.11") || v.starts_with("1.12") {
-        Some(3)
-    } else {
-        None
-    }
+    meta_pack_format(game_version).map(|v| v.0)
 }
 
 fn parse_enabled_resource_packs(instance_dir: &Path) -> Vec<String> {
@@ -134,69 +95,43 @@ fn parse_enabled_resource_packs(instance_dir: &Path) -> Vec<String> {
     Vec::new()
 }
 
-fn parse_mcmeta(bytes: &[u8]) -> (Option<u32>, Option<(u32, u32)>, Option<String>) {
-    let Ok(val) = serde_json::from_slice::<Value>(bytes) else {
+fn parse_mcmeta(bytes: &[u8]) -> (Option<u32>, Option<PackFormatSpec>, Option<String>) {
+    let Ok(val) = lumi_foundation::jsonc::parse_lenient_json(bytes).ok_or(()) else {
         return (None, None, None);
     };
     let Some(pack) = val.get("pack") else {
         return (None, None, None);
     };
-    let fmt = pack
-        .get("pack_format")
-        .and_then(Value::as_u64)
-        .and_then(|n| u32::try_from(n).ok());
-
-    let range = if let Some(sf) = pack.get("supported_formats") {
-        if let Some(arr) = sf.as_array()
-            && arr.len() >= 2
-        {
-            let lo = arr[0].as_u64().and_then(|n| u32::try_from(n).ok());
-            let hi = arr[1].as_u64().and_then(|n| u32::try_from(n).ok());
-            lo.zip(hi)
-        } else if let Some(obj) = sf.as_object() {
-            let lo = obj
-                .get("min_inclusive")
-                .and_then(Value::as_u64)
-                .and_then(|n| u32::try_from(n).ok());
-            let hi = obj
-                .get("max_inclusive")
-                .and_then(Value::as_u64)
-                .and_then(|n| u32::try_from(n).ok());
-            lo.zip(hi)
-        } else {
-            None
-        }
-    } else {
-        None
-    };
-
+    let spec = PackFormatSpec::parse_mcmeta(pack);
+    let fmt = spec.as_ref().and_then(|s| s.primary_major());
     let desc = pack.get("description").and_then(|d| {
         d.as_str()
             .map(str::to_owned)
             .or_else(|| d.get("text").and_then(Value::as_str).map(str::to_owned))
     });
-    (fmt, range, desc)
+    (fmt, spec, desc)
 }
 
-fn format_status(expected: Option<u32>, fmt: Option<u32>, range: Option<(u32, u32)>) -> String {
-    let Some(exp) = expected else {
+fn format_status(game_version: Option<&str>, spec: Option<&PackFormatSpec>) -> String {
+    let Some(expected) = game_version.and_then(meta_pack_format) else {
         return "unknown".to_owned();
     };
-    if let Some((lo, hi)) = range {
-        return if exp >= lo && exp <= hi {
-            "compatible".to_owned()
-        } else {
-            "mismatch".to_owned()
-        };
-    }
-    match fmt {
-        Some(f) if f == exp => "compatible".to_owned(),
-        Some(_) => "mismatch".to_owned(),
-        None => "unknown".to_owned(),
+    let Some(spec) = spec else {
+        return "unknown".to_owned();
+    };
+    if spec.matches(expected) {
+        "compatible".to_owned()
+    } else {
+        "mismatch".to_owned()
     }
 }
 
-type InspectedPack = (Option<u32>, Option<(u32, u32)>, Option<String>, Vec<String>);
+type InspectedPack = (
+    Option<u32>,
+    Option<PackFormatSpec>,
+    Option<String>,
+    Vec<String>,
+);
 
 fn inspect_resource_pack(path: &Path) -> InspectedPack {
     let mut assets = Vec::new();
@@ -217,10 +152,11 @@ fn inspect_resource_pack(path: &Path) -> InspectedPack {
         for i in 0..zip.len().min(MAX_PACK_ENTRIES) {
             if let Ok(entry) = zip.by_index(i)
                 && !entry.is_dir()
-                && let Ok(name) = entry.name()
-                && name.starts_with("assets/")
             {
-                assets.push(name.into_owned());
+                let name = decode_entry_name(entry.name_raw());
+                if name.starts_with("assets/") {
+                    assets.push(name);
+                }
             }
         }
         return (mcmeta.0, mcmeta.1, mcmeta.2, assets);
@@ -261,27 +197,50 @@ fn collect_dir_assets(dir: &Path, pack_root: &Path, out: &mut Vec<String>) {
     }
 }
 
-fn audit_shader_chain(instance_dir: &Path, shader_count: usize) -> Vec<ShaderChainAdvice> {
+fn audit_shader_chain(
+    instance_dir: &Path,
+    game_version: Option<&str>,
+    shader_count: usize,
+) -> Vec<ShaderChainAdvice> {
     let mut advice = Vec::new();
     let mut has_iris_or_oculus = false;
     let mut has_sodium_or_embeddium = false;
     let mut has_optifine = false;
 
-    if let Ok(entries) = fs::read_dir(instance_dir.join("mods")) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            if !name.ends_with(".jar") {
-                continue;
-            }
-            if name.contains("iris") || name.contains("oculus") {
-                has_iris_or_oculus = true;
-            }
-            if name.contains("sodium") || name.contains("embeddium") || name.contains("rubidium") {
-                has_sodium_or_embeddium = true;
-            }
-            if name.contains("optifine") || name.contains("optifabric") {
-                has_optifine = true;
-            }
+    for mod_file in crate::mod_scan::scan_mod_files(instance_dir, game_version)
+        .into_iter()
+        .filter(|m| m.enabled)
+    {
+        let lower = mod_file.file_name.to_ascii_lowercase();
+        let probe = crate::jar_probe::probe_jar(&mod_file.path).ok();
+        let mod_id = probe
+            .as_ref()
+            .and_then(|p| p.mod_id.as_deref())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if mod_id == "iris"
+            || mod_id == "oculus"
+            || lower.contains("iris")
+            || lower.contains("oculus")
+        {
+            has_iris_or_oculus = true;
+        }
+        if mod_id == "sodium"
+            || mod_id == "embeddium"
+            || mod_id == "rubidium"
+            || lower.contains("sodium")
+            || lower.contains("embeddium")
+            || lower.contains("rubidium")
+        {
+            has_sodium_or_embeddium = true;
+        }
+        if probe.as_ref().is_some_and(|p| p.is_optifine)
+            || mod_id == "optifine"
+            || mod_id == "optifabric"
+            || lower.contains("optifine")
+            || lower.contains("optifabric")
+        {
+            has_optifine = true;
         }
     }
 
@@ -338,7 +297,7 @@ pub fn audit_packs(
             if fname.starts_with('.') {
                 continue;
             }
-            let (fmt, range, desc, assets) = inspect_resource_pack(&path);
+            let (fmt, spec, desc, assets) = inspect_resource_pack(&path);
             let enabled = enabled_set.contains(fname.as_str());
             let count = u32::try_from(assets.len()).unwrap_or(u32::MAX);
             if enabled {
@@ -349,7 +308,7 @@ pub fn audit_packs(
                 kind: "resourcepack".to_owned(),
                 enabled,
                 pack_format: fmt,
-                format_status: format_status(expected, fmt, range),
+                format_status: format_status(game_version, spec.as_ref()),
                 description: desc,
                 asset_count: count,
             });
@@ -409,7 +368,7 @@ pub fn audit_packs(
         }
     }
 
-    let shader_advice = audit_shader_chain(instance_dir, shader_packs.len());
+    let shader_advice = audit_shader_chain(instance_dir, game_version, shader_packs.len());
 
     resource_packs.sort_by(|a, b| {
         b.enabled
@@ -484,5 +443,25 @@ mod tests {
         assert_eq!(report.override_conflicts[0].winner, "top.zip");
         assert_eq!(report.override_conflicts[0].shadowed, vec!["base.zip"]);
         assert!(report.shader_advice.iter().any(|a| a.severity == "danger"));
+    }
+
+    #[test]
+    fn supports_1_21_11_two_dimensional_min_max_format_without_pack_format() {
+        let dir = TempDir::new().unwrap();
+        let rp = dir.path().join("resourcepacks");
+        fs::create_dir_all(&rp).unwrap();
+        let f = File::create(rp.join("modern.zip")).unwrap();
+        let mut z = zip::ZipWriter::new(f);
+        let opts = zip::write::SimpleFileOptions::default();
+        z.start_file("pack.mcmeta", opts).unwrap();
+        z.write_all(
+            br#"{"pack":{"min_format":[75,0],"max_format":[75,9],"description":"1.21.11 pack"}}"#,
+        )
+        .unwrap();
+        z.finish().unwrap();
+
+        let report = audit_packs(dir.path(), Some("1.21.11")).unwrap();
+        assert_eq!(report.expected_pack_format, Some(75));
+        assert_eq!(report.resource_packs[0].format_status, "compatible");
     }
 }

@@ -18,6 +18,20 @@ impl InstanceContent {
         Self::new(instance_dir, game.root().join(STORE_DIR))
     }
 
+    /// 连接全局 SQLite + CAS v2 存储后端的内容仓库构造方法（桌面端首选）。
+    pub fn for_game_with_cas(
+        game: &GameDir,
+        instance_dir: impl Into<PathBuf>,
+        cas: std::sync::Arc<lumi_storage::CasStore>,
+    ) -> Self {
+        Self {
+            dir: instance_dir.into(),
+            store: ContentStore::with_cas(game.root().join(STORE_DIR), cas),
+            #[cfg(test)]
+            fault: std::sync::Mutex::new(None),
+        }
+    }
+
     pub(super) fn meta_path(&self, file: &str) -> PathBuf {
         self.dir.join(META_DIR).join(file)
     }
@@ -56,7 +70,7 @@ impl InstanceContent {
         file_name: &str,
         locked: bool,
     ) -> Result<bool, ContentError> {
-        safe_file_name(file_name)?;
+        safe_content_name(kind, file_name)?;
         let (path, _) = self.existing(kind, file_name)?;
         if path.is_dir() {
             return Err(ContentError::Message(
@@ -166,6 +180,24 @@ impl InstanceContent {
     }
 
     pub(super) fn scan(&self, kind: ContentKind) -> Result<Vec<Scanned>, ContentError> {
+        if kind == ContentKind::Mod {
+            let mut found = Vec::new();
+            for item in super::mod_scan::scan_mod_files(&self.dir, None) {
+                let Ok(metadata) = std::fs::metadata(&item.path) else {
+                    continue;
+                };
+                let disabled = !item.enabled;
+                let (base_rel, _) = super::mod_scan::strip_disabled_suffix(&item.rel_path);
+                found.push(Scanned {
+                    file_name: base_rel.to_owned(),
+                    disk_name: item.rel_path,
+                    metadata,
+                    disabled,
+                });
+            }
+            return Ok(found);
+        }
+
         let folder = self.folder(kind);
         let entries = match std::fs::read_dir(&folder) {
             Ok(entries) => entries,
@@ -181,21 +213,15 @@ impl InstanceContent {
                 continue;
             };
             // 光影和材质包也可以是解压开的文件夹
-            let is_folder_pack = metadata.is_dir() && kind != ContentKind::Mod;
+            let is_folder_pack = metadata.is_dir();
             if !is_folder_pack && !(metadata.is_file() && kind.accepts(&disk_name)) {
                 continue;
             }
-            let disabled = kind == ContentKind::Mod && disk_name.ends_with(DISABLED_SUFFIX);
-            let file_name = disk_name
-                .strip_suffix(DISABLED_SUFFIX)
-                .filter(|_| disabled)
-                .unwrap_or(&disk_name)
-                .to_owned();
             found.push(Scanned {
-                file_name,
+                file_name: disk_name.clone(),
                 disk_name,
                 metadata,
-                disabled,
+                disabled: false,
             });
         }
         Ok(found)
@@ -652,12 +678,11 @@ impl InstanceContent {
         file_name: &str,
         enabled: bool,
     ) -> Result<(), ContentError> {
-        safe_file_name(file_name)?;
+        safe_content_name(kind, file_name)?;
         match kind {
             ContentKind::Mod => {
-                let folder = self.folder(kind);
-                let on = folder.join(file_name);
-                let off = folder.join(format!("{file_name}{DISABLED_SUFFIX}"));
+                let on = self.disk_path(kind, file_name, false)?;
+                let off = self.disk_path(kind, file_name, true)?;
                 let (from, to) = if enabled { (&off, &on) } else { (&on, &off) };
                 if to.exists() {
                     return Ok(());

@@ -124,10 +124,7 @@ fn entry_names(archive: &mut zip::ZipArchive<File>) -> Result<Vec<String>, Bundl
     for index in 0..archive.len() {
         let entry = archive.by_index_raw(index)?;
         names.push(
-            entry
-                .name()
-                .map(|n| n.replace('\\', "/"))
-                .unwrap_or_default(),
+            lumi_foundation::zip_name::decode_entry_name(entry.name_raw()).replace('\\', "/"),
         );
     }
     Ok(names)

@@ -5,8 +5,9 @@ use std::sync::{Arc, Mutex};
 use launcher_core::instance;
 use launcher_core::jobs::{JobMeta, JobSource, ProgressUnit};
 use launcher_core::launch::{
-    GameEvent, GameState, LaunchOptions, LaunchOutcome, LogLine, MemoryChoice, PrepareContext,
-    PrepareProgress, QuickPlay, QuickPlayRecord, RecordEnd, autocover, prepare, run_game,
+    GameEvent, GameState, LaunchOptions, LaunchOutcome, LaunchTimings, LogLine, MemoryChoice,
+    PrepareContext, PrepareProgress, QuickPlay, QuickPlayRecord, RecordEnd, autocover, prepare,
+    run_game,
 };
 use launcher_core::net::DownloadPriority;
 use lumi_platform::winmem;
@@ -175,6 +176,7 @@ pub fn launch_start(
                 result = crate::accounts::ready(&app, &state, &selection, &cancel) => result,
             }
         };
+        let prepare_started = std::time::Instant::now();
         let prepared = async {
             let account = verify_account().await?;
             // 启动前钩子：非空时先执行，失败中止启动
@@ -188,7 +190,7 @@ pub fn launch_start(
                     })?;
             }
             // 获取许可后才回滚未完成的内容操作和准备游戏文件。
-            settle_before_launch(&game, &instance, directory).await?;
+            settle_before_launch(&state, &game, &instance, directory).await?;
             if let Some(QuickPlay::World(folder)) = &quick_play {
                 crate::backups::before_play(&state, &job, &instance_id, folder).await;
             }
@@ -229,6 +231,7 @@ pub fn launch_start(
             }
         }
         .await;
+        let prepare_ms = u32::try_from(prepare_started.elapsed().as_millis()).unwrap_or(u32::MAX);
         let prepared = match prepared {
             Ok(prepared) => {
                 job.succeed();
@@ -246,8 +249,14 @@ pub fn launch_start(
                         outcome: LaunchOutcome::Failed,
                         exit_code: None,
                         reached_world: false,
+                        reached_main_menu: false,
                         error: Some(error.message.clone()),
                         crash_report: None,
+                        timings: Some(LaunchTimings {
+                            prepare_ms: Some(prepare_ms),
+                            ..Default::default()
+                        }),
+                        log_warnings: Vec::new(),
                     },
                     None,
                 );
@@ -263,7 +272,12 @@ pub fn launch_start(
                 prepared.java(),
                 prepared.java_version(),
                 prepared.memory_mb(),
-            )
+            );
+            w.set_prepared_meta(
+                prepared.auxiliary_loaders().to_vec(),
+                prepared.redacted_jvm_args().to_vec(),
+                prepared.classpath_summary().cloned(),
+            );
         });
         crate::system::prefer_gpu(&state, prepared.java());
         tracing::info!(
@@ -290,12 +304,15 @@ pub fn launch_start(
 
         // 这次有没有进过世界（「永不玩坏」：进过世界并且正常退出，才算这个状态能玩）
         let reached_world = std::sync::atomic::AtomicBool::new(false);
+        let reached_main_menu = std::sync::atomic::AtomicBool::new(false);
         // 真实进程拉起时间戳（排除资源补全与加载器解压耗时，供游玩时长统计使用）
         let play_started_ms = std::sync::atomic::AtomicU64::new(0);
         // 这次从什么时候开始玩（自动备份按它找这次玩过的世界）
-        let started_ms = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+        let started_ms = launcher_core::now_millis();
+        let mut spawn_instant: Option<std::time::Instant> = None;
+        let mut spawn_to_window_ms: Option<u32> = None;
+        let mut spawn_to_menu_ms: Option<u32> = None;
+        let mut spawn_to_world_ms: Option<u32> = None;
         // 自动封面：进程起来后开始跟着游戏状态截图，游戏结束时发送端一丢就停
         let (cover_state, cover_watch) = tokio::sync::watch::channel(GameState::Starting);
         let mut cover_watch = Some(cover_watch);
@@ -323,11 +340,10 @@ pub fn launch_start(
         let result = run_game(&prepared, &stop, |event| match event {
             GameEvent::Spawned(pid) => {
                 play_started_ms.store(
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
+                    launcher_core::now_millis(),
                     std::sync::atomic::Ordering::Relaxed,
                 );
+                spawn_instant.get_or_insert_with(std::time::Instant::now);
                 game_pid = Some(pid);
                 if let Some(watch) = cover_watch.take() {
                     let app = app.clone();
@@ -393,9 +409,34 @@ pub fn launch_start(
                         }
                     }
                 }
+                if matches!(
+                    game_state,
+                    GameState::Loading | GameState::MainMenu | GameState::InWorld
+                ) && spawn_to_window_ms.is_none()
+                    && let Some(t) = spawn_instant
+                {
+                    spawn_to_window_ms =
+                        Some(u32::try_from(t.elapsed().as_millis()).unwrap_or(u32::MAX));
+                }
+                if matches!(game_state, GameState::MainMenu | GameState::InWorld) {
+                    reached_main_menu.store(true, std::sync::atomic::Ordering::Relaxed);
+                    records::with(&recorder, |w| w.mark_reached_main_menu());
+                    if spawn_to_menu_ms.is_none()
+                        && let Some(t) = spawn_instant
+                    {
+                        spawn_to_menu_ms =
+                            Some(u32::try_from(t.elapsed().as_millis()).unwrap_or(u32::MAX));
+                    }
+                }
                 if game_state == GameState::InWorld {
                     reached_world.store(true, std::sync::atomic::Ordering::Relaxed);
                     records::with(&recorder, |w| w.mark_reached_world());
+                    if spawn_to_world_ms.is_none()
+                        && let Some(t) = spawn_instant
+                    {
+                        spawn_to_world_ms =
+                            Some(u32::try_from(t.elapsed().as_millis()).unwrap_or(u32::MAX));
+                    }
                 }
                 if let Some(snapshot) = state.sessions.set_state(&instance_id, game_state) {
                     emit(&app, SessionUpdated(snapshot));
@@ -413,6 +454,7 @@ pub fn launch_start(
         crate::window::set_webview_low_memory(&app, false);
         flush_logs(&app, &instance_id, &pending, &recorder);
         let reached = reached_world.load(std::sync::atomic::Ordering::Relaxed);
+        let reached_menu = reached_main_menu.load(std::sync::atomic::Ordering::Relaxed);
         if let Err(error) = &result {
             let code = match error {
                 launcher_core::launch::LaunchError::Authorization(_) => "auth.account_changed",
@@ -422,11 +464,23 @@ pub fn launch_start(
             records::with(&recorder, |writer| writer.set_failure_code(code));
         }
         let actual_play_start = play_started_ms.load(std::sync::atomic::Ordering::Relaxed) as f64;
+        let timings = LaunchTimings {
+            prepare_ms: Some(prepare_ms),
+            spawn_to_window_ms,
+            spawn_to_menu_ms,
+            spawn_to_world_ms,
+        };
         if let Some(done) = records::finish(
             &app,
             &recorder,
             &instance_id,
-            record_end(&result, stop.is_cancelled(), reached),
+            record_end(
+                &result,
+                stop.is_cancelled(),
+                reached,
+                reached_menu,
+                Some(timings),
+            ),
             Some(&prepared),
         ) && done.outcome != LaunchOutcome::Failed
             && actual_play_start > 0.0
@@ -505,6 +559,8 @@ fn record_end(
     result: &Result<GameState, launcher_core::launch::LaunchError>,
     stopped: bool,
     reached_world: bool,
+    reached_main_menu: bool,
+    timings: Option<LaunchTimings>,
 ) -> RecordEnd {
     let (outcome, exit_code, crash_report, error) = match result {
         Ok(GameState::Crashed { code, crash_report }) => {
@@ -520,8 +576,11 @@ fn record_end(
         outcome,
         exit_code,
         reached_world,
+        reached_main_menu,
         error,
         crash_report,
+        timings,
+        log_warnings: Vec::new(),
     }
 }
 
@@ -562,13 +621,32 @@ pub async fn launch_preflight(
     let pinned_java_id = resolved.java_id.clone();
     let locator = state.java_locator();
     let report = tauri::async_runtime::spawn_blocking(move || {
-        let selected_major = pinned_java_id.as_deref().and_then(|id| {
-            locator
-                .scan()
-                .into_iter()
+        let installs = locator.scan();
+        let selected_major = match pinned_java_id.as_deref() {
+            Some(id) => installs
+                .iter()
                 .find(|install| install.id() == id)
-                .map(|install| install.major)
-        });
+                .map(|install| install.major),
+            None => {
+                // 未手动固定 Java 时，结合本地版本默认需求或本机已装 Java 推断有效主版本，
+                // 确保 LaunchWrapper 等 Java 8 上界限制或缺失合适版本也能被预检提前捕捉。
+                let base_req = launcher_core::meta::resolve(&instance.version_id(), |id| {
+                    let path = instance
+                        .files(&game)
+                        .version_json(id)
+                        .map_err(|_| launcher_core::meta::MetaError::InvalidId(id.to_owned()))?;
+                    let bytes = std::fs::read(&path)
+                        .map_err(|_| launcher_core::meta::MetaError::InvalidId(id.to_owned()))?;
+                    launcher_core::meta::VersionJson::parse(id, &bytes)
+                })
+                .ok()
+                .map(|v| v.required_java())
+                .unwrap_or(21);
+                launcher_core::java::select(&installs, base_req)
+                    .map(|j| j.major)
+                    .or_else(|| installs.first().map(|j| j.major))
+            }
+        };
         launcher_core::launch::preflight::check(&game, &instance, selected_major)
     })
     .await

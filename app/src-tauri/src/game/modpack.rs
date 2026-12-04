@@ -263,18 +263,26 @@ pub async fn modpack_search(
     .build();
     match source {
         ContentSource::Modrinth => {
-            let client = state.http_client();
-            let search = modrinth::search_modpacks(
-                &client,
-                &query,
-                gv,
-                loader_str,
-                sort,
-                category.as_deref(),
-                offset,
-                SEARCH_PAGE,
-            );
-            cached_search(&state, key, search).await
+            cached_search(&state, key, || {
+                let client = state.http_client();
+                let query_ref = &query;
+                let gv_ref = gv;
+                let category_ref = category.as_deref();
+                async move {
+                    modrinth::search_modpacks(
+                        &client,
+                        query_ref,
+                        gv_ref,
+                        loader_str,
+                        sort,
+                        category_ref,
+                        offset,
+                        SEARCH_PAGE,
+                    )
+                    .await
+                }
+            })
+            .await
         }
         ContentSource::CurseForge => {
             let query = cf::SearchQuery {
@@ -287,7 +295,7 @@ pub async fn modpack_search(
                 offset,
                 limit: SEARCH_PAGE,
             };
-            cached_search(&state, key, state.curseforge.search(&query)).await
+            cached_search(&state, key, || state.curseforge.search(&query)).await
         }
     }
 }

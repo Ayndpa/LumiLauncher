@@ -316,6 +316,7 @@ async fn main() -> Result<()> {
                 path: out,
                 sha1,
                 size,
+                ..Default::default()
             };
             run_downloads(&[item], cli.concurrency).await?;
             println!("完成");
@@ -643,12 +644,15 @@ async fn main() -> Result<()> {
                     Some(instance) => instance.game_dir(&game)?,
                     None => game.version_dir(&id)?,
                 };
-                let recommended = found.and_then(|i| i.config.recommended_memory_mb);
+                let recommended = found.as_ref().and_then(|i| i.config.recommended_memory_mb);
+                let game_version = found.as_ref().map(|i| i.config.game_version.as_str());
                 let choice = memory.map_or(
                     launcher_core::launch::MemoryChoice::Auto,
                     launcher_core::launch::MemoryChoice::Manual,
                 );
-                if let Some(check) = memory::check(choice, &dir, recommended) {
+                if let Some(check) =
+                    memory::check_for_instance(choice, &dir, recommended, game_version)
+                {
                     println!(
                         "启动前检查（{}，{} 个模组{}）：想要 {:.1} GB，空得出 {:.1} GB → {}；少给的话给 {:.1} GB",
                         if check.auto { "自动" } else { "手动" },

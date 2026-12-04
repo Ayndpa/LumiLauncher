@@ -78,7 +78,12 @@ pub async fn modrinth_search(
         offset,
     }
     .build();
-    cached_search(&state, key, modrinth::search(&state.http_client(), &query)).await
+    let query_ref = &query;
+    cached_search(&state, key, || {
+        let client = state.http_client();
+        async move { modrinth::search(&client, query_ref).await }
+    })
+    .await
 }
 
 /// 搜索缓存的键：同样的条件才算同一次搜索
@@ -122,16 +127,23 @@ pub(crate) fn curseforge_category(category: Option<&str>) -> Result<Option<u32>,
         .transpose()
 }
 
-/// 先查缓存，没有再搜，搜到的放进缓存（失败的不放）
-pub(crate) async fn cached_search(
+/// 先查缓存，没有再搜；请求失败且系统代理刚变动时自动热刷新客户端重试一次（失败结果不进缓存）。
+pub(crate) async fn cached_search<Fut>(
     state: &AppState,
     key: String,
-    search: impl std::future::Future<Output = Result<SearchPage, launcher_core::content::ContentError>>,
-) -> Result<SearchPage, AppError> {
+    mut search: impl FnMut() -> Fut,
+) -> Result<SearchPage, AppError>
+where
+    Fut: std::future::Future<Output = Result<SearchPage, launcher_core::content::ContentError>>,
+{
     let mut page = match state.search_cache.get(&key) {
         Some(page) => page,
         None => {
-            let page = search.await?;
+            let page = match search().await {
+                Ok(page) => page,
+                Err(_) if state.refresh_proxy_if_changed().is_some() => search().await?,
+                Err(err) => return Err(err.into()),
+            };
             state.search_cache.insert(key, page.clone());
             page
         }
@@ -213,7 +225,7 @@ pub async fn curseforge_search(
         offset,
     }
     .build();
-    cached_search(&state, key, state.curseforge.search(&query)).await
+    cached_search(&state, key, || state.curseforge.search(&query)).await
 }
 
 pub(crate) fn curseforge_id(id: &str) -> Result<u32, AppError> {
@@ -268,7 +280,11 @@ pub async fn content_resolve_version(
 ) -> Result<Vec<PlanItem>, AppError> {
     let instance = load_instance(&state, &instance_id)?;
     let game = state.game();
-    let content = InstanceContent::for_game(&game, instance.game_dir(&game)?);
+    let content = InstanceContent::for_game_with_cas(
+        &game,
+        instance.game_dir(&game)?,
+        std::sync::Arc::new(state.cas_store()),
+    );
     if source == ContentSource::CurseForge {
         let mod_id = curseforge_id(&project_id)?;
         let file_id = curseforge_id(&version_id)?;
@@ -331,7 +347,11 @@ pub async fn content_resolve(
 ) -> Result<Vec<PlanItem>, AppError> {
     let instance = load_instance(&state, &instance_id)?;
     let game = state.game();
-    let content = InstanceContent::for_game(&game, instance.game_dir(&game)?);
+    let content = InstanceContent::for_game_with_cas(
+        &game,
+        instance.game_dir(&game)?,
+        std::sync::Arc::new(state.cas_store()),
+    );
     if source == ContentSource::CurseForge {
         let mod_id = curseforge_id(&project_id)?;
         let installed = content.installed_curseforge(&state.curseforge).await?;
@@ -565,11 +585,16 @@ pub async fn content_set_many_enabled(
 
 /// 在启动持有目录锁时，先收尾上次中断的世界恢复、整合包更新及模组改动。
 pub(super) async fn settle_before_launch(
+    state: &AppState,
     game: &GameDir,
     instance: &Instance,
     directory: PathBuf,
 ) -> Result<(), AppError> {
-    let content = InstanceContent::for_game(game, &directory);
+    let content = InstanceContent::for_game_with_cas(
+        game,
+        &directory,
+        std::sync::Arc::new(state.cas_store()),
+    );
     if launcher_core::modpack::update::has_pending_update(&directory)
         && let Some(recovered) =
             launcher_core::modpack::update::recover_pending(game, &instance.id).await?

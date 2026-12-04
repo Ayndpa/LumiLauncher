@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 
 use super::ModpackError;
 use lumi_foundation::fs::safe_join;
+use lumi_foundation::zip_name::decode_entry_name;
 
 /// 覆盖文件解压后的总大小上限（防压缩炸弹）
 const MAX_OVERRIDES_BYTES: u64 = 4 * 1024 * 1024 * 1024;
@@ -48,14 +49,44 @@ pub(super) fn open_archive(path: &Path) -> Result<Archive, ModpackError> {
     zip::ZipArchive::new(file).map_err(|e| ModpackError::Invalid(format!("不是有效的压缩包：{e}")))
 }
 
+/// 为无法保证 UTF-8 标志位的 ZIP 归档构建「解码后路径 → 条目下标」索引表。
+pub(super) fn build_entry_index_map(archive: &mut Archive) -> HashMap<String, usize> {
+    let mut map = HashMap::with_capacity(archive.len());
+    for i in 0..archive.len() {
+        if let Ok(entry) = archive.by_index_raw(i) {
+            let decoded = decode_entry_name(entry.name_raw()).replace('\\', "/");
+            map.entry(decoded).or_insert(i);
+        }
+    }
+    map
+}
+
+/// 在归档中按 UTF-8 或解码后的 GBK/CP437 条目名查找真实条目下标（后续用 `by_index` 读取）。
+pub(super) fn find_entry_index(archive: &mut Archive, wanted: &str) -> Option<usize> {
+    if let Some(idx) = archive.index_for_name(wanted) {
+        return Some(idx);
+    }
+    let normalized = wanted.replace('\\', "/");
+    for i in 0..archive.len() {
+        if let Ok(entry) = archive.by_index_raw(i)
+            && decode_entry_name(entry.name_raw()).replace('\\', "/") == normalized
+        {
+            return Some(i);
+        }
+    }
+    None
+}
+
 /// 读压缩包里的一个 JSON 文件。`what` 是缺这个文件时给用户看的说明（「Modrinth 整合包」）。
 pub(super) fn read_json_entry<T: DeserializeOwned>(
     archive: &mut Archive,
     name: &str,
     what: &str,
 ) -> Result<T, ModpackError> {
+    let idx = find_entry_index(archive, name)
+        .ok_or_else(|| ModpackError::Invalid(format!("缺少 {name}，不是{what}")))?;
     let mut entry = archive
-        .by_name(name)
+        .by_index(idx)
         .map_err(|_| ModpackError::Invalid(format!("缺少 {name}，不是{what}")))?;
     let mut bytes = Vec::new();
     entry
@@ -225,10 +256,7 @@ pub(super) fn collect_overrides(
                 let entry = archive
                     .by_index(i)
                     .map_err(|e| ModpackError::Invalid(format!("压缩包损坏：{e}")))?;
-                let name = entry
-                    .name()
-                    .map_err(|_| ModpackError::Invalid("压缩包里有无法识别的文件名".to_owned()))?
-                    .into_owned();
+                let name = decode_entry_name(entry.name_raw()).replace('\\', "/");
                 (
                     name,
                     entry.is_dir(),
@@ -237,8 +265,23 @@ pub(super) fn collect_overrides(
                     entry.crc32(),
                 )
             };
-            let Some(relative) = name.strip_prefix(prefix) else {
-                continue;
+            let normalized_name = name.trim_start_matches("./");
+            let relative = if prefix.is_empty() {
+                if normalized_name.eq_ignore_ascii_case("manifest.json")
+                    || normalized_name.eq_ignore_ascii_case("modlist.html")
+                    || normalized_name.eq_ignore_ascii_case("modrinth.index.json")
+                    || layers
+                        .iter()
+                        .any(|(other, _)| !other.is_empty() && normalized_name.starts_with(other))
+                {
+                    continue;
+                }
+                normalized_name
+            } else {
+                let Some(rel) = normalized_name.strip_prefix(prefix) else {
+                    continue;
+                };
+                rel
             };
             if is_dir || relative.is_empty() {
                 continue;
@@ -355,5 +398,64 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(err, ModpackError::Rejected(_)));
+    }
+
+    #[test]
+    fn unflagged_non_ascii_override_round_trips_via_by_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let pack_zip = dir.path().join("gbk_style.zip");
+
+        // 先写入 ASCII 占位名，再把本地头与中央目录中的通用位标志 UTF-8 bit (bit 11) 清零，
+        // 写入未打 UTF-8 标记的 GBK / 原始编码条目字节，验证 decode_entry_name + by_index 完整闭环。
+        let placeholder = "overrides/mods/placeholder1.jar";
+        let (gbk_bytes, _, _) = encoding_rs::GBK.encode("overrides/mods/猫薄荷-1.0.2.jar");
+        assert_eq!(placeholder.len(), gbk_bytes.len());
+
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            use std::io::Write as _;
+            let mut z = zip::ZipWriter::new(&mut buf);
+            let opts = zip::write::SimpleFileOptions::default();
+            z.start_file(placeholder, opts).unwrap();
+            z.write_all(b"mod-payload").unwrap();
+            z.finish().unwrap();
+        }
+        let mut raw = buf.into_inner();
+        let needle = placeholder.as_bytes();
+        let mut patched = 0usize;
+        for pos in 0..=raw.len().saturating_sub(needle.len()) {
+            if &raw[pos..pos + needle.len()] == needle {
+                raw[pos..pos + needle.len()].copy_from_slice(&gbk_bytes);
+                patched += 1;
+            }
+        }
+        assert_eq!(patched, 2);
+        // 清除 local header (PK\x03\x04 +6) 和 central directory (PK\x01\x02 +8) 的 UTF-8 flag (0x0800)
+        for i in 0..raw.len().saturating_sub(10) {
+            if &raw[i..i + 4] == b"PK\x03\x04" {
+                raw[i + 7] &= !0x08;
+            } else if &raw[i..i + 4] == b"PK\x01\x02" {
+                raw[i + 9] &= !0x08;
+            }
+        }
+        std::fs::write(&pack_zip, &raw).unwrap();
+
+        let mut archive = open_archive(&pack_zip).unwrap();
+        let mut conflicts = ConflictChecker::default();
+        let overrides = collect_overrides(
+            &mut archive,
+            &[("overrides/", Layer::Overrides)],
+            &mut conflicts,
+        )
+        .unwrap();
+        assert_eq!(overrides.len(), 1);
+        assert_eq!(overrides[0].1, "mods/猫薄荷-1.0.2.jar");
+
+        let dest = dir.path().join("extracted");
+        crate::plan::extract_overrides(&pack_zip, &overrides, &dest).unwrap();
+        assert_eq!(
+            std::fs::read(dest.join("mods").join("猫薄荷-1.0.2.jar")).unwrap(),
+            b"mod-payload"
+        );
     }
 }
