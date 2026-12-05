@@ -635,16 +635,34 @@ pub(super) fn check_classpath_mixin_runtime(
             })
             .collect::<Vec<_>>()
             .join("、");
-        issues.push(PreflightIssue {
-            kind: PreflightIssueKind::MixinConflict,
-            mod_name: Some(runtime.label.clone()),
-            target: format!("{runtime_label} ↔ 模组自带的 Mixin"),
-            detail: format!(
+        // 两边版本都已知时，启动会自动把最新的 Mixin 运行时排到前面（见 `mixin_runtime`）
+        let auto_fixed = runtime.version.is_some().then(|| {
+            affected
+                .iter()
+                .filter(|(m, _)| !m.file.is_litemod)
+                .filter_map(|(m, v)| v.map(|v| (m, v)))
+                .max_by(|a, b| compare_mixin_versions(a.1, b.1))
+        });
+        let detail = match auto_fixed.flatten() {
+            Some((winner, version)) => format!(
+                "{runtime_label}会先于模组自带的 Mixin 加载，{} 个模组的 mixin 会因「Unsupported mixin class version」全部失效：{mods_text}。启动时 Lumi 会自动优先使用 {} 自带的 Mixin {version}（启动记录里会注明）；若 LiteMod 因此异常，或不需要 LiteMod，可移除 {}（{}）",
+                affected.len(),
+                winner.display_name,
+                runtime.label,
+                runtime.library,
+            ),
+            None => format!(
                 "{runtime_label}会先被加载并占用 Mixin 运行时，{} 个模组的 mixin 可能因「Unsupported mixin class version」全部失效，但游戏照常进入主菜单：{mods_text}。如不需要 LiteMod，可移除 {}（{}）",
                 affected.len(),
                 runtime.label,
                 runtime.library,
             ),
+        };
+        issues.push(PreflightIssue {
+            kind: PreflightIssueKind::MixinConflict,
+            mod_name: Some(runtime.label.clone()),
+            target: format!("{runtime_label} ↔ 模组自带的 Mixin"),
+            detail,
         });
     }
     issues

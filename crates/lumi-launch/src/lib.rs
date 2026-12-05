@@ -12,6 +12,7 @@ pub mod insights;
 pub mod jvm;
 pub mod log;
 pub mod memory;
+pub mod mixin_runtime;
 mod policy;
 pub mod preflight;
 pub mod prepare;

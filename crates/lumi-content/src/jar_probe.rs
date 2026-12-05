@@ -128,6 +128,27 @@ pub fn probe_jar(path: &Path) -> io::Result<JarProbe> {
     probe_reader(file, 0)
 }
 
+/// 快速检查归档是否在顶层自带 Mixin 运行时（只看两个固定条目，不做完整探测，适合扫整条 classpath）。
+///
+/// 返回 `Ok(None)` 表示没有自带；`Ok(Some(version))` 表示自带，`version` 为 `MixinBootstrap.VERSION`（读不到为 `None`）。
+pub fn bundled_mixin_runtime(path: &Path) -> io::Result<Option<Option<String>>> {
+    let mut archive = ZipArchive::new(File::open(path)?).map_err(io::Error::other)?;
+    if archive
+        .index_for_name("org/spongepowered/asm/launch/MixinTweaker.class")
+        .is_none()
+    {
+        return Ok(None);
+    }
+    let version = archive
+        .index_for_name("org/spongepowered/asm/launch/MixinBootstrap.class")
+        .and_then(|idx| {
+            let mut entry = archive.by_index(idx).ok()?;
+            let bytes = read_capped(&mut entry, MAX_META_ENTRY_BYTES).ok()?;
+            class_constant_version(&bytes)
+        });
+    Ok(Some(version))
+}
+
 /// 从内存字节探测 JAR / `.litemod` 归档元数据。
 pub fn probe_jar_bytes(bytes: &[u8]) -> io::Result<JarProbe> {
     probe_reader(Cursor::new(bytes), 0)

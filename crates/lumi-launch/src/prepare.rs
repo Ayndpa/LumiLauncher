@@ -403,7 +403,7 @@ where
 
     ctx.account.ensure_selected(ctx.cancel)?;
     validate_version(&version, &env, resolution, quick_play.as_ref())?;
-    let installed = install_files(
+    let mut installed = install_files(
         version,
         ctx.game,
         &env,
@@ -421,6 +421,36 @@ where
         tokio::task::spawn_blocking(move || sync_instance_resources(&src, &instance_resources))
             .await
             .map_err(|e| LaunchError::Process(std::io::Error::other(e)))??;
+    }
+
+    // LaunchWrapper：classpath 上的库（LiteLoader）自带的旧 Mixin 会抢在模组自带的新 Mixin 之前，
+    // 抽出模组里最新的 Mixin 运行时插到它前面（只在确实更旧时才动 classpath）
+    {
+        let classpath = installed.classpath.clone();
+        let main_class = installed.version.main_class.clone();
+        let mixin_game_dir = game_dir.clone();
+        let game_version = instance
+            .as_ref()
+            .map_or_else(|| version_id.clone(), |i| i.config.game_version.clone());
+        let plan = tokio::task::spawn_blocking(move || {
+            crate::mixin_runtime::plan(
+                &classpath,
+                main_class.as_deref(),
+                &mixin_game_dir,
+                &game_version,
+            )
+        })
+        .await
+        .ok()
+        .flatten();
+        if let Some(plan) = plan {
+            let at = plan.insert_at.min(installed.classpath.len());
+            installed.classpath.insert(at, plan.runtime_jar);
+            installed
+                .classpath_summary
+                .resolved_conflicts
+                .push(plan.note);
+        }
     }
 
     let recommended = instance

@@ -747,6 +747,12 @@ fn warns_when_liteloader_mixin_runtime_preempts_newer_mod_mixin() {
             .detail
             .contains("com.mumfrey:liteloader:1.8.9-SNAPSHOT")
     );
+    assert!(
+        runtime
+            .detail
+            .contains("自动优先使用 EntityCulling 自带的 Mixin 0.7.11-SNAPSHOT"),
+        "{runtime:?}"
+    );
 
     // #15：OptiFine（在 mods/1.8.9/ 子目录里也要识别）+ 带渲染 Mixin 的模组
     let of = report
