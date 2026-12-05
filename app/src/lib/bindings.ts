@@ -869,6 +869,11 @@ export type ContentItem = {
 	titleZh: string | null,
 	/**  同一个项目在另一个平台上的编号（中文名表或同一个文件确认过的；资源中心判断「已安装」用） */
 	twinId: string | null,
+	/**
+	 *  不是普通模组、而是加载器组件（`OptiFine` / `LiteLoader`）：它们注册 Tweaker、在 Forge 之前改字节码，
+	 *  列表里单独标出来，用户才能一眼看出实例装没装
+	 */
+	component?: string | null,
 };
 
 export type ContentKind = "mod" | "shader" | "resourcePack";
@@ -2500,6 +2505,8 @@ export type RecordedMod = {
 	fileName: string,
 	enabled: boolean,
 	source: IdentitySource | null,
+	/**  加载器组件（`OptiFine` / `LiteLoader`），普通模组为空 */
+	component?: string | null,
 };
 
 /**  退回了（或者没退回去）的一次改动，给界面弹提示 */

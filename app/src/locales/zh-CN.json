@@ -929,6 +929,7 @@
     "lockVersion": "锁定版本",
     "unlockVersion": "取消锁定版本",
     "lockedHint": "版本已锁定，不会随批量更新变动",
+    "componentHint": "{{name}} 是加载器组件，不是普通模组：它在 Forge 之前注册 Tweaker、改写字节码",
     "lockedToast": "已锁定「{{name}}」的版本",
     "unlockedToast": "已解除「{{name}}」的版本锁定",
     "switchVersion": "切换版本…",
@@ -2321,7 +2322,7 @@
       "javaTooOld": "这个版本需要 Java {{required}} 或更高版本，当前选中的是 Java {{actual}}",
       "javaIncompatible": "要求使用 {{required}}，当前选中的 {{actual}}",
       "wrongLoader": "「{{mod}}」声明适用于 {{declared}}，与当前实例的加载器不匹配",
-      "duplicateModId": "检测到同一模组「{{id}}」的多个文件。Fabric / Quilt 会直接报错；Forge / NeoForge 会自动只加载其中一个版本，可能不是你想要的那个，建议只保留一个",
+      "duplicateModId": "检测到同一模组「{{id}}」的多个文件，建议只保留一个（具体影响见下方说明）",
       "missingDependency": "「{{mod}}」需要前置模组「{{dep}}」，但当前未启用",
       "incompatibleDependencyVersion": "「{{mod}}」要求 {{target}}（{{detail}}）",
       "mixinConflict": "检测到「{{target}}」存在冲突：{{detail}}"

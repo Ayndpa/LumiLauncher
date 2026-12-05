@@ -227,3 +227,25 @@ fn reads_bundled_mixin_runtime_version_and_mixin_classes() {
     assert_eq!(class_constant_version(b"not a class"), None);
     assert_eq!(class_constant_version(&bootstrap[..12]), None);
 }
+
+#[test]
+fn marks_optifine_and_litemods_as_loader_components_in_content_list() {
+    use crate::{ContentKind, component_of};
+    assert_eq!(
+        component_of(ContentKind::Mod, "", "1.8.9/optifine_1.8.9_hd_u_m5.jar").as_deref(),
+        Some("OptiFine")
+    );
+    assert_eq!(
+        component_of(ContentKind::Mod, "OptiFine HD U M5", "of.jar").as_deref(),
+        Some("OptiFine")
+    );
+    assert_eq!(
+        component_of(ContentKind::Mod, "VoxelMap", "1.8.9/voxelmap.litemod").as_deref(),
+        Some("LiteLoader")
+    );
+    assert_eq!(component_of(ContentKind::Mod, "Sodium", "sodium.jar"), None);
+    assert_eq!(
+        component_of(ContentKind::ResourcePack, "", "optifine-pack.zip"),
+        None
+    );
+}

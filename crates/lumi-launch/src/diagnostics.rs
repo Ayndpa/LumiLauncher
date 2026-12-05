@@ -270,6 +270,7 @@ pub fn export_with_context(
                 "dir": sanitize(&dir_of),
                 "enabled": item.enabled,
                 "source": item.source,
+                "component": item.component,
             })
         })
         .collect();
@@ -315,6 +316,19 @@ pub fn export_with_context(
             })
         })
         .collect();
+    // 主加载器 + 辅助组件，结构化列出（`loader` 字段保持原样兼容旧的读取方）
+    let split_loader = |text: &str| {
+        let (name, version) = text
+            .split_once(' ')
+            .map_or((text, None), |(n, v)| (n, Some(v)));
+        json!({ "name": sanitize(name), "version": version.map(sanitize) })
+    };
+    let loaders: Vec<_> = record
+        .loader
+        .iter()
+        .chain(record.auxiliary_loaders.iter())
+        .map(|l| split_loader(l))
+        .collect();
     let summary = json!({
         "launcherVersion": env!("CARGO_PKG_VERSION"),
         "startedAt": record.started_at,
@@ -328,6 +342,7 @@ pub fn export_with_context(
         "osVersion": lumi_platform::hal::os_version(),
         "arch": std::env::consts::ARCH,
         "auxiliaryLoaders": record.auxiliary_loaders,
+        "loaders": loaders,
         "jvmArgs": record.jvm_args.iter().map(|arg| sanitize(arg)).collect::<Vec<_>>(),
         "classpath": record.classpath_summary,
         "timings": record.timings,
@@ -485,6 +500,7 @@ mod tests {
                 file_name: garbled.clone(),
                 enabled: true,
                 source: None,
+                component: None,
             },
             crate::record::RecordedMod {
                 title: "OptiFine".into(),
@@ -492,6 +508,7 @@ mod tests {
                 file_name: "1.8.9/optifine_1.8.9_hd_u_m5.jar".into(),
                 enabled: true,
                 source: None,
+                component: Some("OptiFine".into()),
             },
         ];
         let id = rec.id.clone();
@@ -547,6 +564,14 @@ mod tests {
             .collect();
         assert_eq!(kinds, ["mixinClassVersion", "liteLoaderNoMods"]);
         assert_eq!(val["logFacts"]["mixinVersion"], "0.5.3");
+        assert_eq!(
+            val["loaders"],
+            serde_json::json!([
+                { "name": "Forge", "version": "11.15.1.1902" },
+                { "name": "LiteLoader", "version": "1.8.9" },
+                { "name": "OptiFine", "version": "1.8.9_HD_U_M5" },
+            ])
+        );
         assert!(val["osVersion"].is_string());
 
         let mods = val["mods"].as_array().unwrap();
@@ -556,5 +581,6 @@ mod tests {
         let of = mods.iter().find(|m| m["title"] == "OptiFine").unwrap();
         assert_eq!(of["dir"], "mods/1.8.9");
         assert_eq!(of["fileNameOnDisk"], serde_json::Value::Null);
+        assert_eq!(of["component"], "OptiFine");
     }
 }

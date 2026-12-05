@@ -150,7 +150,7 @@ export function PreflightDialog() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">{issueSummary(issue, t)}</p>
                   {issue.detail && (
-                    <p className="mt-0.5 truncate text-fg-muted text-xs">{issue.detail}</p>
+                    <p className="mt-0.5 break-words text-fg-muted text-xs">{issue.detail}</p>
                   )}
                 </div>
               </li>

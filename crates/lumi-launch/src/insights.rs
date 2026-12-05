@@ -218,6 +218,35 @@ impl LogInsights {
     }
 }
 
+/// 版本 JSON 里的辅助组件，能从库坐标读到版本号的带上版本
+/// （`com.mumfrey:liteloader:1.8.9-SNAPSHOT` → `LiteLoader 1.8.9-SNAPSHOT`）。
+pub fn auxiliary_loaders_with_versions(version: &lumi_meta::version::VersionJson) -> Vec<String> {
+    version
+        .detect_auxiliary_loaders()
+        .into_iter()
+        .map(|name| {
+            let prefix = match name.as_str() {
+                "LiteLoader" => "com.mumfrey:liteloader:",
+                "OptiFine" => "optifine:optifine:",
+                _ => return name,
+            };
+            version
+                .libraries
+                .iter()
+                .find_map(|lib| {
+                    let lower = lib.name.to_ascii_lowercase();
+                    let rest = lower.strip_prefix(prefix)?;
+                    let v = rest.split(':').next()?;
+                    // 取原始大小写的版本号
+                    let start = prefix.len();
+                    Some(lib.name[start..start + v.len()].to_owned())
+                })
+                .filter(|v| !v.is_empty())
+                .map_or(name.clone(), |v| format!("{name} {v}"))
+        })
+        .collect()
+}
+
 fn classify_line(message: &str) -> Option<LogFindingKind> {
     if message.contains("Unsupported mixin class version") {
         return Some(LogFindingKind::MixinClassVersion);
@@ -365,6 +394,19 @@ mod tests {
         assert_eq!(
             insights.facts.startup_summary.get("firstReload"),
             Some(&119_526)
+        );
+    }
+
+    #[test]
+    fn auxiliary_loaders_carry_library_versions() {
+        let version = lumi_meta::version::VersionJson::parse(
+            "1.8.9-LL",
+            br#"{"id":"1.8.9-LL","type":"release","mainClass":"net.minecraft.launchwrapper.Launch","libraries":[{"name":"net.minecraft:launchwrapper:1.12"},{"name":"com.mumfrey:liteloader:1.8.9-SNAPSHOT"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            auxiliary_loaders_with_versions(&version),
+            ["LiteLoader 1.8.9-SNAPSHOT"]
         );
     }
 

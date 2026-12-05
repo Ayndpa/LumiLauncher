@@ -293,8 +293,17 @@ impl InstanceContent {
                             .and_then(|i| i.icon_file.as_deref())
                             .and_then(|name| icon_data_url(self.store.root(), name))
                     });
+                let component = component_of(
+                    kind,
+                    &record
+                        .map(|r| r.title.clone())
+                        .or_else(|| identity.map(|i| i.title.clone()))
+                        .unwrap_or_default(),
+                    &s.file_name,
+                );
                 ContentItem {
                     kind,
+                    component,
                     title: record
                         .map(|r| r.title.clone())
                         .or_else(|| identity.map(|i| i.title.clone()))

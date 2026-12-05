@@ -931,6 +931,7 @@
     "lockVersion": "Lock version",
     "unlockVersion": "Unlock version",
     "lockedHint": "Version locked; skipped during bulk update checks",
+    "componentHint": "{{name}} is a loader component, not a regular mod: it registers a tweaker and rewrites bytecode before Forge",
     "lockedToast": "Locked version for “{{name}}”",
     "unlockedToast": "Unlocked version for “{{name}}”",
     "switchVersion": "Switch version…",
@@ -2563,7 +2564,7 @@
       "javaTooOld": "This version requires Java {{required}} or newer, but Java {{actual}} is selected",
       "javaIncompatible": "Requires {{required}}, but {{actual}} is selected",
       "wrongLoader": "“{{mod}}” targets {{declared}}, which doesn't match this instance's loader",
-      "duplicateModId": "Multiple files of the same mod “{{id}}” found. Fabric / Quilt will refuse to start; Forge / NeoForge silently load only one of them, which may not be the version you want — keep just one",
+      "duplicateModId": "Multiple files of the same mod “{{id}}” found — keep just one (see the note below for what happens)",
       "missingDependency": "“{{mod}}” requires “{{dep}}”, which isn't enabled",
       "incompatibleDependencyVersion": "“{{mod}}” requires {{target}} ({{detail}})",
       "mixinConflict": "Conflict with “{{target}}”: {{detail}}"

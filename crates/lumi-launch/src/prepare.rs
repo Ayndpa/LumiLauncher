@@ -457,7 +457,8 @@ where
         .as_ref()
         .and_then(|i| i.config.recommended_memory_mb);
     let version_id_str = installed.version.id.clone();
-    let auxiliary_loaders = installed.version.detect_auxiliary_loaders();
+    // 版本 JSON 里能读到版本号的组件带上版本（`com.mumfrey:liteloader:1.8.9-SNAPSHOT` → `LiteLoader 1.8.9-SNAPSHOT`）
+    let auxiliary_loaders = crate::insights::auxiliary_loaders_with_versions(&installed.version);
     let classpath_summary = Some(installed.classpath_summary.clone());
     let memory_mb = ctx
         .memory

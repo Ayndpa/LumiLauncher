@@ -77,6 +77,9 @@ pub struct RecordedMod {
     pub file_name: String,
     pub enabled: bool,
     pub source: Option<IdentitySource>,
+    /// 加载器组件（`OptiFine` / `LiteLoader`），普通模组为空
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
 }
 
 impl From<&ContentItem> for RecordedMod {
@@ -87,6 +90,7 @@ impl From<&ContentItem> for RecordedMod {
             file_name: item.file_name.clone(),
             enabled: item.enabled,
             source: item.source,
+            component: item.component.clone(),
         }
     }
 }

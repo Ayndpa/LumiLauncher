@@ -898,3 +898,64 @@ versionRange="[4.0,)"
         "Fabric 下只有纯 Forge 模组才算错配：{fabric_issues:?}"
     );
 }
+
+#[test]
+fn duplicate_mod_detail_names_versions_and_what_the_loader_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+    for version in ["0.6.9+1.20.1+forge", "0.7.7+1.20.1+forge"] {
+        write_jar(
+            &mods.join(format!("fzzy_config-{version}.jar")),
+            &[(
+                "META-INF/mods.toml",
+                format!(
+                    "modLoader=\"javafml\"\nloaderVersion=\"[47,)\"\n[[mods]]\nmodId=\"fzzy_config\"\nversion=\"{version}\"\n"
+                )
+                .as_bytes(),
+            )],
+        );
+    }
+    let (_, parsed) = rules::scan_enabled_mods(&mods, None);
+    let overrides = FabricDepOverrides::default();
+
+    let modern = rules::evaluate_mods(
+        &parsed,
+        Some(LoaderKind::Forge),
+        Some("1.20.1"),
+        &[],
+        &overrides,
+    );
+    let dup = modern
+        .iter()
+        .find(|i| i.kind == PreflightIssueKind::DuplicateModId)
+        .unwrap();
+    assert!(
+        dup.detail
+            .contains("fzzy_config-0.6.9+1.20.1+forge.jar（0.6.9+1.20.1+forge）"),
+        "{dup:?}"
+    );
+    assert!(
+        dup.detail
+            .contains("只加载版本最高的 0.7.7+1.20.1+forge（fzzy_config-0.7.7+1.20.1+forge.jar）"),
+        "{dup:?}"
+    );
+    assert!(!dup.detail.contains("无法启动"));
+
+    let legacy = rules::evaluate_mods(
+        &parsed,
+        Some(LoaderKind::Forge),
+        Some("1.12.2"),
+        &[],
+        &overrides,
+    );
+    let dup = legacy
+        .iter()
+        .find(|i| i.kind == PreflightIssueKind::DuplicateModId)
+        .unwrap();
+    assert!(
+        dup.detail
+            .ends_with("当前加载器遇到重复模组会直接报错，无法启动"),
+        "{dup:?}"
+    );
+}

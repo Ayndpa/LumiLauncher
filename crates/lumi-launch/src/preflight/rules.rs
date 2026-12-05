@@ -183,7 +183,7 @@ pub(super) fn evaluate_mods(
     overrides: &FabricDepOverrides,
 ) -> Vec<PreflightIssue> {
     let mut issues = Vec::new();
-    let mut seen_ids: HashMap<String, Vec<String>> = HashMap::new();
+    let mut seen_ids: HashMap<String, Vec<(String, Option<String>)>> = HashMap::new();
     let mut installed_versions: HashMap<String, Vec<(String, Option<String>)>> = HashMap::new();
     let mut all_present: HashSet<String> = HashSet::new();
 
@@ -193,7 +193,7 @@ pub(super) fn evaluate_mods(
             seen_ids
                 .entry(key.clone())
                 .or_default()
-                .push(m.file.rel_path.clone());
+                .push((m.file.rel_path.clone(), m.probe.version.clone()));
             installed_versions
                 .entry(key.clone())
                 .or_default()
@@ -228,15 +228,19 @@ pub(super) fn evaluate_mods(
     }
 
     // 1. 重复 modId
-    for (id, files) in &seen_ids {
-        if files.len() > 1 {
-            issues.push(PreflightIssue {
-                kind: PreflightIssueKind::DuplicateModId,
-                mod_name: Some(id.clone()),
-                target: id.clone(),
-                detail: files.join(" / "),
-            });
-        }
+    let mut duplicate_ids: Vec<&String> = seen_ids
+        .iter()
+        .filter(|(_, files)| files.len() > 1)
+        .map(|(id, _)| id)
+        .collect();
+    duplicate_ids.sort();
+    for id in duplicate_ids {
+        issues.push(PreflightIssue {
+            kind: PreflightIssueKind::DuplicateModId,
+            mod_name: Some(id.clone()),
+            target: id.clone(),
+            detail: duplicate_detail(&seen_ids[id], instance_loader, game_version),
+        });
     }
 
     let has_connector = all_present.contains(FABRIC_BRIDGE_ID)
@@ -275,6 +279,91 @@ pub(super) fn evaluate_mods(
     check_legacy_optifine_render_mixins(mods, game_version, &mut issues);
 
     issues
+}
+
+/// 重复模组的说明：列出每个文件的版本，并按加载器说清楚会发生什么。
+///
+/// - Forge 1.19+（`UniqueModListBuilder`）与 NeoForge：只加载版本最高的那一份，不会崩溃；
+/// - Fabric / Quilt、以及老版本 FML（`DuplicateModsFoundException`）：直接报错无法启动。
+fn duplicate_detail(
+    files: &[(String, Option<String>)],
+    loader: Option<LoaderKind>,
+    game_version: Option<&str>,
+) -> String {
+    let listed = files
+        .iter()
+        .map(
+            |(path, version)| match version.as_deref().filter(|v| !v.contains("${")) {
+                Some(v) => format!("{path}（{v}）"),
+                None => path.clone(),
+            },
+        )
+        .collect::<Vec<_>>()
+        .join(" / ");
+    let picks_newest = match loader {
+        Some(LoaderKind::NeoForge) => true,
+        Some(LoaderKind::Forge) => game_version.is_some_and(forge_dedupes_by_version),
+        _ => false,
+    };
+    if !picks_newest {
+        return match loader {
+            Some(_) => format!("{listed}。当前加载器遇到重复模组会直接报错，无法启动"),
+            None => listed,
+        };
+    }
+    let newest = files
+        .iter()
+        .filter_map(|(path, v)| {
+            let v = v.as_deref().filter(|v| !v.contains("${"))?;
+            Some((path, v))
+        })
+        .max_by(|a, b| compare_loose_versions(a.1, b.1));
+    match newest {
+        Some((path, version)) => format!(
+            "{listed}。加载器会自动只加载版本最高的 {version}（{path}），其余的不会生效；不会因此崩溃，但建议只保留想要的那一个"
+        ),
+        None => {
+            format!("{listed}。加载器会自动只加载其中一个，可能不是你想要的版本，建议只保留一个")
+        }
+    }
+}
+
+/// Forge 从 1.19 起按版本去重（保留最高版本），更早的 FML 遇到重复 modId 直接报错。
+fn forge_dedupes_by_version(game_version: &str) -> bool {
+    let mut parts = game_version.split('.');
+    match (
+        parts.next().and_then(|p| p.parse::<u32>().ok()),
+        parts.next().and_then(|p| {
+            p.chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+                .parse::<u32>()
+                .ok()
+        }),
+    ) {
+        (Some(1), Some(minor)) => minor >= 19,
+        (Some(major), _) => major > 1,
+        _ => false,
+    }
+}
+
+/// 粗略比较模组版本号（按数字段比较，`0.7.7+1.20.1+forge` > `0.6.9+1.20.1+forge`）。
+fn compare_loose_versions(a: &str, b: &str) -> std::cmp::Ordering {
+    let nums = |v: &str| -> Vec<u64> {
+        v.split(['+', '-'])
+            .next()
+            .unwrap_or("")
+            .split('.')
+            .map(|p| {
+                p.chars()
+                    .take_while(char::is_ascii_digit)
+                    .collect::<String>()
+                    .parse()
+                    .unwrap_or(0)
+            })
+            .collect()
+    };
+    nums(a).cmp(&nums(b))
 }
 
 fn check_wrong_loaders(

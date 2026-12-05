@@ -489,6 +489,33 @@ pub struct ContentItem {
     pub title_zh: Option<String>,
     /// 同一个项目在另一个平台上的编号（中文名表或同一个文件确认过的；资源中心判断「已安装」用）
     pub twin_id: Option<String>,
+    /// 不是普通模组、而是加载器组件（`OptiFine` / `LiteLoader`）：它们注册 Tweaker、在 Forge 之前改字节码，
+    /// 列表里单独标出来，用户才能一眼看出实例装没装
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+}
+
+/// 按标题或文件名粗判加载器组件（列表走缓存快路径，不打开 jar）。
+pub fn component_of(kind: ContentKind, title: &str, file_name: &str) -> Option<String> {
+    if kind != ContentKind::Mod {
+        return None;
+    }
+    let file = file_name
+        .rsplit('/')
+        .next()
+        .unwrap_or(file_name)
+        .to_ascii_lowercase();
+    let title = title.to_ascii_lowercase();
+    if title.starts_with("optifine")
+        || file.starts_with("optifine")
+        || file.starts_with("preview_optifine")
+    {
+        Some("OptiFine".to_owned())
+    } else if file.ends_with(".litemod") || file.ends_with(".litemod.disabled") {
+        Some("LiteLoader".to_owned())
+    } else {
+        None
+    }
 }
 
 /// 项目在平台官网上的页面：用平台的通用地址，平台会自己跳到正确的页面
