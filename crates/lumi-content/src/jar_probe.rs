@@ -31,6 +31,12 @@ const MAX_META_ENTRY_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_NESTED_JAR_BYTES: u64 = 16 * 1024 * 1024;
 /// 最多检查的嵌套 Jar-in-Jar 数量。
 const MAX_NESTED_JARS: usize = 80;
+/// 最多读取的 Mixin 配置数量（只用于粗粒度冲突提示）。
+const MAX_MIXIN_CONFIGS_READ: usize = 8;
+/// 单个 Mixin 配置最多收集的类名数量。
+const MAX_MIXIN_CLASSES: usize = 256;
+const MIXIN_TWEAKER_CLASS: &str = "org/spongepowered/asm/launch/mixintweaker.class";
+const MIXIN_BOOTSTRAP_CLASS: &str = "org/spongepowered/asm/launch/mixinbootstrap.class";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JarDependency {
@@ -57,6 +63,12 @@ pub struct JarProbe {
     pub is_language_provider_or_library: bool,
     pub has_mixin_config: bool,
     pub mixin_configs: Vec<String>,
+    /// 归档内自带完整 Mixin 运行时（含 `org/spongepowered/asm/launch/MixinTweaker.class`）
+    pub bundles_mixin_runtime: bool,
+    /// 自带 Mixin 运行时的版本（读取 `MixinBootstrap.class` 常量池中的 `VERSION`，如 `0.7.11-SNAPSHOT`）
+    pub mixin_runtime_version: Option<String>,
+    /// Mixin 配置中声明的 mixin 类全名（`package` + `mixins`/`client`/`server`），用于粗粒度冲突提示
+    pub mixin_classes: Vec<String>,
     pub depends: Vec<JarDependency>,
     pub optional_depends: Vec<JarDependency>,
     pub breaks: Vec<JarDependency>,
@@ -184,6 +196,8 @@ fn probe_archive_with_depth<R: Read + Seek>(
     let mut mcmod_idx = None;
     let mut litemod_idx = None;
     let mut jarjar_meta_idx = None;
+    let mut mixin_bootstrap_idx = None;
+    let mut mixin_config_indices: Vec<(usize, String)> = Vec::new();
     let mut nested_jar_indices: Vec<(usize, String)> = Vec::new();
     let mut nested_paths_from_meta: Vec<String> = Vec::new();
 
@@ -239,9 +253,16 @@ fn probe_archive_with_depth<R: Read + Seek>(
         {
             probe.has_mixin_config = true;
             probe.mixin_configs.push(name.clone());
+            if mixin_config_indices.len() < MAX_MIXIN_CONFIGS_READ {
+                mixin_config_indices.push((idx, name.clone()));
+            }
         }
-        if lower == "org/spongepowered/asm/launch/mixintweaker.class" {
+        if lower == MIXIN_TWEAKER_CLASS {
             probe.has_mixin_config = true;
+            probe.bundles_mixin_runtime = true;
+        }
+        if lower == MIXIN_BOOTSTRAP_CLASS {
+            mixin_bootstrap_idx = Some(idx);
         }
         if lower.starts_with("optifine/") && lower.ends_with(".class") {
             probe.is_optifine = true;
@@ -302,6 +323,34 @@ fn probe_archive_with_depth<R: Read + Seek>(
         && let Ok(bytes) = read_capped(&mut entry, MAX_META_ENTRY_BYTES)
     {
         parse_mcmod_info(&bytes, &mut probe);
+    }
+
+    if probe.bundles_mixin_runtime
+        && let Some(idx) = mixin_bootstrap_idx
+        && let Ok(mut entry) = archive.by_index(idx)
+        && let Ok(bytes) = read_capped(&mut entry, MAX_META_ENTRY_BYTES)
+    {
+        probe.mixin_runtime_version = class_constant_version(&bytes);
+    }
+
+    // Mixin 配置文件（`*.mixins.json`）里的类名：清单/TOML 声明但不在根目录的配置按名字补查
+    for cfg in probe.mixin_configs.clone() {
+        if mixin_config_indices.len() >= MAX_MIXIN_CONFIGS_READ {
+            break;
+        }
+        if mixin_config_indices.iter().any(|(_, n)| n == &cfg) {
+            continue;
+        }
+        if let Some(idx) = archive.index_for_name(cfg.trim_start_matches('/')) {
+            mixin_config_indices.push((idx, cfg));
+        }
+    }
+    for (idx, _) in &mixin_config_indices {
+        if let Ok(mut entry) = archive.by_index(*idx)
+            && let Ok(bytes) = read_capped(&mut entry, MAX_META_ENTRY_BYTES)
+        {
+            collect_mixin_classes(&bytes, &mut probe.mixin_classes);
+        }
     }
 
     // 检查 META-INF/services 中的 Forge/NeoForge 定位器或语言提供器标识
@@ -434,6 +483,119 @@ fn apply_manifest(probe: &mut JarProbe, text: &str) {
             .or_else(|| probe.manifest_value("Specification-Title"))
             .map(str::to_owned);
     }
+}
+
+/// 解析 Mixin 配置 JSON，收集 `package` + `mixins` / `client` / `server` 中的类全名。
+fn collect_mixin_classes(bytes: &[u8], out: &mut Vec<String>) {
+    let Some(root) = parse_lenient_json(bytes) else {
+        return;
+    };
+    let package = root
+        .get("package")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches('.');
+    let mut added = 0usize;
+    for key in ["mixins", "client", "server"] {
+        let Some(list) = root.get(key).and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for item in list {
+            let Some(class) = item.as_str().map(str::trim).filter(|c| !c.is_empty()) else {
+                continue;
+            };
+            if added >= MAX_MIXIN_CLASSES {
+                return;
+            }
+            let full = if package.is_empty() {
+                class.to_owned()
+            } else {
+                format!("{package}.{class}")
+            };
+            if !out.contains(&full) {
+                out.push(full);
+                added += 1;
+            }
+        }
+    }
+}
+
+/// 从 `MixinBootstrap.class` 的常量池中取出形如 `0.7.11` / `0.8.5-SNAPSHOT` 的版本常量。
+///
+/// 只解析常量池（不需要完整的类文件解析器），任何格式异常都安全地返回 `None`。
+pub(crate) fn class_constant_version(bytes: &[u8]) -> Option<String> {
+    fn u16_at(b: &[u8], i: usize) -> Option<usize> {
+        Some(usize::from(u16::from_be_bytes([
+            *b.get(i)?,
+            *b.get(i + 1)?,
+        ])))
+    }
+    if bytes.get(..4)? != [0xCA, 0xFE, 0xBA, 0xBE] {
+        return None;
+    }
+    let count = u16_at(bytes, 8)?;
+    let mut pos = 10usize;
+    let mut slot = 1usize;
+    let mut found: Option<String> = None;
+    while slot < count {
+        let tag = *bytes.get(pos)?;
+        pos += 1;
+        match tag {
+            1 => {
+                let len = u16_at(bytes, pos)?;
+                pos += 2;
+                let raw = bytes.get(pos..pos + len)?;
+                pos += len;
+                if found.is_none()
+                    && let Ok(text) = std::str::from_utf8(raw)
+                    && looks_like_mixin_version(text)
+                {
+                    found = Some(text.to_owned());
+                }
+            }
+            3 | 4 | 9 | 10 | 11 | 12 | 17 | 18 => pos += 4,
+            5 | 6 => {
+                pos += 8;
+                slot += 1;
+            }
+            7 | 8 | 16 | 19 | 20 => pos += 2,
+            15 => pos += 3,
+            _ => return found,
+        }
+        slot += 1;
+    }
+    found
+}
+
+fn looks_like_mixin_version(text: &str) -> bool {
+    let (core, suffix) = match text.split_once('-') {
+        Some((core, suffix)) => (core, Some(suffix)),
+        None => (text, None),
+    };
+    let parts: Vec<&str> = core.split('.').collect();
+    (2..=4).contains(&parts.len())
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 4 && p.bytes().all(|b| b.is_ascii_digit()))
+        && suffix.is_none_or(|s| {
+            !s.is_empty()
+                && s.len() <= 16
+                && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.')
+        })
+}
+
+/// 比较两个 Mixin 版本号（只看数字部分，`0.7.11` > `0.5.3`）。
+pub fn compare_mixin_versions(a: &str, b: &str) -> std::cmp::Ordering {
+    let nums = |v: &str| -> Vec<u32> {
+        v.split('-')
+            .next()
+            .unwrap_or("")
+            .split('.')
+            .map(|p| p.parse().unwrap_or(0))
+            .collect()
+    };
+    nums(a).cmp(&nums(b))
 }
 
 fn parse_jarjar_metadata(bytes: &[u8], probe: &mut JarProbe, nested_paths: &mut Vec<String>) {

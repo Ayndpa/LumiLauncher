@@ -161,3 +161,69 @@ versionRange="*"
     assert!(neo_probe.depends.iter().any(|d| d.id == "kotlinforforge"));
     assert!(neo_probe.breaks.iter().any(|b| b.id == "optifine"));
 }
+
+/// 构造只含常量池的最小类文件（足够让 `class_constant_version` 解析）。
+fn fake_class(utf8s: &[&str]) -> Vec<u8> {
+    let mut out = vec![0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 52];
+    // Utf8 条目 + 一个 Long（占两个槽位）+ 一个 Class 引用
+    let count = u16::try_from(utf8s.len() + 1 + 2 + 1).unwrap();
+    out.extend_from_slice(&count.to_be_bytes());
+    out.push(5);
+    out.extend_from_slice(&42u64.to_be_bytes());
+    out.push(7);
+    out.extend_from_slice(&1u16.to_be_bytes());
+    for s in utf8s {
+        out.push(1);
+        out.extend_from_slice(&u16::try_from(s.len()).unwrap().to_be_bytes());
+        out.extend_from_slice(s.as_bytes());
+    }
+    out
+}
+
+#[test]
+fn reads_bundled_mixin_runtime_version_and_mixin_classes() {
+    let bootstrap = fake_class(&[
+        "org/spongepowered/asm/launch/MixinBootstrap",
+        "VERSION",
+        "Ljava/lang/String;",
+        "0.7.11-SNAPSHOT",
+        "1.8",
+    ]);
+    let mixins = br#"{
+      "package": "dev.tr7zw.entityculling.mixin",
+      "compatibilityLevel": "JAVA_8",
+      "client": ["RenderManagerMixin", "WorldRendererMixin"],
+      "mixins": ["MinecraftMixin"]
+    }"#;
+    let zip = build_zip(&[
+        (
+            "mcmod.info",
+            br#"[{"modid":"entityculling","name":"EntityCulling","version":"1.5.0"}]"#,
+        ),
+        ("org/spongepowered/asm/launch/MixinTweaker.class", b"x"),
+        (
+            "org/spongepowered/asm/launch/MixinBootstrap.class",
+            &bootstrap,
+        ),
+        ("entityculling.mixins.json", mixins),
+    ]);
+    let probe = probe_jar_bytes(&zip).unwrap();
+    assert!(probe.bundles_mixin_runtime);
+    assert_eq!(
+        probe.mixin_runtime_version.as_deref(),
+        Some("0.7.11-SNAPSHOT")
+    );
+    assert!(
+        probe
+            .mixin_classes
+            .contains(&"dev.tr7zw.entityculling.mixin.RenderManagerMixin".to_owned())
+    );
+    assert_eq!(probe.mixin_classes.len(), 3);
+
+    assert_eq!(
+        compare_mixin_versions("0.5.3", "0.7.11-SNAPSHOT"),
+        std::cmp::Ordering::Less
+    );
+    assert_eq!(class_constant_version(b"not a class"), None);
+    assert_eq!(class_constant_version(&bootstrap[..12]), None);
+}

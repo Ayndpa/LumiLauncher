@@ -778,6 +778,15 @@
       "asmVersion": "ASM {{version}}",
       "menuTiming": "Menu in {{secs}}s",
       "logWarnings": "{{n}} key warnings",
+      "finding": {
+        "mixinClassVersion": "{{n}} mixins dropped by an outdated Mixin runtime — those mods are not active",
+        "classFileVersion": "{{n}} class files too new for the loaded ASM / libraries",
+        "resourcePackMalformed": "{{n}} resource packs have a broken pack.mcmeta",
+        "networkTimeout": "{{n}} network connection timeouts",
+        "agentAttachFailed": "A runtime Java agent failed to load; its optimizations are inactive and startup may be slower",
+        "liteLoaderNoMods": "LiteLoader is loaded but found no LiteMods"
+      },
+      "gameTook": "Game reported {{secs}}s to start",
       "quickWorld": "Quick Play · “{{name}}”",
       "quickServer": "Quick Connect · {{address}}",
       "crashed": "The game crashed.",
@@ -2554,7 +2563,7 @@
       "javaTooOld": "This version requires Java {{required}} or newer, but Java {{actual}} is selected",
       "javaIncompatible": "Requires {{required}}, but {{actual}} is selected",
       "wrongLoader": "“{{mod}}” targets {{declared}}, which doesn't match this instance's loader",
-      "duplicateModId": "Duplicate mod ID “{{id}}” detected; loading both usually crashes on startup",
+      "duplicateModId": "Multiple files of the same mod “{{id}}” found. Fabric / Quilt will refuse to start; Forge / NeoForge silently load only one of them, which may not be the version you want — keep just one",
       "missingDependency": "“{{mod}}” requires “{{dep}}”, which isn't enabled",
       "incompatibleDependencyVersion": "“{{mod}}” requires {{target}} ({{detail}})",
       "mixinConflict": "Conflict with “{{target}}”: {{detail}}"

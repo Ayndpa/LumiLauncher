@@ -632,3 +632,263 @@ versionRange="[4.0,)"
         "KotlinForForge + I18nUpdateMod 不应误报：{issues:?}"
     );
 }
+
+/// 只含常量池的最小 `MixinBootstrap.class`，`VERSION` 常量为 `version`。
+fn fake_mixin_bootstrap(version: &str) -> Vec<u8> {
+    let utf8s = [
+        "org/spongepowered/asm/launch/MixinBootstrap",
+        "VERSION",
+        version,
+    ];
+    let mut out = vec![0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 52];
+    out.extend_from_slice(&u16::try_from(utf8s.len() + 1).unwrap().to_be_bytes());
+    for s in utf8s {
+        out.push(1);
+        out.extend_from_slice(&u16::try_from(s.len()).unwrap().to_be_bytes());
+        out.extend_from_slice(s.as_bytes());
+    }
+    out
+}
+
+/// 1.8.9 Forge + LiteLoader（自带 Mixin 0.5.3）+ OptiFine（`mods/1.8.9/`）+ EntityCulling（自带 Mixin 0.7.11）
+fn liteloader_instance(dir: &Path, with_liteloader: bool) -> (GameDir, lumi_instance::Instance) {
+    let game = GameDir::new(dir.to_path_buf());
+    let config = lumi_instance::InstanceConfig::new(
+        "LL 1.8.9",
+        "1.8.9",
+        Some(lumi_instance::LoaderRef {
+            kind: LoaderKind::Forge,
+            version: "11.15.1.1902".into(),
+        }),
+    );
+    let instance = lumi_instance::register(&game, "ll-1.8.9", &config).unwrap();
+    let ver_id = instance.version_id();
+    let ver_dir = game.version_dir(&ver_id).unwrap();
+    std::fs::create_dir_all(&ver_dir).unwrap();
+    let liteloader_lib = if with_liteloader {
+        r#",{"name":"com.mumfrey:liteloader:1.8.9-SNAPSHOT"}"#
+    } else {
+        ""
+    };
+    std::fs::write(
+        ver_dir.join(format!("{ver_id}.json")),
+        format!(
+            r#"{{"id":"{ver_id}","type":"release","mainClass":"net.minecraft.launchwrapper.Launch","minecraftArguments":"--tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker","libraries":[{{"name":"net.minecraft:launchwrapper:1.12"}}{liteloader_lib}]}}"#
+        ),
+    )
+    .unwrap();
+    if with_liteloader {
+        let lib = game
+            .library("com/mumfrey/liteloader/1.8.9-SNAPSHOT/liteloader-1.8.9-SNAPSHOT.jar")
+            .unwrap();
+        std::fs::create_dir_all(lib.parent().unwrap()).unwrap();
+        write_jar(
+            &lib,
+            &[
+                ("org/spongepowered/asm/launch/MixinTweaker.class", b"x"),
+                (
+                    "org/spongepowered/asm/launch/MixinBootstrap.class",
+                    &fake_mixin_bootstrap("0.5.3"),
+                ),
+            ],
+        );
+    }
+
+    let inst_dir = game.instance_dir("ll-1.8.9").unwrap();
+    let mods = inst_dir.join("mods");
+    std::fs::create_dir_all(mods.join("1.8.9")).unwrap();
+    write_jar(
+        &mods.join("1.8.9/optifine_1.8.9_hd_u_m5.jar"),
+        &[(
+            "META-INF/MANIFEST.MF",
+            b"Manifest-Version: 1.0\r\nTweakClass: optifine.OptiFineForgeTweaker\r\n",
+        )],
+    );
+    write_jar(
+        &mods.join("entityculling-forge-mc1.8.9-1.5.0.jar"),
+        &[
+            (
+                "mcmod.info",
+                br#"[{"modid":"entityculling","name":"EntityCulling","version":"1.5.0","mcversion":"1.8.9"}]"#,
+            ),
+            ("org/spongepowered/asm/launch/MixinTweaker.class", b"x"),
+            (
+                "org/spongepowered/asm/launch/MixinBootstrap.class",
+                &fake_mixin_bootstrap("0.7.11-SNAPSHOT"),
+            ),
+            (
+                "entityculling.mixins.json",
+                br#"{"package":"dev.tr7zw.entityculling.mixin","client":["RenderManagerMixin","WorldRendererMixin"]}"#,
+            ),
+        ],
+    );
+    (game, instance)
+}
+
+#[test]
+fn warns_when_liteloader_mixin_runtime_preempts_newer_mod_mixin() {
+    let dir = tempfile::tempdir().unwrap();
+    let (game, instance) = liteloader_instance(dir.path(), true);
+    let report = check(&game, &instance, Some(8));
+
+    let runtime = report
+        .issues
+        .iter()
+        .find(|i| i.kind == PreflightIssueKind::MixinConflict && i.target.contains("LiteLoader"))
+        .expect("应提示 LiteLoader 自带的 Mixin 抢占");
+    assert!(runtime.target.contains("0.5.3"), "{runtime:?}");
+    assert!(
+        runtime
+            .detail
+            .contains("EntityCulling（自带 Mixin 0.7.11-SNAPSHOT）")
+    );
+    assert!(
+        runtime
+            .detail
+            .contains("com.mumfrey:liteloader:1.8.9-SNAPSHOT")
+    );
+
+    // #15：OptiFine（在 mods/1.8.9/ 子目录里也要识别）+ 带渲染 Mixin 的模组
+    let of = report
+        .issues
+        .iter()
+        .find(|i| i.target.starts_with("OptiFine + "))
+        .expect("应提示 OptiFine 与渲染 Mixin 模组的潜在冲突");
+    assert!(of.target.contains("EntityCulling"));
+    assert!(of.detail.contains("1.8.9/optifine_1.8.9_hd_u_m5.jar"));
+
+    // Java 8 + 1.8.9：不应有 Java 问题，也不应把 OptiFine / LiteLoader 判成加载器错配
+    assert!(!report.issues.iter().any(|i| matches!(
+        i.kind,
+        PreflightIssueKind::JavaTooOld
+            | PreflightIssueKind::JavaIncompatible
+            | PreflightIssueKind::WrongLoader
+    )));
+    // OptiFine 在子目录里也要算进已检查的模组数
+    assert_eq!(report.checked_mods, 2);
+}
+
+#[test]
+fn no_mixin_runtime_warning_without_liteloader_and_java_17_is_flagged_for_1_8_9() {
+    let dir = tempfile::tempdir().unwrap();
+    let (game, instance) = liteloader_instance(dir.path(), false);
+    let report = check(&game, &instance, Some(17));
+    assert!(
+        !report
+            .issues
+            .iter()
+            .any(|i| i.target.contains("LiteLoader")),
+        "{:?}",
+        report.issues
+    );
+    // #15 缺 2：1.8.9 选了 Java 17 必须在启动前提示
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|i| i.kind == PreflightIssueKind::JavaIncompatible && i.mod_name.is_none())
+    );
+}
+
+#[test]
+fn liteloader_with_newer_or_equal_mixin_does_not_warn() {
+    let lite = rules::ClasspathMixinRuntime {
+        label: "LiteLoader".into(),
+        library: "com.mumfrey:liteloader:1.12.2-SNAPSHOT".into(),
+        version: Some("0.7.11".into()),
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+    write_jar(
+        &mods.join("old-mixin-mod.jar"),
+        &[
+            (
+                "mcmod.info",
+                br#"[{"modid":"oldmod","name":"OldMod","version":"1"}]"#,
+            ),
+            ("org/spongepowered/asm/launch/MixinTweaker.class", b"x"),
+            (
+                "org/spongepowered/asm/launch/MixinBootstrap.class",
+                &fake_mixin_bootstrap("0.7.10"),
+            ),
+        ],
+    );
+    let (_, parsed) = rules::scan_enabled_mods(&mods, None);
+    assert!(rules::check_classpath_mixin_runtime(&parsed, &[lite]).is_empty());
+}
+
+#[test]
+fn universal_all_jars_with_fabric_and_forge_metadata_are_not_wrong_loader() {
+    let dir = tempfile::tempdir().unwrap();
+    let mods = dir.path().join("mods");
+    std::fs::create_dir_all(&mods).unwrap();
+    // fabric.mod.json 写在 mods.toml 前面（ZIP 顺序不能影响判定）
+    write_jar(
+        &mods.join("I18nUpdateMod-3.7.0-all.jar"),
+        &[
+            (
+                "fabric.mod.json",
+                br#"{"schemaVersion":1,"id":"i18nupdatemod","version":"3.7.0","depends":{"fabricloader":"*"}}"#,
+            ),
+            (
+                "META-INF/mods.toml",
+                br#"modLoader="javafml"
+loaderVersion="[1,)"
+[[mods]]
+modId="i18nupdatemod"
+version="3.7.0"
+"#,
+            ),
+        ],
+    );
+    write_jar(
+        &mods.join("kotlinforforge-4.12.0-all.jar"),
+        &[
+            (
+                "fabric.mod.json",
+                br#"{"schemaVersion":1,"id":"kotlinforforge","version":"4.12.0"}"#,
+            ),
+            (
+                "META-INF/mods.toml",
+                br#"modLoader="kotlinforforge"
+loaderVersion="[4,)"
+[[mods]]
+modId="kotlinforforge"
+version="4.12.0"
+"#,
+            ),
+        ],
+    );
+    write_jar(
+        &mods.join("needs-kff.jar"),
+        &[(
+            "META-INF/mods.toml",
+            br#"modLoader="kotlinforforge"
+loaderVersion="[4,)"
+[[mods]]
+modId="needskff"
+version="1.0"
+[[dependencies.needskff]]
+modId="kotlinforforge"
+mandatory=true
+versionRange="[4.0,)"
+"#,
+        )],
+    );
+
+    let (_, forge_issues) = check_mods_dir(&mods, Some(LoaderKind::Forge));
+    assert!(
+        forge_issues.is_empty(),
+        "Forge 下不应误报：{forge_issues:?}"
+    );
+
+    let (_, fabric_issues) = check_mods_dir(&mods, Some(LoaderKind::Fabric));
+    assert!(
+        fabric_issues
+            .iter()
+            .filter(|i| i.kind == PreflightIssueKind::WrongLoader)
+            .all(|i| i.detail == "needs-kff.jar"),
+        "Fabric 下只有纯 Forge 模组才算错配：{fabric_issues:?}"
+    );
+}

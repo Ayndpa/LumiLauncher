@@ -8,6 +8,7 @@ pub mod diagnostics;
 pub mod discord;
 pub mod gpu;
 pub mod hooks;
+pub mod insights;
 pub mod jvm;
 pub mod log;
 pub mod memory;

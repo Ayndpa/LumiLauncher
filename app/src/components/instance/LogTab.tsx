@@ -297,6 +297,20 @@ function RecordDetail({
           },
         ]
       : []),
+    ...(record.insights?.facts?.gameTookSecs != null
+      ? [
+          {
+            text: t("detail.logTab.gameTook", {
+              secs: record.insights.facts.gameTookSecs.toFixed(1),
+            }),
+          },
+        ]
+      : []),
+    // 游戏照常进了主菜单、但模组或优化静默失效的问题：直接写出来，悬停看日志原文
+    ...(record.insights?.findings ?? []).map((finding) => ({
+      text: t(`detail.logTab.finding.${finding.kind}`, { n: finding.count }),
+      title: finding.samples.join("\n"),
+    })),
     ...(warnings.length > 0
       ? [
           {

@@ -776,6 +776,15 @@
       "asmVersion": "ASM {{version}}",
       "menuTiming": "进菜单 {{secs}}s",
       "logWarnings": "关键告警 {{n}} 条",
+      "finding": {
+        "mixinClassVersion": "{{n}} 条 mixin 因 Mixin 运行时过旧被丢弃，相关模组功能未生效",
+        "classFileVersion": "{{n}} 处类文件版本过新（ASM / 依赖过旧）",
+        "resourcePackMalformed": "{{n}} 个资源包的 pack.mcmeta 已损坏",
+        "networkTimeout": "{{n}} 次网络连接超时",
+        "agentAttachFailed": "运行时 agent 未加载，相关优化未生效，启动可能变慢",
+        "liteLoaderNoMods": "LiteLoader 已加载，但没有发现任何 LiteMod"
+      },
+      "gameTook": "游戏自报启动 {{secs}}s",
       "quickWorld": "直接进「{{name}}」",
       "quickServer": "直接进服务器 {{address}}",
       "crashed": "游戏崩溃了。",
@@ -2312,7 +2321,7 @@
       "javaTooOld": "这个版本需要 Java {{required}} 或更高版本，当前选中的是 Java {{actual}}",
       "javaIncompatible": "要求使用 {{required}}，当前选中的 {{actual}}",
       "wrongLoader": "「{{mod}}」声明适用于 {{declared}}，与当前实例的加载器不匹配",
-      "duplicateModId": "检测到重复的模组 ID「{{id}}」，同时启用通常会直接导致启动崩溃",
+      "duplicateModId": "检测到同一模组「{{id}}」的多个文件。Fabric / Quilt 会直接报错；Forge / NeoForge 会自动只加载其中一个版本，可能不是你想要的那个，建议只保留一个",
       "missingDependency": "「{{mod}}」需要前置模组「{{dep}}」，但当前未启用",
       "incompatibleDependencyVersion": "「{{mod}}」要求 {{target}}（{{detail}}）",
       "mixinConflict": "检测到「{{target}}」存在冲突：{{detail}}"

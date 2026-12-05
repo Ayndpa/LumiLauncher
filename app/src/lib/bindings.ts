@@ -1698,6 +1698,8 @@ export type LaunchRecord = {
 	timings?: LaunchTimings | null,
 	/**  关键运行期告警摘录（已脱敏、去重） */
 	logWarnings?: string[],
+	/**  从输出里提取的结构化结论（mixin 失效、agent 未挂上、资源包损坏、网络超时……）与事实 */
+	insights?: LogInsights,
 	/**  没启动起来时的原因（中文人话） */
 	error: string | null,
 	/**  准备失败时的稳定错误编号。旧记录没有这一项。 */
@@ -1760,6 +1762,53 @@ export type LoaderRef = {
 export type LoaderVersion = {
 	version: string,
 	stable: boolean,
+};
+
+/**  从日志里解析出的事实（都是可选的，日志里没有就是空）。 */
+export type LogFacts = {
+	/**  `Bootstrapping LiteLoader 1.8.9` / `LiteLoader 1.8.9 starting up` */
+	liteloaderVersion?: string | null,
+	/**  `Discovered N total mod(s)`（LiteMod 数量） */
+	liteloaderModCount?: number | null,
+	/**  `SpongePowered MIXIN Subsystem Version=0.7.11`（实际生效的 Mixin 运行时） */
+	mixinVersion?: string | null,
+	/**  `Forge Mod Loader has detected optifine OptiFine_1.8.9_HD_U_M5` / `OptiFine_1.20.1_HD_U_I6` */
+	optifineVersion?: string | null,
+	/**  ModernFix 等打印的 `Game took 270.238 seconds to start` */
+	gameTookSecs?: number | null,
+	/**  `Startup summary: observed=268002 ms, minecraft=75570, firstReload=119526`（毫秒） */
+	startupSummary?: { [key in string]: number },
+};
+
+/**  一类问题在这次启动里的统计。 */
+export type LogFinding = {
+	kind: LogFindingKind,
+	/**  命中次数 */
+	count: number,
+	/**  首次出现时距游戏启动多少秒 */
+	firstAtSecs: number,
+	/**  最多几条去重后的样例（已脱敏前的原文片段，写盘/导出时还会再脱敏） */
+	samples: string[],
+};
+
+export type LogFindingKind = 
+/**  `Unsupported mixin class version`：Mixin 运行时版本过旧（LiteLoader 0.5.3 抢占、模组自带旧 Mixin），对应 mixin 全部失效 */
+"mixinClassVersion" | 
+/**  `Unsupported class file major version`：ASM / 依赖过旧，读不了新版本 Java 编译的类 */
+"classFileVersion" | 
+/**  资源包 `pack.mcmeta` 损坏（`MalformedJsonException`） */
+"resourcePackMalformed" | 
+/**  网络连接超时或被拒绝 */
+"networkTimeout" | 
+/**  运行时 Java agent 没有挂上（例如 Lightload 找不到自己的 jar），相关优化静默失效 */
+"agentAttachFailed" | 
+/**  LiteLoader 已加载，但一个 LiteMod 都没发现 */
+"liteLoaderNoMods";
+
+/**  一次启动的日志结论（启动记录里的 `insights`）。 */
+export type LogInsights = {
+	findings?: LogFinding[],
+	facts?: LogFacts,
 };
 
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal";

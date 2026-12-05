@@ -173,7 +173,10 @@ impl SessionTracker {
 
     /// 进程退出时调用，返回最终状态。
     pub fn on_exit(&mut self, code: Option<i32>) -> GameState {
-        let normal_stop = code == Some(0) && !self.crashed;
+        // 退出码不参与「是否失败」的判定，以日志里程碑为准：进过主菜单、打出了 `Stopping!`、
+        // 没有崩溃报告，就是正常关闭（老版本 Forge / 关窗口时被结束的 JVM 常见退出码 1）。
+        let normal_stop =
+            !self.crashed && (code == Some(0) || (self.reached_main_menu && self.stopped_cleanly));
         let crashed = if normal_stop {
             false
         } else {
@@ -350,6 +353,28 @@ mod tests {
     #[test]
     fn non_zero_exit_is_a_crash() {
         let mut tracker = SessionTracker::default();
+        assert!(matches!(
+            tracker.on_exit(Some(1)),
+            GameState::Crashed { code: Some(1), .. }
+        ));
+    }
+
+    #[test]
+    fn closing_from_main_menu_with_exit_code_1_is_a_normal_exit() {
+        let mut tracker = SessionTracker::default();
+        tracker.observe(&line("Forge Mod Loader has successfully loaded 10 mods"));
+        tracker.observe(&line("Sound engine started"));
+        tracker.observe(&line("Stopping!"));
+        assert_eq!(
+            tracker.on_exit(Some(1)),
+            GameState::Exited { code: Some(1) }
+        );
+    }
+
+    #[test]
+    fn exit_code_1_after_menu_without_stopping_is_still_a_crash() {
+        let mut tracker = SessionTracker::default();
+        tracker.observe(&line("Sound engine started"));
         assert!(matches!(
             tracker.on_exit(Some(1)),
             GameState::Crashed { code: Some(1), .. }

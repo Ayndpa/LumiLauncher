@@ -6,6 +6,8 @@
 //! 3. `mods/` 与 `mods/<game_version>/` 中重复的 `modId`（`DuplicateModId`）
 //! 4. 缺失前置与版本区间不匹配（`MissingDependency` / `IncompatibleDependencyVersion`）
 //! 5. Mixin 与渲染链已知冲突（`MixinConflict`，如 OptiFine + Sodium/Iris 或 `breaks`）
+//! 6. 多份 Mixin 运行时抢占（`MixinConflict`，如 LiteLoader 自带 Mixin 0.5.3 先于模组自带的 0.7.x 初始化）
+//! 7. 老版本 OptiFine 与改渲染类的 Mixin 模组同时存在（`MixinConflict`，宁可误报的提示）
 
 mod rules;
 
@@ -22,8 +24,8 @@ use lumi_meta::range::JavaVersionSet;
 use lumi_meta::version::{self, VersionJson};
 
 use rules::{
-    FabricDepOverrides, evaluate_mods, highest_mod_java, load_fabric_dep_overrides,
-    scan_enabled_mods,
+    ClasspathMixinRuntime, FabricDepOverrides, evaluate_mods, highest_mod_java,
+    load_fabric_dep_overrides, scan_enabled_mods,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -104,6 +106,10 @@ pub fn check(
         .as_ref()
         .map(VersionJson::detect_auxiliary_loaders)
         .unwrap_or_default();
+    let classpath_mixin = version_info
+        .as_ref()
+        .map(|v| classpath_mixin_runtimes(&instance.files(game), v))
+        .unwrap_or_default();
 
     // 1. Java 上下界区间检查（版本 JSON effective_java_range × 模组声明 java_range）
     if let Some(actual_major) = selected_java_major {
@@ -125,6 +131,12 @@ pub fn check(
         &fabric_overrides,
     );
     issues.extend(mod_issues);
+
+    // 3. 版本 JSON 类路径上的库（如 LiteLoader）自带的 Mixin 运行时会先于模组初始化
+    issues.extend(rules::check_classpath_mixin_runtime(
+        &parsed,
+        &classpath_mixin,
+    ));
 
     let elapsed_ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
     PreflightReport {
@@ -198,6 +210,58 @@ fn check_java_compatibility(
             });
         }
     }
+}
+
+/// 找出版本 JSON 类路径上自带 Mixin 运行时的库（例如 `com.mumfrey:liteloader` 内置 Mixin 0.5.3）。
+///
+/// 只读本地已下载的库文件；文件不存在时仍为 LiteLoader 记一条「版本未知」的条目，
+/// 因为 LiteLoader 一定自带 Mixin。
+pub(crate) fn classpath_mixin_runtimes(
+    files: &GameDir,
+    version: &VersionJson,
+) -> Vec<ClasspathMixinRuntime> {
+    let mut out = Vec::new();
+    for lib in &version.libraries {
+        if lib.download_only {
+            continue;
+        }
+        let lower = lib.name.to_ascii_lowercase();
+        let is_liteloader = lower.starts_with("com.mumfrey:liteloader:");
+        let maybe_mixin = is_liteloader
+            || lower.starts_with("org.spongepowered:mixin:")
+            || lower.contains(":mixinbooter:");
+        if !maybe_mixin {
+            continue;
+        }
+        let path = lib.local_path.clone().or_else(|| {
+            let rel = lib
+                .downloads
+                .as_ref()
+                .and_then(|d| d.artifact.as_ref())
+                .and_then(|a| a.path.clone())
+                .or_else(|| lib.coord().map(|c| c.path()))?;
+            files.library(&rel).ok()
+        });
+        let probe = path
+            .as_deref()
+            .and_then(|p| lumi_content::jar_probe::probe_jar(p).ok());
+        let bundles = probe.as_ref().is_some_and(|p| p.bundles_mixin_runtime);
+        if !bundles && !is_liteloader {
+            continue;
+        }
+        let label = if is_liteloader {
+            "LiteLoader".to_owned()
+        } else {
+            lib.coord()
+                .map_or_else(|| lib.name.clone(), |c| c.file_name())
+        };
+        out.push(ClasspathMixinRuntime {
+            label,
+            library: lib.name.clone(),
+            version: probe.and_then(|p| p.mixin_runtime_version),
+        });
+    }
+    out
 }
 
 fn resolve_local_version(

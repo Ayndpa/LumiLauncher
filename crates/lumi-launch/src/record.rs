@@ -144,6 +144,9 @@ pub struct LaunchRecord {
     /// 关键运行期告警摘录（已脱敏、去重）
     #[serde(default)]
     pub log_warnings: Vec<String>,
+    /// 从输出里提取的结构化结论（mixin 失效、agent 未挂上、资源包损坏、网络超时……）与事实
+    #[serde(default)]
+    pub insights: super::insights::LogInsights,
     /// 没启动起来时的原因（中文人话）
     pub error: Option<String>,
     /// 准备失败时的稳定错误编号。旧记录没有这一项。
@@ -189,6 +192,7 @@ impl LaunchRecord {
             classpath_summary: None,
             timings: None,
             log_warnings: Vec::new(),
+            insights: super::insights::LogInsights::default(),
             error: None,
             error_code: None,
             has_crash_report: false,
@@ -299,6 +303,7 @@ impl RecordWriter {
         }
         let elapsed = self.started.elapsed().as_secs();
         for line in lines {
+            self.record.insights.observe(elapsed, &line.message);
             if matches!(line.level, LogLevel::Warn | LogLevel::Error)
                 && self.record.log_warnings.len() < 25
             {
@@ -394,6 +399,30 @@ impl RecordWriter {
         self.record.error = end.error;
         if let Some(timings) = end.timings {
             self.record.timings = Some(timings);
+        }
+        self.record.insights.finish();
+        for finding in &mut self.record.insights.findings {
+            for sample in &mut finding.samples {
+                *sample = redact(sample).into_owned();
+            }
+        }
+        // 日志证明真的跑起来了的辅助加载器补进记录（版本 JSON 里没写、或 OptiFine 只是 mods 里的一个 jar）
+        for detected in self.record.insights.detected_loaders() {
+            let name = detected.split(' ').next().unwrap_or_default().to_owned();
+            if let Some(slot) = self
+                .record
+                .auxiliary_loaders
+                .iter_mut()
+                .find(|l| l.eq_ignore_ascii_case(&name))
+            {
+                *slot = detected;
+            } else if !self.record.auxiliary_loaders.iter().any(|l| {
+                l.split(' ')
+                    .next()
+                    .is_some_and(|n| n.eq_ignore_ascii_case(&name))
+            }) {
+                self.record.auxiliary_loaders.push(detected);
+            }
         }
         for warn in end.log_warnings {
             if self.record.log_warnings.len() >= 25 {

@@ -78,6 +78,7 @@ pub fn classify(text: &str, error_code: Option<&str>) -> CrashKind {
         CrashKind::Dependency
     } else if has(&[
         "invalidmixinexception",
+        "unsupported mixin class version",
         "mixinapplyerror",
         "mixintransformerexception",
         "mixin transformation failed",
@@ -254,10 +255,19 @@ pub fn export_with_context(
         .mods
         .iter()
         .map(|item| {
+            // 文件名以磁盘实际值为准；若它本身就是「UTF-8 被按 Latin-1 解码」的乱码，
+            // 给出还原后的名字，同时保留磁盘上的原值便于定位文件
+            let repaired = lumi_foundation::zip_name::repair_utf8_mojibake(&item.file_name);
+            let dir_of = item
+                .file_name
+                .rsplit_once('/')
+                .map_or_else(|| "mods".to_owned(), |(sub, _)| format!("mods/{sub}"));
             json!({
                 "title": sanitize(&item.title),
                 "version": item.version.as_deref().map(sanitize),
-                "fileName": sanitize(&item.file_name),
+                "fileName": sanitize(repaired.as_deref().unwrap_or(&item.file_name)),
+                "fileNameOnDisk": repaired.as_ref().map(|_| sanitize(&item.file_name)),
+                "dir": sanitize(&dir_of),
                 "enabled": item.enabled,
                 "source": item.source,
             })
@@ -292,6 +302,19 @@ pub fn export_with_context(
         .exit_code
         .filter(|&code| code < 0)
         .map(|code| format!("0x{:08X}", u32::from_ne_bytes(code.to_ne_bytes())));
+    let findings: Vec<_> = record
+        .insights
+        .findings
+        .iter()
+        .map(|f| {
+            json!({
+                "kind": f.kind,
+                "count": f.count,
+                "firstAtSecs": f.first_at_secs,
+                "samples": f.samples.iter().map(|s| sanitize(s)).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
     let summary = json!({
         "launcherVersion": env!("CARGO_PKG_VERSION"),
         "startedAt": record.started_at,
@@ -302,6 +325,7 @@ pub fn export_with_context(
         "javaVersion": record.java_version.as_deref().map(sanitize),
         "memoryMb": record.memory_mb,
         "os": std::env::consts::OS,
+        "osVersion": lumi_platform::hal::os_version(),
         "arch": std::env::consts::ARCH,
         "auxiliaryLoaders": record.auxiliary_loaders,
         "jvmArgs": record.jvm_args.iter().map(|arg| sanitize(arg)).collect::<Vec<_>>(),
@@ -312,11 +336,16 @@ pub fn export_with_context(
         "outcome": record.outcome,
         "exitCode": record.exit_code,
         "exitCodeHex": exit_code_hex,
+        // 玩家点了「结束游戏」：启动器结束进程时的退出码（Windows 上常见 1）不代表失败
+        "stoppedByUser": record.outcome == LaunchOutcome::Stopped,
         "reachedMainMenu": record.reached_main_menu,
         "reachedWorld": record.reached_world,
         "error": record.error.as_deref().map(sanitize),
         "errorCode": record.error_code.as_deref().map(sanitize),
         "diagnosis": kind,
+        // 不会让游戏崩溃、但会让模组/优化静默失效的问题（命中次数 + 首次出现时间 + 样例）
+        "findings": findings,
+        "logFacts": record.insights.facts,
         "patches": patches,
         "mods": mods,
     });
@@ -434,5 +463,98 @@ mod tests {
             ),
             CrashKind::Conflict
         );
+    }
+
+    /// #13 / #14 / #18 / #20：进了主菜单后被玩家结束（退出码 1），日志里有 LiteLoader 抢占导致的
+    /// mixin 失效；导出的 record.json 要说明「玩家结束」，并带上结构化结论、辅助加载器与还原后的文件名。
+    #[test]
+    fn stopped_after_main_menu_exports_findings_loaders_and_repaired_file_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut rec = LaunchRecord::start(
+            1000.0,
+            "1.8.9".into(),
+            Some("Forge 11.15.1.1902".into()),
+            None,
+            &[],
+        );
+        let garbled: String = "猫薄荷-1.0.2.jar".bytes().map(char::from).collect();
+        rec.mods = vec![
+            crate::record::RecordedMod {
+                title: "猫薄荷".into(),
+                version: Some("1.0.2".into()),
+                file_name: garbled.clone(),
+                enabled: true,
+                source: None,
+            },
+            crate::record::RecordedMod {
+                title: "OptiFine".into(),
+                version: None,
+                file_name: "1.8.9/optifine_1.8.9_hd_u_m5.jar".into(),
+                enabled: true,
+                source: None,
+            },
+        ];
+        let id = rec.id.clone();
+        let mut writer = RecordWriter::begin(dir.path(), rec).unwrap();
+        writer.set_prepared_meta(vec!["LiteLoader".into()], Vec::new(), None);
+        let line = |level, message: &str| LogLine {
+            level,
+            thread: Some("main".into()),
+            message: message.into(),
+        };
+        writer.append(&[
+            line(LogLevel::Info, "Bootstrapping LiteLoader 1.8.9"),
+            line(LogLevel::Info, "SpongePowered MIXIN Subsystem Version=0.5.3 Source=file:/x/liteloader-1.8.9-SNAPSHOT.jar"),
+            line(LogLevel::Info, "Forge Mod Loader has detected optifine OptiFine_1.8.9_HD_U_M5, enabling compatibility features"),
+            line(LogLevel::Error, "Mixin prepare for mixin config entityculling.mixins.json failed\norg.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException: Unsupported mixin class version 52"),
+            line(LogLevel::Info, "Discovered 0 total mod(s)"),
+            line(LogLevel::Info, "Sound engine started"),
+        ]);
+        writer.finish(RecordEnd {
+            ended_at: 2000.0,
+            outcome: LaunchOutcome::Stopped,
+            exit_code: Some(1),
+            reached_world: false,
+            reached_main_menu: true,
+            error: None,
+            crash_report: None,
+            timings: None,
+            log_warnings: Vec::new(),
+        });
+
+        let bytes = export(dir.path(), &id, None).unwrap();
+        let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let mut record_json = String::new();
+        zip.by_name("record.json")
+            .unwrap()
+            .read_to_string(&mut record_json)
+            .unwrap();
+        let val: serde_json::Value = serde_json::from_str(&record_json).unwrap();
+
+        assert_eq!(val["outcome"], "stopped");
+        assert_eq!(val["stoppedByUser"], true);
+        assert_eq!(val["reachedMainMenu"], true);
+        assert_eq!(val["diagnosis"], serde_json::Value::Null);
+        assert_eq!(
+            val["auxiliaryLoaders"],
+            serde_json::json!(["LiteLoader 1.8.9", "OptiFine 1.8.9_HD_U_M5"])
+        );
+        let kinds: Vec<&str> = val["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["kind"].as_str().unwrap())
+            .collect();
+        assert_eq!(kinds, ["mixinClassVersion", "liteLoaderNoMods"]);
+        assert_eq!(val["logFacts"]["mixinVersion"], "0.5.3");
+        assert!(val["osVersion"].is_string());
+
+        let mods = val["mods"].as_array().unwrap();
+        let catnip = mods.iter().find(|m| m["title"] == "猫薄荷").unwrap();
+        assert_eq!(catnip["fileName"], "猫薄荷-1.0.2.jar");
+        assert_eq!(catnip["fileNameOnDisk"], garbled.as_str());
+        let of = mods.iter().find(|m| m["title"] == "OptiFine").unwrap();
+        assert_eq!(of["dir"], "mods/1.8.9");
+        assert_eq!(of["fileNameOnDisk"], serde_json::Value::Null);
     }
 }

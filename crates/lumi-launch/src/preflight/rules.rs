@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use lumi_content::jar_probe::{JarProbe, probe_jar};
+use lumi_content::jar_probe::{JarProbe, compare_mixin_versions, probe_jar};
 use lumi_content::mod_scan::{ScannedModFile, scan_mods_dir_path};
 use lumi_foundation::jsonc::parse_lenient_json;
 use lumi_instance::LoaderKind;
@@ -23,6 +23,17 @@ pub(super) struct ScannedMod {
     pub(super) display_name: String,
     pub(super) mod_ids: Vec<String>,
     pub(super) java_range: Option<JavaVersionSet>,
+}
+
+/// 版本 JSON 类路径上自带 Mixin 运行时的库（LaunchWrapper 时代按类路径顺序先到先得）。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct ClasspathMixinRuntime {
+    /// 展示名（`LiteLoader` 或库文件名）
+    pub(crate) label: String,
+    /// 原始 Maven 坐标
+    pub(crate) library: String,
+    /// 库内 `MixinBootstrap.VERSION`（读不到为 `None`）
+    pub(crate) version: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -259,6 +270,9 @@ pub(super) fn evaluate_mods(
 
     // 4. OptiFine / Sodium / Iris / Mixin 已知渲染管线冲突
     check_mixin_and_renderer_conflicts(mods, &all_present, has_optifabric, &mut issues);
+
+    // 5. 老版本（LaunchWrapper）OptiFine + 改渲染类的 Mixin 模组
+    check_legacy_optifine_render_mixins(mods, game_version, &mut issues);
 
     issues
 }
@@ -570,6 +584,139 @@ fn check_mixin_and_renderer_conflicts(
             detail,
         });
     }
+}
+
+/// 模组自带的 Mixin 运行时版本（顶层或 JiJ 内层）。外层 `None` 表示没自带。
+fn bundled_mixin_runtime(probe: &JarProbe) -> Option<Option<&str>> {
+    if probe.bundles_mixin_runtime {
+        return Some(probe.mixin_runtime_version.as_deref());
+    }
+    probe
+        .embedded_probes
+        .iter()
+        .find(|sub| sub.bundles_mixin_runtime)
+        .map(|sub| sub.mixin_runtime_version.as_deref())
+}
+
+/// 类路径上的库（如 LiteLoader）自带 Mixin 运行时，而模组也自带了（通常更新的）Mixin：
+/// LaunchWrapper 按类路径先解析到库里的旧实现，`MixinBootstrap` 单例被钉死，
+/// 模组按 Java 8 编译的 mixin 类会被判 `Unsupported mixin class version` 静默丢弃。
+///
+/// 只提示不拦截：很多实例确实需要 LiteLoader 跑 LiteMod。
+pub(super) fn check_classpath_mixin_runtime(
+    mods: &[ScannedMod],
+    classpath: &[ClasspathMixinRuntime],
+) -> Vec<PreflightIssue> {
+    let mut issues = Vec::new();
+    for runtime in classpath {
+        let affected: Vec<(&ScannedMod, Option<&str>)> = mods
+            .iter()
+            .filter_map(|m| bundled_mixin_runtime(&m.probe).map(|v| (m, v)))
+            .filter(
+                |(_, mod_version)| match (runtime.version.as_deref(), mod_version) {
+                    // 两边版本都已知：只有模组的更新时才会因为旧版先到而出问题
+                    (Some(cp), Some(mv)) => compare_mixin_versions(cp, mv).is_lt(),
+                    _ => true,
+                },
+            )
+            .collect();
+        if affected.is_empty() {
+            continue;
+        }
+        let runtime_label = match &runtime.version {
+            Some(v) => format!("{} 自带的 Mixin {v}", runtime.label),
+            None => format!("{} 自带的 Mixin", runtime.label),
+        };
+        let mods_text = affected
+            .iter()
+            .map(|(m, v)| match v {
+                Some(v) => format!("{}（自带 Mixin {v}）", m.display_name),
+                None => m.display_name.clone(),
+            })
+            .collect::<Vec<_>>()
+            .join("、");
+        issues.push(PreflightIssue {
+            kind: PreflightIssueKind::MixinConflict,
+            mod_name: Some(runtime.label.clone()),
+            target: format!("{runtime_label} ↔ 模组自带的 Mixin"),
+            detail: format!(
+                "{runtime_label}会先被加载并占用 Mixin 运行时，{} 个模组的 mixin 可能因「Unsupported mixin class version」全部失效，但游戏照常进入主菜单：{mods_text}。如不需要 LiteMod，可移除 {}（{}）",
+                affected.len(),
+                runtime.label,
+                runtime.library,
+            ),
+        });
+    }
+    issues
+}
+
+fn is_legacy_launchwrapper_mc(game_version: Option<&str>) -> bool {
+    game_version.is_some_and(|gv| {
+        ["1.6.", "1.7.", "1.8.", "1.9.", "1.10.", "1.11.", "1.12."]
+            .iter()
+            .any(|p| gv.starts_with(p))
+            || matches!(gv, "1.8" | "1.9" | "1.10" | "1.11" | "1.12")
+    })
+}
+
+/// 类名像是改渲染管线的 mixin（宁可误报，只用于提示）。
+fn is_render_mixin_class(class: &str) -> bool {
+    let lower = class.to_ascii_lowercase();
+    let simple = lower.rsplit('.').next().unwrap_or(&lower);
+    lower.contains(".renderer.")
+        || [
+            "render",
+            "frustum",
+            "tessellator",
+            "culling",
+            "blockmodel",
+            "chunkcompile",
+        ]
+        .iter()
+        .any(|k| simple.contains(k))
+}
+
+/// 1.8.9 / 1.12.2 等 LaunchWrapper 版本：OptiFine 会改 `RenderManager` / `WorldRenderer` /
+/// `BlockModelRenderer`，与改同一批类的 Mixin 优化模组（EntityCulling 等）是经典冲突组合。
+fn check_legacy_optifine_render_mixins(
+    mods: &[ScannedMod],
+    game_version: Option<&str>,
+    issues: &mut Vec<PreflightIssue>,
+) {
+    if !is_legacy_launchwrapper_mc(game_version) {
+        return;
+    }
+    let Some(optifine) = mods.iter().find(|m| m.probe.is_optifine) else {
+        return;
+    };
+    let render_mods: Vec<&str> = mods
+        .iter()
+        .filter(|m| !m.probe.is_optifine)
+        .filter(|m| {
+            m.probe
+                .mixin_classes
+                .iter()
+                .any(|c| is_render_mixin_class(c))
+                || m.probe
+                    .embedded_probes
+                    .iter()
+                    .any(|sub| sub.mixin_classes.iter().any(|c| is_render_mixin_class(c)))
+        })
+        .map(|m| m.display_name.as_str())
+        .collect();
+    if render_mods.is_empty() {
+        return;
+    }
+    issues.push(PreflightIssue {
+        kind: PreflightIssueKind::MixinConflict,
+        mod_name: Some("OptiFine".to_owned()),
+        target: format!("OptiFine + {}", render_mods.join("、")),
+        detail: format!(
+            "OptiFine（{}）会改写渲染相关的类，与这些带渲染 Mixin 的模组同时使用时在 {} 上容易出现渲染异常或崩溃；若出现问题请先移除其一排查",
+            optifine.file.rel_path,
+            game_version.unwrap_or("老版本"),
+        ),
+    });
 }
 
 fn is_fabric_api_submodule(id: &str) -> bool {

@@ -24,9 +24,22 @@ pub fn extra_jvm_args(preset: GcPreset, java_major: u32, custom: &str) -> Vec<St
     } else {
         gc_args(preset, java_major)
     };
+    // Java 21 起动态加载 agent 会告警，之后的版本会默认禁止（JEP 451）。Lightload 等模组在运行时
+    // attach 自己的 agent 做加载优化，被拦下时只在几千行日志里留一条错误、启动变慢几十秒。
+    // 明确允许动态加载；用户自己写了 `±EnableDynamicAgentLoading` 时尊重用户。
+    if java_major >= DYNAMIC_AGENT_MIN_JAVA
+        && !custom
+            .iter()
+            .any(|a| a.contains("EnableDynamicAgentLoading"))
+    {
+        args.push(ENABLE_DYNAMIC_AGENT.to_owned());
+    }
     args.extend(custom);
     args
 }
+
+const DYNAMIC_AGENT_MIN_JAVA: u32 = 21;
+const ENABLE_DYNAMIC_AGENT: &str = "-XX:+EnableDynamicAgentLoading";
 
 /// 垃圾回收预设对应的参数
 pub fn gc_args(preset: GcPreset, java_major: u32) -> Vec<String> {
@@ -129,7 +142,7 @@ mod tests {
 
     #[test]
     fn custom_collector_replaces_the_preset() {
-        let args = extra_jvm_args(GcPreset::Auto, 21, "-XX:+UseShenandoahGC -Xss4M");
+        let args = extra_jvm_args(GcPreset::Auto, 17, "-XX:+UseShenandoahGC -Xss4M");
         assert_eq!(args, ["-XX:+UseShenandoahGC", "-Xss4M"]);
         // 只是调 G1 的细节、没换回收器：预设照加，用户的写在后面（后写的生效）
         let tuned = extra_jvm_args(GcPreset::Auto, 21, "-XX:MaxGCPauseMillis=30");
@@ -141,7 +154,11 @@ mod tests {
             tuned.last().map(String::as_str),
             Some("-XX:MaxGCPauseMillis=30")
         );
-        assert!(extra_jvm_args(GcPreset::Off, 21, "").is_empty());
+        assert_eq!(
+            extra_jvm_args(GcPreset::Off, 21, ""),
+            [ENABLE_DYNAMIC_AGENT]
+        );
+        assert!(extra_jvm_args(GcPreset::Off, 17, "").is_empty());
     }
 
     #[test]
@@ -151,5 +168,15 @@ mod tests {
         assert!(!picks_collector("-XX:+UseStringDeduplication"));
         assert!(!picks_collector("-XX:-UseG1GC"));
         assert!(!picks_collector("-XX:+UseGC"));
+    }
+
+    #[test]
+    fn allows_dynamic_agents_on_java_21_and_later_unless_user_decides() {
+        assert!(!extra_jvm_args(GcPreset::Auto, 8, "").contains(&ENABLE_DYNAMIC_AGENT.to_owned()));
+        assert!(!extra_jvm_args(GcPreset::Auto, 17, "").contains(&ENABLE_DYNAMIC_AGENT.to_owned()));
+        assert!(extra_jvm_args(GcPreset::Auto, 21, "").contains(&ENABLE_DYNAMIC_AGENT.to_owned()));
+        assert!(extra_jvm_args(GcPreset::Auto, 26, "").contains(&ENABLE_DYNAMIC_AGENT.to_owned()));
+        let user_off = extra_jvm_args(GcPreset::Off, 26, "-XX:-EnableDynamicAgentLoading");
+        assert_eq!(user_off, ["-XX:-EnableDynamicAgentLoading"]);
     }
 }

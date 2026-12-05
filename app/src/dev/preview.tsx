@@ -669,7 +669,24 @@ const records = [
     hasCrashReport: true,
   }),
   record("1762990000000-cc22dd", 26 * 60, 42, "exited"),
-  record("1762980000000-ee33ff", 3 * 24 * 60, 95, "stopped", { quickPlay: null }),
+  record("1762980000000-ee33ff", 3 * 24 * 60, 95, "stopped", {
+    quickPlay: null,
+    exitCode: 1,
+    reachedWorld: false,
+    insights: {
+      findings: [
+        {
+          kind: "agentAttachFailed",
+          count: 2,
+          firstAtSecs: 50,
+          samples: [
+            "[Lightload] Runtime agent attach failed: com.sun.tools.attach.AgentLoadException: Agent JAR not found or no Agent-Class attribute",
+          ],
+        },
+      ],
+      facts: { gameTookSecs: 270.238, startupSummary: { observed: 268002 } },
+    },
+  }),
   record("1762970000000-gg44hh", 4 * 24 * 60, 0, "failed", {
     javaVersion: null,
     memoryMb: null,
